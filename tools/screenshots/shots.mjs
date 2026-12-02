@@ -22,6 +22,7 @@ const SUGGESTED_SHOTS = {
   sali: 'focus-peso-suggerito-sali',
   resta: 'focus-peso-suggerito-resta',
   scatto: 'focus-peso-suggerito-scatto',
+  menoSerie: 'focus-peso-suggerito-meno-serie', // la finestra aperta: il «resta» c'è solo perché la scheda ha più serie
 };
 // `giorni` è la pagina di una scheda in modifica (tutti i comandi); gli altri sono i dialog aperti da lì
 const PLAN_EDITOR_SHOTS = {
@@ -128,10 +129,12 @@ const PLAN_SETS_GRATIS = {
   elimina: [gratisPlan(1, 'Push Pull', gratisDays(10, 3))],
 };
 // Peso suggerito (#148): un giorno con la panca (bilanciere, 8-10) e le croci alla macchina (12). Con lo storico di `UTENTI.suggerito`:
-// panca 55 x 10, 60 x 10, 62,5 x 8 -> «Sali a 57,5», poi «Sali a 62,5», poi «Resta a 62,5»; croci 30 x 12 -> «Sali di uno scatto»
+// panca 55 x 10, 60 x 10, 62,5 x 8 -> «Sali a 57,5», poi «Sali a 62,5», poi «Resta a 62,5»; croci 30 x 12 -> «Sali di uno scatto»;
+// rematore 50 x 10 due volte contro tre serie in scheda -> «Resta a 50» per le serie mancanti
 const SUGGERITO_PLAN = oneDayPlan([
   { ...exercise(1, 3, 'Panca piana', planned(0, times(3, { min: 8, max: 10 })), 'petto'), equipment: 'bilanciere' },
   { ...exercise(2, 4, 'Croci', planned(0, times(3, { min: 12, max: 12 })), 'petto'), equipment: 'macchina' },
+  { ...exercise(3, 6, 'Rematore con bilanciere', planned(0, times(3, { min: 8, max: 10 })), 'schiena'), equipment: 'bilanciere' },
 ]);
 // Scheda attiva con nomi di giorno lunghi, come quello più lungo (LONGEST_DAY): a 320 px vanno a capo da soli, a 390 px il più lungo sta su una riga
 const LONGEST_DAY = 'Giovedì · Dorso + Femorali + Bicipiti';
@@ -352,6 +355,7 @@ const SUGGERITO_HISTORY = [{
   exercises: [
     { exercise_id: 3, name: 'Panca piana', sets: [set(1, 55, 10), set(2, 60, 10), set(3, 62.5, 8)] },
     { exercise_id: 4, name: 'Croci', sets: [set(1, 30, 12), set(2, 30, 12), set(3, 30, 12)] },
+    { exercise_id: 6, name: 'Rematore con bilanciere', sets: [set(1, 50, 10), set(2, 50, 10)] },
   ],
 }];
 const ATTIVO = {
@@ -665,6 +669,13 @@ for (const vp of viewports) {
         await page.getByRole('heading', { name: 'Croci' }).waitFor();
         await page.getByRole('button', { name: /^Peso suggerito: sali di uno scatto/ }).waitFor();
         await snap(page, SUGGESTED_SHOTS.scatto, tag);
+        await confirmSet('30', '12');
+        await confirmSet('30', '12');
+        await confirmSet('30', '12');
+        await page.getByRole('heading', { name: 'Rematore con bilanciere' }).waitFor();
+        await page.getByRole('button', { name: /^Peso suggerito: resta a 50/ }).click();
+        await page.getByText('hai fatto meno serie di quelle in scheda').waitFor();
+        await snap(page, SUGGESTED_SHOTS.menoSerie, tag, page.getByRole('dialog'));
       } finally {
         await ctx.close();
       }
