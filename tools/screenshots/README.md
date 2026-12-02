@@ -32,7 +32,7 @@ Pagine (file `<nome>_<390|1440>_<light|dark>.png`): `landing` (ospite), `home`, 
 `allenamenti-cronologia` (elenco con due mesi: un allenamento con giorno della scheda e record, uno senza giorno, uno senza durata),
 `storico-allenamento` (pagina di un allenamento), `storico-allenamento-elimina` (la stessa con la conferma aperta),
 `storico-calendario` (vista «Calendario»: ottobre con tre giorni allenati e il 22 scelto, col suo allenamento), `storico-calendario-vuoto` (il giorno scelto, oggi, senza allenamenti), `admin` (utente con `is_admin`),
-`focus-scelta-giorno`, `focus-scelta-giorno-nomi-lunghi`, `focus-allenamento`, `focus-recupero`, `focus-riscaldamento`, `focus-riepilogo`,
+`focus-scelta-giorno`, `focus-scelta-giorno-nomi-lunghi`, `focus-scelta-giorno-un-giorno` (scheda con un solo giorno, già scelto), `focus-scelta-giorno-vuoto` (un solo giorno senza esercizi), `focus-allenamento`, `focus-recupero`, `focus-riscaldamento`, `focus-riepilogo`,
 `email-striscia` (home con la striscia «Conferma la tua email», 5 giorni alla scadenza), `email-blocco` (home con la schermata di blocco, scadenza passata),
 `email-account-da-confermare`, `email-account-confermata` e `email-account-cambio-in-attesa` (la pagina «Profilo e preferenze» con la riga «Email» nei tre stati),
 `email-dialogo-conferma` (la finestra del codice, aperta dal promemoria in home) ed `email-dialogo-cambia-indirizzo` (la finestra «Cambia indirizzo email», aperta dalla riga «Email»).
