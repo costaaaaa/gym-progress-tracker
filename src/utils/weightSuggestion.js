@@ -7,7 +7,8 @@
 //   tutte le sue serie con un obiettivo l'hanno raggiunto (intervallo: il massimo; numero fisso: quel numero), altrimenti resta.
 // - A cedimento non c'è criterio: la serie segue il suo blocco; un blocco di sole serie a cedimento resta senza criterio.
 // - Le serie della scheda oltre quelle fatte l'ultima volta sono del blocco dell'ultima serie fatta e, con un obiettivo
-//   numerico, contano come non raggiunte: quel blocco resta. Le serie in più dell'ultima volta si ignorano.
+//   numerico (anche se il blocco ha solo cedimenti), contano come non raggiunte: quel blocco resta. Se resta solo per
+//   questo, il suggerimento porta `fewerSets: true` e il client dice il motivo. Le serie in più si ignorano.
 // - Il numero c'è solo dove lo scatto è standard (bilanciere, multipower, manubri); altrove solo «sali di uno scatto».
 // File puro: niente import che arrivi a i18n o a React.
 
@@ -17,8 +18,8 @@ import { MAX_WEIGHT, inputToKg, kgToDisplay, roundCents } from './weightUnit';
 export const SUGGESTION = {
   UP: 'up', // sali, col peso nuovo
   UP_STEP: 'up_step', // sali di uno scatto: il numero lo scrive l'utente
-  STAY: 'stay', // resta: l'obiettivo non è stato raggiunto in tutto il blocco
-  STAY_NO_CRITERION: 'stay_no_criterion', // resta: il blocco ha solo serie a cedimento, niente da confrontare
+  STAY: 'stay', // resta: l'obiettivo non è stato raggiunto in tutto il blocco (`fewerSets`: solo perché la scheda ha più serie)
+  STAY_NO_CRITERION: 'stay_no_criterion', // resta: nel blocco non c'è nessun obiettivo numerico, niente da confrontare
 };
 
 const LB_STEP = 5;
@@ -40,7 +41,8 @@ const raisedWeight = (lastKg, equipment, unit) => {
 const kgOf = (set) => parseFloat(set.weight) || 0;
 
 // Un suggerimento per ogni serie allenante di `plannedSets`: null = niente da suggerire, altrimenti
-// { type, suggestedKg (null senza numero), lastKg (il peso della prima serie del suo blocco l'ultima volta) }.
+// { type, suggestedKg (null senza numero), lastKg (il peso della prima serie del suo blocco l'ultima volta) }, più
+// `fewerSets: true` su uno `stay` che c'è solo per le serie mancanti (nessuna serie fatta del blocco ha mancato l'obiettivo).
 // `lastSets`: serie dell'ultima sessione (riscaldamenti compresi, si scartano); `equipment`: slug dell'attrezzo; `unit`: 'kg' | 'lb'.
 export const suggestSets = ({ lastSets, plannedSets, equipment, unit }) => {
   const planned = workingOf(plannedSets ?? []);
@@ -51,7 +53,7 @@ export const suggestSets = ({ lastSets, plannedSets, equipment, unit }) => {
   const blocks = new Map();
   const blockOf = (set) => {
     const key = kgToDisplay(kgOf(set), unit);
-    if (!blocks.has(key)) blocks.set(key, { kg: kgOf(set), judged: 0, reached: true });
+    if (!blocks.has(key)) blocks.set(key, { kg: kgOf(set), judged: 0, reached: true, missing: false });
     return blocks.get(key);
   };
 
@@ -66,16 +68,16 @@ export const suggestSets = ({ lastSets, plannedSets, equipment, unit }) => {
   }
   // Serie in scheda senza corrispondente: del blocco dell'ultima serie fatta, non raggiunte (se hanno un obiettivo numerico)
   if (planned.length > last.length) {
-    const lastBlock = blockOf(last[last.length - 1]);
-    if (lastBlock.judged > 0 && planned.slice(paired).some((set) => !set.to_failure)) lastBlock.reached = false;
+    if (planned.slice(paired).some((set) => !set.to_failure)) blockOf(last[last.length - 1]).missing = true;
   }
 
   return planned.map((_, k) => {
     const block = blockOf(last[Math.min(k, last.length - 1)]);
     const lastKg = block.kg;
     if (lastKg <= 0) return null;
-    if (block.judged === 0) return { type: SUGGESTION.STAY_NO_CRITERION, suggestedKg: lastKg, lastKg };
+    if (block.judged === 0 && !block.missing) return { type: SUGGESTION.STAY_NO_CRITERION, suggestedKg: lastKg, lastKg };
     if (!block.reached) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg };
+    if (block.missing) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg, fewerSets: true };
     const raised = raisedWeight(lastKg, equipment, unit);
     return raised === null
       ? { type: SUGGESTION.UP_STEP, suggestedKg: null, lastKg }

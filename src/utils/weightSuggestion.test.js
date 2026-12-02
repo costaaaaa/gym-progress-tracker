@@ -11,7 +11,7 @@ const { cases } = JSON.parse(readFileSync(FIXTURE_PATH, 'utf8'));
 
 const toFixtureShape = (suggestion) => (suggestion === null
   ? null
-  : { type: suggestion.type, suggested_kg: suggestion.suggestedKg, last_kg: suggestion.lastKg });
+  : { type: suggestion.type, suggested_kg: suggestion.suggestedKg, last_kg: suggestion.lastKg, ...(suggestion.fewerSets ? { fewer_sets: true } : {}) });
 
 describe('suggestSets: casi condivisi (#148)', () => {
   it('il file ha i casi', () => {
