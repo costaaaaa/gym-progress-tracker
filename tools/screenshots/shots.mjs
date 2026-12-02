@@ -572,7 +572,7 @@ for (const vp of viewports) {
       });
     }
 
-    // «nomi-lunghi»: si sceglie un giorno dal nome lungo, il nome non deve cambiare riga né larghezza
+    // «nomi-lunghi»: si sceglie il giorno dal nome più lungo; il nome non deve cambiare riga né larghezza
     if (want('focus-scelta-giorno-nomi-lunghi')) {
       await attempt(tag, 'focus-scelta-giorno-nomi-lunghi', async () => {
         const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'nomi-lunghi' }, tag);
@@ -580,6 +580,11 @@ for (const vp of viewports) {
           await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
           await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).waitFor();
           await page.getByRole('radio', { name: 'Giovedì · Dorso + Femorali + Bicipiti', exact: true }).click();
+          await page.getByRole('radio', { name: 'Giovedì · Dorso + Femorali + Bicipiti', exact: true, checked: true }).waitFor();
+          // Il fuoco e il mouse via dal bottone e un attimo di calma: ripple e hover non devono muovere pixel fra due giri
+          await page.evaluate(() => document.activeElement?.blur());
+          await page.mouse.move(0, 0);
+          await page.waitForTimeout(1500);
           await snap(page, 'focus-scelta-giorno-nomi-lunghi', tag);
         } finally {
           await ctx.close();
