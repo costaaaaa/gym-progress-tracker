@@ -69,17 +69,22 @@ export default function WorkoutPhase({
   const failureTarget = plannedSetAt(currentExercise, currentSetIndex)?.to_failure === true;
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: colors.bg, color: colors.text, display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ px: 1, py: 1, display: 'flex', alignItems: 'center', gap: 0.5, borderBottom: `1px solid ${colors.border}` }}>
-        <IconButton onClick={onQuit} aria-label={t('focus.quit_aria')} sx={{ width: 44, height: 44, color: colors.textSecondary }}><CloseIcon /></IconButton>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-          <AccessTimeIcon sx={{ fontSize: 16, color: colors.textSecondary }} />
-          <Typography variant="caption" sx={{ ...TABULAR, color: colors.textSecondary }}><ElapsedClock startTime={clockStart} /></Typography>
+      {/* Tre colonne 1fr auto 1fr: il contatore sta al centro esatto dello schermo, non dello spazio che resta */}
+      <Box sx={{ px: 1, py: 1, display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: 0.5, borderBottom: `1px solid ${colors.border}` }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, justifySelf: 'start' }}>
+          <IconButton onClick={onQuit} aria-label={t('focus.quit_aria')} sx={{ width: 44, height: 44, color: colors.textSecondary }}><CloseIcon /></IconButton>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <AccessTimeIcon sx={{ fontSize: 16, color: colors.textSecondary }} />
+            <Typography variant="caption" sx={{ ...TABULAR, whiteSpace: 'nowrap', color: colors.textSecondary }}><ElapsedClock startTime={clockStart} /></Typography>
+          </Box>
         </Box>
-        <Typography variant="caption" sx={{ flex: 1, minWidth: 0, textAlign: 'center', color: colors.textSecondary }}>
+        <Typography variant="caption" sx={{ textAlign: 'center', whiteSpace: 'nowrap', color: colors.textSecondary }}>
           {t('focus.exercise_of', { current: currentExerciseIndex + 1, total: totalExercises })}
         </Typography>
-        <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap}
-          onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onOpenPicker={onOpenPicker} />
+        <Box sx={{ justifySelf: 'end' }}>
+          <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap}
+            onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onOpenPicker={onOpenPicker} />
+        </Box>
       </Box>
 
       <LinearProgress variant="determinate" value={((currentExerciseIndex) / totalExercises) * 100} aria-label={t('focus.progress_aria')}

@@ -21,7 +21,7 @@ export default function TechniqueRow({ value, onChange, columns = 4 }) {
           <ButtonBase key={tech} aria-pressed={selected} aria-label={techniqueLabel(tech)} onClick={() => onChange(selected ? '' : tech)}
             sx={{
               minHeight: 44, minWidth: 0, px: 0.25, borderRadius: radius.md, whiteSpace: 'nowrap',
-              fontSize: '0.75rem', textAlign: 'center', ...choiceSx(colors, selected),
+              fontSize: '0.75rem', textAlign: 'center', ...choiceSx(colors, selected), ...(selected && { fontWeight: 700 }),
             }}>
             {techniqueShortLabel(tech)}
           </ButtonBase>
