@@ -83,10 +83,11 @@ export const suggestSets = ({ lastSets, plannedSets, equipment, unit }) => {
   });
 };
 
-// La serie allenante `workingIndex` è dello stesso blocco della precedente (stesso peso l'ultima volta, entrambe con un
-// suggerimento): il peso appena usato nella precedente vale anche per questa.
-export const followsBlock = (suggestions, workingIndex) => {
-  const current = suggestions[workingIndex];
-  const previous = suggestions[workingIndex - 1];
-  return workingIndex > 0 && !!current && !!previous && current.lastKg === previous.lastKg;
+// Peso (kg, come testo) con cui si è fatta l'ultima serie allenante dello stesso blocco della serie `workingIndex`, fra
+// quelle già fatte in questa sessione; vuoto se nessuna. `done`: [{ workingIndex, weight }] nell'ordine in cui si sono fatte.
+export const doneWeightInBlock = (suggestions, workingIndex, done) => {
+  const block = suggestions[workingIndex];
+  if (!block) return '';
+  const match = [...done].reverse().find((set) => suggestions[set.workingIndex]?.lastKg === block.lastKg);
+  return match ? String(match.weight) : '';
 };

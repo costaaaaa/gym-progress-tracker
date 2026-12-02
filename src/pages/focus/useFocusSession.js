@@ -8,7 +8,7 @@ import { API_BASE_URL } from '../../config';
 import { hapticFeedback } from '../../utils/vibration';
 import { buildExerciseHistoryIndex, detectPersonalRecords } from '../../utils/workoutMetrics';
 import { plannedOf } from '../../utils/plannedSets';
-import { suggestSets, followsBlock } from '../../utils/weightSuggestion';
+import { suggestSets, doneWeightInBlock } from '../../utils/weightSuggestion';
 import {
   FEATURE_SESSION_EDIT, MAX_WEIGHT, slotWeight, totalSlots, setSlot, skipWarmup,
   isValidReps, repsNeedConfirm, plannedSetAt, slotTechnique, isCurrentDraft,
@@ -359,6 +359,7 @@ export default function useFocusSession() {
     const currentEx = day.exercises[draftToResume.currentExerciseIndex];
     setRepsInput('');
     setIntensityTechniqueInput(startTechnique(currentEx, draftToResume.currentSetIndex));
+    prefillWeight(startWeight(currentEx, draftToResume.currentSetIndex, { doneSets: draftToResume.completedSets[currentEx.id] || [] }));
 
     setPhase(finishedOn ? 'summary' : (draftToResume.phase || 'workout'));
     setDraftToResume(null);
@@ -403,13 +404,16 @@ export default function useFocusSession() {
     ? suggestSets({ lastSets: getLastSession(exercise)?.sets, plannedSets: plannedOf(exercise), equipment: exercise.equipment, unit: weightUnit })
     : []), [getLastSession, suggestedOn, weightUnit]);
 
-  // Peso (kg, stringa) con cui parte la serie in posizione `slotIndex`; `current` è il peso della serie appena fatta
-  const startWeight = useCallback((exercise, slotIndex, current = '') => {
+  // Peso (kg, stringa) con cui parte la serie in posizione `slotIndex`: quello dell'ultima serie dello stesso blocco già fatta in
+  // sessione (`doneSets`: le serie fatte dell'esercizio), altrimenti il suggerito per quella serie, altrimenti vuoto (vedi slotWeight).
+  // `current` è il peso della serie appena fatta.
+  const startWeight = useCallback((exercise, slotIndex, { doneSets = [], current = '' } = {}) => {
     const suggestions = getSuggestions(exercise);
     const { workingIndex } = setSlot(exercise, slotIndex);
-    const kg = suggestions[workingIndex]?.suggestedKg;
+    const done = doneSets.filter((set) => !set.is_warmup)
+      .map((set) => ({ workingIndex: setSlot(exercise, set.setNumber - 1).workingIndex, weight: set.weight }));
     return slotWeight(exercise, slotIndex, {
-      suggested: kg == null ? '' : String(kg), followsBlock: followsBlock(suggestions, workingIndex), current,
+      suggestion: suggestions[workingIndex] ?? null, sameBlockWeight: doneWeightInBlock(suggestions, workingIndex, done), current,
     });
   }, [getSuggestions]);
 
@@ -520,7 +524,7 @@ export default function useFocusSession() {
       goToNextExercise();
     } else {
       // Prossima serie
-      goToSlot(nextSetIndex, startWeight(currentExercise, nextSetIndex, weightKgText));
+      goToSlot(nextSetIndex, startWeight(currentExercise, nextSetIndex, { doneSets: [...(completedSets[exerciseId] || []), newSet], current: weightKgText }));
 
       // Avvia timer di recupero se abilitato
       if (restTimerOn && currentExercise.rest > 0) {
@@ -579,7 +583,9 @@ export default function useFocusSession() {
     if (nextSetIndex >= totalSlotsForCurrentExercise) {
       goToNextExercise();
     } else {
-      goToSlot(nextSetIndex, weightKgText);
+      // Con un suggerimento per la serie dopo il campo riparte da lì (o dal blocco); senza, il peso già scritto resta
+      const hasSuggestion = !!getSuggestions(currentExercise)[setSlot(currentExercise, nextSetIndex).workingIndex];
+      goToSlot(nextSetIndex, hasSuggestion ? startWeight(currentExercise, nextSetIndex, { doneSets: currentExerciseSets }) : weightKgText);
     }
   };
 
@@ -589,7 +595,7 @@ export default function useFocusSession() {
     hapticFeedback.light();
     const { skipped, nextIndex } = skipWarmup(currentExercise, currentSetIndex);
     addSkippedSets(skipped);
-    goToSlot(nextIndex, startWeight(currentExercise, nextIndex));
+    goToSlot(nextIndex, startWeight(currentExercise, nextIndex, { doneSets: currentExerciseSets }));
   };
 
   // ================================================
@@ -894,9 +900,8 @@ export default function useFocusSession() {
     onGoToPlans: () => navigate('/schede'),
   };
   const lastDoneSet = currentExercise ? (completedSets[currentExercise.id] || []).at(-1) : undefined;
-  // Suggerimento per la serie in corso (null in riscaldamento, spento o senza storico) e se apre un blocco nuovo rispetto alla precedente
-  const currentSuggestions = currentExercise ? getSuggestions(currentExercise) : [];
-  const currentSuggestion = currentSlot && !currentSlot.isWarmup ? currentSuggestions[currentSlot.workingIndex] ?? null : null;
+  // Suggerimento per la serie in corso (null in riscaldamento, spento o senza storico)
+  const currentSuggestion = currentSlot && !currentSlot.isWarmup ? getSuggestions(currentExercise)[currentSlot.workingIndex] ?? null : null;
   const restTimer = {
     timerDuration,
     timerRemaining,
@@ -908,7 +913,7 @@ export default function useFocusSession() {
       previous: lastDoneSet?.weight,
       previousIsWarmup: setSlot(currentExercise, currentSetIndex - 1).isWarmup,
       nextIsWarmup: currentSlot?.isWarmup,
-      continuesPrevious: !currentSuggestion || followsBlock(currentSuggestions, currentSlot.workingIndex),
+      fallbackToPrevious: !currentSuggestion,
     }) : null,
     nextTarget: phase === 'rest_timer' && currentExercise ? slotTarget(currentExercise, currentSetIndex) : '',
     weightUnit,

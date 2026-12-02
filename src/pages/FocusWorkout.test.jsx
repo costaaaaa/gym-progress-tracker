@@ -1914,6 +1914,89 @@ describe('strumenti della serie', () => {
       });
     });
 
+    describe('dove si arriva a una serie: stesso blocco già fatto, altrimenti suggerito, altrimenti vuoto', () => {
+      const day100 = (rowsMin) => {
+        withDay(pressDay(press(rowsMin.map((min) => ({ min, max: min })))));
+      };
+
+      it('salto di una serie: la serie dopo, di un altro blocco, parte dal suo suggerito e non dal peso della serie saltata', async () => {
+        day100([5, 5, 8]);
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }]);
+        await startDay('Pressa');
+        doSet('102.5', '5');
+        nextSet();
+        await chooseAction('Salta serie');
+        expect(screen.getByText('Serie 3 di 3')).toBeTruthy();
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+
+      it('salto di una serie dello stesso blocco: la serie dopo riparte dal peso con cui hai fatto la prima', async () => {
+        day100([5, 5, 5]);
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 100, reps: '5' }]);
+        await startDay('Pressa');
+        doSet('101', '5');
+        nextSet();
+        await chooseAction('Salta serie');
+        expect(weightField().value).toBe('101');
+      });
+
+      const resumeWith = async (completed, currentSetIndex) => {
+        const day = pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }]));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
+          completedSets: { 12: completed }, currentSetIndex,
+        }));
+        await mount();
+        click('Riprendi allenamento');
+        await advance(0);
+      };
+
+      it('ripresa della bozza, serie dello stesso blocco già fatta: il campo parte dal peso con cui l\'hai fatta', async () => {
+        withDay(pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }])));
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }]);
+        await resumeWith([{ setNumber: 1, weight: 101, reps: '5', intensity_technique: '' }], 1);
+        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
+        expect(weightField().value).toBe('101');
+      });
+
+      it('ripresa della bozza, nessuna serie dello stesso blocco: il campo parte dal peso suggerito, come il bottone', async () => {
+        withDay(pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }])));
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }]);
+        await resumeWith([{ setNumber: 1, weight: 102.5, reps: '5', intensity_technique: '' }, { setNumber: 2, weight: 102.5, reps: '5', intensity_technique: '' }], 2);
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+    });
+
+    describe('corpo libero con zavorra', () => {
+      const repsField = () => screen.getByLabelText('Ripetizioni');
+      const confirm = () => screen.getByRole('button', { name: 'Conferma serie' });
+
+      it('«Sali di uno scatto»: il campo parte vuoto, non 0, e la conferma aspetta il peso', async () => {
+        withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }], 'corpo_libero')));
+        lastTimePress([{ weight: 10, reps: '8' }, { weight: 10, reps: '8' }]);
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+        expect(weightField().value).toBe('');
+        fireEvent.change(repsField(), { target: { value: '8' } });
+        expect(confirm().disabled).toBe(true);
+        fireEvent.change(weightField(), { target: { value: '12.5' } });
+        expect(confirm().disabled).toBe(false);
+        click('Conferma serie');
+        click('Salta timer');
+        expect(weightField().value).toBe('12.5');
+      });
+
+      it('senza suggerimento (nessuna zavorra l\'ultima volta) il campo parte da 0 come sempre', async () => {
+        withDay(pressDay(press([{ min: 8, max: 8 }], 'corpo_libero')));
+        lastTimePress([{ weight: 0, reps: '12' }]);
+        await startDay('Pressa');
+        expect(suggestedButton()).toBeNull();
+        expect(weightField().value).toBe('0');
+      });
+    });
+
     it('«Sali di uno scatto» a un blocco nuovo: il campo parte vuoto e il recupero non mostra il peso del blocco di prima', async () => {
       withDay(pressDay(press([{ min: 5, max: 5 }, { min: 8, max: 8 }], 'macchina')));
       lastTimePress([{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }]);
@@ -1958,6 +2041,16 @@ describe('strumenti della serie', () => {
       expect(within(dialog).getByText('L\'ultima volta a 60 kg non hai raggiunto l\'obiettivo in tutte le serie. Resta su questo peso e punta alle ripetizioni.')).toBeTruthy();
     });
 
+    it('scheda con più serie dell\'ultima volta (60 x 8, 60 x 8 contro 3 x 8): tutto il blocco resta, col testo normale del «resta»', async () => {
+      withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }])));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }]);
+      await startDay('Pressa');
+      expect(suggestedButton().textContent).toBe('Resta a 60\u00a0kg');
+      expect(weightField().value).toBe('60');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta a 60 kg non hai raggiunto l\'obiettivo in tutte le serie. Resta su questo peso e punta alle ripetizioni.')).toBeTruthy();
+    });
+
     it('spiegazione di una serie a cedimento: nessun criterio per salire', async () => {
       withDay(pressDay(press([{ failure: true }])));
       lastTimePress([{ weight: 40, reps: '15' }]);
@@ -1970,7 +2063,7 @@ describe('strumenti della serie', () => {
     it('in libbre il peso è nell\'unità dell\'account', async () => {
       account.weightUnit = 'lb';
       withDay(pressDay(press(rows)));
-      lastTimePress([{ weight: 100, reps: '8' }]);
+      lastTimePress([{ weight: 100, reps: '8' }, { weight: 100, reps: '8' }]);
       await startDay('Pressa');
       expect(suggestedButton().textContent).toBe('Sali a 225,5\u00a0lb');
       expect(screen.getByLabelText('Peso (lb)').value).toBe('225.5');

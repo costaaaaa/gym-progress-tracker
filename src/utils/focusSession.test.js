@@ -71,13 +71,13 @@ describe('peso con cui parte ogni serie (#67)', () => {
   const noWarmup = { planned_sets: plannedSets(0, times(3, { min: 8, max: 8 })) };
 
   it('il riscaldamento parte vuoto, anche con un peso suggerito dall\'ultima volta', () => {
-    expect(slotWeight(squat, 0, { suggested: '100' })).toBe('');
-    expect(slotWeight(squat, 1, { suggested: '100', current: '40' })).toBe('');
+    expect(slotWeight(squat, 0, { suggestion: { suggestedKg: 100 } })).toBe('');
+    expect(slotWeight(squat, 1, { suggestion: { suggestedKg: 100 }, current: '40' })).toBe('');
   });
 
   it('la prima serie allenante prende il peso suggerito, anche dopo un riscaldamento', () => {
-    expect(slotWeight(squat, 2, { suggested: '100', current: '60' })).toBe('100');
-    expect(slotWeight(noWarmup, 0, { suggested: '100' })).toBe('100');
+    expect(slotWeight(squat, 2, { suggestion: { suggestedKg: 100 }, current: '60' })).toBe('100');
+    expect(slotWeight(noWarmup, 0, { suggestion: { suggestedKg: 100 } })).toBe('100');
   });
 
   it('senza suggerimento le allenanti successive ripartono vuote', () => {
@@ -85,25 +85,23 @@ describe('peso con cui parte ogni serie (#67)', () => {
   });
 
   it('ogni allenante prende il peso suggerito per la sua serie (#148)', () => {
-    expect(slotWeight(squat, 3, { suggested: '85', current: '100' })).toBe('85');
-    expect(slotWeight(squat, 4, { suggested: '62.5', current: '60' })).toBe('62.5');
+    expect(slotWeight(squat, 3, { suggestion: { suggestedKg: 85 }, current: '100' })).toBe('85');
+    expect(slotWeight(squat, 4, { suggestion: { suggestedKg: 62.5 }, current: '60' })).toBe('62.5');
   });
 
-  it('nello stesso blocco della serie appena fatta il blocco segue il peso usato, anche se diverso dal suggerito (#148)', () => {
-    expect(slotWeight(squat, 3, { suggested: '62.5', followsBlock: true, current: '60' })).toBe('60');
-    expect(slotWeight(squat, 3, { suggested: '', followsBlock: true, current: '60' })).toBe('60');
+  it('con una serie dello stesso blocco già fatta in sessione, il peso con cui l\'ha fatta batte il suggerito (#148)', () => {
+    expect(slotWeight(squat, 3, { suggestion: { suggestedKg: 62.5 }, sameBlockWeight: '60', current: '60' })).toBe('60');
+    expect(slotWeight(squat, 3, { suggestion: { suggestedKg: null }, sameBlockWeight: '60' })).toBe('60');
   });
 
-  it('nello stesso blocco ma senza un peso valido scritto, vale il suggerito (#148)', () => {
-    expect(slotWeight(squat, 3, { suggested: '62.5', followsBlock: true, current: '' })).toBe('62.5');
-  });
-
-  it('un blocco nuovo senza numero («Sali di uno scatto») parte vuoto: il peso lo scrive l\'utente (#148)', () => {
-    expect(slotWeight(squat, 3, { suggested: '', followsBlock: false, current: '100' })).toBe('');
+  it('un suggerimento senza numero («Sali di uno scatto») parte vuoto, anche per il corpo libero (#148)', () => {
+    expect(slotWeight(squat, 3, { suggestion: { suggestedKg: null }, current: '100' })).toBe('');
+    expect(slotWeight(pullup, 1, { suggestion: { suggestedKg: null } })).toBe('');
+    expect(slotWeight(pullup, 2, { suggestion: { suggestedKg: null }, current: '5' })).toBe('');
   });
 
   it('il riscaldamento ignora blocco e suggerimento (#148)', () => {
-    expect(slotWeight(squat, 1, { suggested: '85', followsBlock: true, current: '40' })).toBe('');
+    expect(slotWeight(squat, 1, { suggestion: { suggestedKg: 85 }, sameBlockWeight: '60', current: '40' })).toBe('');
   });
 
   it('i corpo libero partono da 0 e mantengono il peso appena usato', () => {
@@ -286,11 +284,11 @@ describe('restNextWeight: il peso della serie successiva mostrato nel recupero',
   it('corpo libero con zavorra: il campo mantiene la zavorra', () => {
     expect(restNextWeight({ field: '5.0', previous: 5, ...work2 })).toBe(5);
   });
-  it('campo vuoto all\'inizio di un blocco nuovo senza numero: nessun peso, non quello del blocco di prima (#148)', () => {
-    expect(restNextWeight({ field: '', previous: 100, continuesPrevious: false, ...work2 })).toBeNull();
+  it('campo vuoto con un suggerimento senza numero: nessun peso, non quello della serie di prima (#148)', () => {
+    expect(restNextWeight({ field: '', previous: 100, fallbackToPrevious: false, ...work2 })).toBeNull();
   });
-  it('un blocco nuovo con il campo pieno mostra il peso del campo (#148)', () => {
-    expect(restNextWeight({ field: '85', previous: 100, continuesPrevious: false, ...work2 })).toBe(85);
+  it('con un suggerimento e il campo pieno mostra il peso del campo (#148)', () => {
+    expect(restNextWeight({ field: '85', previous: 100, fallbackToPrevious: false, ...work2 })).toBe(85);
   });
 });
 

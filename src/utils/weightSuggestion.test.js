@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { suggestSets, followsBlock } from './weightSuggestion';
+import { suggestSets, doneWeightInBlock } from './weightSuggestion';
 
 // La regola è pura e si carica da sola: se nel suo grafo di import entra i18n (per esempio via plannedSets.js) il modulo fallisce
 vi.mock('../i18n', () => { throw new Error('la regola del peso suggerito non deve caricare i18n'); });
@@ -24,22 +24,32 @@ describe('suggestSets: casi condivisi (#148)', () => {
   });
 });
 
-describe('followsBlock: la serie segue il blocco della precedente', () => {
+describe('doneWeightInBlock: il peso dell\'ultima serie fatta nello stesso blocco', () => {
   const at = (lastKg) => ({ type: 'stay', suggestedKg: lastKg, lastKg });
+  const topAndBackoff = [at(100), at(85), at(85)];
 
-  it('stesso peso l\'ultima volta: sì; peso diverso: no (top set e back-off)', () => {
-    expect(followsBlock([at(100), at(85), at(85)], 1)).toBe(false);
-    expect(followsBlock([at(100), at(85), at(85)], 2)).toBe(true);
+  it('nessuna serie fatta nel blocco: vuoto (la prima del back-off, dopo il top set)', () => {
+    expect(doneWeightInBlock(topAndBackoff, 1, [{ workingIndex: 0, weight: 102.5 }])).toBe('');
   });
 
-  it('la prima serie allenante non segue niente', () => {
-    expect(followsBlock([at(60), at(60)], 0)).toBe(false);
+  it('una serie fatta nello stesso blocco: il peso con cui è stata fatta, come testo', () => {
+    expect(doneWeightInBlock(topAndBackoff, 2, [{ workingIndex: 0, weight: 102.5 }, { workingIndex: 1, weight: 87.5 }])).toBe('87.5');
   });
 
-  it('senza suggerimento (null) per la serie o per la precedente: no', () => {
-    expect(followsBlock([null, at(60)], 1)).toBe(false);
-    expect(followsBlock([at(60), null], 1)).toBe(false);
-    expect(followsBlock([], 1)).toBe(false);
+  it('con una serie saltata in mezzo vale l\'ultima fatta dello stesso blocco, non quella del blocco di prima', () => {
+    const sameBlock = [at(100), at(100), at(100)];
+    expect(doneWeightInBlock(sameBlock, 2, [{ workingIndex: 0, weight: 102.5 }])).toBe('102.5');
+    expect(doneWeightInBlock([at(100), at(100), at(85)], 2, [{ workingIndex: 0, weight: 102.5 }])).toBe('');
+  });
+
+  it('con più serie fatte nel blocco vale la più recente', () => {
+    expect(doneWeightInBlock([at(60), at(60), at(60)], 2, [{ workingIndex: 0, weight: 60 }, { workingIndex: 1, weight: 62.5 }])).toBe('62.5');
+  });
+
+  it('senza suggerimento per la serie o senza serie fatte: vuoto', () => {
+    expect(doneWeightInBlock([at(60), null], 1, [{ workingIndex: 0, weight: 60 }])).toBe('');
+    expect(doneWeightInBlock([at(60), at(60)], 1, [])).toBe('');
+    expect(doneWeightInBlock([], 0, [])).toBe('');
   });
 });
 
