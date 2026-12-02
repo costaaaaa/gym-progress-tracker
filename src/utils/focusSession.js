@@ -86,24 +86,28 @@ export const initialWeight = (exercise, suggested = '') =>
 // Peso della serie successiva: i corpo libero mantengono quello appena usato (0 o zavorra)
 const nextSetWeight = (exercise, currentWeight) => (isBodyweight(exercise) ? currentWeight : '');
 
-// Peso con cui parte la serie in posizione `slotIndex`: il riscaldamento parte vuoto (niente
-// suggerimento dell'ultima volta), la prima allenante prende il peso suggerito, le altre
-// seguono nextSetWeight. `current` è il peso appena usato nella serie precedente.
-export const slotWeight = (exercise, slotIndex, { suggested = '', current = '' } = {}) => {
+// Peso con cui parte la serie in posizione `slotIndex`: il riscaldamento parte vuoto (niente suggerimento
+// dell'ultima volta). Una allenante dello stesso blocco della serie appena fatta (`followsBlock`) prende il peso appena
+// usato (`current`, in kg): se l'utente l'ha cambiato il blocco lo segue. Altrimenti prende il peso suggerito per la sua
+// serie (`suggested`, in kg; vuoto se il suggerimento non ha un numero o non c'è), altrimenti si comporta come prima
+// (corpo libero: 0 alla prima, poi il peso appena usato).
+export const slotWeight = (exercise, slotIndex, { suggested = '', followsBlock = false, current = '' } = {}) => {
   const { isWarmup, workingIndex } = setSlot(exercise, slotIndex);
-  if (workingIndex === 0) return initialWeight(exercise, suggested);
-  if (isWarmup && slotIndex === 0) return initialWeight(exercise);
-  return nextSetWeight(exercise, current);
+  if (isWarmup) return slotIndex === 0 ? initialWeight(exercise) : nextSetWeight(exercise, current);
+  if (followsBlock && current !== '') return current;
+  if (suggested !== '') return suggested;
+  return workingIndex === 0 ? initialWeight(exercise) : nextSetWeight(exercise, current);
 };
 
 // Secondi come mm:ss (il conto del recupero)
 export const clockText = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
 // Peso (kg, numero) della serie successiva da mostrare nel recupero, null se non c'è: quello con cui parte il campo; se il
-// campo parte vuoto e sia la serie appena fatta sia la successiva sono allenanti, quello della serie appena fatta. Zero = nessun peso.
-export const restNextWeight = ({ field, previous, previousIsWarmup, nextIsWarmup }) => {
+// campo parte vuoto e sia la serie appena fatta sia la successiva sono allenanti, quello della serie appena fatta, tranne se la
+// successiva apre un blocco nuovo (`continuesPrevious` falso: «Sali di uno scatto» a un peso diverso). Zero = nessun peso.
+export const restNextWeight = ({ field, previous, previousIsWarmup, nextIsWarmup, continuesPrevious = true }) => {
   const fromField = parseFloat(field);
-  const kg = Number.isFinite(fromField) ? fromField : (!previousIsWarmup && !nextIsWarmup ? parseFloat(previous) : NaN);
+  const kg = Number.isFinite(fromField) ? fromField : (continuesPrevious && !previousIsWarmup && !nextIsWarmup ? parseFloat(previous) : NaN);
   return Number.isFinite(kg) && kg > 0 ? kg : null;
 };
 
@@ -118,14 +122,6 @@ export const lastSessionSets = (lastSession, locale, repsLabel, unit = DEFAULT_W
       technique: s.intensity_technique || '',
     };
   });
-};
-
-// Peso suggerito = il più alto tra le serie allenanti dell'ultima sessione, come stringa
-// (sovraccarico progressivo); i riscaldamenti non contano. Vuoto se non c'è niente da suggerire.
-export const suggestedWeight = (lastSession) => {
-  if (!lastSession || !Array.isArray(lastSession.sets)) return '';
-  const max = lastSession.sets.filter(isWorkingSet).reduce((m, s) => Math.max(m, parseFloat(s.weight) || 0), 0);
-  return max > 0 ? String(max) : '';
 };
 
 // Stato del pallino di una serie: done | skipped | active | pending.

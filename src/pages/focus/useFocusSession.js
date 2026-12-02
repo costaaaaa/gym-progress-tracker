@@ -7,8 +7,10 @@ import { fieldToKg, fieldToKgText, weightToField } from '../../utils/weightUnit'
 import { API_BASE_URL } from '../../config';
 import { hapticFeedback } from '../../utils/vibration';
 import { buildExerciseHistoryIndex, detectPersonalRecords } from '../../utils/workoutMetrics';
+import { plannedOf } from '../../utils/plannedSets';
+import { suggestSets, followsBlock } from '../../utils/weightSuggestion';
 import {
-  FEATURE_SESSION_EDIT, MAX_WEIGHT, suggestedWeight, slotWeight, totalSlots, setSlot, skipWarmup,
+  FEATURE_SESSION_EDIT, MAX_WEIGHT, slotWeight, totalSlots, setSlot, skipWarmup,
   isValidReps, repsNeedConfirm, plannedSetAt, slotTechnique, isCurrentDraft,
   numberedSets, groupsInExecutionOrder, withWarmupRule, buildSessionEntry, swapExercise, insertExercise,
   newIdempotencyKey, draftIdempotencyKey, editSet, restNextWeight, slotTarget
@@ -395,9 +397,21 @@ export default function useFocusSession() {
     setWeightOrigin(text === '' ? null : { text, kg });
   }, [weightUnit]);
 
-  // Peso suggerito = top set (peso più alto) delle serie allenanti dell'ultima sessione.
-  // Con il peso suggerito spento non c'è niente da suggerire: il campo parte vuoto (0 per il corpo libero).
-  const getSuggestedWeight = useCallback((exercise) => (suggestedOn ? suggestedWeight(getLastSession(exercise)) : ''), [getLastSession, suggestedOn]);
+  // Un suggerimento per ogni serie allenante dell'esercizio (#148), dall'ultima sessione: sali o resta, a blocchi di serie
+  // con lo stesso peso. Con il peso suggerito spento non c'è niente da suggerire: il campo parte vuoto (0 per il corpo libero).
+  const getSuggestions = useCallback((exercise) => (suggestedOn
+    ? suggestSets({ lastSets: getLastSession(exercise)?.sets, plannedSets: plannedOf(exercise), equipment: exercise.equipment, unit: weightUnit })
+    : []), [getLastSession, suggestedOn, weightUnit]);
+
+  // Peso (kg, stringa) con cui parte la serie in posizione `slotIndex`; `current` è il peso della serie appena fatta
+  const startWeight = useCallback((exercise, slotIndex, current = '') => {
+    const suggestions = getSuggestions(exercise);
+    const { workingIndex } = setSlot(exercise, slotIndex);
+    const kg = suggestions[workingIndex]?.suggestedKg;
+    return slotWeight(exercise, slotIndex, {
+      suggested: kg == null ? '' : String(kg), followsBlock: followsBlock(suggestions, workingIndex), current,
+    });
+  }, [getSuggestions]);
 
   // kg del campo peso (numero, null se non valido) e come stringa per la serie dopo: una volta per render
   const weightKg = fieldToKg(weightInput, weightUnit, MAX_WEIGHT, weightOrigin);
@@ -425,7 +439,7 @@ export default function useFocusSession() {
     const firstExercise = selectedDay.exercises[0];
     setRepsInput('');
     setIntensityTechniqueInput(startTechnique(firstExercise, 0));
-    prefillWeight(slotWeight(firstExercise, 0, { suggested: getSuggestedWeight(firstExercise) }));
+    prefillWeight(startWeight(firstExercise, 0));
 
     setPhase('workout');
     hapticFeedback.medium();
@@ -452,8 +466,8 @@ export default function useFocusSession() {
     setCurrentSetIndex(0);
     setRepsInput('');
     setIntensityTechniqueInput(startTechnique(exercise, 0));
-    prefillWeight(slotWeight(exercise, 0, { suggested: getSuggestedWeight(exercise) }));
-  }, [getSuggestedWeight, prefillWeight]);
+    prefillWeight(startWeight(exercise, 0));
+  }, [startWeight, prefillWeight]);
 
   // ================================================
   // CONFERMA SERIE
@@ -506,7 +520,7 @@ export default function useFocusSession() {
       goToNextExercise();
     } else {
       // Prossima serie
-      goToSlot(nextSetIndex, slotWeight(currentExercise, nextSetIndex, { suggested: getSuggestedWeight(currentExercise), current: weightKgText }));
+      goToSlot(nextSetIndex, startWeight(currentExercise, nextSetIndex, weightKgText));
 
       // Avvia timer di recupero se abilitato
       if (restTimerOn && currentExercise.rest > 0) {
@@ -575,7 +589,7 @@ export default function useFocusSession() {
     hapticFeedback.light();
     const { skipped, nextIndex } = skipWarmup(currentExercise, currentSetIndex);
     addSkippedSets(skipped);
-    goToSlot(nextIndex, slotWeight(currentExercise, nextIndex, { suggested: getSuggestedWeight(currentExercise) }));
+    goToSlot(nextIndex, startWeight(currentExercise, nextIndex));
   };
 
   // ================================================
@@ -880,6 +894,9 @@ export default function useFocusSession() {
     onGoToPlans: () => navigate('/schede'),
   };
   const lastDoneSet = currentExercise ? (completedSets[currentExercise.id] || []).at(-1) : undefined;
+  // Suggerimento per la serie in corso (null in riscaldamento, spento o senza storico) e se apre un blocco nuovo rispetto alla precedente
+  const currentSuggestions = currentExercise ? getSuggestions(currentExercise) : [];
+  const currentSuggestion = currentSlot && !currentSlot.isWarmup ? currentSuggestions[currentSlot.workingIndex] ?? null : null;
   const restTimer = {
     timerDuration,
     timerRemaining,
@@ -891,6 +908,7 @@ export default function useFocusSession() {
       previous: lastDoneSet?.weight,
       previousIsWarmup: setSlot(currentExercise, currentSetIndex - 1).isWarmup,
       nextIsWarmup: currentSlot?.isWarmup,
+      continuesPrevious: !currentSuggestion || followsBlock(currentSuggestions, currentSlot.workingIndex),
     }) : null,
     nextTarget: phase === 'rest_timer' && currentExercise ? slotTarget(currentExercise, currentSetIndex) : '',
     weightUnit,
@@ -904,8 +922,8 @@ export default function useFocusSession() {
   const workout = {
     currentExercise,
     techniqueOn,
-    // Nelle serie allenanti, il peso (kg, come stringa) da suggerire: vuoto se spento o senza storico
-    suggestedKg: currentExercise && currentSlot && !currentSlot.isWarmup ? getSuggestedWeight(currentExercise) : '',
+    // Nelle serie allenanti, cosa suggerire per la serie in corso ({ type, suggestedKg, lastKg }): null se spento o senza storico
+    suggestion: currentSuggestion,
     onDisableSuggested: disableSuggested,
     onSuggestedOff: () => setSnackbar({ open: true, message: t('focus.suggested.disabled', { tools: t('focus.tools.title') }), severity: 'success' }),
     currentExerciseIndex,

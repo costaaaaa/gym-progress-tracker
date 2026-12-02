@@ -51,7 +51,7 @@ describe('stato', () => {
     mount();
     expect(describedBy(sw('Timer di recupero'))).toBe('Disattiva se usi un timer dedicato o l\'orologio della palestra');
     expect(describedBy(sw('Tecnica di intensità'))).toBe('La riga per segnare drop set, rest pause, myo-reps e negative');
-    expect(describedBy(sw('Peso suggerito'))).toBe('Ti propone il peso più alto dell\'ultima volta');
+    expect(describedBy(sw('Peso suggerito'))).toBe('Ti dice se salire o restare, serie per serie, in base all\'ultima volta');
     screen.getAllByRole('switch').forEach((s) => expect(parseInt(getComputedStyle(s.closest('label')).minHeight, 10)).toBeGreaterThanOrEqual(44));
   });
 });
