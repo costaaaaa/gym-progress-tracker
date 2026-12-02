@@ -1759,7 +1759,7 @@ describe('strumenti della serie', () => {
     return saveBody().workout_records.map((r) => r.intensity_technique);
   };
   const weightField = () => screen.getByLabelText('Peso (kg)');
-  const suggestedButton = () => screen.queryByRole('button', { name: /^(Sali|Resta)/ });
+  const suggestedButton = () => screen.queryByRole('button', { name: /^Peso suggerito: / });
   const answerSettings = (body) => { responses['update_settings.php'] = () => json(body); };
   const settingsBody = () => {
     const call = fetchMock.mock.calls.find(([url]) => url.includes('update_settings.php'));
@@ -1855,6 +1855,7 @@ describe('strumenti della serie', () => {
       haveLastTime();
       await startDay('Pressa');
       expect(suggestedButton().textContent).toBe('Sali a 62,5\u00a0kg');
+      expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: sali a 62,5\u00a0kg');
       expect(weightField().value).toBe('62.5');
       expect(parseInt(getComputedStyle(suggestedButton()).minHeight, 10)).toBeGreaterThanOrEqual(44);
     });
@@ -1864,6 +1865,7 @@ describe('strumenti della serie', () => {
       lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
       await startDay('Pressa');
       expect(suggestedButton().textContent).toBe('Resta a 60\u00a0kg');
+      expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: resta a 60\u00a0kg');
       expect(weightField().value).toBe('60');
       doSet('60', '8');
       nextSet();
@@ -1875,7 +1877,31 @@ describe('strumenti della serie', () => {
       lastTimePress([{ weight: 40, reps: '8' }, { weight: 40, reps: '8' }]);
       await startDay('Pressa');
       expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+      expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: sali di uno scatto');
       expect(weightField().value).toBe('');
+    });
+
+    it('in inglese il bottone dice «suggested weight»: sali di uno scatto', async () => {
+      withDay(pressDay(press(rows, 'macchina')));
+      lastTimePress([{ weight: 40, reps: '8' }, { weight: 40, reps: '8' }]);
+      await startDay('Pressa');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      expect(screen.getByRole('button', { name: 'Suggested weight: go up a notch' })).toBeTruthy();
+    });
+
+    it('in inglese il bottone dice «suggested weight»: sali a e resta a', async () => {
+      haveLastTime();
+      await startDay('Pressa');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      expect(screen.getByRole('button', { name: 'Suggested weight: go up to 62.5\u00a0kg' })).toBeTruthy();
+    });
+
+    it('in inglese il bottone dice «suggested weight»: resta a', async () => {
+      withDay(pressDay(press(rows)));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
+      await startDay('Pressa');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      expect(screen.getByRole('button', { name: 'Suggested weight: stay at 60\u00a0kg' })).toBeTruthy();
     });
 
     it('il bottone ha il carattere dei chip, come le etichette vicine', async () => {
@@ -2163,7 +2189,7 @@ describe('strumenti della serie', () => {
       expect(account.user?.focus_tools?.suggested_weight).not.toBe(false);
       // La spiegazione resta aperta (si può riprovare) e il bottone dietro c'è ancora
       expect(screen.getByRole('dialog', { name: 'Peso suggerito' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: /^(Sali|Resta)/, hidden: true })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Peso suggerito: /, hidden: true })).toBeTruthy();
       // Dopo l'errore la finestra si chiude di nuovo
       expect(within(dialog).getByRole('button', { name: 'Ok' }).disabled).toBe(false);
       fireEvent.keyDown(dialog, { key: 'Escape' });

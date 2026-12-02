@@ -23,14 +23,15 @@ import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
+import { SUGGESTION } from '../../utils/weightSuggestion';
 
 // Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
 // (senza numero), resta; «resta senza criterio» (cedimento, serie nuova) ha lo stesso bottone di «resta».
 const SUGGESTION_KEYS = {
-  up: { button: 'focus.suggested.up', text: 'focus.suggested.text_up' },
-  up_step: { button: 'focus.suggested.up_step', text: 'focus.suggested.text_up_step' },
-  stay: { button: 'focus.suggested.stay', text: 'focus.suggested.text_stay' },
-  stay_no_criterion: { button: 'focus.suggested.stay', text: 'focus.suggested.text_stay_no_criterion' },
+  [SUGGESTION.UP]: { button: 'focus.suggested.up', aria: 'focus.suggested.aria_up', text: 'focus.suggested.text_up' },
+  [SUGGESTION.UP_STEP]: { button: 'focus.suggested.up_step', aria: 'focus.suggested.aria_up_step', text: 'focus.suggested.text_up_step' },
+  [SUGGESTION.STAY]: { button: 'focus.suggested.stay', aria: 'focus.suggested.aria_stay', text: 'focus.suggested.text_stay' },
+  [SUGGESTION.STAY_NO_CRITERION]: { button: 'focus.suggested.stay', aria: 'focus.suggested.aria_stay', text: 'focus.suggested.text_stay_no_criterion' },
 };
 
 export default function WorkoutPhase({
@@ -171,6 +172,7 @@ export default function WorkoutPhase({
                   </Box>
                   {suggestion && (
                     <ButtonBase onClick={() => { setDisableError(false); setExplained(suggestion); setSuggestedOpen(true); }} aria-haspopup="dialog"
+                      aria-label={t(SUGGESTION_KEYS[suggestion.type].aria, { weight: formatWeightInUnit(suggestion.suggestedKg, weightUnit, intlLocale()) })}
                       sx={{
                         mt: 0.75, minHeight: 44, px: 1.25, borderRadius: radius.md, border: `1px solid ${colors.fieldBorder}`,
                         ...CHIP_FONT, color: colors.text, fontWeight: 700, fontSize: '0.875rem', fontVariantNumeric: 'tabular-nums',
