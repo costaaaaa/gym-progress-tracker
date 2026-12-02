@@ -34,6 +34,15 @@ describe('ordine di Tab sulle etichette dei giorni', () => {
   });
 });
 
+describe('peso delle etichette dei giorni', () => {
+  it('l\'etichetta scelta e una non scelta hanno lo stesso peso, così la scelta non cambia la larghezza né manda a capo il nome', () => {
+    renderPhase(1);
+    const [scelta, nonScelta] = screen.getAllByRole('radio');
+    expect(scelta.getAttribute('aria-checked')).toBe('true');
+    expect(getComputedStyle(scelta).fontWeight).toBe(getComputedStyle(nonScelta).fontWeight);
+  });
+});
+
 describe('riga degli strumenti della serie', () => {
   const row = () => screen.getByRole('button', { name: /Strumenti della serie/ });
 
