@@ -121,8 +121,19 @@ const PLAN_SETS_GRATIS = {
   nuova: [gratisPlan(1, 'Push Pull', gratisDays(10, 2))],
   elimina: [gratisPlan(1, 'Push Pull', gratisDays(10, 3))],
 };
+// Scheda attiva con nomi di giorno lunghi, come «Giovedì · Dorso + Femorali + Bicipiti»: a 320 e 390 px vanno a capo da soli
+const longNamesPlan = [{
+  id: 5, name: 'Scheda a 4 giorni', description: '', is_active: true,
+  days: [
+    day(1, 'Lunedì · Petto + Spalle + Tricipiti', [ex('Panca piana', std)]),
+    day(2, 'Martedì · Gambe', [ex('Squat', std, 'quadricipiti')]),
+    day(3, 'Giovedì · Dorso + Femorali + Bicipiti', [ex('Rematore con bilanciere', std, 'schiena')]),
+    day(4, 'Venerdì · Full body', [ex('Stacco da terra', std, 'femorali')]),
+  ],
+}];
 const PLAN_SETS = {
   ricche: richPlans,
+  'nomi-lunghi': longNamesPlan,
   'un-giorno': oneDayPlan([ex('Panca piana', std), ex('Squat', std, 'quadricipiti')]),
   'un-giorno-vuoto': oneDayPlan([]),
   ...Object.fromEntries(Object.entries(PLAN_SETS_GRATIS).map(([k, v]) => [`gratis-${k}`, v])),
@@ -555,6 +566,21 @@ for (const vp of viewports) {
           if (opts.ready) await page.getByRole('heading', { level: 1, name: opts.ready }).waitFor();
           if (opts.readyText) await page.getByText(opts.readyText).first().waitFor();
           await snap(page, name, tag);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
+
+    // «nomi-lunghi»: si sceglie un giorno dal nome lungo, il nome non deve cambiare riga né larghezza
+    if (want('focus-scelta-giorno-nomi-lunghi')) {
+      await attempt(tag, 'focus-scelta-giorno-nomi-lunghi', async () => {
+        const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'nomi-lunghi' }, tag);
+        try {
+          await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
+          await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).waitFor();
+          await page.getByRole('radio', { name: 'Giovedì · Dorso + Femorali + Bicipiti', exact: true }).click();
+          await snap(page, 'focus-scelta-giorno-nomi-lunghi', tag);
         } finally {
           await ctx.close();
         }
