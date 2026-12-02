@@ -64,10 +64,12 @@ export default function useFocusSession() {
   // `initialLoadDone` dice che il caricamento iniziale è finito (anche con storico 404 o richieste fallite). È uno stato e si
   // alza nel `finally`, dopo `setHistoryIndex`: così `handleResumeDraft` non lo vede vero prima che lo storico sia nello
   // stato (fra `setHistoryIndex` e il `finally` ci sono altri await, ma mai il contrario).
-  // `resumedBeforeLoad` è vero da quando si è ripresa la bozza prima del caricamento fino alla prima scrittura del campo peso,
-  // di chiunque (tu o il codice: serie confermata, serie saltata, cambio esercizio): ogni scrittura lo svuota.
+  // `recalcWindowOpen` è vero se la bozza è stata ripresa prima del caricamento e da allora nessuno ha scritto nel campo peso:
+  // ogni scrittura lo svuota (tu; il codice quando passa a un'altra serie, salta una serie o entra in un esercizio). Dopo l'ultima
+  // serie di un esercizio la scrittura arriva solo con l'ingresso nell'esercizio dopo (200 ms), dopo l'ultima dell'allenamento non
+  // arriva: in quei casi l'effetto scrive un campo che non si vede o che viene subito sovrascritto.
   const [initialLoadDone, setInitialLoadDone] = useState(false);
-  const resumedBeforeLoad = useRef(false);
+  const recalcWindowOpen = useRef(false);
 
   // Workout state
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
@@ -371,7 +373,7 @@ export default function useFocusSession() {
     setIntensityTechniqueInput(startTechnique(currentEx, draftToResume.currentSetIndex));
     const resumedKg = startWeight(currentEx, draftToResume.currentSetIndex, { doneSets: draftToResume.completedSets[currentEx.id] || [] });
     prefillWeight(resumedKg);
-    resumedBeforeLoad.current = !initialLoadDone; // dopo prefillWeight, che lo svuota
+    recalcWindowOpen.current = !initialLoadDone; // dopo prefillWeight, che lo svuota
 
     setPhase(finishedOn ? 'summary' : (draftToResume.phase || 'workout'));
     setDraftToResume(null);
@@ -405,7 +407,7 @@ export default function useFocusSession() {
 
   // Riempie il campo peso con un peso in kg (stringa), mostrato nell'unità dell'utente
   const prefillWeight = useCallback((kg) => {
-    resumedBeforeLoad.current = false; // ogni scrittura del campo chiude la finestra del ricalcolo
+    recalcWindowOpen.current = false; // ogni scrittura del campo chiude la finestra del ricalcolo
     const text = weightToField(kg, weightUnit);
     setWeightInput(text);
     setWeightOrigin(text === '' ? null : { text, kg });
@@ -473,12 +475,12 @@ export default function useFocusSession() {
   const currentExerciseSets = completedSets[currentExercise?.id] || [];
 
   // Il caricamento iniziale finisce dopo una ripresa fatta prima: se dalla ripresa nessuno ha più scritto nel campo peso
-  // (`resumedBeforeLoad` è ancora vero) lo si ricalcola per la serie in corso, ora che lo storico c'è. Se la sessione è già
+  // (`recalcWindowOpen` è ancora vero) lo si ricalcola per la serie in corso, ora che lo storico c'è. Se la sessione è già
   // andata avanti (serie confermata o saltata, peso scritto) il campo resta com'è e il suggerimento si vede dal bottone.
   // Senza storico (404, richieste fallite) gli ingressi sono gli stessi della ripresa: il campo non cambia.
   useEffect(() => {
-    if (!initialLoadDone || !resumedBeforeLoad.current) return;
-    resumedBeforeLoad.current = false;
+    if (!initialLoadDone || !recalcWindowOpen.current) return;
+    recalcWindowOpen.current = false;
     if (currentExercise) {
       prefillWeight(startWeight(currentExercise, currentSetIndex, { doneSets: completedSets[currentExercise.id] || [] }));
     }
@@ -973,7 +975,7 @@ export default function useFocusSession() {
     weightUnit,
     weightValid: weightKg !== null,
     onWeightChange: (value) => {
-      resumedBeforeLoad.current = false; // l'hai scritto tu: l'arrivo dello storico non lo cambia più
+      recalcWindowOpen.current = false; // l'hai scritto tu: l'arrivo dello storico non lo cambia più
       setWeightInput(value);
     },
     repsInput,

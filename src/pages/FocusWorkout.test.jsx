@@ -1998,27 +1998,27 @@ describe('strumenti della serie', () => {
     describe('ripresa della bozza prima che arrivi lo storico', () => {
       const LAST_SETS = [{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }];
       // Bozza sul primo esercizio con la risposta dello storico trattenuta: «Riprendi» compare subito e si può toccare prima.
-      // `outcome`: 'arriva' (con LAST_SETS della pressa), 'altro' (arriva ma senza questo esercizio), '404', 'rete' (la richiesta fallisce).
+      // `outcome`: 'arriva' (lo storico di `historyOf`, di default la pressa, con le serie `lastSets`), 'altro' (arriva ma senza
+      // questo esercizio), '404', 'rete' (la richiesta fallisce). `lastSets` sono le serie dell'ultima volta: per il corpo libero
+      // vanno passate (con zavorra) perché LAST_SETS è un bilanciere. `after`: altri esercizi del giorno dopo la pressa.
       // Restituisce `settle` (la risposta arriva) e `historyJson` (spia di `json()` della risposta, se c'è).
       const held = async ({
         rows = [{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }], equipment = 'bilanciere', completed = [], currentSetIndex = 0,
-        outcome = 'arriva', resume = true,
+        outcome = 'arriva', resume = true, lastSets = LAST_SETS, after = [], historyOf = outcome === 'arriva' ? 6 : 99,
       } = {}) => {
         let settle;
         let historyJson = null;
         const answer = new Promise((resolve, reject) => {
           settle = () => {
             if (outcome === 'rete') { reject(new Error('rete')); return; }
-            const sets = equipment === 'corpo_libero' ? [{ weight: 10, reps: '8' }, { weight: 10, reps: '8' }] : LAST_SETS;
-            const exerciseId = outcome === 'arriva' ? 6 : 99;
-            const records = [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: exerciseId, name: 'Esercizio', sets }] }];
+            const records = [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: historyOf, name: 'Esercizio', sets: lastSets }] }];
             const response = outcome === '404' ? json({}, 404) : json({ records });
             historyJson = vi.spyOn(response, 'json');
             resolve(response);
           };
         });
         responses['workout_history/read.php'] = () => answer;
-        const day = pressDay(press(rows, equipment));
+        const day = { ...pressDay(press(rows, equipment)), exercises: [press(rows, equipment), ...after] };
         localStorage.setItem(DRAFT_KEY, JSON.stringify({
           ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
           completedSets: { 12: completed }, currentSetIndex,
@@ -2032,7 +2032,7 @@ describe('strumenti della serie', () => {
       };
       const arrive = async (settle) => { settle(); await advance(0); };
       const done = (setNumber, weight) => ({ setNumber, weight, reps: '5', intensity_technique: '' });
-      const bodyweight = { rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }], equipment: 'corpo_libero' };
+      const bodyweight = { rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }], equipment: 'corpo_libero', lastSets: [{ weight: 10, reps: '8' }, { weight: 10, reps: '8' }] };
       // Una serie fatta con il campo peso com'è («0»), poi «Salta timer»: la sessione è già alla serie dopo
       const confirmFirstSet = () => {
         fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: '8' } });
@@ -2125,6 +2125,20 @@ describe('strumenti della serie', () => {
         expect(weightField().value).toBe('0');
         await arrive(settle);
         expect(weightField().value).toBe('0');
+      });
+
+      // Scelta voluta: la sessione è già andata avanti (esercizio saltato), quindi il campo resta com'è e il suggerimento si legge dal bottone
+      it('esercizio saltato prima della risposta: il campo del secondo esercizio resta vuoto, il suggerimento è nel bottone', async () => {
+        const bench = { ...press([{ min: 8, max: 8 }, { min: 8, max: 8 }]), id: 13, exercise_id: 7, exercise_name: 'Panca' };
+        const { settle } = await held({
+          rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }], after: [bench], historyOf: 7, lastSets: [{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }],
+        });
+        await chooseAction('Salta esercizio');
+        expect(screen.getByRole('heading', { name: 'Panca' })).toBeTruthy();
+        expect(weightField().value).toBe('');
+        await arrive(settle);
+        expect(weightField().value).toBe('');
+        expect(suggestedButton().textContent).toBe('Sali a 62,5\u00a0kg');
       });
 
       it('serie saltata prima della risposta (404): il campo della serie dopo resta «0»', async () => {
