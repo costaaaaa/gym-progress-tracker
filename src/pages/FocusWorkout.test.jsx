@@ -1996,95 +1996,93 @@ describe('strumenti della serie', () => {
     });
 
     describe('ripresa della bozza prima che arrivi lo storico', () => {
-      // Lo storico è trattenuto: «Riprendi» compare subito e si può toccare prima che arrivi
-      const resumeBeforeHistory = async (completed, currentSetIndex) => {
-        let arrivals;
-        const history = new Promise((resolve) => {
-          arrivals = () => resolve(json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 6, name: 'Pressa', sets: [{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] }));
-        });
-        responses['workout_history/read.php'] = () => history;
-        const day = pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }]));
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({
-          ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
-          completedSets: { 12: completed }, currentSetIndex,
-        }));
-        await mount();
-        click('Riprendi allenamento');
-        await advance(0);
-        return { arrive: async () => { arrivals(); await advance(0); } };
-      };
-
-      it('quando lo storico arriva il campo ancora intatto parte dal peso della serie dello stesso blocco', async () => {
-        const { arrive } = await resumeBeforeHistory([{ setNumber: 1, weight: 101, reps: '5', intensity_technique: '' }], 1);
-        expect(suggestedButton()).toBeNull();
-        await arrive();
-        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
-        expect(weightField().value).toBe('101');
-      });
-
-      it('quando lo storico arriva il campo ancora intatto parte dal peso suggerito', async () => {
-        const { arrive } = await resumeBeforeHistory([
-          { setNumber: 1, weight: 102.5, reps: '5', intensity_technique: '' }, { setNumber: 2, weight: 102.5, reps: '5', intensity_technique: '' },
-        ], 2);
-        await arrive();
-        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
-        expect(weightField().value).toBe('87.5');
-      });
-
-      it('se nel frattempo hai scritto un peso, l\'arrivo dello storico non lo cambia', async () => {
-        const { arrive } = await resumeBeforeHistory([
-          { setNumber: 1, weight: 102.5, reps: '5', intensity_technique: '' }, { setNumber: 2, weight: 102.5, reps: '5', intensity_technique: '' },
-        ], 2);
-        fireEvent.change(weightField(), { target: { value: '90' } });
-        await arrive();
-        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
-        expect(weightField().value).toBe('90');
-      });
-    });
-
-    describe('ripresa della bozza: l\'arrivo dello storico (o la sua assenza)', () => {
-      const HISTORY = { id: 1, date: '2026-10-13', exercises: [{ exercise_id: 6, name: 'Pressa', sets: [{ weight: 10, reps: '8' }, { weight: 10, reps: '8' }] }] };
-      // Bozza ripresa sul primo esercizio, con lo storico trattenuto; `outcome` = come finisce la richiesta dello storico
-      const heldHistory = async ({ equipment = 'bilanciere', outcome = 'arriva', resume = true } = {}) => {
+      const LAST_SETS = [{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }];
+      // Bozza sul primo esercizio con la risposta dello storico trattenuta: «Riprendi» compare subito e si può toccare prima.
+      // `outcome`: 'arriva' (con LAST_SETS della pressa), 'altro' (arriva ma senza questo esercizio), '404', 'rete' (la richiesta fallisce).
+      // Restituisce `settle` (la risposta arriva) e `historyJson` (spia di `json()` della risposta, se c'è).
+      const held = async ({
+        rows = [{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }], equipment = 'bilanciere', completed = [], currentSetIndex = 0,
+        outcome = 'arriva', resume = true,
+      } = {}) => {
         let settle;
+        let historyJson = null;
         const answer = new Promise((resolve, reject) => {
           settle = () => {
-            if (outcome === 'arriva') resolve(json({ records: [HISTORY] }));
-            else if (outcome === '404') resolve({ ok: false, status: 404, json: async () => ({}), text: async () => '' });
-            else reject(new Error('rete'));
+            if (outcome === 'rete') { reject(new Error('rete')); return; }
+            const sets = equipment === 'corpo_libero' ? [{ weight: 10, reps: '8' }, { weight: 10, reps: '8' }] : LAST_SETS;
+            const exerciseId = outcome === 'arriva' ? 6 : 99;
+            const records = [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: exerciseId, name: 'Esercizio', sets }] }];
+            const response = outcome === '404' ? json({}, 404) : json({ records });
+            historyJson = vi.spyOn(response, 'json');
+            resolve(response);
           };
         });
         responses['workout_history/read.php'] = () => answer;
-        const day = pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }], equipment));
+        const day = pressDay(press(rows, equipment));
         localStorage.setItem(DRAFT_KEY, JSON.stringify({
           ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
-          completedSets: {}, currentSetIndex: 0,
+          completedSets: { 12: completed }, currentSetIndex,
         }));
         await mount();
         if (resume) {
           click('Riprendi allenamento');
           await advance(0);
         }
-        return settle;
+        return { settle, historyJson: () => historyJson };
       };
-      // Le promesse si risolvono ma React non ha ancora disegnato lo storico: il momento fra l'arrivo e il render
-      const microtasksOnly = async () => { for (let i = 0; i < 40; i += 1) await Promise.resolve(); };
+      const arrive = async (settle) => { settle(); await advance(0); };
+      const done = (setNumber, weight) => ({ setNumber, weight, reps: '5', intensity_technique: '' });
+      const bodyweight = { rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }], equipment: 'corpo_libero' };
+      // Una serie fatta con il campo peso com'è («0»), poi «Salta timer»: la sessione è già alla serie dopo
+      const confirmFirstSet = () => {
+        fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: '8' } });
+        click('Conferma serie');
+        click('Salta timer');
+      };
 
-      it('«Riprendi» toccato fra l\'arrivo dello storico e il suo render: il campo parte dal suggerito', async () => {
-        const settle = await heldHistory({ resume: false });
-        settle();
-        await microtasksOnly();
-        click('Riprendi allenamento');
-        await advance(0);
-        expect(suggestedButton().textContent).toBe('Sali a 12,5\u00a0kg');
-        expect(weightField().value).toBe('12.5');
+      it('quando lo storico arriva il campo ancora intatto parte dal peso della serie dello stesso blocco', async () => {
+        const { settle } = await held({ completed: [done(1, 101)], currentSetIndex: 1 });
+        expect(suggestedButton()).toBeNull();
+        await arrive(settle);
+        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
+        expect(weightField().value).toBe('101');
       });
 
-      it('storico che non c\'è (404): il campo resta com\'era, nessun errore e il Focus va avanti', async () => {
-        const settle = await heldHistory({ outcome: '404' });
-        const before = weightField().value;
+      it('quando lo storico arriva il campo ancora intatto parte dal peso suggerito', async () => {
+        const { settle } = await held({ completed: [done(1, 102.5), done(2, 102.5)], currentSetIndex: 2 });
+        await arrive(settle);
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+
+      it('se nel frattempo hai scritto un peso, l\'arrivo dello storico non lo cambia', async () => {
+        const { settle } = await held({ completed: [done(1, 102.5), done(2, 102.5)], currentSetIndex: 2 });
+        fireEvent.change(weightField(), { target: { value: '90' } });
+        await arrive(settle);
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('90');
+      });
+
+      // Le promesse si risolvono ma React non ha ancora disegnato lo storico: il momento fra l'arrivo e il render.
+      // Solo microtask, senza avanzare i timer. RISCHIO: se il caricamento prende un `await` in più, 40 giri possono non
+      // bastare e il test passerebbe anche senza la correzione: per accorgersene si toglie il `finally` di loadInitialData
+      // (o si alza `initialLoadDone` in anticipo) e il test deve diventare rosso. La guardia sotto prova almeno che
+      // `json()` della risposta è già stato letto.
+      it('«Riprendi» toccato fra l\'arrivo dello storico e il suo render: il campo parte dal suggerito', async () => {
+        const { settle, historyJson } = await held({ resume: false });
         settle();
+        for (let i = 0; i < 40; i += 1) await Promise.resolve();
+        expect(historyJson()).toHaveBeenCalled();
+        click('Riprendi allenamento');
         await advance(0);
+        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
+        expect(weightField().value).toBe('102.5');
+      });
+
+      it('storico che non c\'è (404): il campo resta com\'era, nessun avviso e il Focus va avanti', async () => {
+        const { settle } = await held({ outcome: '404' });
+        const before = weightField().value;
+        await arrive(settle);
         expect(weightField().value).toBe(before);
         expect(suggestedButton()).toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
@@ -2092,11 +2090,11 @@ describe('strumenti della serie', () => {
         expect(screen.getByText('Recupero')).toBeTruthy();
       });
 
-      it('storico che non arriva (errore di rete): il campo resta com\'era e il Focus va avanti', async () => {
-        const settle = await heldHistory({ outcome: 'rete' });
+      it('errore di rete: compare l\'avviso di caricamento, la sessione ripresa prosegue e il campo resta com\'era', async () => {
+        const { settle } = await held({ outcome: 'rete' });
         const before = weightField().value;
-        settle();
-        await advance(0);
+        await arrive(settle);
+        expect(screen.getByText('Errore nel caricamento dei dati: rete')).toBeTruthy();
         expect(weightField().value).toBe(before);
         expect(suggestedButton()).toBeNull();
         doSet('60', '8');
@@ -2104,21 +2102,37 @@ describe('strumenti della serie', () => {
       });
 
       it('corpo libero: il «0» di partenza non toccato diventa vuoto quando lo storico dice «sali di uno scatto»', async () => {
-        const settle = await heldHistory({ equipment: 'corpo_libero' });
+        const { settle } = await held({ ...bodyweight, outcome: 'arriva' });
         expect(weightField().value).toBe('0');
-        settle();
-        await advance(0);
+        await arrive(settle);
         expect(suggestedButton().textContent).toBe('Sali di uno scatto');
         expect(weightField().value).toBe('');
       });
 
       it('corpo libero: un peso scritto da te resta anche se è uguale al «0» di partenza', async () => {
-        const settle = await heldHistory({ equipment: 'corpo_libero' });
+        const { settle } = await held(bodyweight);
         fireEvent.change(weightField(), { target: { value: '5' } });
         fireEvent.change(weightField(), { target: { value: '0' } });
-        settle();
-        await advance(0);
-        expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+        await arrive(settle);
+        expect(weightField().value).toBe('0');
+      });
+
+      // Se dalla ripresa la sessione è andata avanti (serie confermata, serie saltata) il campo non si ricalcola più:
+      // il suggerimento si vede comunque dal bottone, quando c'è
+      it.each(['404', 'rete', 'altro'])('serie già confermata prima della risposta (%s): il campo della serie dopo resta «0»', async (outcome) => {
+        const { settle } = await held({ ...bodyweight, outcome });
+        confirmFirstSet();
+        expect(weightField().value).toBe('0');
+        await arrive(settle);
+        expect(weightField().value).toBe('0');
+      });
+
+      it('serie saltata prima della risposta (404): il campo della serie dopo resta «0»', async () => {
+        const { settle } = await held({ ...bodyweight, rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }], outcome: '404' });
+        confirmFirstSet();
+        await chooseAction('Salta serie');
+        expect(weightField().value).toBe('0');
+        await arrive(settle);
         expect(weightField().value).toBe('0');
       });
     });
