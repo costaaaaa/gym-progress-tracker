@@ -1995,6 +1995,53 @@ describe('strumenti della serie', () => {
       });
     });
 
+    describe('ripresa della bozza prima che arrivi lo storico', () => {
+      // Lo storico è trattenuto: «Riprendi» compare subito e si può toccare prima che arrivi
+      const resumeBeforeHistory = async (completed, currentSetIndex) => {
+        let arrivals;
+        const history = new Promise((resolve) => {
+          arrivals = () => resolve(json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 6, name: 'Pressa', sets: [{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] }));
+        });
+        responses['workout_history/read.php'] = () => history;
+        const day = pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }]));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
+          completedSets: { 12: completed }, currentSetIndex,
+        }));
+        await mount();
+        click('Riprendi allenamento');
+        await advance(0);
+        return { arrive: async () => { arrivals(); await advance(0); } };
+      };
+
+      it('quando lo storico arriva il campo ancora intatto parte dal peso della serie dello stesso blocco', async () => {
+        const { arrive } = await resumeBeforeHistory([{ setNumber: 1, weight: 101, reps: '5', intensity_technique: '' }], 1);
+        expect(suggestedButton()).toBeNull();
+        await arrive();
+        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
+        expect(weightField().value).toBe('101');
+      });
+
+      it('quando lo storico arriva il campo ancora intatto parte dal peso suggerito', async () => {
+        const { arrive } = await resumeBeforeHistory([
+          { setNumber: 1, weight: 102.5, reps: '5', intensity_technique: '' }, { setNumber: 2, weight: 102.5, reps: '5', intensity_technique: '' },
+        ], 2);
+        await arrive();
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+
+      it('se nel frattempo hai scritto un peso, l\'arrivo dello storico non lo cambia', async () => {
+        const { arrive } = await resumeBeforeHistory([
+          { setNumber: 1, weight: 102.5, reps: '5', intensity_technique: '' }, { setNumber: 2, weight: 102.5, reps: '5', intensity_technique: '' },
+        ], 2);
+        fireEvent.change(weightField(), { target: { value: '90' } });
+        await arrive();
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('90');
+      });
+    });
+
     describe('corpo libero con zavorra', () => {
       const repsField = () => screen.getByLabelText('Ripetizioni');
       const confirm = () => screen.getByRole('button', { name: 'Conferma serie' });
