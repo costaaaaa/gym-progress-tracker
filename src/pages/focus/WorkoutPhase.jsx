@@ -235,7 +235,7 @@ export default function WorkoutPhase({
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>
-            {explained && t(SUGGESTION_KEYS[explained.type].text, {
+            {explained && t(explained.fewerSets ? 'focus.suggested.text_stay_fewer' : SUGGESTION_KEYS[explained.type].text, {
               last: formatWeightInUnit(explained.lastKg, weightUnit, intlLocale()),
               next: formatWeightInUnit(explained.suggestedKg, weightUnit, intlLocale()),
             })}

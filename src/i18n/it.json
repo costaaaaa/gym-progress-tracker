@@ -900,6 +900,7 @@
   "focus.suggested.text_up": "L'ultima volta hai raggiunto l'obiettivo in tutte le serie a {{last}}. Prova {{next}}.",
   "focus.suggested.text_up_step": "L'ultima volta hai raggiunto l'obiettivo in tutte le serie a {{last}}. Prova lo scatto successivo del tuo attrezzo.",
   "focus.suggested.text_stay": "L'ultima volta a {{last}} non hai raggiunto l'obiettivo in tutte le serie. Resta su questo peso e punta alle ripetizioni.",
+  "focus.suggested.text_stay_fewer": "L'ultima volta a {{last}} hai fatto meno serie di quelle in scheda. Resta su questo peso e completale tutte.",
   "focus.suggested.text_stay_no_criterion": "Per questa serie non c'è un obiettivo di ripetizioni da confrontare: resta sul peso che hai usato l'ultima volta.",
   "focus.suggested.ok": "Ok",
   "focus.suggested.disable": "Non suggerire più",

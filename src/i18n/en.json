@@ -900,6 +900,7 @@
   "focus.suggested.text_up": "Last time you hit the target on every set at {{last}}. Try {{next}}.",
   "focus.suggested.text_up_step": "Last time you hit the target on every set at {{last}}. Try the next step on your equipment.",
   "focus.suggested.text_stay": "Last time at {{last}} you didn't hit the target on every set. Stay on this weight and aim for the reps.",
+  "focus.suggested.text_stay_fewer": "Last time at {{last}} you did fewer sets than your plan has. Stay on this weight and complete them all.",
   "focus.suggested.text_stay_no_criterion": "There's no rep target to compare for this set: stay on the weight you used last time.",
   "focus.suggested.ok": "Got it",
   "focus.suggested.disable": "Stop suggesting",

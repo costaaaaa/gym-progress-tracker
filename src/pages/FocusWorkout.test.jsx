@@ -1889,7 +1889,7 @@ describe('strumenti della serie', () => {
       expect(screen.getByRole('button', { name: 'Suggested weight: go up a notch' })).toBeTruthy();
     });
 
-    it('in inglese il bottone dice «suggested weight»: sali a e resta a', async () => {
+    it('in inglese il bottone dice «suggested weight»: sali a', async () => {
       haveLastTime();
       await startDay('Pressa');
       await act(async () => { await i18n.changeLanguage('en'); });
@@ -2067,14 +2067,43 @@ describe('strumenti della serie', () => {
       expect(within(dialog).getByText('L\'ultima volta a 60 kg non hai raggiunto l\'obiettivo in tutte le serie. Resta su questo peso e punta alle ripetizioni.')).toBeTruthy();
     });
 
-    it('scheda con più serie dell\'ultima volta (60 x 8, 60 x 8 contro 3 x 8): tutto il blocco resta, col testo normale del «resta»', async () => {
+    it('scheda con più serie dell\'ultima volta (60 x 8, 60 x 8 contro 3 x 8): tutto il blocco resta, e la finestra dice che le serie sono meno', async () => {
       withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }])));
       lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }]);
       await startDay('Pressa');
       expect(suggestedButton().textContent).toBe('Resta a 60\u00a0kg');
       expect(weightField().value).toBe('60');
       const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta a 60 kg hai fatto meno serie di quelle in scheda. Resta su questo peso e completale tutte.')).toBeTruthy();
+      expect(within(dialog).queryByText(/non hai raggiunto/)).toBeNull();
+    });
+
+    it('scheda con più serie e una serie fatta non raggiunta nel blocco: la finestra dice il testo normale', async () => {
+      withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }])));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
+      await startDay('Pressa');
+      const dialog = await openExplanation();
       expect(within(dialog).getByText('L\'ultima volta a 60 kg non hai raggiunto l\'obiettivo in tutte le serie. Resta su questo peso e punta alle ripetizioni.')).toBeTruthy();
+    });
+
+    it('una sola serie fatta a cedimento e la mancante a 8: «Resta», non «nessun obiettivo»', async () => {
+      withDay(pressDay(press([{ failure: true }, { min: 8, max: 8 }])));
+      lastTimePress([{ weight: 40, reps: '15' }]);
+      await startDay('Pressa');
+      expect(suggestedButton().textContent).toBe('Resta a 40\u00a0kg');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta a 40 kg hai fatto meno serie di quelle in scheda. Resta su questo peso e completale tutte.')).toBeTruthy();
+      expect(within(dialog).queryByText(/non c'è un obiettivo/)).toBeNull();
+    });
+
+    it('in inglese la finestra dice che le serie sono meno', async () => {
+      withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }])));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }]);
+      await startDay('Pressa');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      fireEvent.click(screen.getByRole('button', { name: /^Suggested weight: stay at/ }));
+      await advance(300);
+      expect(within(screen.getByRole('dialog')).getByText('Last time at 60 kg you did fewer sets than your plan has. Stay on this weight and complete them all.')).toBeTruthy();
     });
 
     it('spiegazione di una serie a cedimento: nessun criterio per salire', async () => {
