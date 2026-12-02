@@ -121,7 +121,7 @@ const PLAN_SETS_GRATIS = {
   nuova: [gratisPlan(1, 'Push Pull', gratisDays(10, 2))],
   elimina: [gratisPlan(1, 'Push Pull', gratisDays(10, 3))],
 };
-// Scheda attiva con nomi di giorno lunghi, come «Giovedì · Dorso + Femorali + Bicipiti»: a 320 e 390 px vanno a capo da soli
+// Scheda attiva con nomi di giorno lunghi, come «Giovedì · Dorso + Femorali + Bicipiti»: a 320 px vanno a capo da soli, a 390 px il più lungo sta su una riga
 const longNamesPlan = [{
   id: 5, name: 'Scheda a 4 giorni', description: '', is_active: true,
   days: [
@@ -572,19 +572,17 @@ for (const vp of viewports) {
       });
     }
 
-    // «nomi-lunghi»: si sceglie il giorno dal nome più lungo; il nome non deve cambiare riga né larghezza
+    // «nomi-lunghi»: il giorno dal nome più lungo è scelto come fa l'app, da «Inizia» nella pagina della scheda (il Focus si apre
+    // con quel giorno già selezionato). Con un clic sull'etichetta nel Focus, invece, due giri della stessa build differiscono
+    // di qualche pixel sugli angoli arrotondati: lo stato iniziale è deterministico, quello dopo un cambio di scelta no.
+    // Il nome non deve cambiare riga né larghezza.
     if (want('focus-scelta-giorno-nomi-lunghi')) {
       await attempt(tag, 'focus-scelta-giorno-nomi-lunghi', async () => {
         const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'nomi-lunghi' }, tag);
         try {
-          await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
-          await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).waitFor();
-          await page.getByRole('radio', { name: 'Giovedì · Dorso + Femorali + Bicipiti', exact: true }).click();
+          await page.goto(`${base}/schede/5`, { waitUntil: 'domcontentloaded' });
+          await page.getByRole('button', { name: 'Inizia Giovedì · Dorso + Femorali + Bicipiti', exact: true }).click();
           await page.getByRole('radio', { name: 'Giovedì · Dorso + Femorali + Bicipiti', exact: true, checked: true }).waitFor();
-          // Il fuoco e il mouse via dal bottone e un attimo di calma: ripple e hover non devono muovere pixel fra due giri
-          await page.evaluate(() => document.activeElement?.blur());
-          await page.mouse.move(0, 0);
-          await page.waitForTimeout(1500);
           await snap(page, 'focus-scelta-giorno-nomi-lunghi', tag);
         } finally {
           await ctx.close();

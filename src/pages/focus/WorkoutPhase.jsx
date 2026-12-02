@@ -69,7 +69,7 @@ export default function WorkoutPhase({
   const failureTarget = plannedSetAt(currentExercise, currentSetIndex)?.to_failure === true;
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: colors.bg, color: colors.text, display: 'flex', flexDirection: 'column' }}>
-      {/* Tre colonne 1fr auto 1fr: il contatore sta al centro esatto dello schermo, non dello spazio che resta */}
+      {/* Tre colonne 1fr auto 1fr: il contatore sta al centro dello schermo, non dello spazio che resta; su schermi stretti con l'orologio lungo slitta di qualche px verso destra */}
       <Box sx={{ px: 1, py: 1, display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: 0.5, borderBottom: `1px solid ${colors.border}` }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, justifySelf: 'start' }}>
           <IconButton onClick={onQuit} aria-label={t('focus.quit_aria')} sx={{ width: 44, height: 44, color: colors.textSecondary }}><CloseIcon /></IconButton>

@@ -1,4 +1,4 @@
-// Chip "Ultima volta" di Focus: una serie senza peso ("8 rip" / "8 reps") segue la lingua
+// Esercizio di Focus: chip "Ultima volta" (una serie senza peso, "8 rip" / "8 reps", segue la lingua) e barra in alto (contatore al centro)
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
@@ -40,8 +40,8 @@ describe('chip "Ultima volta" senza peso', () => {
 });
 
 describe('barra in alto', () => {
-  // jsdom non fa il layout: non si può misurare il centro dello schermo, si controlla la struttura che lo garantisce
-  it('X e orologio, contatore, menu stanno in una griglia 1fr auto 1fr: il contatore è al centro esatto', async () => {
+  // jsdom non fa il layout: non si può misurare il centro dello schermo, si controlla la struttura che lo produce
+  it('X e orologio, contatore, menu stanno in una griglia 1fr auto 1fr: il contatore è al centro dello schermo (su schermi stretti con l\'orologio lungo slitta di qualche px verso destra)', async () => {
     await i18n.changeLanguage('it');
     renderPhase();
     const counter = screen.getByText('Esercizio 1 di 1');

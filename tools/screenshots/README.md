@@ -9,14 +9,14 @@ Il kit è separato dall'app: ha un suo `package.json` e non tocca quello di `gym
 ## Script
 
 - `shots.mjs <cartella> [porta]`: 30 pagine, «Tutti gli esercizi» (2 immagini), la pagina di una scheda in modifica con i dialog dell'editor
-  delle serie (4 immagini) e le 5 schermate del Focus, con 390 e 1440 px di larghezza e tema
+  delle serie (4 immagini) e le 8 schermate del Focus (le 5 del flusso, quelle con un giorno solo o vuoto e quella con i nomi lunghi), con 390 e 1440 px di larghezza e tema
   chiaro/scuro. Ogni schermata usa un contesto browser nuovo con orologio fisso
   (2026-10-23 10:00, Europe/Rome), `reducedMotion: reduce`, animazioni CSS azzerate, font pronti
   e rete ferma.
   Le API sono finte: ogni risposta del backend è in `fixtures` dentro `shots.mjs`, con dati inventati
   (dominio `example.com`, nomi `atleta_*`).
 - `shots.mjs <cartella> <porta> <nomi>`: con un terzo parametro (nomi separati da virgola, es. `allenamenti-piani,focus-scelta-giorno`) scatta solo i flussi che producono quelle schermate (un flusso, come il Focus o l'editor dei piani, scatta tutte le sue immagini).
-  Le schermate `allenamenti-piani-ricche*`, `allenamenti-piani-pagina-ricche*` e `focus-scelta-giorno-un-giorno|vuoto` usano schede con più giorni e giorni vuoti. `focus-scelta-giorno-nomi-lunghi` ha quattro giorni con nomi lunghi e quello più lungo («Giovedì · Dorso + Femorali + Bicipiti») scelto.
+  Le schermate `allenamenti-piani-ricche*`, `allenamenti-piani-pagina-ricche*` e `focus-scelta-giorno-un-giorno|vuoto` usano schede con più giorni e giorni vuoti. `focus-scelta-giorno-nomi-lunghi` ha quattro giorni con nomi lunghi e quello più lungo («Giovedì · Dorso + Femorali + Bicipiti») scelto da «Inizia» nella pagina della scheda, come fa l'app: con un clic sull'etichetta nel Focus due giri della stessa build non coincidono al pixel.
 - `SHOTS_WIDTHS=320,390` (variabile d'ambiente, anche dentro `docker run -e`): sostituisce le larghezze di base 390 e 1440; il nome dei file usa la larghezza scelta.
 - `compare.mjs [A=before] [B=after]`: confronto con pixelmatch (soglia 0). Le differenze finiscono in `diff/`.
   Esce con 1 se c'è almeno una differenza o un file mancante.
