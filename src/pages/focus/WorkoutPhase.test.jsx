@@ -1,6 +1,6 @@
-// Chip "Ultima volta" di Focus: una serie senza peso ("8 rip" / "8 reps") segue la lingua
-import { describe, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+// Esercizio di Focus: chip "Ultima volta" (una serie senza peso, "8 rip" / "8 reps", segue la lingua) e barra in alto (contatore al centro)
+import { describe, it, expect } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
@@ -36,5 +36,21 @@ describe('chip "Ultima volta" senza peso', () => {
     await i18n.changeLanguage('en');
     render(<ThemeModeProvider><WorkoutPhase {...props} lastSession={{ sets: [{ weight: 0, reps: 1 }] }} /></ThemeModeProvider>);
     screen.getByText('1 rep');
+  });
+});
+
+describe('barra in alto', () => {
+  // jsdom non fa il layout: non si può misurare il centro dello schermo, si controlla la struttura che lo produce
+  it('X e orologio, contatore, menu stanno in una griglia 1fr auto 1fr: il contatore è al centro dello schermo (su schermi stretti con l\'orologio lungo slitta di qualche px verso destra)', async () => {
+    await i18n.changeLanguage('it');
+    renderPhase();
+    const counter = screen.getByText('Esercizio 1 di 1');
+    const bar = counter.parentElement;
+    expect(getComputedStyle(bar).display).toBe('grid');
+    expect(getComputedStyle(bar).gridTemplateColumns).toBe('1fr auto 1fr');
+    const [left, center, right] = Array.from(bar.children);
+    expect(within(left).getByRole('button', { name: 'Esci dall\'allenamento' })).toBeTruthy();
+    expect(center).toBe(counter);
+    expect(right.querySelector('button')).toBeTruthy();
   });
 });

@@ -1437,13 +1437,13 @@ describe('scelta del giorno con le etichette', () => {
     expect(dayChoice()).toBe('Push');
   });
 
-  it('le etichette sono in Lexend 500, quella scelta in 700 con il bordo ispessito da un\'ombra interna: la larghezza del bordo non cambia', async () => {
+  it('le etichette sono in Lexend 500 anche da scelte, con il bordo ispessito da un\'ombra interna: né peso né larghezza del bordo cambiano', async () => {
     await mount();
     const style = (r) => getComputedStyle(r);
     radios().forEach((r) => expect([style(r).fontFamily, style(r).fontWeight]).toEqual(['"Lexend", sans-serif', '500']));
     expect(style(radios()[0]).borderTopWidth).toBe('1px');
     fireEvent.click(radios()[0]);
-    expect([style(radios()[0]).fontFamily, style(radios()[0]).fontWeight]).toEqual(['"Lexend", sans-serif', '700']);
+    expect([style(radios()[0]).fontFamily, style(radios()[0]).fontWeight]).toEqual(['"Lexend", sans-serif', '500']);
     expect(style(radios()[0]).borderTopWidth).toBe('1px');
     expect(style(radios()[0]).boxShadow).toContain('inset');
   });

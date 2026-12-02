@@ -133,8 +133,20 @@ const SUGGERITO_PLAN = oneDayPlan([
   { ...exercise(1, 3, 'Panca piana', planned(0, times(3, { min: 8, max: 10 })), 'petto'), equipment: 'bilanciere' },
   { ...exercise(2, 4, 'Croci', planned(0, times(3, { min: 12, max: 12 })), 'petto'), equipment: 'macchina' },
 ]);
+// Scheda attiva con nomi di giorno lunghi, come quello più lungo (LONGEST_DAY): a 320 px vanno a capo da soli, a 390 px il più lungo sta su una riga
+const LONGEST_DAY = 'Giovedì · Dorso + Femorali + Bicipiti';
+const longNamesPlan = [{
+  id: 5, name: 'Scheda a 4 giorni', description: '', is_active: true,
+  days: [
+    day(1, 'Lunedì · Petto + Spalle + Tricipiti', [ex('Panca piana', std)]),
+    day(2, 'Martedì · Gambe', [ex('Squat', std, 'quadricipiti')]),
+    day(3, LONGEST_DAY, [ex('Rematore con bilanciere', std, 'schiena')]),
+    day(4, 'Venerdì · Full body', [ex('Stacco da terra', std, 'femorali')]),
+  ],
+}];
 const PLAN_SETS = {
   ricche: richPlans,
+  'nomi-lunghi': longNamesPlan,
   suggerito: SUGGERITO_PLAN,
   'un-giorno': oneDayPlan([ex('Panca piana', std), ex('Squat', std, 'quadricipiti')]),
   'un-giorno-vuoto': oneDayPlan([]),
@@ -576,6 +588,24 @@ for (const vp of viewports) {
           if (opts.ready) await page.getByRole('heading', { level: 1, name: opts.ready }).waitFor();
           if (opts.readyText) await page.getByText(opts.readyText).first().waitFor();
           await snap(page, name, tag);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
+
+    // «nomi-lunghi»: il giorno dal nome più lungo è scelto come fa l'app, da «Inizia» nella pagina della scheda (il Focus si apre
+    // con quel giorno già selezionato). Con un clic sull'etichetta nel Focus, invece, due giri della stessa build differiscono
+    // di qualche pixel sugli angoli arrotondati: lo stato iniziale è deterministico, quello dopo un cambio di scelta no.
+    // Il nome non deve cambiare riga né larghezza.
+    if (want('focus-scelta-giorno-nomi-lunghi')) {
+      await attempt(tag, 'focus-scelta-giorno-nomi-lunghi', async () => {
+        const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'nomi-lunghi' }, tag);
+        try {
+          await page.goto(`${base}/schede/5`, { waitUntil: 'domcontentloaded' });
+          await page.getByRole('button', { name: `Inizia ${LONGEST_DAY}`, exact: true }).click();
+          await page.getByRole('radio', { name: LONGEST_DAY, exact: true, checked: true }).waitFor();
+          await snap(page, 'focus-scelta-giorno-nomi-lunghi', tag);
         } finally {
           await ctx.close();
         }
