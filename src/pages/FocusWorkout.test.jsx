@@ -1041,14 +1041,14 @@ describe('serie di riscaldamento della scheda (#67)', () => {
     expect(screen.getByLabelText('Peso (kg)').value).toBe('');
   });
 
-  it('finito il riscaldamento la prima serie allenante ha il peso dell\'ultima volta, l\'obiettivo, la tecnica e la chip evidenziata', async () => {
+  it('finito il riscaldamento la prima serie allenante ha il peso suggerito (100 kg raggiunti: 102,5), l\'obiettivo, la tecnica e la chip evidenziata', async () => {
     await startDay('Gambe');
     doSet('20', '10');
     click('Salta timer');
     doSet('60', '5');
     click('Salta timer');
     expect(screen.getByText('Serie 1 di 2')).toBeTruthy();
-    expect(screen.getByLabelText('Peso (kg)').value).toBe('100');
+    expect(screen.getByLabelText('Peso (kg)').value).toBe('102.5');
     expect(screen.getByLabelText('Ripetizioni').getAttribute('placeholder')).toBe('5');
     expect(techniqueRow()).toBeTruthy();
     // La tecnica è della seconda serie allenante, non della prima
@@ -1065,7 +1065,7 @@ describe('serie di riscaldamento della scheda (#67)', () => {
     await chooseAction('Salta riscaldamento');
     expect(screen.queryByText('Recupero')).toBeNull();
     expect(screen.getByText('Serie 1 di 2')).toBeTruthy();
-    expect(screen.getByLabelText('Peso (kg)').value).toBe('100');
+    expect(screen.getByLabelText('Peso (kg)').value).toBe('102.5');
     expect(screen.getByRole('button', { name: /^Serie fatte/ }).getAttribute('aria-label')).toBe('Serie fatte: 0 di 4, 2 saltate');
     expect(draft()).toMatchObject({ currentSetIndex: 2, skippedSets: { 11: [0, 1] } });
   });
@@ -1759,7 +1759,7 @@ describe('strumenti della serie', () => {
     return saveBody().workout_records.map((r) => r.intensity_technique);
   };
   const weightField = () => screen.getByLabelText('Peso (kg)');
-  const suggestedButton = () => screen.queryByRole('button', { name: /^Suggerito:/ });
+  const suggestedButton = () => screen.queryByRole('button', { name: /^Peso suggerito: / });
   const answerSettings = (body) => { responses['update_settings.php'] = () => json(body); };
   const settingsBody = () => {
     const call = fetchMock.mock.calls.find(([url]) => url.includes('update_settings.php'));
@@ -1842,14 +1842,66 @@ describe('strumenti della serie', () => {
 
   describe('peso suggerito acceso', () => {
     const rows = [{ min: 8, max: 8 }, { min: 8, max: 8 }];
-    const haveLastTime = () => { withDay(pressDay(press(rows))); lastTimePress([{ weight: 60, reps: '8' }, { weight: 62.5, reps: '8' }]); };
+    const haveLastTime = () => { withDay(pressDay(press(rows))); lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }]); };
+    const nextSet = () => { click('Salta timer'); };
+    const restNextLine = () => screen.getByTestId('rest-next-set').textContent;
+    const openExplanation = async () => {
+      fireEvent.click(suggestedButton());
+      await advance(300);
+      return screen.getByRole('dialog', { name: 'Peso suggerito' });
+    };
 
-    it('un bottone «Suggerito: 62,5 kg» nel riquadro «Ultima volta», col campo già precompilato', async () => {
+    it('obiettivo raggiunto: «Sali a 62,5 kg» nel riquadro «Ultima volta», col campo già precompilato', async () => {
       haveLastTime();
       await startDay('Pressa');
-      expect(suggestedButton().textContent).toBe('Suggerito: 62,5\u00a0kg');
+      expect(suggestedButton().textContent).toBe('Sali a 62,5\u00a0kg');
+      expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: sali a 62,5\u00a0kg');
       expect(weightField().value).toBe('62.5');
       expect(parseInt(getComputedStyle(suggestedButton()).minHeight, 10)).toBeGreaterThanOrEqual(44);
+    });
+
+    it('obiettivo non raggiunto in una serie del blocco: «Resta a 60 kg» su tutte, col campo a 60', async () => {
+      withDay(pressDay(press(rows)));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
+      await startDay('Pressa');
+      expect(suggestedButton().textContent).toBe('Resta a 60\u00a0kg');
+      expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: resta a 60\u00a0kg');
+      expect(weightField().value).toBe('60');
+      doSet('60', '8');
+      nextSet();
+      expect(suggestedButton().textContent).toBe('Resta a 60\u00a0kg');
+    });
+
+    it('macchina: «Sali di uno scatto» senza numero e il campo resta vuoto: il peso lo scrive l\'utente', async () => {
+      withDay(pressDay(press(rows, 'macchina')));
+      lastTimePress([{ weight: 40, reps: '8' }, { weight: 40, reps: '8' }]);
+      await startDay('Pressa');
+      expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+      expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: sali di uno scatto');
+      expect(weightField().value).toBe('');
+    });
+
+    it('in inglese il bottone dice «suggested weight»: sali di uno scatto', async () => {
+      withDay(pressDay(press(rows, 'macchina')));
+      lastTimePress([{ weight: 40, reps: '8' }, { weight: 40, reps: '8' }]);
+      await startDay('Pressa');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      expect(screen.getByRole('button', { name: 'Suggested weight: go up a notch' })).toBeTruthy();
+    });
+
+    it('in inglese il bottone dice «suggested weight»: sali a', async () => {
+      haveLastTime();
+      await startDay('Pressa');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      expect(screen.getByRole('button', { name: 'Suggested weight: go up to 62.5\u00a0kg' })).toBeTruthy();
+    });
+
+    it('in inglese il bottone dice «suggested weight»: resta a', async () => {
+      withDay(pressDay(press(rows)));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
+      await startDay('Pressa');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      expect(screen.getByRole('button', { name: 'Suggested weight: stay at 60\u00a0kg' })).toBeTruthy();
     });
 
     it('il bottone ha il carattere dei chip, come le etichette vicine', async () => {
@@ -1858,12 +1910,374 @@ describe('strumenti della serie', () => {
       expect(getComputedStyle(suggestedButton()).fontFamily).toBe(getComputedStyle(screen.getByRole('button', { name: 'Drop set (stripping)' })).fontFamily);
     });
 
+    describe('top set e back-off (100 x 5, poi 85 x 8, 85 x 8)', () => {
+      const topAndBackoff = () => {
+        withDay(pressDay(press([{ min: 5, max: 5 }, { min: 8, max: 8 }, { min: 8, max: 8 }])));
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }, { weight: 85, reps: '8' }]);
+      };
+
+      it('ogni blocco ha il suo peso: la serie 1 sale a 102,5, la 2 a 87,5, e il recupero dice lo stesso peso del campo', async () => {
+        topAndBackoff();
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
+        expect(weightField().value).toBe('102.5');
+        doSet('102.5', '5');
+        expect(restNextLine()).toContain('87,5\u00a0kg');
+        nextSet();
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+
+      it('la serie dello stesso blocco riparte dal peso appena usato, anche se diverso dal suggerito', async () => {
+        topAndBackoff();
+        await startDay('Pressa');
+        doSet('100', '5');
+        nextSet();
+        doSet('85', '8');
+        nextSet();
+        expect(weightField().value).toBe('85');
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+      });
+    });
+
+    describe('dove si arriva a una serie: stesso blocco già fatto, altrimenti suggerito, altrimenti vuoto', () => {
+      const day100 = (rowsMin) => {
+        withDay(pressDay(press(rowsMin.map((min) => ({ min, max: min })))));
+      };
+
+      it('salto di una serie: la serie dopo, di un altro blocco, parte dal suo suggerito e non dal peso della serie saltata', async () => {
+        day100([5, 5, 8]);
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }]);
+        await startDay('Pressa');
+        doSet('102.5', '5');
+        nextSet();
+        await chooseAction('Salta serie');
+        expect(screen.getByText('Serie 3 di 3')).toBeTruthy();
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+
+      it('salto di una serie dello stesso blocco: la serie dopo riparte dal peso con cui hai fatto la prima', async () => {
+        day100([5, 5, 5]);
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 100, reps: '5' }]);
+        await startDay('Pressa');
+        doSet('101', '5');
+        nextSet();
+        await chooseAction('Salta serie');
+        expect(weightField().value).toBe('101');
+      });
+
+      const resumeWith = async (completed, currentSetIndex) => {
+        const day = pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }]));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
+          completedSets: { 12: completed }, currentSetIndex,
+        }));
+        await mount();
+        click('Riprendi allenamento');
+        await advance(0);
+      };
+
+      it('ripresa della bozza, serie dello stesso blocco già fatta: il campo parte dal peso con cui l\'hai fatta', async () => {
+        withDay(pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }])));
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }]);
+        await resumeWith([{ setNumber: 1, weight: 101, reps: '5', intensity_technique: '' }], 1);
+        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
+        expect(weightField().value).toBe('101');
+      });
+
+      it('ripresa della bozza, nessuna serie dello stesso blocco: il campo parte dal peso suggerito, come il bottone', async () => {
+        withDay(pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }])));
+        lastTimePress([{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }]);
+        await resumeWith([{ setNumber: 1, weight: 102.5, reps: '5', intensity_technique: '' }, { setNumber: 2, weight: 102.5, reps: '5', intensity_technique: '' }], 2);
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+    });
+
+    describe('ripresa della bozza prima che arrivi lo storico', () => {
+      const LAST_SETS = [{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }];
+      // Bozza sul primo esercizio con la risposta dello storico trattenuta: «Riprendi» compare subito e si può toccare prima.
+      // `outcome`: 'arriva' (lo storico di `historyOf`, di default la pressa, con le serie `lastSets`), 'altro' (arriva ma senza
+      // questo esercizio), '404', 'rete' (la richiesta fallisce). `lastSets` sono le serie dell'ultima volta: per il corpo libero
+      // vanno passate (con zavorra) perché LAST_SETS è un bilanciere. `after`: altri esercizi del giorno dopo la pressa.
+      // Restituisce `settle` (la risposta arriva) e `historyJson` (spia di `json()` della risposta, se c'è).
+      const held = async ({
+        rows = [{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }], equipment = 'bilanciere', completed = [], currentSetIndex = 0,
+        outcome = 'arriva', resume = true, lastSets = LAST_SETS, after = [], historyOf = outcome === 'arriva' ? 6 : 99,
+      } = {}) => {
+        let settle;
+        let historyJson = null;
+        const answer = new Promise((resolve, reject) => {
+          settle = () => {
+            if (outcome === 'rete') { reject(new Error('rete')); return; }
+            const records = [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: historyOf, name: 'Esercizio', sets: lastSets }] }];
+            const response = outcome === '404' ? json({}, 404) : json({ records });
+            historyJson = vi.spyOn(response, 'json');
+            resolve(response);
+          };
+        });
+        responses['workout_history/read.php'] = () => answer;
+        const day = { ...pressDay(press(rows, equipment)), exercises: [press(rows, equipment), ...after] };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
+          completedSets: { 12: completed }, currentSetIndex,
+        }));
+        await mount();
+        if (resume) {
+          click('Riprendi allenamento');
+          await advance(0);
+        }
+        return { settle, historyJson: () => historyJson };
+      };
+      const arrive = async (settle) => { settle(); await advance(0); };
+      const done = (setNumber, weight) => ({ setNumber, weight, reps: '5', intensity_technique: '' });
+      const bodyweight = { rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }], equipment: 'corpo_libero', lastSets: [{ weight: 10, reps: '8' }, { weight: 10, reps: '8' }] };
+      // Una serie fatta con il campo peso com'è («0»), poi «Salta timer»: la sessione è già alla serie dopo
+      const confirmFirstSet = () => {
+        fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: '8' } });
+        click('Conferma serie');
+        click('Salta timer');
+      };
+
+      it('quando lo storico arriva il campo ancora intatto parte dal peso della serie dello stesso blocco', async () => {
+        const { settle } = await held({ completed: [done(1, 101)], currentSetIndex: 1 });
+        expect(suggestedButton()).toBeNull();
+        await arrive(settle);
+        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
+        expect(weightField().value).toBe('101');
+      });
+
+      it('quando lo storico arriva il campo ancora intatto parte dal peso suggerito', async () => {
+        const { settle } = await held({ completed: [done(1, 102.5), done(2, 102.5)], currentSetIndex: 2 });
+        await arrive(settle);
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+
+      it('se nel frattempo hai scritto un peso, l\'arrivo dello storico non lo cambia', async () => {
+        const { settle } = await held({ completed: [done(1, 102.5), done(2, 102.5)], currentSetIndex: 2 });
+        fireEvent.change(weightField(), { target: { value: '90' } });
+        await arrive(settle);
+        expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
+        expect(weightField().value).toBe('90');
+      });
+
+      // Le promesse si risolvono ma React non ha ancora disegnato lo storico: il momento fra l'arrivo e il render.
+      // Solo microtask, senza avanzare i timer. RISCHIO: se il caricamento prende un `await` in più, 40 giri possono non
+      // bastare e il test passerebbe anche senza la correzione: per accorgersene si toglie il `finally` di loadInitialData
+      // (o si alza `initialLoadDone` in anticipo) e il test deve diventare rosso. La guardia sotto prova almeno che
+      // `json()` della risposta è già stato letto.
+      it('«Riprendi» toccato fra l\'arrivo dello storico e il suo render: il campo parte dal suggerito', async () => {
+        const { settle, historyJson } = await held({ resume: false });
+        settle();
+        for (let i = 0; i < 40; i += 1) await Promise.resolve();
+        expect(historyJson()).toHaveBeenCalled();
+        click('Riprendi allenamento');
+        await advance(0);
+        expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
+        expect(weightField().value).toBe('102.5');
+      });
+
+      it('storico che non c\'è (404): il campo resta com\'era, nessun avviso e il Focus va avanti', async () => {
+        const { settle } = await held({ outcome: '404' });
+        const before = weightField().value;
+        await arrive(settle);
+        expect(weightField().value).toBe(before);
+        expect(suggestedButton()).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
+        doSet('60', '8');
+        expect(screen.getByText('Recupero')).toBeTruthy();
+      });
+
+      it('errore di rete: compare l\'avviso di caricamento, la sessione ripresa prosegue e il campo resta com\'era', async () => {
+        const { settle } = await held({ outcome: 'rete' });
+        const before = weightField().value;
+        await arrive(settle);
+        expect(screen.getByText('Errore nel caricamento dei dati: rete')).toBeTruthy();
+        expect(weightField().value).toBe(before);
+        expect(suggestedButton()).toBeNull();
+        doSet('60', '8');
+        expect(screen.getByText('Recupero')).toBeTruthy();
+      });
+
+      it('corpo libero: il «0» di partenza non toccato diventa vuoto quando lo storico dice «sali di uno scatto»', async () => {
+        const { settle } = await held({ ...bodyweight, outcome: 'arriva' });
+        expect(weightField().value).toBe('0');
+        await arrive(settle);
+        expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+        expect(weightField().value).toBe('');
+      });
+
+      it('corpo libero: un peso scritto da te resta anche se è uguale al «0» di partenza', async () => {
+        const { settle } = await held(bodyweight);
+        fireEvent.change(weightField(), { target: { value: '5' } });
+        fireEvent.change(weightField(), { target: { value: '0' } });
+        await arrive(settle);
+        expect(weightField().value).toBe('0');
+      });
+
+      // Se dalla ripresa la sessione è andata avanti (serie confermata, serie saltata) il campo non si ricalcola più:
+      // il suggerimento si vede comunque dal bottone, quando c'è
+      it.each(['404', 'rete', 'altro'])('serie già confermata prima della risposta (%s): il campo della serie dopo resta «0»', async (outcome) => {
+        const { settle } = await held({ ...bodyweight, outcome });
+        confirmFirstSet();
+        expect(weightField().value).toBe('0');
+        await arrive(settle);
+        expect(weightField().value).toBe('0');
+      });
+
+      // Scelta voluta: la sessione è già andata avanti (esercizio saltato), quindi il campo resta com'è e il suggerimento si legge dal bottone
+      it('esercizio saltato prima della risposta: il campo del secondo esercizio resta vuoto, il suggerimento è nel bottone', async () => {
+        const bench = { ...press([{ min: 8, max: 8 }, { min: 8, max: 8 }]), id: 13, exercise_id: 7, exercise_name: 'Panca' };
+        const { settle } = await held({
+          rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }], after: [bench], historyOf: 7, lastSets: [{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }],
+        });
+        await chooseAction('Salta esercizio');
+        expect(screen.getByRole('heading', { name: 'Panca' })).toBeTruthy();
+        expect(weightField().value).toBe('');
+        await arrive(settle);
+        expect(weightField().value).toBe('');
+        expect(suggestedButton().textContent).toBe('Sali a 62,5\u00a0kg');
+      });
+
+      it('serie saltata prima della risposta (404): il campo della serie dopo resta «0»', async () => {
+        const { settle } = await held({ ...bodyweight, rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }], outcome: '404' });
+        confirmFirstSet();
+        await chooseAction('Salta serie');
+        expect(weightField().value).toBe('0');
+        await arrive(settle);
+        expect(weightField().value).toBe('0');
+      });
+    });
+
+    describe('corpo libero con zavorra', () => {
+      const repsField = () => screen.getByLabelText('Ripetizioni');
+      const confirm = () => screen.getByRole('button', { name: 'Conferma serie' });
+
+      it('«Sali di uno scatto»: il campo parte vuoto, non 0, e la conferma aspetta il peso', async () => {
+        withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }], 'corpo_libero')));
+        lastTimePress([{ weight: 10, reps: '8' }, { weight: 10, reps: '8' }]);
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+        expect(weightField().value).toBe('');
+        fireEvent.change(repsField(), { target: { value: '8' } });
+        expect(confirm().disabled).toBe(true);
+        fireEvent.change(weightField(), { target: { value: '12.5' } });
+        expect(confirm().disabled).toBe(false);
+        click('Conferma serie');
+        click('Salta timer');
+        expect(weightField().value).toBe('12.5');
+      });
+
+      it('senza suggerimento (nessuna zavorra l\'ultima volta) il campo parte da 0 come sempre', async () => {
+        withDay(pressDay(press([{ min: 8, max: 8 }], 'corpo_libero')));
+        lastTimePress([{ weight: 0, reps: '12' }]);
+        await startDay('Pressa');
+        expect(suggestedButton()).toBeNull();
+        expect(weightField().value).toBe('0');
+      });
+    });
+
+    it('«Sali di uno scatto» a un blocco nuovo: il campo parte vuoto e il recupero non mostra il peso del blocco di prima', async () => {
+      withDay(pressDay(press([{ min: 5, max: 5 }, { min: 8, max: 8 }], 'macchina')));
+      lastTimePress([{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }]);
+      await startDay('Pressa');
+      doSet('105', '5');
+      expect(restNextLine()).not.toMatch(/kg/);
+      nextSet();
+      expect(weightField().value).toBe('');
+      expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+    });
+
+    it('«Sali di uno scatto» nello stesso blocco: dalla seconda serie il campo segue il peso scritto alla prima', async () => {
+      withDay(pressDay(press(rows, 'macchina')));
+      lastTimePress([{ weight: 40, reps: '8' }, { weight: 40, reps: '8' }]);
+      await startDay('Pressa');
+      doSet('45', '8');
+      expect(restNextLine()).toContain('45\u00a0kg');
+      nextSet();
+      expect(weightField().value).toBe('45');
+    });
+
+    it('la spiegazione di «Sali a»: dice il perché con i dati del blocco', async () => {
+      haveLastTime();
+      await startDay('Pressa');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta hai raggiunto l\'obiettivo in tutte le serie a 60 kg. Prova 62,5 kg.')).toBeTruthy();
+    });
+
+    it('spiegazione di «Sali di uno scatto»', async () => {
+      withDay(pressDay(press(rows, 'macchina')));
+      lastTimePress([{ weight: 40, reps: '8' }, { weight: 40, reps: '8' }]);
+      await startDay('Pressa');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta hai raggiunto l\'obiettivo in tutte le serie a 40 kg. Prova lo scatto successivo del tuo attrezzo.')).toBeTruthy();
+    });
+
+    it('spiegazione di «Resta»', async () => {
+      withDay(pressDay(press(rows)));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
+      await startDay('Pressa');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta a 60 kg non hai raggiunto l\'obiettivo in tutte le serie. Resta su questo peso e punta alle ripetizioni.')).toBeTruthy();
+    });
+
+    it('scheda con più serie dell\'ultima volta (60 x 8, 60 x 8 contro 3 x 8): tutto il blocco resta, e la finestra dice che le serie sono meno', async () => {
+      withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }])));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }]);
+      await startDay('Pressa');
+      expect(suggestedButton().textContent).toBe('Resta a 60\u00a0kg');
+      expect(weightField().value).toBe('60');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta a 60 kg hai fatto meno serie di quelle in scheda. Resta su questo peso e completale tutte.')).toBeTruthy();
+      expect(within(dialog).queryByText(/non hai raggiunto/)).toBeNull();
+    });
+
+    it('scheda con più serie e una serie fatta non raggiunta nel blocco: la finestra dice il testo normale', async () => {
+      withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }])));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
+      await startDay('Pressa');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta a 60 kg non hai raggiunto l\'obiettivo in tutte le serie. Resta su questo peso e punta alle ripetizioni.')).toBeTruthy();
+    });
+
+    it('una sola serie fatta a cedimento e la mancante a 8: «Resta», non «nessun obiettivo»', async () => {
+      withDay(pressDay(press([{ failure: true }, { min: 8, max: 8 }])));
+      lastTimePress([{ weight: 40, reps: '15' }]);
+      await startDay('Pressa');
+      expect(suggestedButton().textContent).toBe('Resta a 40\u00a0kg');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('L\'ultima volta a 40 kg hai fatto meno serie di quelle in scheda. Resta su questo peso e completale tutte.')).toBeTruthy();
+      expect(within(dialog).queryByText(/non c'è un obiettivo/)).toBeNull();
+    });
+
+    it('in inglese la finestra dice che le serie sono meno', async () => {
+      withDay(pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }])));
+      lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }]);
+      await startDay('Pressa');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      fireEvent.click(screen.getByRole('button', { name: /^Suggested weight: stay at/ }));
+      await advance(300);
+      expect(within(screen.getByRole('dialog')).getByText('Last time at 60 kg you did fewer sets than your plan has. Stay on this weight and complete them all.')).toBeTruthy();
+    });
+
+    it('spiegazione di una serie a cedimento: nessun criterio per salire', async () => {
+      withDay(pressDay(press([{ failure: true }])));
+      lastTimePress([{ weight: 40, reps: '15' }]);
+      await startDay('Pressa');
+      expect(suggestedButton().textContent).toBe('Resta a 40\u00a0kg');
+      const dialog = await openExplanation();
+      expect(within(dialog).getByText('Per questa serie non c\'è un obiettivo di ripetizioni da confrontare: resta sul peso che hai usato l\'ultima volta.')).toBeTruthy();
+    });
+
     it('in libbre il peso è nell\'unità dell\'account', async () => {
       account.weightUnit = 'lb';
       withDay(pressDay(press(rows)));
-      lastTimePress([{ weight: 100, reps: '8' }]);
+      lastTimePress([{ weight: 100, reps: '8' }, { weight: 100, reps: '8' }]);
       await startDay('Pressa');
-      expect(suggestedButton().textContent).toBe('Suggerito: 220,5\u00a0lb');
+      expect(suggestedButton().textContent).toBe('Sali a 225,5\u00a0lb');
+      expect(screen.getByLabelText('Peso (lb)').value).toBe('225.5');
     });
 
     it('senza storico non c\'è', async () => {
@@ -1888,7 +2302,7 @@ describe('strumenti della serie', () => {
       expect(suggestedButton()).toBeNull();
       doSet('40', '8');
       click('Salta timer');
-      expect(suggestedButton().textContent).toBe('Suggerito: 100\u00a0kg');
+      expect(suggestedButton().textContent).toBe('Sali a 102,5\u00a0kg');
     });
 
     it('il tocco apre la spiegazione; «Ok» la chiude e lo strumento resta acceso', async () => {
@@ -1898,7 +2312,7 @@ describe('strumenti della serie', () => {
       fireEvent.click(suggestedButton());
       await advance(300);
       const dialog = screen.getByRole('dialog', { name: 'Peso suggerito' });
-      expect(within(dialog).getByText('È il peso più alto che hai usato l\'ultima volta in questo esercizio.')).toBeTruthy();
+      expect(within(dialog).getByText('L\'ultima volta hai raggiunto l\'obiettivo in tutte le serie a 60 kg. Prova 62,5 kg.')).toBeTruthy();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Ok' }));
       await act(async () => { await vi.advanceTimersByTimeAsync(500); });
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -1960,7 +2374,7 @@ describe('strumenti della serie', () => {
       expect(account.user?.focus_tools?.suggested_weight).not.toBe(false);
       // La spiegazione resta aperta (si può riprovare) e il bottone dietro c'è ancora
       expect(screen.getByRole('dialog', { name: 'Peso suggerito' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: /^Suggerito:/, hidden: true })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Peso suggerito: /, hidden: true })).toBeTruthy();
       // Dopo l'errore la finestra si chiude di nuovo
       expect(within(dialog).getByRole('button', { name: 'Ok' }).disabled).toBe(false);
       fireEvent.keyDown(dialog, { key: 'Escape' });

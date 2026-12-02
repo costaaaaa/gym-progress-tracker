@@ -17,6 +17,13 @@ const FOCUS_SHOTS = {
   riscaldamento: 'focus-riscaldamento',
   riepilogo: 'focus-riepilogo',
 };
+// Il bottone del peso suggerito del Focus, nei tre casi: sali con il numero, resta, sali di uno scatto (senza numero)
+const SUGGESTED_SHOTS = {
+  sali: 'focus-peso-suggerito-sali',
+  resta: 'focus-peso-suggerito-resta',
+  scatto: 'focus-peso-suggerito-scatto',
+  menoSerie: 'focus-peso-suggerito-meno-serie', // la finestra aperta: il «resta» c'è solo perché la scheda ha più serie
+};
 // `giorni` è la pagina di una scheda in modifica (tutti i comandi); gli altri sono i dialog aperti da lì
 const PLAN_EDITOR_SHOTS = {
   giorni: 'allenamenti-piani-giorni',
@@ -121,6 +128,14 @@ const PLAN_SETS_GRATIS = {
   nuova: [gratisPlan(1, 'Push Pull', gratisDays(10, 2))],
   elimina: [gratisPlan(1, 'Push Pull', gratisDays(10, 3))],
 };
+// Peso suggerito (#148): un giorno con la panca (bilanciere, 8-10) e le croci alla macchina (12). Con lo storico di `UTENTI.suggerito`:
+// panca 55 x 10, 60 x 10, 62,5 x 8 -> «Sali a 57,5», poi «Sali a 62,5», poi «Resta a 62,5»; croci 30 x 12 -> «Sali di uno scatto»;
+// rematore 50 x 10 due volte contro tre serie in scheda -> «Resta a 50» per le serie mancanti
+const SUGGERITO_PLAN = oneDayPlan([
+  { ...exercise(1, 3, 'Panca piana', planned(0, times(3, { min: 8, max: 10 })), 'petto'), equipment: 'bilanciere' },
+  { ...exercise(2, 4, 'Croci', planned(0, times(3, { min: 12, max: 12 })), 'petto'), equipment: 'macchina' },
+  { ...exercise(3, 6, 'Rematore con bilanciere', planned(0, times(3, { min: 8, max: 10 })), 'schiena'), equipment: 'bilanciere' },
+]);
 // Scheda attiva con nomi di giorno lunghi, come quello più lungo (LONGEST_DAY): a 320 px vanno a capo da soli, a 390 px il più lungo sta su una riga
 const LONGEST_DAY = 'Giovedì · Dorso + Femorali + Bicipiti';
 const longNamesPlan = [{
@@ -135,6 +150,7 @@ const longNamesPlan = [{
 const PLAN_SETS = {
   ricche: richPlans,
   'nomi-lunghi': longNamesPlan,
+  suggerito: SUGGERITO_PLAN,
   'un-giorno': oneDayPlan([ex('Panca piana', std), ex('Squat', std, 'quadricipiti')]),
   'un-giorno-vuoto': oneDayPlan([]),
   ...Object.fromEntries(Object.entries(PLAN_SETS_GRATIS).map(([k, v]) => [`gratis-${k}`, v])),
@@ -334,6 +350,14 @@ const PROFILE_ATTIVO = {
     traguardo('streak_24', 'streak', '24 settimane consecutive', 24),
   ],
 };
+const SUGGERITO_HISTORY = [{
+  ...HISTORY[0],
+  exercises: [
+    { exercise_id: 3, name: 'Panca piana', sets: [set(1, 55, 10), set(2, 60, 10), set(3, 62.5, 8)] },
+    { exercise_id: 4, name: 'Croci', sets: [set(1, 30, 12), set(2, 30, 12), set(3, 30, 12)] },
+    { exercise_id: 6, name: 'Rematore con bilanciere', sets: [set(1, 50, 10), set(2, 50, 10)] },
+  ],
+}];
 const ATTIVO = {
   history: HISTORY,
   plans: [plan, planInactive],
@@ -370,6 +394,7 @@ const UTENTI = {
     streak: { ...ATTIVO.streak, this_week: { ...ATTIVO.streak.this_week, count: 1 } },
   },
   progressi: { ...ATTIVO, history: SALITA },
+  suggerito: { ...ATTIVO, history: SUGGERITO_HISTORY },
   storico: { ...ATTIVO, history: STORICO },
   nuovo: {
     history: [],
@@ -619,6 +644,42 @@ for (const vp of viewports) {
         }
       });
     }
+
+    // Il bottone del peso suggerito nei tre casi (#148): «Sali a», «Resta a» (panca, bilanciere) e «Sali di uno scatto» (croci, macchina)
+    if (want(...Object.values(SUGGESTED_SHOTS))) await attempt(tag, 'focus-peso-suggerito', async () => {
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'suggerito', utente: 'suggerito' }, tag);
+      try {
+        await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
+        await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
+        await page.getByRole('button', { name: /^Peso suggerito: sali a 57,5/ }).waitFor();
+        await snap(page, SUGGESTED_SHOTS.sali, tag);
+        const confirmSet = async (weight, reps) => {
+          await page.getByLabel('Peso (kg)').fill(weight);
+          await page.getByLabel('Ripetizioni').fill(reps);
+          await page.getByRole('button', { name: 'Conferma serie', exact: true }).click();
+          await page.getByRole('button', { name: 'Salta timer', exact: true }).click().catch(() => {});
+          await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
+        };
+        await confirmSet('57.5', '10');
+        await confirmSet('62.5', '10');
+        await page.getByRole('button', { name: /^Peso suggerito: resta a 62,5/ }).waitFor();
+        await snap(page, SUGGESTED_SHOTS.resta, tag);
+        await confirmSet('62.5', '8');
+        await page.getByRole('heading', { name: 'Croci' }).waitFor();
+        await page.getByRole('button', { name: /^Peso suggerito: sali di uno scatto/ }).waitFor();
+        await snap(page, SUGGESTED_SHOTS.scatto, tag);
+        await confirmSet('30', '12');
+        await confirmSet('30', '12');
+        await confirmSet('30', '12');
+        await page.getByRole('heading', { name: 'Rematore con bilanciere' }).waitFor();
+        await page.getByRole('button', { name: /^Peso suggerito: resta a 50/ }).click();
+        await page.getByText('hai fatto meno serie di quelle in scheda').waitFor();
+        await snap(page, SUGGESTED_SHOTS.menoSerie, tag, page.getByRole('dialog'));
+      } finally {
+        await ctx.close();
+      }
+    });
 
     if (want(...Object.values(FOCUS_SHOTS))) await attempt(tag, 'focus', async () => {
       const { ctx, page } = await openPage(vp, theme, { loggedIn: true }, tag);

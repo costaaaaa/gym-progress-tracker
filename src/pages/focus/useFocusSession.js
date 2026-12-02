@@ -7,8 +7,10 @@ import { fieldToKg, fieldToKgText, weightToField } from '../../utils/weightUnit'
 import { API_BASE_URL } from '../../config';
 import { hapticFeedback } from '../../utils/vibration';
 import { buildExerciseHistoryIndex, detectPersonalRecords } from '../../utils/workoutMetrics';
+import { plannedOf } from '../../utils/plannedSets';
+import { suggestSets, doneWeightInBlock } from '../../utils/weightSuggestion';
 import {
-  FEATURE_SESSION_EDIT, MAX_WEIGHT, suggestedWeight, slotWeight, totalSlots, setSlot, skipWarmup,
+  FEATURE_SESSION_EDIT, MAX_WEIGHT, slotWeight, totalSlots, setSlot, skipWarmup,
   isValidReps, repsNeedConfirm, plannedSetAt, slotTechnique, isCurrentDraft,
   numberedSets, groupsInExecutionOrder, withWarmupRule, buildSessionEntry, swapExercise, insertExercise,
   newIdempotencyKey, draftIdempotencyKey, editSet, restNextWeight, slotTarget
@@ -58,6 +60,16 @@ export default function useFocusSession() {
   // calcolato dallo storico allenamenti. Usato per il riferimento "Ultima volta"
   // e per il rilevamento dei record (PR) nel riepilogo.
   const [historyIndex, setHistoryIndex] = useState({});
+  // «Riprendi» compare prima che arrivi lo storico: se si tocca prima, il campo peso parte senza suggerimento.
+  // `initialLoadDone` dice che il caricamento iniziale è finito (anche con storico 404 o richieste fallite). È uno stato e si
+  // alza nel `finally`, dopo `setHistoryIndex`: così `handleResumeDraft` non lo vede vero prima che lo storico sia nello
+  // stato (fra `setHistoryIndex` e il `finally` ci sono altri await, ma mai il contrario).
+  // `recalcWindowOpen` è vero se la bozza è stata ripresa prima del caricamento e da allora nessuno ha scritto nel campo peso:
+  // ogni scrittura lo svuota (tu; il codice quando passa a un'altra serie, salta una serie o entra in un esercizio). Dopo l'ultima
+  // serie di un esercizio la scrittura arriva solo con l'ingresso nell'esercizio dopo (200 ms), dopo l'ultima dell'allenamento non
+  // arriva: in quei casi l'effetto scrive un campo che non si vede o che viene subito sovrascritto.
+  const [initialLoadDone, setInitialLoadDone] = useState(false);
+  const recalcWindowOpen = useRef(false);
 
   // Workout state
   const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0);
@@ -297,6 +309,8 @@ export default function useFocusSession() {
       if (!resuming) {
         setPhase('select_day');
       }
+    } finally {
+      setInitialLoadDone(true);
     }
   }, [clearDraft, preselectOnlyDay, preselectSuggestedDay]);
 
@@ -357,6 +371,9 @@ export default function useFocusSession() {
     const currentEx = day.exercises[draftToResume.currentExerciseIndex];
     setRepsInput('');
     setIntensityTechniqueInput(startTechnique(currentEx, draftToResume.currentSetIndex));
+    const resumedKg = startWeight(currentEx, draftToResume.currentSetIndex, { doneSets: draftToResume.completedSets[currentEx.id] || [] });
+    prefillWeight(resumedKg);
+    recalcWindowOpen.current = !initialLoadDone; // dopo prefillWeight, che lo svuota
 
     setPhase(finishedOn ? 'summary' : (draftToResume.phase || 'workout'));
     setDraftToResume(null);
@@ -390,14 +407,30 @@ export default function useFocusSession() {
 
   // Riempie il campo peso con un peso in kg (stringa), mostrato nell'unità dell'utente
   const prefillWeight = useCallback((kg) => {
+    recalcWindowOpen.current = false; // ogni scrittura del campo chiude la finestra del ricalcolo
     const text = weightToField(kg, weightUnit);
     setWeightInput(text);
     setWeightOrigin(text === '' ? null : { text, kg });
   }, [weightUnit]);
 
-  // Peso suggerito = top set (peso più alto) delle serie allenanti dell'ultima sessione.
-  // Con il peso suggerito spento non c'è niente da suggerire: il campo parte vuoto (0 per il corpo libero).
-  const getSuggestedWeight = useCallback((exercise) => (suggestedOn ? suggestedWeight(getLastSession(exercise)) : ''), [getLastSession, suggestedOn]);
+  // Un suggerimento per ogni serie allenante dell'esercizio (#148), dall'ultima sessione: sali o resta, a blocchi di serie
+  // con lo stesso peso. Con il peso suggerito spento non c'è niente da suggerire: il campo parte vuoto (0 per il corpo libero).
+  const getSuggestions = useCallback((exercise) => (suggestedOn
+    ? suggestSets({ lastSets: getLastSession(exercise)?.sets, plannedSets: plannedOf(exercise), equipment: exercise.equipment, unit: weightUnit })
+    : []), [getLastSession, suggestedOn, weightUnit]);
+
+  // Peso (kg, stringa) con cui parte la serie in posizione `slotIndex`: quello dell'ultima serie dello stesso blocco già fatta in
+  // sessione (`doneSets`: le serie fatte dell'esercizio), altrimenti il suggerito per quella serie, altrimenti vuoto (vedi slotWeight).
+  // `current` è il peso della serie appena fatta.
+  const startWeight = useCallback((exercise, slotIndex, { doneSets = [], current = '' } = {}) => {
+    const suggestions = getSuggestions(exercise);
+    const { workingIndex } = setSlot(exercise, slotIndex);
+    const done = doneSets.filter((set) => !set.is_warmup)
+      .map((set) => ({ workingIndex: setSlot(exercise, set.setNumber - 1).workingIndex, weight: set.weight }));
+    return slotWeight(exercise, slotIndex, {
+      suggestion: suggestions[workingIndex] ?? null, sameBlockWeight: doneWeightInBlock(suggestions, workingIndex, done), current,
+    });
+  }, [getSuggestions]);
 
   // kg del campo peso (numero, null se non valido) e come stringa per la serie dopo: una volta per render
   const weightKg = fieldToKg(weightInput, weightUnit, MAX_WEIGHT, weightOrigin);
@@ -425,7 +458,7 @@ export default function useFocusSession() {
     const firstExercise = selectedDay.exercises[0];
     setRepsInput('');
     setIntensityTechniqueInput(startTechnique(firstExercise, 0));
-    prefillWeight(slotWeight(firstExercise, 0, { suggested: getSuggestedWeight(firstExercise) }));
+    prefillWeight(startWeight(firstExercise, 0));
 
     setPhase('workout');
     hapticFeedback.medium();
@@ -440,6 +473,20 @@ export default function useFocusSession() {
   const totalSlotsForCurrentExercise = currentExercise ? totalSlots(currentExercise) : 0;
   const currentSlot = currentExercise ? setSlot(currentExercise, currentSetIndex) : null;
   const currentExerciseSets = completedSets[currentExercise?.id] || [];
+
+  // Il caricamento iniziale finisce dopo una ripresa fatta prima: se dalla ripresa nessuno ha più scritto nel campo peso
+  // (`recalcWindowOpen` è ancora vero) lo si ricalcola per la serie in corso, ora che lo storico c'è. Se la sessione è già
+  // andata avanti (serie confermata o saltata, peso scritto) il campo resta com'è e il suggerimento si vede dal bottone.
+  // Senza storico (404, richieste fallite) gli ingressi sono gli stessi della ripresa: il campo non cambia.
+  useEffect(() => {
+    if (!initialLoadDone || !recalcWindowOpen.current) return;
+    recalcWindowOpen.current = false;
+    if (currentExercise) {
+      prefillWeight(startWeight(currentExercise, currentSetIndex, { doneSets: completedSets[currentExercise.id] || [] }));
+    }
+    // Solo a caricamento finito: gli altri valori sono quelli di quel render
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialLoadDone]);
   // Il cambio esercizio vale finché non è stata fatta nessuna serie (riscaldamento compreso)
   const canSwap = currentExerciseSets.length === 0;
   const currentSkippedSets = skippedSets[currentExercise?.id] || [];
@@ -452,8 +499,8 @@ export default function useFocusSession() {
     setCurrentSetIndex(0);
     setRepsInput('');
     setIntensityTechniqueInput(startTechnique(exercise, 0));
-    prefillWeight(slotWeight(exercise, 0, { suggested: getSuggestedWeight(exercise) }));
-  }, [getSuggestedWeight, prefillWeight]);
+    prefillWeight(startWeight(exercise, 0));
+  }, [startWeight, prefillWeight]);
 
   // ================================================
   // CONFERMA SERIE
@@ -506,7 +553,7 @@ export default function useFocusSession() {
       goToNextExercise();
     } else {
       // Prossima serie
-      goToSlot(nextSetIndex, slotWeight(currentExercise, nextSetIndex, { suggested: getSuggestedWeight(currentExercise), current: weightKgText }));
+      goToSlot(nextSetIndex, startWeight(currentExercise, nextSetIndex, { doneSets: [...(completedSets[exerciseId] || []), newSet], current: weightKgText }));
 
       // Avvia timer di recupero se abilitato
       if (restTimerOn && currentExercise.rest > 0) {
@@ -565,7 +612,9 @@ export default function useFocusSession() {
     if (nextSetIndex >= totalSlotsForCurrentExercise) {
       goToNextExercise();
     } else {
-      goToSlot(nextSetIndex, weightKgText);
+      // Con un suggerimento per la serie dopo il campo riparte da lì (o dal blocco); senza, il peso già scritto resta
+      const hasSuggestion = !!getSuggestions(currentExercise)[setSlot(currentExercise, nextSetIndex).workingIndex];
+      goToSlot(nextSetIndex, hasSuggestion ? startWeight(currentExercise, nextSetIndex, { doneSets: currentExerciseSets }) : weightKgText);
     }
   };
 
@@ -575,7 +624,7 @@ export default function useFocusSession() {
     hapticFeedback.light();
     const { skipped, nextIndex } = skipWarmup(currentExercise, currentSetIndex);
     addSkippedSets(skipped);
-    goToSlot(nextIndex, slotWeight(currentExercise, nextIndex, { suggested: getSuggestedWeight(currentExercise) }));
+    goToSlot(nextIndex, startWeight(currentExercise, nextIndex, { doneSets: currentExerciseSets }));
   };
 
   // ================================================
@@ -880,6 +929,8 @@ export default function useFocusSession() {
     onGoToPlans: () => navigate('/schede'),
   };
   const lastDoneSet = currentExercise ? (completedSets[currentExercise.id] || []).at(-1) : undefined;
+  // Suggerimento per la serie in corso (null in riscaldamento, spento o senza storico)
+  const currentSuggestion = currentSlot && !currentSlot.isWarmup ? getSuggestions(currentExercise)[currentSlot.workingIndex] ?? null : null;
   const restTimer = {
     timerDuration,
     timerRemaining,
@@ -891,6 +942,7 @@ export default function useFocusSession() {
       previous: lastDoneSet?.weight,
       previousIsWarmup: setSlot(currentExercise, currentSetIndex - 1).isWarmup,
       nextIsWarmup: currentSlot?.isWarmup,
+      fallbackToPrevious: !currentSuggestion,
     }) : null,
     nextTarget: phase === 'rest_timer' && currentExercise ? slotTarget(currentExercise, currentSetIndex) : '',
     weightUnit,
@@ -904,8 +956,8 @@ export default function useFocusSession() {
   const workout = {
     currentExercise,
     techniqueOn,
-    // Nelle serie allenanti, il peso (kg, come stringa) da suggerire: vuoto se spento o senza storico
-    suggestedKg: currentExercise && currentSlot && !currentSlot.isWarmup ? getSuggestedWeight(currentExercise) : '',
+    // Nelle serie allenanti, cosa suggerire per la serie in corso ({ type, suggestedKg, lastKg }): null se spento o senza storico
+    suggestion: currentSuggestion,
     onDisableSuggested: disableSuggested,
     onSuggestedOff: () => setSnackbar({ open: true, message: t('focus.suggested.disabled', { tools: t('focus.tools.title') }), severity: 'success' }),
     currentExerciseIndex,
@@ -922,7 +974,10 @@ export default function useFocusSession() {
     weightInput,
     weightUnit,
     weightValid: weightKg !== null,
-    onWeightChange: setWeightInput,
+    onWeightChange: (value) => {
+      recalcWindowOpen.current = false; // l'hai scritto tu: l'arrivo dello storico non lo cambia più
+      setWeightInput(value);
+    },
     repsInput,
     onRepsChange: setRepsInput,
     intensityTechniqueInput,

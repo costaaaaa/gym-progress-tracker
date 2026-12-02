@@ -23,6 +23,16 @@ import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
+import { SUGGESTION } from '../../utils/weightSuggestion';
+
+// Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
+// (senza numero), resta; «resta senza criterio» (cedimento, serie nuova) ha lo stesso bottone di «resta».
+const SUGGESTION_KEYS = {
+  [SUGGESTION.UP]: { button: 'focus.suggested.up', aria: 'focus.suggested.aria_up', text: 'focus.suggested.text_up' },
+  [SUGGESTION.UP_STEP]: { button: 'focus.suggested.up_step', aria: 'focus.suggested.aria_up_step', text: 'focus.suggested.text_up_step' },
+  [SUGGESTION.STAY]: { button: 'focus.suggested.stay', aria: 'focus.suggested.aria_stay', text: 'focus.suggested.text_stay' },
+  [SUGGESTION.STAY_NO_CRITERION]: { button: 'focus.suggested.stay', aria: 'focus.suggested.aria_stay', text: 'focus.suggested.text_stay_no_criterion' },
+};
 
 export default function WorkoutPhase({
   currentExercise, currentExerciseIndex, totalExercises, currentSetIndex, totalSlotsForCurrentExercise,
@@ -30,11 +40,13 @@ export default function WorkoutPhase({
   weightInput, weightUnit, weightValid, onWeightChange, repsInput, onRepsChange, intensityTechniqueInput, onIntensityChange,
   onConfirmSet, onSkipSet, onSkipWarmup, onSkipExercise, canEditSession, onOpenPicker, onQuit,
   quitDialogOpen, onCloseQuitDialog, onConfirmQuit, totalCompletedSets,
-  repsConfirmOpen, onCloseRepsConfirm, onConfirmReps, techniqueOn, suggestedKg, onDisableSuggested, onSuggestedOff, onEditSet
+  repsConfirmOpen, onCloseRepsConfirm, onConfirmReps, techniqueOn, suggestion, onDisableSuggested, onSuggestedOff, onEditSet
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
   const [suggestedOpen, setSuggestedOpen] = useState(false);
+  // Il suggerimento che la finestra sta spiegando: resta lo stesso mentre si chiude, anche se «Non suggerire più» l'ha tolto
+  const [explained, setExplained] = useState(null);
   const [doneOpen, setDoneOpen] = useState(false);
   const [disabling, setDisabling] = useState(false);
   // Esito del salvataggio, letto dentro la finestra (la pagina dietro è nascosta ai lettori di schermo)
@@ -163,13 +175,14 @@ export default function WorkoutPhase({
                       );
                     })}
                   </Box>
-                  {suggestedKg !== '' && (
-                    <ButtonBase onClick={() => { setDisableError(false); setSuggestedOpen(true); }} aria-haspopup="dialog"
+                  {suggestion && (
+                    <ButtonBase onClick={() => { setDisableError(false); setExplained(suggestion); setSuggestedOpen(true); }} aria-haspopup="dialog"
+                      aria-label={t(SUGGESTION_KEYS[suggestion.type].aria, { weight: formatWeightInUnit(suggestion.suggestedKg, weightUnit, intlLocale()) })}
                       sx={{
                         mt: 0.75, minHeight: 44, px: 1.25, borderRadius: radius.md, border: `1px solid ${colors.fieldBorder}`,
                         ...CHIP_FONT, color: colors.text, fontWeight: 700, fontSize: '0.875rem', fontVariantNumeric: 'tabular-nums',
                       }}>
-                      {t('focus.suggested.button', { weight: formatWeightInUnit(Number(suggestedKg), weightUnit, intlLocale()) })}
+                      {t(SUGGESTION_KEYS[suggestion.type].button, { weight: formatWeightInUnit(suggestion.suggestedKg, weightUnit, intlLocale()) })}
                     </ButtonBase>
                   )}
                 </Box>
@@ -212,7 +225,7 @@ export default function WorkoutPhase({
       {/* Spiegazione del peso suggerito. Se «Non suggerire più» ha tolto il bottone, il fuoco va al campo del peso */}
       <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title"
         TransitionProps={{ onExited: () => {
-          if (suggestedKg === '') weightRef.current?.focus();
+          if (!suggestion) weightRef.current?.focus();
           if (announceOff.current) {
             announceOff.current = false;
             onSuggestedOff();
@@ -221,7 +234,12 @@ export default function WorkoutPhase({
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl } }}>
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
         <DialogContent>
-          <DialogContentText sx={{ color: colors.textSecondary }}>{t('focus.suggested.text')}</DialogContentText>
+          <DialogContentText sx={{ color: colors.textSecondary }}>
+            {explained && t(explained.fewerSets ? 'focus.suggested.text_stay_fewer' : SUGGESTION_KEYS[explained.type].text, {
+              last: formatWeightInUnit(explained.lastKg, weightUnit, intlLocale()),
+              next: formatWeightInUnit(explained.suggestedKg, weightUnit, intlLocale()),
+            })}
+          </DialogContentText>
           <Typography role="alert" sx={{ color: 'error.main', mt: disableError ? 1 : 0 }}>{disableError ? t('focus.tools.save_error') : ''}</Typography>
         </DialogContent>
         <DialogActions>

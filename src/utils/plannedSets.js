@@ -2,6 +2,7 @@
 // planned_sets_error() di backend/lib/plan_sets_rules.php.
 import i18n from '../i18n';
 import { NO_TECHNIQUE, techniqueLabel } from '../i18n/labels';
+import { workingOf } from './workoutMetrics';
 
 const REPS_MAX = 250;
 export const MAX_WARMUP = 10;
@@ -68,7 +69,7 @@ const targetOf = (set) => ({ reps_min: set.reps_min, reps_max: set.reps_max, to_
 const sameTarget = (a, b) => a.reps_min === b.reps_min && a.reps_max === b.reps_max && a.to_failure === b.to_failure;
 // Serie pianificate di un esercizio, vuote se mancano
 export const plannedOf = (exercise) => exercise?.planned_sets ?? [];
-export const workingOf = (plannedSets) => plannedSets.filter((set) => set.kind === 'working');
+export { workingOf };
 
 // Serie nella forma compatta { warmups, sets, target, technique }, o null se non si possono
 // scrivere così: servono target tutti uguali e al massimo l'ultima allenante con una tecnica.

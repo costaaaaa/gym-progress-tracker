@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  lastSessionSets, totalSlots, setSlot, skipWarmup, slotWeight, numberedSets, withWarmupRule, isCurrentDraft, swapExercise, buildSessionEntry, suggestedWeight,
+  lastSessionSets, totalSlots, setSlot, skipWarmup, slotWeight, numberedSets, withWarmupRule, isCurrentDraft, swapExercise, buildSessionEntry,
   plannedSetAt, slotTarget, slotTechnique, repsNeedConfirm, addedPlannedSets, editSet, restNextWeight, clockText,
 } from './focusSession';
 import { DROP, plannedSets, times, work } from '../test/plannedSets';
@@ -8,22 +8,6 @@ import { DROP, plannedSets, times, work } from '../test/plannedSets';
 // Squat: 2 riscaldamenti + 3 serie allenanti (12 / 10 / a cedimento min. 6 con Drop set)
 const squatSets = plannedSets(2, [{ min: 12, max: 12 }, { min: 10, max: 10 }, { min: 6, failure: true, technique: DROP }]);
 const squatEx = { planned_sets: squatSets };
-
-describe('suggestedWeight: il peso suggerito viene dalle serie allenanti dell\'ultima volta (#67)', () => {
-  it('è il peso più alto tra le serie allenanti, come stringa', () => {
-    expect(suggestedWeight({ sets: [{ weight: 40, reps: 8, is_warmup: true }, { weight: 100, reps: 5 }, { weight: 95, reps: 6 }] })).toBe('100');
-  });
-
-  it('un riscaldamento più pesante di tutte le serie non conta', () => {
-    expect(suggestedWeight({ sets: [{ weight: 120, reps: 1, is_warmup: true }, { weight: 100, reps: 5 }] })).toBe('100');
-  });
-
-  it('con soli riscaldamenti, senza serie o senza sessione non suggerisce niente', () => {
-    expect(suggestedWeight({ sets: [{ weight: 40, reps: 8, is_warmup: true }] })).toBe('');
-    expect(suggestedWeight({ sets: [] })).toBe('');
-    expect(suggestedWeight(null)).toBe('');
-  });
-});
 
 describe('lastSessionSets: il riscaldamento non è "ultima volta" (#66)', () => {
   it('esclude le serie is_warmup dalle chip "ultima volta"', () => {
@@ -87,17 +71,37 @@ describe('peso con cui parte ogni serie (#67)', () => {
   const noWarmup = { planned_sets: plannedSets(0, times(3, { min: 8, max: 8 })) };
 
   it('il riscaldamento parte vuoto, anche con un peso suggerito dall\'ultima volta', () => {
-    expect(slotWeight(squat, 0, { suggested: '100' })).toBe('');
-    expect(slotWeight(squat, 1, { suggested: '100', current: '40' })).toBe('');
+    expect(slotWeight(squat, 0, { suggestion: { suggestedKg: 100 } })).toBe('');
+    expect(slotWeight(squat, 1, { suggestion: { suggestedKg: 100 }, current: '40' })).toBe('');
   });
 
   it('la prima serie allenante prende il peso suggerito, anche dopo un riscaldamento', () => {
-    expect(slotWeight(squat, 2, { suggested: '100', current: '60' })).toBe('100');
-    expect(slotWeight(noWarmup, 0, { suggested: '100' })).toBe('100');
+    expect(slotWeight(squat, 2, { suggestion: { suggestedKg: 100 }, current: '60' })).toBe('100');
+    expect(slotWeight(noWarmup, 0, { suggestion: { suggestedKg: 100 } })).toBe('100');
   });
 
-  it('le allenanti successive ripartono vuote', () => {
-    expect(slotWeight(squat, 3, { suggested: '100', current: '100' })).toBe('');
+  it('senza suggerimento le allenanti successive ripartono vuote', () => {
+    expect(slotWeight(squat, 3, { current: '100' })).toBe('');
+  });
+
+  it('ogni allenante prende il peso suggerito per la sua serie (#148)', () => {
+    expect(slotWeight(squat, 3, { suggestion: { suggestedKg: 85 }, current: '100' })).toBe('85');
+    expect(slotWeight(squat, 4, { suggestion: { suggestedKg: 62.5 }, current: '60' })).toBe('62.5');
+  });
+
+  it('con una serie dello stesso blocco già fatta in sessione, il peso con cui l\'ha fatta batte il suggerito (#148)', () => {
+    expect(slotWeight(squat, 3, { suggestion: { suggestedKg: 62.5 }, sameBlockWeight: '60', current: '60' })).toBe('60');
+    expect(slotWeight(squat, 3, { suggestion: { suggestedKg: null }, sameBlockWeight: '60' })).toBe('60');
+  });
+
+  it('un suggerimento senza numero («Sali di uno scatto») parte vuoto, anche per il corpo libero (#148)', () => {
+    expect(slotWeight(squat, 3, { suggestion: { suggestedKg: null }, current: '100' })).toBe('');
+    expect(slotWeight(pullup, 1, { suggestion: { suggestedKg: null } })).toBe('');
+    expect(slotWeight(pullup, 2, { suggestion: { suggestedKg: null }, current: '5' })).toBe('');
+  });
+
+  it('il riscaldamento ignora blocco e suggerimento (#148)', () => {
+    expect(slotWeight(squat, 1, { suggestion: { suggestedKg: 85 }, sameBlockWeight: '60', current: '40' })).toBe('');
   });
 
   it('i corpo libero partono da 0 e mantengono il peso appena usato', () => {
@@ -279,6 +283,12 @@ describe('restNextWeight: il peso della serie successiva mostrato nel recupero',
   });
   it('corpo libero con zavorra: il campo mantiene la zavorra', () => {
     expect(restNextWeight({ field: '5.0', previous: 5, ...work2 })).toBe(5);
+  });
+  it('campo vuoto con un suggerimento senza numero: nessun peso, non quello della serie di prima (#148)', () => {
+    expect(restNextWeight({ field: '', previous: 100, fallbackToPrevious: false, ...work2 })).toBeNull();
+  });
+  it('con un suggerimento e il campo pieno mostra il peso del campo (#148)', () => {
+    expect(restNextWeight({ field: '85', previous: 100, fallbackToPrevious: false, ...work2 })).toBe(85);
   });
 });
 

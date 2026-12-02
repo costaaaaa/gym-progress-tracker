@@ -9,6 +9,9 @@ import { formatWeight } from './weightFormat';
 const NBSP = ' ';
 
 export const LB_IN_KG = 0.45359237;
+
+// Peso massimo accettato dal backend per una serie (colonna decimal(5,2)), in kg
+export const MAX_WEIGHT = 999.99;
 export const DEFAULT_WEIGHT_UNIT = 'kg';
 
 export const isWeightUnit = (value) => value === 'kg' || value === 'lb';
