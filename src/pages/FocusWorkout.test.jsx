@@ -2042,6 +2042,87 @@ describe('strumenti della serie', () => {
       });
     });
 
+    describe('ripresa della bozza: l\'arrivo dello storico (o la sua assenza)', () => {
+      const HISTORY = { id: 1, date: '2026-10-13', exercises: [{ exercise_id: 6, name: 'Pressa', sets: [{ weight: 10, reps: '8' }, { weight: 10, reps: '8' }] }] };
+      // Bozza ripresa sul primo esercizio, con lo storico trattenuto; `outcome` = come finisce la richiesta dello storico
+      const heldHistory = async ({ equipment = 'bilanciere', outcome = 'arriva', resume = true } = {}) => {
+        let settle;
+        const answer = new Promise((resolve, reject) => {
+          settle = () => {
+            if (outcome === 'arriva') resolve(json({ records: [HISTORY] }));
+            else if (outcome === '404') resolve({ ok: false, status: 404, json: async () => ({}), text: async () => '' });
+            else reject(new Error('rete'));
+          };
+        });
+        responses['workout_history/read.php'] = () => answer;
+        const day = pressDay(press([{ min: 8, max: 8 }, { min: 8, max: 8 }], equipment));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
+          completedSets: {}, currentSetIndex: 0,
+        }));
+        await mount();
+        if (resume) {
+          click('Riprendi allenamento');
+          await advance(0);
+        }
+        return settle;
+      };
+      // Le promesse si risolvono ma React non ha ancora disegnato lo storico: il momento fra l'arrivo e il render
+      const microtasksOnly = async () => { for (let i = 0; i < 40; i += 1) await Promise.resolve(); };
+
+      it('«Riprendi» toccato fra l\'arrivo dello storico e il suo render: il campo parte dal suggerito', async () => {
+        const settle = await heldHistory({ resume: false });
+        settle();
+        await microtasksOnly();
+        click('Riprendi allenamento');
+        await advance(0);
+        expect(suggestedButton().textContent).toBe('Sali a 12,5\u00a0kg');
+        expect(weightField().value).toBe('12.5');
+      });
+
+      it('storico che non c\'è (404): il campo resta com\'era, nessun errore e il Focus va avanti', async () => {
+        const settle = await heldHistory({ outcome: '404' });
+        const before = weightField().value;
+        settle();
+        await advance(0);
+        expect(weightField().value).toBe(before);
+        expect(suggestedButton()).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
+        doSet('60', '8');
+        expect(screen.getByText('Recupero')).toBeTruthy();
+      });
+
+      it('storico che non arriva (errore di rete): il campo resta com\'era e il Focus va avanti', async () => {
+        const settle = await heldHistory({ outcome: 'rete' });
+        const before = weightField().value;
+        settle();
+        await advance(0);
+        expect(weightField().value).toBe(before);
+        expect(suggestedButton()).toBeNull();
+        doSet('60', '8');
+        expect(screen.getByText('Recupero')).toBeTruthy();
+      });
+
+      it('corpo libero: il «0» di partenza non toccato diventa vuoto quando lo storico dice «sali di uno scatto»', async () => {
+        const settle = await heldHistory({ equipment: 'corpo_libero' });
+        expect(weightField().value).toBe('0');
+        settle();
+        await advance(0);
+        expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+        expect(weightField().value).toBe('');
+      });
+
+      it('corpo libero: un peso scritto da te resta anche se è uguale al «0» di partenza', async () => {
+        const settle = await heldHistory({ equipment: 'corpo_libero' });
+        fireEvent.change(weightField(), { target: { value: '5' } });
+        fireEvent.change(weightField(), { target: { value: '0' } });
+        settle();
+        await advance(0);
+        expect(suggestedButton().textContent).toBe('Sali di uno scatto');
+        expect(weightField().value).toBe('0');
+      });
+    });
+
     describe('corpo libero con zavorra', () => {
       const repsField = () => screen.getByLabelText('Ripetizioni');
       const confirm = () => screen.getByRole('button', { name: 'Conferma serie' });

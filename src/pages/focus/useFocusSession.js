@@ -60,9 +60,11 @@ export default function useFocusSession() {
   // calcolato dallo storico allenamenti. Usato per il riferimento "Ultima volta"
   // e per il rilevamento dei record (PR) nel riepilogo.
   const [historyIndex, setHistoryIndex] = useState({});
-  // «Riprendi» compare prima che arrivi lo storico: se si tocca prima, il campo peso parte senza suggerimento. `historyLoaded`
-  // dice che lo storico è arrivato (o non c'è), `resumeWeight` è il testo con cui si è ripresa la bozza senza storico.
-  const historyLoaded = useRef(false);
+  // «Riprendi» compare prima che arrivi lo storico: se si tocca prima, il campo peso parte senza suggerimento. `historyReady`
+  // è uno stato (vero nello stesso render in cui lo storico è visibile; vero anche se lo storico non c'è o la richiesta
+  // fallisce), così `handleResumeDraft` non lo vede vero mentre `historyIndex` è ancora vuoto. `resumeWeight` è il testo con
+  // cui si è ripresa la bozza senza storico: si svuota appena è stato usato, o appena scrivi tu nel campo.
+  const [historyReady, setHistoryReady] = useState(false);
   const resumeWeight = useRef(null);
 
   // Workout state
@@ -241,7 +243,6 @@ export default function useFocusSession() {
       } catch (e) {
         console.warn('Storico non disponibile per i riferimenti:', e);
       }
-      historyLoaded.current = true;
 
       if (!plansRes.ok) {
         let errorMessage = i18n.t('focus.error_plans', { status: plansRes.status });
@@ -304,6 +305,8 @@ export default function useFocusSession() {
       if (!resuming) {
         setPhase('select_day');
       }
+    } finally {
+      setHistoryReady(true);
     }
   }, [clearDraft, preselectOnlyDay, preselectSuggestedDay]);
 
@@ -366,7 +369,7 @@ export default function useFocusSession() {
     setIntensityTechniqueInput(startTechnique(currentEx, draftToResume.currentSetIndex));
     const resumedKg = startWeight(currentEx, draftToResume.currentSetIndex, { doneSets: draftToResume.completedSets[currentEx.id] || [] });
     prefillWeight(resumedKg);
-    resumeWeight.current = historyLoaded.current ? null : weightToField(resumedKg, weightUnit);
+    resumeWeight.current = historyReady ? null : weightToField(resumedKg, weightUnit);
 
     setPhase(finishedOn ? 'summary' : (draftToResume.phase || 'workout'));
     setDraftToResume(null);
@@ -466,16 +469,19 @@ export default function useFocusSession() {
   const currentSlot = currentExercise ? setSlot(currentExercise, currentSetIndex) : null;
   const currentExerciseSets = completedSets[currentExercise?.id] || [];
 
-  // Lo storico arriva dopo una ripresa fatta senza: se il campo peso è ancora quello di allora (non l'hai toccato), lo si
-  // riempie come si sarebbe fatto con lo storico. Altrimenti resta com'è: il suggerimento compare lo stesso, dal bottone.
+  // Lo storico è pronto dopo una ripresa fatta senza: se il campo peso è ancora quello di allora (non l'hai toccato) lo si
+  // riempie come si sarebbe fatto con lo storico. Un peso scritto da te resta, anche se uguale a quello di partenza (come
+  // il «0» del corpo libero): è la tua scelta. Senza storico (404, errore) il calcolo dà lo stesso valore: il campo non cambia.
   useEffect(() => {
-    if (resumeWeight.current === null || !currentExercise) return;
-    const untouched = weightInput === resumeWeight.current;
+    if (!historyReady || resumeWeight.current === null) return;
+    const resumedWith = resumeWeight.current;
     resumeWeight.current = null;
-    if (untouched) prefillWeight(startWeight(currentExercise, currentSetIndex, { doneSets: completedSets[currentExercise.id] || [] }));
-    // Solo all'arrivo dello storico: gli altri valori sono quelli di quel render
+    if (currentExercise && weightInput === resumedWith) {
+      prefillWeight(startWeight(currentExercise, currentSetIndex, { doneSets: completedSets[currentExercise.id] || [] }));
+    }
+    // Solo quando lo storico è pronto: gli altri valori sono quelli di quel render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyIndex]);
+  }, [historyReady]);
   // Il cambio esercizio vale finché non è stata fatta nessuna serie (riscaldamento compreso)
   const canSwap = currentExerciseSets.length === 0;
   const currentSkippedSets = skippedSets[currentExercise?.id] || [];
@@ -963,7 +969,10 @@ export default function useFocusSession() {
     weightInput,
     weightUnit,
     weightValid: weightKg !== null,
-    onWeightChange: setWeightInput,
+    onWeightChange: (value) => {
+      resumeWeight.current = null; // l'hai scritto tu: l'arrivo dello storico non lo cambia più
+      setWeightInput(value);
+    },
     repsInput,
     onRepsChange: setRepsInput,
     intensityTechniqueInput,
