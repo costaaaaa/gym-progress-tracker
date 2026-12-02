@@ -3,21 +3,22 @@
 // uguali nell'altro client.
 //
 // - La serie allenante k della scheda guarda la k-esima serie allenante dell'ultima volta; l'obiettivo è quello di oggi.
-// - Un blocco sono le serie dell'ultima volta fatte con lo stesso peso (anche non vicine). Sale se tutte le sue serie con
-//   un obiettivo l'hanno raggiunto (intervallo: il massimo; numero fisso: quel numero), altrimenti resta.
-// - A cedimento non c'è criterio: la serie segue il suo blocco; un blocco di sole serie a cedimento resta.
+// - Un blocco sono le serie dell'ultima volta fatte con lo stesso peso come lo vede l'utente (anche non vicine). Sale se
+//   tutte le sue serie con un obiettivo l'hanno raggiunto (intervallo: il massimo; numero fisso: quel numero), altrimenti resta.
+// - A cedimento non c'è criterio: la serie segue il suo blocco; un blocco di sole serie a cedimento resta senza criterio.
+// - Le serie della scheda oltre quelle fatte l'ultima volta sono del blocco dell'ultima serie fatta e, con un obiettivo
+//   numerico, contano come non raggiunte: quel blocco resta. Le serie in più dell'ultima volta si ignorano.
 // - Il numero c'è solo dove lo scatto è standard (bilanciere, multipower, manubri); altrove solo «sali di uno scatto».
+// File puro: niente import che arrivi a i18n o a React.
 
-import { isWorkingSet } from './workoutMetrics';
-import { workingOf } from './plannedSets';
-import { MAX_WEIGHT } from './focusSession';
-import { inputToKg, kgToDisplay, roundCents } from './weightUnit';
+import { isWorkingSet, workingOf } from './workoutMetrics';
+import { MAX_WEIGHT, inputToKg, kgToDisplay, roundCents } from './weightUnit';
 
 export const SUGGESTION = {
   UP: 'up', // sali, col peso nuovo
   UP_STEP: 'up_step', // sali di uno scatto: il numero lo scrive l'utente
   STAY: 'stay', // resta: l'obiettivo non è stato raggiunto in tutto il blocco
-  STAY_NO_CRITERION: 'stay_no_criterion', // resta: serie a cedimento o senza serie corrispondente
+  STAY_NO_CRITERION: 'stay_no_criterion', // resta: il blocco ha solo serie a cedimento, niente da confrontare
 };
 
 const LB_STEP = 5;
@@ -39,34 +40,42 @@ const raisedWeight = (lastKg, equipment, unit) => {
 const kgOf = (set) => parseFloat(set.weight) || 0;
 
 // Un suggerimento per ogni serie allenante di `plannedSets`: null = niente da suggerire, altrimenti
-// { type, suggestedKg (null senza numero), lastKg (il peso dell'ultima volta per quella serie) }.
+// { type, suggestedKg (null senza numero), lastKg (il peso della prima serie del suo blocco l'ultima volta) }.
 // `lastSets`: serie dell'ultima sessione (riscaldamenti compresi, si scartano); `equipment`: slug dell'attrezzo; `unit`: 'kg' | 'lb'.
 export const suggestSets = ({ lastSets, plannedSets, equipment, unit }) => {
   const planned = workingOf(plannedSets ?? []);
   const last = Array.isArray(lastSets) ? lastSets.filter(isWorkingSet) : [];
   if (last.length === 0) return planned.map(() => null);
 
+  // Blocchi per peso come lo vede l'utente nella sua unità (in libbre due kg diversi possono mostrarsi uguali)
+  const blocks = new Map();
+  const blockOf = (set) => {
+    const key = kgToDisplay(kgOf(set), unit);
+    if (!blocks.has(key)) blocks.set(key, { kg: kgOf(set), judged: 0, reached: true });
+    return blocks.get(key);
+  };
+
   // Solo le serie che hanno una compagna in scheda formano i blocchi: quelle in più dell'ultima volta si ignorano
   const paired = Math.min(planned.length, last.length);
-  const blocks = new Map();
   for (let k = 0; k < paired; k += 1) {
-    const block = blocks.get(kgOf(last[k])) ?? { judged: 0, reached: true };
+    const block = blockOf(last[k]);
     if (!planned[k].to_failure) {
       block.judged += 1;
       if (!(parseInt(last[k].reps, 10) >= planned[k].reps_max)) block.reached = false;
     }
-    blocks.set(kgOf(last[k]), block);
+  }
+  // Serie in scheda senza corrispondente: del blocco dell'ultima serie fatta, non raggiunte (se hanno un obiettivo numerico)
+  if (planned.length > last.length) {
+    const lastBlock = blockOf(last[last.length - 1]);
+    if (lastBlock.judged > 0 && planned.slice(paired).some((set) => !set.to_failure)) lastBlock.reached = false;
   }
 
-  const stay = (type, lastKg) => ({ type, suggestedKg: lastKg, lastKg });
   return planned.map((_, k) => {
-    // Più serie in scheda dell'ultima volta: restano al peso dell'ultima serie fatta, senza aumento
-    const lastKg = kgOf(last[Math.min(k, last.length - 1)]);
+    const block = blockOf(last[Math.min(k, last.length - 1)]);
+    const lastKg = block.kg;
     if (lastKg <= 0) return null;
-    if (k >= paired) return stay(SUGGESTION.STAY_NO_CRITERION, lastKg);
-    const block = blocks.get(lastKg);
-    if (block.judged === 0) return stay(SUGGESTION.STAY_NO_CRITERION, lastKg);
-    if (!block.reached) return stay(SUGGESTION.STAY, lastKg);
+    if (block.judged === 0) return { type: SUGGESTION.STAY_NO_CRITERION, suggestedKg: lastKg, lastKg };
+    if (!block.reached) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg };
     const raised = raisedWeight(lastKg, equipment, unit);
     return raised === null
       ? { type: SUGGESTION.UP_STEP, suggestedKg: null, lastKg }

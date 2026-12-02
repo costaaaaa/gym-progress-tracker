@@ -1,6 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { suggestSets, followsBlock } from './weightSuggestion';
+
+// La regola è pura e si carica da sola: se nel suo grafo di import entra i18n (per esempio via plannedSets.js) il modulo fallisce
+vi.mock('../i18n', () => { throw new Error('la regola del peso suggerito non deve caricare i18n'); });
 
 // I casi stanno in tests/fixtures/suggestion_cases.json, gli stessi dell'altro client (copia identica): qui si eseguono tutti.
 const FIXTURE_PATH = 'tests/fixtures/suggestion_cases.json'; // relativo alla radice del repo (cwd di vitest)
@@ -48,8 +51,12 @@ describe('suggestSets: forme di ingresso', () => {
     expect(suggestSets({ lastSets: [{ weight: 60, reps: '8' }], plannedSets: undefined, equipment: 'bilanciere', unit: 'kg' })).toEqual([]);
   });
 
-  it('non modifica gli ingressi', () => {
-    const last = Object.freeze([Object.freeze({ weight: 60, reps: '8' })]);
-    expect(() => suggestSets({ lastSets: last, plannedSets: Object.freeze(plan), equipment: 'bilanciere', unit: 'kg' })).not.toThrow();
+  it('non modifica gli ingressi, nemmeno quelli annidati', () => {
+    const deepFreeze = (value) => {
+      Object.values(value).forEach((inner) => { if (inner && typeof inner === 'object') deepFreeze(inner); });
+      return Object.freeze(value);
+    };
+    const last = deepFreeze([{ weight: 60, reps: '8' }, { weight: 40, reps: '10', is_warmup: true }]);
+    expect(() => suggestSets({ lastSets: last, plannedSets: deepFreeze(structuredClone(plan)), equipment: 'bilanciere', unit: 'kg' })).not.toThrow();
   });
 });

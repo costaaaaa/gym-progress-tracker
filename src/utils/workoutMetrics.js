@@ -13,6 +13,10 @@
 // Serie allenante: il riscaldamento (#66) non conta in volume, record, progressi e conteggi.
 export const isWorkingSet = (set) => !set?.is_warmup;
 
+// Serie allenanti di una scheda (planned_sets): senza i riscaldamenti. Qui, e non in plannedSets.js, perché questo file è
+// puro: la regola del peso suggerito si carica senza i18n.
+export const workingOf = (plannedSets) => plannedSets.filter((set) => set.kind === 'working');
+
 export const extractReps = (repsString) => {
   if (repsString === null || repsString === undefined) return 0;
 

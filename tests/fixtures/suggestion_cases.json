@@ -1,5 +1,5 @@
 {
-  "_doc": "Peso suggerito per serie (#148): per ogni serie allenante della scheda, cosa suggerire dato l'ultimo allenamento dell'esercizio. planned = planned_sets della scheda (riscaldamenti compresi), last = serie dell'ultima sessione (null = mai fatto), equipment = slug dell'attrezzo, unit = unità dell'utente. expect = un elemento per serie allenante della scheda: null = nessun suggerimento, altrimenti type (up = sali con numero, up_step = sali di uno scatto senza numero, stay = resta, stay_no_criterion = resta senza criterio per salire), suggested_kg (null se senza numero) e last_kg (il peso dell'ultima volta). Letto da src/utils/weightSuggestion.test.js e dal test dell'altro client. Copia identica nell'altro client.",
+  "_doc": "Peso suggerito per serie (#148): per ogni serie allenante della scheda, cosa suggerire dato l'ultimo allenamento dell'esercizio. planned = planned_sets della scheda (riscaldamenti compresi), last = serie dell'ultima sessione (null = mai fatto), equipment = slug dell'attrezzo, unit = unità dell'utente. expect = un elemento per serie allenante della scheda: null = nessun suggerimento, altrimenti type (up = sali con numero, up_step = sali di uno scatto senza numero, stay = resta, stay_no_criterion = resta senza criterio per salire), suggested_kg (null se senza numero) e last_kg (il peso dell'ultima volta). Letto da src/utils/weightSuggestion.test.js e dal test dell'altro client. Blocco = serie dell'ultima volta con lo stesso peso come lo vede l'utente (kg com'è; libbre: kg / 0,45359237 arrotondato al quarto di libbra); last_kg è il peso della prima serie del blocco. Le serie della scheda senza corrispondente appartengono al blocco dell'ultima serie fatta e, se hanno un obiettivo numerico, contano come non raggiunte (blocco di soli cedimenti: stay_no_criterion). Aumento: bilanciere e multipower +2,5 kg, manubri +1 kg sotto i 10 kg e +2 kg da 10 kg in su; in libbre +5 lb per tutti e tre, calcolato sul peso mostrato (peso in lb al quarto di libbra, più 5) e riportato in kg come lb × 0,45359237 arrotondato a 0,01 con i mezzi per eccesso (100 lb -> 105 lb -> 47.63; 60 kg -> 132,25 lb -> 137,25 lb -> 62.26). Se il peso nuovo supera 999.99 kg: up_step. Copia identica nell'altro client.",
   "cases": [
     {
       "name": "3x8-10 tutto a 10: sale",
@@ -579,7 +579,7 @@
       ]
     },
     {
-      "name": "meno serie dell'ultima volta: le nuove restano al peso dell'ultima serie fatta",
+      "name": "meno serie dell'ultima volta: le mancanti sono del blocco dell'ultima serie fatta e contano come non raggiunte, il blocco resta",
       "equipment": "bilanciere",
       "unit": "kg",
       "planned": [
@@ -593,14 +593,14 @@
         { "weight": 60, "reps": "8" }
       ],
       "expect": [
-        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
-        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
-        { "type": "stay_no_criterion", "suggested_kg": 60, "last_kg": 60 },
-        { "type": "stay_no_criterion", "suggested_kg": 60, "last_kg": 60 }
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 },
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 },
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 },
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 }
       ]
     },
     {
-      "name": "meno serie dell'ultima volta, con pesi diversi: vale l'ultima serie fatta",
+      "name": "meno serie dell'ultima volta, una sola fatta: il suo blocco resta anche se raggiunta",
       "equipment": "bilanciere",
       "unit": "kg",
       "planned": [
@@ -612,9 +612,9 @@
         { "weight": 100, "reps": "5" }
       ],
       "expect": [
-        { "type": "up", "suggested_kg": 102.5, "last_kg": 100 },
-        { "type": "stay_no_criterion", "suggested_kg": 100, "last_kg": 100 },
-        { "type": "stay_no_criterion", "suggested_kg": 100, "last_kg": 100 }
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 },
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 },
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 }
       ]
     },
     {
@@ -901,6 +901,216 @@
       "expect": [
         { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
         { "type": "up", "suggested_kg": 62.5, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "top set e back-off con una serie mancante: il top set sale, il back-off resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "5" },
+        { "weight": 85, "reps": "8" },
+        { "weight": 85, "reps": "8" }
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 102.5, "last_kg": 100 },
+        { "type": "stay", "suggested_kg": 85, "last_kg": 85 },
+        { "type": "stay", "suggested_kg": 85, "last_kg": 85 },
+        { "type": "stay", "suggested_kg": 85, "last_kg": 85 }
+      ]
+    },
+    {
+      "name": "l'ultima serie fatta è di soli cedimenti: le mancanti restano senza criterio",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 12, "reps_max": 12, "to_failure": false },
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false },
+        { "kind": "working", "reps_min": null, "reps_max": null, "to_failure": true },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 60, "reps": "12" },
+        { "weight": 60, "reps": "10" },
+        { "weight": 40, "reps": "15" }
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
+        { "type": "stay_no_criterion", "suggested_kg": 40, "last_kg": 40 },
+        { "type": "stay_no_criterion", "suggested_kg": 40, "last_kg": 40 }
+      ]
+    },
+    {
+      "name": "una serie mancante a cedimento non pesa sul blocco raggiunto",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": null, "reps_max": null, "to_failure": true }
+      ],
+      "last": [
+        { "weight": 60, "reps": "8" },
+        { "weight": 60, "reps": "8" }
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "blocco con un cedimento e una sola serie numerica raggiunta: sale",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false },
+        { "kind": "working", "reps_min": null, "reps_max": null, "to_failure": true }
+      ],
+      "last": [
+        { "weight": 60, "reps": "10" },
+        { "weight": 60, "reps": "5" }
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "blocco con un cedimento e una sola serie numerica non raggiunta: resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false },
+        { "kind": "working", "reps_min": null, "reps_max": null, "to_failure": true }
+      ],
+      "last": [
+        { "weight": 60, "reps": "9" },
+        { "weight": 60, "reps": "5" }
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 },
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "60 e \"60.00\" sono lo stesso blocco: sale",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 60, "reps": "8" },
+        { "weight": "60.00", "reps": "8" }
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "60 e \"60.00\" sono lo stesso blocco: una serie mancata e resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 60, "reps": "8" },
+        { "weight": "60.00", "reps": "7" }
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 },
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "in kg 60 e 59,99 sono blocchi diversi",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": "60.00", "reps": "8" },
+        { "weight": "59.99", "reps": "7" }
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 62.5, "last_kg": 60 },
+        { "type": "stay", "suggested_kg": 59.99, "last_kg": 59.99 }
+      ]
+    },
+    {
+      "name": "in libbre 60,00 e 59,99 kg si vedono uguali (132,25 lb): un solo blocco, resta",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": "60.00", "reps": "8" },
+        { "weight": "59.99", "reps": "7" }
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 },
+        { "type": "stay", "suggested_kg": 60, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "in libbre 60,00 e 59,99 kg si vedono uguali: un solo blocco, sale",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": "60.00", "reps": "8" },
+        { "weight": "59.99", "reps": "8" }
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 62.26, "last_kg": 60 },
+        { "type": "up", "suggested_kg": 62.26, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "libbre vicino al massimo: 997 kg = 2198 lb + 5 = 2203 lb = 999,26 kg, sale col numero",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 997, "reps": "8" }
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 999.26, "last_kg": 997 }
+      ]
+    },
+    {
+      "name": "libbre oltre il massimo: 999 kg = 2202,5 lb + 5 lb supera 999,99 kg, sale senza numero",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 999, "reps": "8" }
+      ],
+      "expect": [
+        { "type": "up_step", "suggested_kg": null, "last_kg": 999 }
       ]
     }
   ]

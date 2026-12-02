@@ -4,14 +4,14 @@
 // Stessa logica nell'altro client.
 
 import { isWorkingSet } from './workoutMetrics';
-import { DEFAULT_WEIGHT_UNIT, formatSetInUnit } from './weightUnit';
+import { DEFAULT_WEIGHT_UNIT, MAX_WEIGHT, formatSetInUnit } from './weightUnit';
 import { MAX_WORKING, fromCompact, parseRowTarget, plannedOf, plannedTarget, plannedTechnique, toInt, workingOf } from './plannedSets';
 
 // Funzione Plus e Pro che sblocca cambio e aggiunta (vedi user_features() nel backend)
 export const FEATURE_SESSION_EDIT = 'focus_session_edit';
 
-// Peso massimo accettato dal backend (colonna decimal(5,2))
-export const MAX_WEIGHT = 999.99;
+// Peso massimo accettato dal backend (colonna decimal(5,2)): la costante sta in weightUnit.js, che è puro
+export { MAX_WEIGHT };
 
 // Peso valido per una serie: 0 compreso (corpo libero, macchinari senza carico)
 export const isValidWeight = (value) => {
