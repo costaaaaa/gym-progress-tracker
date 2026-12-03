@@ -1,5 +1,5 @@
 {
-  "_doc": "Peso suggerito per serie (#148): per ogni serie allenante della scheda, cosa suggerire dato l'ultimo allenamento dell'esercizio. planned = planned_sets della scheda (riscaldamenti compresi), last = serie dell'ultima sessione (null = mai fatto), equipment = slug dell'attrezzo, unit = unità dell'utente. expect = un elemento per serie allenante della scheda: null = nessun suggerimento, altrimenti type (up = sali con numero, up_step = sali di uno scatto senza numero, stay = resta, stay_no_criterion = resta senza criterio per salire), suggested_kg (null se senza numero) e last_kg (il peso dell'ultima volta). Letto da src/utils/weightSuggestion.test.js e dal test dell'altro client. Blocco = serie dell'ultima volta con lo stesso peso come lo vede l'utente (kg com'è; libbre: kg / 0,45359237 arrotondato al quarto di libbra); last_kg è il peso della prima serie del blocco. Le serie della scheda senza corrispondente appartengono al blocco dell'ultima serie fatta e, se hanno un obiettivo numerico (anche se il blocco ha solo cedimenti), contano come non raggiunte: il blocco resta. stay_no_criterion vale solo se nel blocco, serie mancanti comprese, non c'è nessun obiettivo numerico. fewer_sets: true (assente = falso) compare solo su un stay e dice che il blocco resta soltanto per le serie mancanti, cioè nessuna serie fatta e giudicata del blocco ha mancato l'obiettivo; il client usa un testo suo («hai fatto meno serie di quelle in scheda»). Se nel blocco c'è anche una serie fatta che non ha raggiunto l'obiettivo, fewer_sets manca e vale il testo normale del «resta». Aumento: bilanciere e multipower +2,5 kg, manubri +1 kg sotto i 10 kg e +2 kg da 10 kg in su; in libbre +5 lb per tutti e tre, calcolato sul peso mostrato (peso in lb al quarto di libbra, più 5) e riportato in kg come lb × 0,45359237 arrotondato a 0,01 con i mezzi per eccesso (100 lb -> 105 lb -> 47.63; 60 kg -> 132,25 lb -> 137,25 lb -> 62.26). Se il peso nuovo supera 999.99 kg: up_step. Copia identica nell'altro client.",
+  "_doc": "Peso suggerito per serie (#148): per ogni serie allenante della scheda, cosa suggerire dato l'ultimo allenamento dell'esercizio. planned = planned_sets della scheda (riscaldamenti compresi), last = serie dell'ultima sessione (null = mai fatto), equipment = slug dell'attrezzo, unit = unità dell'utente. expect = un elemento per serie allenante della scheda: null = nessun suggerimento, altrimenti type (up = sali con numero, up_step = sali di uno scatto senza numero, stay = resta, stay_no_criterion = resta senza criterio per salire, deload = scarica a Y, deload_step = scarica di uno o due scatti, back = torna a X), suggested_kg (null se senza numero) e last_kg (il peso dell'ultima volta). Letto da src/utils/weightSuggestion.test.js e dal test dell'altro client. Blocco = serie dell'ultima volta con lo stesso peso come lo vede l'utente (kg com'è; libbre: kg / 0,45359237 arrotondato al quarto di libbra); last_kg è il peso della prima serie del blocco. Le serie della scheda senza corrispondente appartengono al blocco dell'ultima serie fatta e, se hanno un obiettivo numerico (anche se il blocco ha solo cedimenti), contano come non raggiunte: il blocco resta. stay_no_criterion vale solo se nel blocco, serie mancanti comprese, non c'è nessun obiettivo numerico. fewer_sets: true (assente = falso) compare solo su un stay e dice che il blocco resta soltanto per le serie mancanti, cioè nessuna serie fatta e giudicata del blocco ha mancato l'obiettivo; il client usa un testo suo («hai fatto meno serie di quelle in scheda»). Se nel blocco c'è anche una serie fatta che non ha raggiunto l'obiettivo, fewer_sets manca e vale il testo normale del «resta». Aumento: bilanciere e multipower +2,5 kg, manubri +1 kg sotto i 10 kg e +2 kg da 10 kg in su; in libbre +5 lb per tutti e tre, calcolato sul peso mostrato (peso in lb al quarto di libbra, più 5) e riportato in kg come lb × 0,45359237 arrotondato a 0,01 con i mezzi per eccesso (100 lb -> 105 lb -> 47.63; 60 kg -> 132,25 lb -> 137,25 lb -> 62.26). Se il peso nuovo supera 999.99 kg: up_step. Scarico dopo uno stallo (#215): earlier (facoltativo, assente = []) = le sessioni prima dell'ultima, ognuna come lista di serie, la più recente per prima (S2, S3, S4; last è S1). Ogni sessione si giudica con gli obiettivi di oggi come last: un blocco è mancato se ha almeno una serie con obiettivo numerico e non tutte l'hanno raggiunto (non conta lo stay con fewer_sets né un blocco senza obiettivo numerico). Stallo: il blocco a X è mancato in S1, S2 e S3 (in ognuna c'è un blocco allo stesso peso mostrato). Per quel blocco, al posto di stay: deload con suggested_kg = Y (bilanciere, multipower, manubri, libbre) oppure deload_step con suggested_kg null (attrezzi senza scatto noto: macchina, cavi, kettlebell, zavorra, sconosciuto); last_kg = X. Y = 90 % di X al passo più vicino dell'attrezzo (a metà strada il più leggero) e comunque almeno un passo sotto X; passi: bilanciere e multipower 2,5 kg, manubri 1 kg sotto i 10 kg e 2 kg da 10 in su (pesi validi: interi fino a 10, poi i pari), libbre 5 lb sul peso mostrato (da lb a kg a 0,01 come l'aumento); se Y è 0 o meno resta stay. Ritorno: per la serie k, se il blocco della serie k di S2 (a X) è mancato in S2, S3 e S4 e in S1 la serie k è a un peso mostrato più basso, type back con suggested_kg = X (anche senza scatto noto) e last_kg = il peso del blocco in S1, qualunque ripetizione siano state fatte in S1; vince su up, stay e stay_no_criterion. Dopo il ritorno vale la regola normale: la sessione di scarico interrompe la fila. Copia identica nell'altro client.",
   "cases": [
     {
       "name": "3x8-10 tutto a 10: sale",
@@ -1184,6 +1184,1152 @@
       ],
       "expect": [
         { "type": "up_step", "suggested_kg": null, "last_kg": 999 }
+      ]
+    },
+    {
+      "name": "stallo di tre sessioni, bilanciere 100 kg: «Scarica a 90» (10 % in meno, già sul passo di 2,5 kg)",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "8" },
+        { "weight": 100, "reps": "8" },
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "8" },
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 },
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 },
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "stallo con multipower: stesso passo del bilanciere (100 kg → 90 kg)",
+      "equipment": "multipower",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "stallo con manubri sotto i 10 kg: 8 kg → 7 kg (7,2 kg, al kg intero)",
+      "equipment": "manubri",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false },
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 8, "reps": "9" },
+        { "weight": 8, "reps": "9" }
+      ],
+      "earlier": [
+        [
+          { "weight": 8, "reps": "9" },
+          { "weight": 8, "reps": "10" }
+        ],
+        [
+          { "weight": 8, "reps": "8" },
+          { "weight": 8, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 7, "last_kg": 8 },
+        { "type": "deload", "suggested_kg": 7, "last_kg": 8 }
+      ]
+    },
+    {
+      "name": "stallo con manubri da 10 kg in su: 12 kg → 10 kg (10,8 kg: i pesi validi sono i pari)",
+      "equipment": "manubri",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false },
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 12, "reps": "9" },
+        { "weight": 12, "reps": "9" }
+      ],
+      "earlier": [
+        [
+          { "weight": 12, "reps": "9" },
+          { "weight": 12, "reps": "10" }
+        ],
+        [
+          { "weight": 12, "reps": "8" },
+          { "weight": 12, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 10, "last_kg": 12 },
+        { "type": "deload", "suggested_kg": 10, "last_kg": 12 }
+      ]
+    },
+    {
+      "name": "stallo con manubri: 20 kg → 18 kg",
+      "equipment": "manubri",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false },
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 20, "reps": "9" },
+        { "weight": 20, "reps": "9" }
+      ],
+      "earlier": [
+        [
+          { "weight": 20, "reps": "9" },
+          { "weight": 20, "reps": "10" }
+        ],
+        [
+          { "weight": 20, "reps": "8" },
+          { "weight": 20, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 18, "last_kg": 20 },
+        { "type": "deload", "suggested_kg": 18, "last_kg": 20 }
+      ]
+    },
+    {
+      "name": "stallo con manubri da 10 kg: 9 kg (sotto i 10 kg i pesi validi sono gli interi)",
+      "equipment": "manubri",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 10, "reps": "9" }
+      ],
+      "earlier": [
+        [
+          { "weight": 10, "reps": "9" }
+        ],
+        [
+          { "weight": 10, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 9, "last_kg": 10 }
+      ]
+    },
+    {
+      "name": "arrotondamento: 62,5 kg → 56,25 kg è a metà fra 55 e 57,5: si scende, 55 kg",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 62.5, "reps": "4" }
+      ],
+      "earlier": [
+        [
+          { "weight": 62.5, "reps": "4" }
+        ],
+        [
+          { "weight": 62.5, "reps": "3" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 55, "last_kg": 62.5 }
+      ]
+    },
+    {
+      "name": "arrotondamento: 60 kg → 54 kg, il passo più vicino è 55 kg",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 60, "reps": "4" }
+      ],
+      "earlier": [
+        [
+          { "weight": 60, "reps": "4" }
+        ],
+        [
+          { "weight": 60, "reps": "3" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 55, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "arrotondamento: 20 kg → 18 kg, il passo più vicino è 17,5 kg",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 20, "reps": "4" }
+      ],
+      "earlier": [
+        [
+          { "weight": 20, "reps": "4" }
+        ],
+        [
+          { "weight": 20, "reps": "3" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 17.5, "last_kg": 20 }
+      ]
+    },
+    {
+      "name": "arrotondamento: 10 kg → 9 kg arrotonderebbe a 10 kg, ma serve almeno uno scatto sotto: 7,5 kg",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 10, "reps": "4" }
+      ],
+      "earlier": [
+        [
+          { "weight": 10, "reps": "4" }
+        ],
+        [
+          { "weight": 10, "reps": "3" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 7.5, "last_kg": 10 }
+      ]
+    },
+    {
+      "name": "stallo in libbre, bilanciere: 100 lb → 90 lb (scatto di 5 lb sul peso mostrato)",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 45.36, "reps": "7" },
+        { "weight": 45.36, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 45.36, "reps": "7" },
+          { "weight": 45.36, "reps": "7" }
+        ],
+        [
+          { "weight": 45.36, "reps": "8" },
+          { "weight": 45.36, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 40.82, "last_kg": 45.36 },
+        { "type": "deload", "suggested_kg": 40.82, "last_kg": 45.36 }
+      ]
+    },
+    {
+      "name": "stallo in libbre: 60 lb → 54 lb arrotonda a 55 lb",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 27.22, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 27.22, "reps": "7" }
+        ],
+        [
+          { "weight": 27.22, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 24.95, "last_kg": 27.22 }
+      ]
+    },
+    {
+      "name": "stallo in libbre con manubri: 40 lb → 35 lb (5 lb anche sotto i 10 kg di peso)",
+      "equipment": "manubri",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 18.14, "reps": "9" }
+      ],
+      "earlier": [
+        [
+          { "weight": 18.14, "reps": "9" }
+        ],
+        [
+          { "weight": 18.14, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 15.88, "last_kg": 18.14 }
+      ]
+    },
+    {
+      "name": "stallo con la macchina: «Scarica di uno o due scatti», senza numero",
+      "equipment": "macchina",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 40, "reps": "8" },
+        { "weight": 40, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 40, "reps": "7" },
+          { "weight": 40, "reps": "7" }
+        ],
+        [
+          { "weight": 40, "reps": "6" },
+          { "weight": 40, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload_step", "suggested_kg": null, "last_kg": 40 },
+        { "type": "deload_step", "suggested_kg": null, "last_kg": 40 }
+      ]
+    },
+    {
+      "name": "stallo con i cavi in libbre: senza numero anche in libbre",
+      "equipment": "cavi",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 12, "reps_max": 12, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 27.22, "reps": "10" }
+      ],
+      "earlier": [
+        [
+          { "weight": 27.22, "reps": "11" }
+        ],
+        [
+          { "weight": 27.22, "reps": "9" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload_step", "suggested_kg": null, "last_kg": 27.22 }
+      ]
+    },
+    {
+      "name": "stallo con l'attrezzo sconosciuto: senza numero",
+      "equipment": "",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 40, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 40, "reps": "7" }
+        ],
+        [
+          { "weight": 40, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload_step", "suggested_kg": null, "last_kg": 40 }
+      ]
+    },
+    {
+      "name": "solo due sessioni mancate (ultima e penultima): resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "8" },
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 },
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "tre sessioni ma l'ultima è andata a segno: sale, nessun scarico",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 102.5, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "tre sessioni ma quella di mezzo è stata raggiunta: la fila è interrotta, resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "tre sessioni ma la terza è a un peso diverso: la fila è interrotta, resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 95, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "tre sessioni ma la seconda è a un peso diverso: resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 95, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "tre sessioni, una mancata solo per le serie in meno (3 in scheda, 2 fatte e a segno): non è stallo, resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "8" },
+        { "weight": 100, "reps": "7" },
+        { "weight": 100, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "8" },
+          { "weight": 100, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 },
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 },
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "l'ultima sessione ha meno serie ma a segno e le due prima mancate: resta per le serie in meno, non scarica",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "8" },
+        { "weight": 100, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100, "fewer_sets": true },
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100, "fewer_sets": true },
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100, "fewer_sets": true }
+      ]
+    },
+    {
+      "name": "la terza sessione ha solo il riscaldamento: nessun blocco a 100 kg, la fila è interrotta, resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 40, "reps": "10", "is_warmup": true }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "stallo con intervallo 8-10: conta il massimo, 9 e 10 su tre serie non bastano",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 10, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 10, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 60, "reps": "10" },
+        { "weight": 60, "reps": "9" }
+      ],
+      "earlier": [
+        [
+          { "weight": 60, "reps": "9" },
+          { "weight": 60, "reps": "9" }
+        ],
+        [
+          { "weight": 60, "reps": "8" },
+          { "weight": 60, "reps": "10" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 55, "last_kg": 60 },
+        { "type": "deload", "suggested_kg": 55, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "stallo con numero fisso 5: stessa regola dell'intervallo",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false },
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "5" },
+        { "weight": 100, "reps": "4" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "4" },
+          { "weight": 100, "reps": "4" }
+        ],
+        [
+          { "weight": 100, "reps": "5" },
+          { "weight": 100, "reps": "3" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 },
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "top set in stallo e back-off a segno: scarica solo il top set, il back-off sale",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "4" },
+        { "weight": 80, "reps": "8" },
+        { "weight": 80, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "4" },
+          { "weight": 80, "reps": "8" },
+          { "weight": 80, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "3" },
+          { "weight": 80, "reps": "8" },
+          { "weight": 80, "reps": "9" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 },
+        { "type": "up", "suggested_kg": 82.5, "last_kg": 80 },
+        { "type": "up", "suggested_kg": 82.5, "last_kg": 80 }
+      ]
+    },
+    {
+      "name": "top set a segno e back-off in stallo: scarica solo il back-off",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "5" },
+        { "weight": 80, "reps": "7" },
+        { "weight": 80, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "5" },
+          { "weight": 80, "reps": "7" },
+          { "weight": 80, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "6" },
+          { "weight": 80, "reps": "8" },
+          { "weight": 80, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 102.5, "last_kg": 100 },
+        { "type": "deload", "suggested_kg": 72.5, "last_kg": 80 },
+        { "type": "deload", "suggested_kg": 72.5, "last_kg": 80 }
+      ]
+    },
+    {
+      "name": "un blocco con una serie a cedimento: il blocco in stallo scarica, il cedimento segue il suo blocco",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": null, "reps_max": null, "to_failure": true }
+      ],
+      "last": [
+        { "weight": 60, "reps": "7" },
+        { "weight": 60, "reps": "15" }
+      ],
+      "earlier": [
+        [
+          { "weight": 60, "reps": "7" },
+          { "weight": 60, "reps": "12" }
+        ],
+        [
+          { "weight": 60, "reps": "6" },
+          { "weight": 60, "reps": "20" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 55, "last_kg": 60 },
+        { "type": "deload", "suggested_kg": 55, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "solo serie a cedimento: nessun obiettivo numerico, niente stallo, nessun criterio",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": null, "reps_max": null, "to_failure": true },
+        { "kind": "working", "reps_min": null, "reps_max": null, "to_failure": true }
+      ],
+      "last": [
+        { "weight": 60, "reps": "12" },
+        { "weight": 60, "reps": "10" }
+      ],
+      "earlier": [
+        [
+          { "weight": 60, "reps": "11" },
+          { "weight": 60, "reps": "9" }
+        ],
+        [
+          { "weight": 60, "reps": "12" },
+          { "weight": 60, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay_no_criterion", "suggested_kg": 60, "last_kg": 60 },
+        { "type": "stay_no_criterion", "suggested_kg": 60, "last_kg": 60 }
+      ]
+    },
+    {
+      "name": "peso troppo basso (bilanciere 2,5 kg): lo scarico verrebbe a zero, resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 2.5, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 2.5, "reps": "7" }
+        ],
+        [
+          { "weight": 2.5, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 2.5, "last_kg": 2.5 }
+      ]
+    },
+    {
+      "name": "peso troppo basso (manubri 1 kg): lo scarico verrebbe a zero, resta",
+      "equipment": "manubri",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 1, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 1, "reps": "7" }
+        ],
+        [
+          { "weight": 1, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 1, "last_kg": 1 }
+      ]
+    },
+    {
+      "name": "peso troppo basso in libbre (5 lb): lo scarico verrebbe a zero, resta",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 2.27, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 2.27, "reps": "7" }
+        ],
+        [
+          { "weight": 2.27, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 2.27, "last_kg": 2.27 }
+      ]
+    },
+    {
+      "name": "dopo lo scarico a 90 kg, anche a segno: «Torna a 100», il numero c'è",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 90, "reps": "8" },
+        { "weight": 90, "reps": "8" },
+        { "weight": 90, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "8" },
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 },
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 },
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 }
+      ]
+    },
+    {
+      "name": "dopo lo scarico a 90 kg, con poche ripetizioni: «Torna a 100» lo stesso",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 90, "reps": "5" },
+        { "weight": 90, "reps": "4" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 },
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 }
+      ]
+    },
+    {
+      "name": "dopo lo scarico con la macchina (senza numero): «Torna a 40» col numero, a segno o no",
+      "equipment": "macchina",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 30, "reps": "8" },
+        { "weight": 30, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 40, "reps": "7" },
+          { "weight": 40, "reps": "7" }
+        ],
+        [
+          { "weight": 40, "reps": "7" },
+          { "weight": 40, "reps": "7" }
+        ],
+        [
+          { "weight": 40, "reps": "7" },
+          { "weight": 40, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "back", "suggested_kg": 40, "last_kg": 30 },
+        { "type": "back", "suggested_kg": 40, "last_kg": 30 }
+      ]
+    },
+    {
+      "name": "dopo lo scarico in libbre: «Torna a 100 lb»",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 40.82, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 45.36, "reps": "7" }
+        ],
+        [
+          { "weight": 45.36, "reps": "7" }
+        ],
+        [
+          { "weight": 45.36, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "back", "suggested_kg": 45.36, "last_kg": 40.82 }
+      ]
+    },
+    {
+      "name": "«Torna a X» solo sulla serie scaricata: il top set torna, il back-off segue la regola normale",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 90, "reps": "5" },
+        { "weight": 80, "reps": "8" },
+        { "weight": 80, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "4" },
+          { "weight": 80, "reps": "8" },
+          { "weight": 80, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "4" },
+          { "weight": 80, "reps": "8" },
+          { "weight": 80, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "3" },
+          { "weight": 80, "reps": "8" },
+          { "weight": 80, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 },
+        { "type": "up", "suggested_kg": 82.5, "last_kg": 80 },
+        { "type": "up", "suggested_kg": 82.5, "last_kg": 80 }
+      ]
+    },
+    {
+      "name": "per «Torna a X» servono quattro sessioni: con tre (scarico + due mancate) sale dal peso dello scarico",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 90, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 92.5, "last_kg": 90 }
+      ]
+    },
+    {
+      "name": "niente «Torna a X» se una delle tre sessioni dello stallo era a segno",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 90, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 92.5, "last_kg": 90 }
+      ]
+    },
+    {
+      "name": "scarico ignorato: si è rimasti a 100 kg e si è mancato ancora, lo scarico viene riproposto",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "8" },
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 },
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "dopo il ritorno a 100 kg, mancato ancora: resta (la sessione di scarico ha interrotto la fila)",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "7" },
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 90, "reps": "8" },
+          { "weight": 90, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 },
+        { "type": "stay", "suggested_kg": 100, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "dopo il ritorno a 100 kg, a segno: sale",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "8" },
+        { "weight": 100, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 90, "reps": "8" },
+          { "weight": 90, "reps": "8" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" },
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 102.5, "last_kg": 100 },
+        { "type": "up", "suggested_kg": 102.5, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "dopo il ritorno, la fila riparte: tre sessioni a 100 kg mancate dopo lo scarico scaricano di nuovo",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 90, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 90, "last_kg": 100 }
       ]
     }
   ]

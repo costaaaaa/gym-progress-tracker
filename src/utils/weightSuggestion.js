@@ -10,6 +10,19 @@
 //   numerico (anche se il blocco ha solo cedimenti), contano come non raggiunte: quel blocco resta. Se resta solo per
 //   questo, il suggerimento porta `fewerSets: true` e il client dice il motivo. Le serie in più si ignorano.
 // - Il numero c'è solo dove lo scatto è standard (bilanciere, multipower, manubri); altrove solo «sali di uno scatto».
+//
+// Scarico dopo uno stallo (#215). Le sessioni sono S1 (l'ultima), S2, S3, S4; ognuna si giudica con gli obiettivi di oggi, con
+// la stessa funzione (judgeSession). Un blocco è «mancato» in una sessione se ha almeno una serie con obiettivo numerico e non
+// tutte l'hanno raggiunto (il `stay` senza `fewerSets`): i blocchi senza obiettivo numerico e il «resta» dovuto solo alle serie
+// mancanti non contano. Il blocco è lo stesso se, nella sua unità, il peso mostrato è lo stesso.
+// - Stallo: il blocco a X è mancato in S1, S2 e S3 (tre sessioni di fila, in ognuna c'è un blocco a X). Per le sue serie, al posto
+//   di «resta»: «scarica a Y» (bilanciere, multipower, manubri, libbre) o «scarica di uno o due scatti» (senza numero, altri attrezzi).
+//   Y = il 90 % di X, al passo più vicino dell'attrezzo (a metà strada il più leggero) e comunque almeno un passo sotto X; passi:
+//   bilanciere e multipower 2,5 kg, manubri 1 kg sotto i 10 kg e 2 kg da 10 in su (pesi validi: gli interi fino a 10, poi i pari),
+//   libbre 5 lb sul peso mostrato. Se Y verrebbe 0 o meno non c'è scarico: resta «resta».
+// - Ritorno: per la serie k, se il blocco della serie k di S2 (a X) era mancato in S2, S3 e S4 e in S1 la serie k è stata fatta a un
+//   peso più basso, «torna a X», con il numero per ogni attrezzo e qualunque ripetizione siano state fatte in S1.
+// - Dopo il ritorno vale la regola normale: la sessione di scarico interrompe la fila, per un nuovo stallo servono tre sessioni a X.
 // File puro: niente import che arrivi a i18n o a React.
 
 import { isWorkingSet, workingOf } from './workoutMetrics';
@@ -20,6 +33,9 @@ export const SUGGESTION = {
   UP_STEP: 'up_step', // sali di uno scatto: il numero lo scrive l'utente
   STAY: 'stay', // resta: l'obiettivo non è stato raggiunto in tutto il blocco (`fewerSets`: solo perché la scheda ha più serie)
   STAY_NO_CRITERION: 'stay_no_criterion', // resta: nel blocco non c'è nessun obiettivo numerico, niente da confrontare
+  DELOAD: 'deload', // scarica a Y: stallo di tre sessioni, col peso nuovo
+  DELOAD_STEP: 'deload_step', // scarica di uno o due scatti: stallo, ma lo scatto dell'attrezzo non è noto, il numero lo scrive l'utente
+  BACK: 'back', // torna a X: l'ultima volta si è scaricato dopo uno stallo a X
 };
 
 const LB_STEP = 5;
@@ -40,16 +56,52 @@ const raisedWeight = (lastKg, equipment, unit) => {
 
 const kgOf = (set) => parseFloat(set.weight) || 0;
 
-// Un suggerimento per ogni serie allenante di `plannedSets`: null = niente da suggerire, altrimenti
-// { type, suggestedKg (null senza numero), lastKg (il peso della prima serie del suo blocco l'ultima volta) }, più
-// `fewerSets: true` su uno `stay` che c'è solo per le serie mancanti (nessuna serie fatta del blocco ha mancato l'obiettivo).
-// `lastSets`: serie dell'ultima sessione (riscaldamenti compresi, si scartano); `equipment`: slug dell'attrezzo; `unit`: 'kg' | 'lb'.
-export const suggestSets = ({ lastSets, plannedSets, equipment, unit }) => {
-  const planned = workingOf(plannedSets ?? []);
-  const last = Array.isArray(lastSets) ? lastSets.filter(isWorkingSet) : [];
-  if (last.length === 0) return planned.map(() => null);
+const SESSIONS_FOR_STALL = 3; // sessioni di fila con il blocco mancato: S1, S2, S3
+const SESSIONS_FOR_RETURN = 3; // sessioni dello stallo da cui si torna: S2, S3, S4
+const DELOAD_FACTOR = 0.9;
+const EPSILON = 1e-9;
 
-  // Blocchi per peso come lo vede l'utente nella sua unità (in libbre due kg diversi possono mostrarsi uguali)
+// Il passo di `step` più vicino al 90 % di `value` (a metà strada il più leggero) e comunque un passo sotto `value`: ritorna il
+// peso (nella stessa unità di `value`); 0 o meno se non c'è modo di scendere.
+const onStepGrid = (value, step) => {
+  const nearest = Math.ceil((value * DELOAD_FACTOR) / step - 0.5 - EPSILON);
+  const oneStepBelow = Math.floor((value - step) / step + EPSILON);
+  return Math.min(nearest, oneStepBelow) * step;
+};
+
+// Manubri in kg: i pesi validi sono gli interi fino a 10 kg e poi i pari. Il più vicino al 90 % di `kg` fra quelli sotto `kg`
+// (a metà strada il più leggero); 0 se non ce n'è.
+const dumbbellBelow = (kg) => {
+  const target = kg * DELOAD_FACTOR;
+  let best = 0;
+  for (let w = 1; w < kg; w += w < LIGHT_DUMBBELL_KG ? 1 : 2) {
+    if (best === 0 || Math.abs(w - target) < Math.abs(best - target) - EPSILON) best = w;
+  }
+  return best;
+};
+
+const hasKnownStep = (equipment) => equipment === 'manubri' || equipment === 'bilanciere' || equipment === 'multipower';
+
+// Peso (kg) dello scarico del blocco a `lastKg`: null se lo scatto dell'attrezzo non è noto (senza numero) o se lo scarico
+// verrebbe a zero o meno. In libbre il passo si applica al peso mostrato (al quarto di libbra) e si riconverte, come raisedWeight.
+const deloadedWeight = (lastKg, equipment, unit) => {
+  if (!hasKnownStep(equipment)) return null;
+  let kg;
+  if (unit === 'lb') kg = inputToKg(onStepGrid(kgToDisplay(lastKg, 'lb'), LB_STEP), 'lb');
+  else if (equipment === 'manubri') kg = dumbbellBelow(lastKg);
+  else kg = roundCents(onStepGrid(lastKg, BARBELL_STEP_KG));
+  return kg !== null && kg > 0 ? kg : null;
+};
+
+// Una sessione giudicata con gli obiettivi di oggi: i blocchi (serie con lo stesso peso come lo vede l'utente nella sua unità,
+// anche non vicine) e, per ogni blocco, `judged` (serie con un obiettivo numerico), `reached` (le hanno raggiunto tutte il
+// massimo/numero fisso) e `missing` (la scheda ha più serie di quelle fatte e il blocco è quello dell'ultima serie fatta).
+// `blockAt(k)` è il blocco della serie allenante k della scheda (oltre l'ultima serie fatta, quello dell'ultima), `sets` le serie
+// allenanti. null se la sessione non ha serie allenanti.
+const judgeSession = (sessionSets, planned, unit) => {
+  const sets = Array.isArray(sessionSets) ? sessionSets.filter(isWorkingSet) : [];
+  if (sets.length === 0) return null;
+
   const blocks = new Map();
   const blockOf = (set) => {
     const key = kgToDisplay(kgOf(set), unit);
@@ -58,25 +110,66 @@ export const suggestSets = ({ lastSets, plannedSets, equipment, unit }) => {
   };
 
   // Solo le serie che hanno una compagna in scheda formano i blocchi: quelle in più dell'ultima volta si ignorano
-  const paired = Math.min(planned.length, last.length);
+  const paired = Math.min(planned.length, sets.length);
   for (let k = 0; k < paired; k += 1) {
-    const block = blockOf(last[k]);
+    const block = blockOf(sets[k]);
     if (!planned[k].to_failure) {
       block.judged += 1;
-      if (!(parseInt(last[k].reps, 10) >= planned[k].reps_max)) block.reached = false;
+      if (!(parseInt(sets[k].reps, 10) >= planned[k].reps_max)) block.reached = false;
     }
   }
   // Serie in scheda senza corrispondente: del blocco dell'ultima serie fatta, non raggiunte (se hanno un obiettivo numerico)
-  if (planned.length > last.length) {
-    if (planned.slice(paired).some((set) => !set.to_failure)) blockOf(last[last.length - 1]).missing = true;
+  if (planned.length > sets.length) {
+    if (planned.slice(paired).some((set) => !set.to_failure)) blockOf(sets[sets.length - 1]).missing = true;
   }
 
+  return { blocks, blockAt: (k) => blockOf(sets[Math.min(k, sets.length - 1)]) };
+};
+
+// Il blocco ha mancato l'obiettivo in almeno una serie fatta e giudicata (non il solo «resta» per le serie mancanti)
+const isMissed = (block) => block !== undefined && block.judged > 0 && !block.reached;
+
+// Il blocco a `key` (peso mostrato) è mancato in `count` sessioni di fila a partire da `from` (tutte presenti, in ognuna c'è un blocco a `key`)
+const missedInAll = (sessions, from, count, key) => {
+  const run = sessions.slice(from, from + count);
+  return run.length === count && run.every((session) => session !== null && isMissed(session.blocks.get(key)));
+};
+
+// Per la serie allenante k: se in S2, S3 e S4 il blocco della serie k di S2 era mancato (stallo) e in S1 la serie k è a un peso
+// più basso, il peso (kg) del blocco in stallo; altrimenti null. `sessions`: S1..S4 giudicate (null dove non ci sono).
+const returnWeight = (sessions, k, unit) => {
+  if (sessions.length < 1 + SESSIONS_FOR_RETURN || sessions[0] === null || sessions[1] === null) return null;
+  const block = sessions[1].blockAt(k);
+  const key = kgToDisplay(block.kg, unit);
+  if (!missedInAll(sessions, 1, SESSIONS_FOR_RETURN, key)) return null;
+  return kgToDisplay(sessions[0].blockAt(k).kg, unit) < key ? block.kg : null;
+};
+
+// Un suggerimento per ogni serie allenante di `plannedSets`: null = niente da suggerire, altrimenti
+// { type, suggestedKg (null senza numero), lastKg (il peso della prima serie del suo blocco l'ultima volta) }, più
+// `fewerSets: true` su uno `stay` che c'è solo per le serie mancanti (nessuna serie fatta del blocco ha mancato l'obiettivo).
+// `lastSets`: serie dell'ultima sessione (riscaldamenti compresi, si scartano); `earlierSessions`: le sessioni prima, ognuna come
+// lista di serie, la più recente per prima (S2, S3, S4; facoltativo: senza, nessuno stallo e nessun ritorno);
+// `equipment`: slug dell'attrezzo; `unit`: 'kg' | 'lb'.
+export const suggestSets = ({ lastSets, earlierSessions, plannedSets, equipment, unit }) => {
+  const planned = workingOf(plannedSets ?? []);
+  const sessions = [lastSets, ...(Array.isArray(earlierSessions) ? earlierSessions : [])].map((sets) => judgeSession(sets, planned, unit));
+  const [latest] = sessions;
+  if (latest === null) return planned.map(() => null);
+
   return planned.map((_, k) => {
-    const block = blockOf(last[Math.min(k, last.length - 1)]);
+    const block = latest.blockAt(k);
     const lastKg = block.kg;
     if (lastKg <= 0) return null;
+    const back = returnWeight(sessions, k, unit);
+    if (back !== null) return { type: SUGGESTION.BACK, suggestedKg: back, lastKg };
     if (block.judged === 0 && !block.missing) return { type: SUGGESTION.STAY_NO_CRITERION, suggestedKg: lastKg, lastKg };
-    if (!block.reached) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg };
+    if (!block.reached) {
+      if (!missedInAll(sessions, 0, SESSIONS_FOR_STALL, kgToDisplay(lastKg, unit))) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg };
+      if (!hasKnownStep(equipment)) return { type: SUGGESTION.DELOAD_STEP, suggestedKg: null, lastKg };
+      const deloaded = deloadedWeight(lastKg, equipment, unit);
+      return deloaded === null ? { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg } : { type: SUGGESTION.DELOAD, suggestedKg: deloaded, lastKg };
+    }
     if (block.missing) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg, fewerSets: true };
     const raised = raisedWeight(lastKg, equipment, unit);
     return raised === null
