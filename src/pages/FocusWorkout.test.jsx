@@ -1951,12 +1951,12 @@ describe('strumenti della serie', () => {
         schemaChange();
         await startDay('Pressa');
         doSet('70', '5');
-        expect(restNextLine()).toContain('62,5 kg');
+        expect(restNextLine()).toContain('62,5\u00a0kg');
         nextSet();
         expect(weightField().value).toBe('62.5');
-        expect(suggestedButton().textContent).toBe('Sali a 62,5 kg');
+        expect(suggestedButton().textContent).toBe('Sali a 62,5\u00a0kg');
         doSet('55', '8');
-        expect(restNextLine()).toContain('55 kg');
+        expect(restNextLine()).toContain('55\u00a0kg');
         nextSet();
         expect(weightField().value).toBe('55');
       });

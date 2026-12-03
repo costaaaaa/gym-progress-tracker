@@ -85,28 +85,28 @@ export const suggestSets = ({ lastSets, plannedSets, equipment, unit }) => {
   });
 };
 
-// Ripetizioni che una serie allenante chiede in scheda: il massimo dell'intervallo o il numero fisso; a cedimento il minimo.
-// null se non c'è un numero (cedimento senza minimo).
+// Ripetizioni che una serie allenante chiede in scheda: il massimo dell'intervallo o il numero fisso; a cedimento il minimo
+// (anche scritte come testo, come per suggestSets). null se non c'è un numero (serie assente o cedimento senza minimo).
 const askedReps = (set) => {
-  const reps = set.to_failure ? set.reps_min : set.reps_max;
-  return Number.isFinite(reps) ? reps : null;
+  const reps = parseInt(set?.to_failure ? set.reps_min : set?.reps_max, 10);
+  return Number.isNaN(reps) ? null : reps;
 };
 
 // Peso (kg, come testo) con cui partire alla serie allenante `workingIndex`, preso dalle serie già fatte in questa sessione dello
 // stesso blocco: vale la più recente che chiedeva almeno le ripetizioni di questa (le stesse o di più); vuoto se nessuna.
-// Il peso di una serie che chiedeva meno ripetizioni non passa a una che ne chiede di più. Se una delle due serie non ha un numero
-// di ripetizioni (cedimento senza minimo) la condizione non si applica a quella coppia e il peso passa.
+// Se una delle due serie non ha un numero di ripetizioni (cedimento senza minimo) la condizione non si applica a quella coppia
+// e il peso passa.
 // `suggestions`: l'uscita di suggestSets; `plannedSets`: le serie della scheda, le stesse date a suggestSets;
 // `done`: [{ workingIndex, weight }] nell'ordine in cui si sono fatte.
 export const doneWeightInBlock = (suggestions, plannedSets, workingIndex, done) => {
   const block = suggestions[workingIndex];
   if (!block) return '';
   const planned = workingOf(plannedSets ?? []);
-  const asked = planned[workingIndex] ? askedReps(planned[workingIndex]) : null;
+  const asked = askedReps(planned[workingIndex]);
   const match = [...done].reverse().find((set) => {
     if (suggestions[set.workingIndex]?.lastKg !== block.lastKg) return false;
-    const from = planned[set.workingIndex] ? askedReps(planned[set.workingIndex]) : null;
-    return asked === null || from === null || asked <= from;
+    const doneAsked = askedReps(planned[set.workingIndex]);
+    return asked === null || doneAsked === null || asked <= doneAsked;
   });
   return match ? String(match.weight) : '';
 };

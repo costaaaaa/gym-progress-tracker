@@ -81,6 +81,12 @@ describe('doneWeightInBlock: il peso della serie fatta nello stesso blocco che c
     expect(doneWeightInBlock(sameBlock, plan({ failure: true, min: 6 }, 8), 1, done([0, 60]))).toBe('');
   });
 
+  it('ripetizioni scritte come testo («8»), come le tollera suggestSets: la condizione vale lo stesso (5 / 8 / 8)', () => {
+    const scheda = plan(5, 8, 8).map((set) => ({ ...set, reps_min: String(set.reps_min), reps_max: String(set.reps_max) }));
+    expect(doneWeightInBlock(sameBlock, scheda, 1, done([0, 70]))).toBe('');
+    expect(doneWeightInBlock(sameBlock, scheda, 2, done([0, 70], [1, 55]))).toBe('55');
+  });
+
   it('i riscaldamenti della scheda non contano: gli indici sono quelli delle serie allenanti', () => {
     const scheda = [{ kind: 'warmup', reps_min: null, reps_max: null, to_failure: false }, ...plan(5, 8)];
     expect(doneWeightInBlock(sameBlock, scheda, 1, done([0, 70]))).toBe('');
