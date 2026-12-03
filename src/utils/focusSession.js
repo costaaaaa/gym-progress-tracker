@@ -87,7 +87,8 @@ const nextSetWeight = (exercise, currentWeight) => (isBodyweight(exercise) ? cur
 
 // Peso (kg, testo) con cui parte il campo della serie in posizione `slotIndex`. Il riscaldamento parte vuoto (i corpo libero
 // mantengono il peso appena usato). Una serie allenante parte da, nell'ordine:
-//  1. `sameBlockWeight`: il peso con cui si è fatta in questa sessione l'ultima serie dello stesso blocco, se c'è;
+//  1. `sameBlockWeight`: il peso con cui si è fatta in questa sessione l'ultima serie dello stesso blocco che chiedeva almeno le
+//     stesse ripetizioni (vedi doneWeightInBlock), se c'è;
 //  2. il peso suggerito per la serie (`suggestion.suggestedKg`); un suggerimento senza numero («Sali di uno scatto») lascia
 //     il campo vuoto, per ogni attrezzo, e il peso lo scrive l'utente;
 //  3. senza suggerimento: 0 alla prima serie dei corpo libero e il peso appena usato (`current`) alle successive, vuoto per gli altri.

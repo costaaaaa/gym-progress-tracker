@@ -419,16 +419,16 @@ export default function useFocusSession() {
     ? suggestSets({ lastSets: getLastSession(exercise)?.sets, plannedSets: plannedOf(exercise), equipment: exercise.equipment, unit: weightUnit })
     : []), [getLastSession, suggestedOn, weightUnit]);
 
-  // Peso (kg, stringa) con cui parte la serie in posizione `slotIndex`: quello dell'ultima serie dello stesso blocco già fatta in
-  // sessione (`doneSets`: le serie fatte dell'esercizio), altrimenti il suggerito per quella serie, altrimenti vuoto (vedi slotWeight).
-  // `current` è il peso della serie appena fatta.
+  // Peso (kg, stringa) con cui parte la serie in posizione `slotIndex`: quello dell'ultima serie già fatta in sessione nello stesso
+  // blocco che chiedeva le stesse ripetizioni o più (`doneSets`: le serie fatte dell'esercizio), altrimenti il suggerito per quella
+  // serie, altrimenti vuoto (vedi slotWeight e doneWeightInBlock). `current` è il peso della serie appena fatta.
   const startWeight = useCallback((exercise, slotIndex, { doneSets = [], current = '' } = {}) => {
     const suggestions = getSuggestions(exercise);
     const { workingIndex } = setSlot(exercise, slotIndex);
     const done = doneSets.filter((set) => !set.is_warmup)
       .map((set) => ({ workingIndex: setSlot(exercise, set.setNumber - 1).workingIndex, weight: set.weight }));
     return slotWeight(exercise, slotIndex, {
-      suggestion: suggestions[workingIndex] ?? null, sameBlockWeight: doneWeightInBlock(suggestions, workingIndex, done), current,
+      suggestion: suggestions[workingIndex] ?? null, sameBlockWeight: doneWeightInBlock(suggestions, plannedOf(exercise), workingIndex, done), current,
     });
   }, [getSuggestions]);
 

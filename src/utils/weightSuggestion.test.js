@@ -24,32 +24,78 @@ describe('suggestSets: casi condivisi (#148)', () => {
   });
 });
 
-describe('doneWeightInBlock: il peso dell\'ultima serie fatta nello stesso blocco', () => {
+describe('doneWeightInBlock: il peso della serie fatta nello stesso blocco che chiedeva almeno le ripetizioni di questa', () => {
   const at = (lastKg) => ({ type: 'stay', suggestedKg: lastKg, lastKg });
-  const topAndBackoff = [at(100), at(85), at(85)];
+  // Scheda: un numero = ripetizioni fisse; { min, max } = intervallo; { failure: true, min? } = a cedimento (senza o con minimo)
+  const plan = (...targets) => targets.map((t) => (typeof t === 'number'
+    ? { kind: 'working', reps_min: t, reps_max: t, to_failure: false }
+    : t.failure
+      ? { kind: 'working', reps_min: t.min ?? null, reps_max: null, to_failure: true }
+      : { kind: 'working', reps_min: t.min, reps_max: t.max, to_failure: false }));
+  const sameBlock = [at(60), at(60), at(60)]; // l'ultima volta 3 serie a 60 kg: un blocco solo
+  const done = (...pairs) => pairs.map(([workingIndex, weight]) => ({ workingIndex, weight }));
 
-  it('nessuna serie fatta nel blocco: vuoto (la prima del back-off, dopo il top set)', () => {
-    expect(doneWeightInBlock(topAndBackoff, 1, [{ workingIndex: 0, weight: 102.5 }])).toBe('');
+  it('top set da 5 e back-off da 8: il back-off non eredita il peso del top set; il secondo eredita quello del primo', () => {
+    const scheda = plan(5, 8, 8);
+    expect(doneWeightInBlock(sameBlock, scheda, 1, done([0, 70]))).toBe('');
+    expect(doneWeightInBlock(sameBlock, scheda, 2, done([0, 70], [1, 55]))).toBe('55');
   });
 
-  it('una serie fatta nello stesso blocco: il peso con cui è stata fatta, come testo', () => {
-    expect(doneWeightInBlock(topAndBackoff, 2, [{ workingIndex: 0, weight: 102.5 }, { workingIndex: 1, weight: 87.5 }])).toBe('87.5');
+  it('ripetizioni che scendono (12 / 10 / 8): ogni serie eredita dalla precedente', () => {
+    const scheda = plan(12, 10, 8);
+    expect(doneWeightInBlock(sameBlock, scheda, 1, done([0, 50]))).toBe('50');
+    expect(doneWeightInBlock(sameBlock, scheda, 2, done([0, 50], [1, 47.5]))).toBe('47.5');
+  });
+
+  it('stesse ripetizioni con peso che cala: la serie dopo parte dal peso più basso appena usato', () => {
+    expect(doneWeightInBlock(sameBlock, plan(8, 8, 8), 2, done([0, 60], [1, 57.5]))).toBe('57.5');
+  });
+
+  it('vale la più recente che chiede almeno le sue ripetizioni, non la più recente in assoluto (8 / 5 / 8)', () => {
+    expect(doneWeightInBlock(sameBlock, plan(8, 5, 8), 2, done([0, 60], [1, 70]))).toBe('60');
   });
 
   it('con una serie saltata in mezzo vale l\'ultima fatta dello stesso blocco, non quella del blocco di prima', () => {
-    const sameBlock = [at(100), at(100), at(100)];
-    expect(doneWeightInBlock(sameBlock, 2, [{ workingIndex: 0, weight: 102.5 }])).toBe('102.5');
-    expect(doneWeightInBlock([at(100), at(100), at(85)], 2, [{ workingIndex: 0, weight: 102.5 }])).toBe('');
+    expect(doneWeightInBlock(sameBlock, plan(8, 8, 8), 2, done([0, 102.5]))).toBe('102.5');
+    expect(doneWeightInBlock([at(100), at(100), at(85)], plan(8, 8, 8), 2, done([0, 102.5]))).toBe('');
   });
 
-  it('con più serie fatte nel blocco vale la più recente', () => {
-    expect(doneWeightInBlock([at(60), at(60), at(60)], 2, [{ workingIndex: 0, weight: 60 }, { workingIndex: 1, weight: 62.5 }])).toBe('62.5');
+  it('blocchi diversi (top set a 100, back-off a 85): restano separati', () => {
+    const blocks = [at(100), at(85), at(85)];
+    expect(doneWeightInBlock(blocks, plan(5, 8, 8), 1, done([0, 102.5]))).toBe('');
+    expect(doneWeightInBlock(blocks, plan(5, 8, 8), 2, done([0, 102.5], [1, 87.5]))).toBe('87.5');
+  });
+
+  it('intervalli: conta il massimo (8-10 poi 6-8: passa; 6-8 poi 8-10: non passa)', () => {
+    expect(doneWeightInBlock(sameBlock, plan({ min: 8, max: 10 }, { min: 6, max: 8 }), 1, done([0, 60]))).toBe('60');
+    expect(doneWeightInBlock(sameBlock, plan({ min: 6, max: 8 }, { min: 8, max: 10 }), 1, done([0, 60]))).toBe('');
+  });
+
+  it('a cedimento senza minimo, come serie fatta o da riempire: la condizione non si applica e il peso passa', () => {
+    expect(doneWeightInBlock(sameBlock, plan({ failure: true }, 8), 1, done([0, 60]))).toBe('60');
+    expect(doneWeightInBlock(sameBlock, plan(8, { failure: true }), 1, done([0, 60]))).toBe('60');
+  });
+
+  it('a cedimento con minimo 6: dopo una serie da 8 passa (6 <= 8), una serie da 8 dopo il cedimento non passa', () => {
+    expect(doneWeightInBlock(sameBlock, plan(8, { failure: true, min: 6 }), 1, done([0, 60]))).toBe('60');
+    expect(doneWeightInBlock(sameBlock, plan({ failure: true, min: 6 }, 8), 1, done([0, 60]))).toBe('');
+  });
+
+  it('ripetizioni scritte come testo («8»), come le tollera suggestSets: la condizione vale lo stesso (5 / 8 / 8)', () => {
+    const scheda = plan(5, 8, 8).map((set) => ({ ...set, reps_min: String(set.reps_min), reps_max: String(set.reps_max) }));
+    expect(doneWeightInBlock(sameBlock, scheda, 1, done([0, 70]))).toBe('');
+    expect(doneWeightInBlock(sameBlock, scheda, 2, done([0, 70], [1, 55]))).toBe('55');
+  });
+
+  it('i riscaldamenti della scheda non contano: gli indici sono quelli delle serie allenanti', () => {
+    const scheda = [{ kind: 'warmup', reps_min: null, reps_max: null, to_failure: false }, ...plan(5, 8)];
+    expect(doneWeightInBlock(sameBlock, scheda, 1, done([0, 70]))).toBe('');
   });
 
   it('senza suggerimento per la serie o senza serie fatte: vuoto', () => {
-    expect(doneWeightInBlock([at(60), null], 1, [{ workingIndex: 0, weight: 60 }])).toBe('');
-    expect(doneWeightInBlock([at(60), at(60)], 1, [])).toBe('');
-    expect(doneWeightInBlock([], 0, [])).toBe('');
+    expect(doneWeightInBlock([at(60), null], plan(8, 8), 1, done([0, 60]))).toBe('');
+    expect(doneWeightInBlock([at(60), at(60)], plan(8, 8), 1, [])).toBe('');
+    expect(doneWeightInBlock([], [], 0, [])).toBe('');
   });
 });
 

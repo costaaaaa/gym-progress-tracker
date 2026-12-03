@@ -1940,6 +1940,51 @@ describe('strumenti della serie', () => {
       });
     });
 
+    describe('primo cambio di schema: l\'ultima volta 3 x 8 a 60, oggi top set da 5 e due back-off da 8 (#219)', () => {
+      const schemaPlan = () => pressDay(press([{ min: 5, max: 5 }, { min: 8, max: 8 }, { min: 8, max: 8 }]));
+      const schemaChange = () => {
+        withDay(schemaPlan());
+        lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }, { weight: 60, reps: '8' }]);
+      };
+
+      it('il back-off non eredita il peso del top set: il campo e il recupero dicono il suggerito; il secondo back-off eredita il primo', async () => {
+        schemaChange();
+        await startDay('Pressa');
+        doSet('70', '5');
+        expect(restNextLine()).toContain('62,5\u00a0kg');
+        nextSet();
+        expect(weightField().value).toBe('62.5');
+        expect(suggestedButton().textContent).toBe('Sali a 62,5\u00a0kg');
+        doSet('55', '8');
+        expect(restNextLine()).toContain('55\u00a0kg');
+        nextSet();
+        expect(weightField().value).toBe('55');
+      });
+
+      it('«Salta serie» sul primo back-off: il secondo non eredita il peso del top set', async () => {
+        schemaChange();
+        await startDay('Pressa');
+        doSet('70', '5');
+        nextSet();
+        await chooseAction('Salta serie');
+        expect(screen.getByText('Serie 3 di 3')).toBeTruthy();
+        expect(weightField().value).toBe('62.5');
+      });
+
+      it('ripresa della bozza con il top set fatto: il campo del back-off parte dal suggerito', async () => {
+        schemaChange();
+        const day = schemaPlan();
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
+          completedSets: { 12: [{ setNumber: 1, weight: 70, reps: '5', intensity_technique: '' }] }, currentSetIndex: 1,
+        }));
+        await mount();
+        click('Riprendi allenamento');
+        await advance(0);
+        expect(weightField().value).toBe('62.5');
+      });
+    });
+
     describe('dove si arriva a una serie: stesso blocco già fatto, altrimenti suggerito, altrimenti vuoto', () => {
       const day100 = (rowsMin) => {
         withDay(pressDay(press(rowsMin.map((min) => ({ min, max: min })))));
