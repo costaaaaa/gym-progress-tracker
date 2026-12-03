@@ -1753,6 +1753,12 @@ describe('strumenti della serie', () => {
   const pressDay = (exercise) => ({ id: 4, name: 'Pressa', exercises: [exercise] });
   const withDay = (day) => { responses['read_plans.php'] = () => json({ records: [{ id: 6, name: 'Pressa', is_active: true, days: [day] }] }); };
   const lastTimePress = (sets) => { responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 6, name: 'Pressa', sets }] }] }); };
+  // Più sessioni dello stesso esercizio, la più recente per prima (S1, S2, ...)
+  const sessionsPress = (...sessions) => {
+    responses['workout_history/read.php'] = () => json({
+      records: sessions.map((sets, i) => ({ id: i + 1, date: `2026-10-${String(20 - i * 3).padStart(2, '0')}`, exercises: [{ exercise_id: 6, name: 'Pressa', sets }] })),
+    });
+  };
   const saveAll = async () => {
     await act(async () => { click('Salva allenamento'); });
     await advance(0);
@@ -2040,23 +2046,154 @@ describe('strumenti della serie', () => {
       });
     });
 
+    describe('scarico dopo uno stallo (#215)', () => {
+      const missed = (weight) => [{ weight, reps: '7' }, { weight, reps: '7' }]; // 8 x 8 chiesto: mancato
+      const stall100 = () => sessionsPress(missed(100), missed(100), missed(100));
+
+      it('stallo di tre sessioni a 100 kg col bilanciere: «Scarica a 90 kg», il campo parte da 90 e la serie dopo da quanto hai usato', async () => {
+        withDay(pressDay(press(rows)));
+        stall100();
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Scarica a 90\u00a0kg');
+        expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: scarica a 90\u00a0kg');
+        expect(weightField().value).toBe('90');
+        expect(parseInt(getComputedStyle(suggestedButton()).minHeight, 10)).toBeGreaterThanOrEqual(44);
+        doSet('87.5', '8');
+        expect(restNextLine()).toContain('87,5\u00a0kg');
+        nextSet();
+        expect(weightField().value).toBe('87.5');
+      });
+
+      it('la finestra spiega lo scarico con il numero', async () => {
+        withDay(pressDay(press(rows)));
+        stall100();
+        await startDay('Pressa');
+        fireEvent.click(suggestedButton());
+        await advance(300);
+        const dialog = screen.getByRole('dialog', { name: 'Peso suggerito' });
+        expect(within(dialog).getByText('Nelle ultime tre sessioni a 100 kg non hai raggiunto l\'obiettivo. Per oggi scendi a 90 kg, la prossima volta torni a 100 kg.')).toBeTruthy();
+      });
+
+      it('con la macchina: «Scarica di uno o due scatti», il campo parte vuoto e la serie dopo da quanto hai usato', async () => {
+        withDay(pressDay(press(rows, 'macchina')));
+        sessionsPress(missed(40), missed(40), missed(40));
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Scarica di uno o due scatti');
+        expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: scarica di uno o due scatti');
+        expect(weightField().value).toBe('');
+        fireEvent.click(suggestedButton());
+        await advance(300);
+        expect(within(screen.getByRole('dialog', { name: 'Peso suggerito' })).getByText('Nelle ultime tre sessioni a 40 kg non hai raggiunto l\'obiettivo. Per oggi scendi di uno o due scatti, la prossima volta torni a 40 kg.')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Ok' }));
+        await advance(300);
+        doSet('35', '8');
+        nextSet();
+        expect(weightField().value).toBe('35');
+      });
+
+      it('la volta dopo lo scarico: «Torna a 100 kg», col campo a 100, anche se lo scarico è andato a segno', async () => {
+        withDay(pressDay(press(rows)));
+        sessionsPress([{ weight: 90, reps: '8' }, { weight: 90, reps: '8' }], missed(100), missed(100), missed(100));
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Torna a 100\u00a0kg');
+        expect(suggestedButton().getAttribute('aria-label')).toBe('Peso suggerito: torna a 100\u00a0kg');
+        expect(weightField().value).toBe('100');
+        fireEvent.click(suggestedButton());
+        await advance(300);
+        expect(within(screen.getByRole('dialog', { name: 'Peso suggerito' })).getByText('L\'ultima volta hai scaricato. Oggi torna a 100 kg.')).toBeTruthy();
+      });
+
+      it('«Torna a» ha il numero anche con la macchina, e il campo parte da quel peso', async () => {
+        withDay(pressDay(press(rows, 'macchina')));
+        sessionsPress([{ weight: 30, reps: '8' }, { weight: 30, reps: '8' }], missed(40), missed(40), missed(40));
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Torna a 40\u00a0kg');
+        expect(weightField().value).toBe('40');
+      });
+
+      it('due sole sessioni mancate: resta, come prima', async () => {
+        withDay(pressDay(press(rows)));
+        sessionsPress(missed(100), missed(100));
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Resta a 100\u00a0kg');
+      });
+
+      it('in libbre il numero è nell\'unità dell\'account: 100 lb → «Scarica a 90 lb»', async () => {
+        account.weightUnit = 'lb';
+        withDay(pressDay(press(rows)));
+        sessionsPress(missed(45.36), missed(45.36), missed(45.36));
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Scarica a 90\u00a0lb');
+        expect(screen.getByLabelText('Peso (lb)').value).toBe('90');
+      });
+
+      it('in inglese: bottoni e spiegazioni', async () => {
+        withDay(pressDay(press(rows)));
+        stall100();
+        await startDay('Pressa');
+        await act(async () => { await i18n.changeLanguage('en'); });
+        expect(suggestedButton()).toBeNull();
+        expect(screen.getByRole('button', { name: 'Suggested weight: deload to 90\u00a0kg' }).textContent).toBe('Deload to 90\u00a0kg');
+        fireEvent.click(screen.getByRole('button', { name: /^Suggested weight: / }));
+        await advance(300);
+        expect(within(screen.getByRole('dialog', { name: 'Suggested weight' })).getByText('You missed the target in your last three sessions at 100 kg. For today, go down to 90 kg; next time you go back to 100 kg.')).toBeTruthy();
+      });
+
+      it('in inglese, senza numero e al ritorno', async () => {
+        withDay(pressDay(press(rows, 'macchina')));
+        sessionsPress(missed(40), missed(40), missed(40));
+        await startDay('Pressa');
+        await act(async () => { await i18n.changeLanguage('en'); });
+        expect(screen.getByRole('button', { name: 'Suggested weight: deload one or two steps' }).textContent).toBe('Deload one or two steps');
+        fireEvent.click(screen.getByRole('button', { name: /^Suggested weight: / }));
+        await advance(300);
+        expect(within(screen.getByRole('dialog', { name: 'Suggested weight' })).getByText('You missed the target in your last three sessions at 40 kg. For today, go down one or two steps; next time you go back to 40 kg.')).toBeTruthy();
+      });
+
+      it('in inglese al ritorno: «Back to 100 kg»', async () => {
+        withDay(pressDay(press(rows)));
+        sessionsPress([{ weight: 90, reps: '8' }, { weight: 90, reps: '8' }], missed(100), missed(100), missed(100));
+        await startDay('Pressa');
+        await act(async () => { await i18n.changeLanguage('en'); });
+        expect(screen.getByRole('button', { name: 'Suggested weight: back to 100\u00a0kg' }).textContent).toBe('Back to 100\u00a0kg');
+        fireEvent.click(screen.getByRole('button', { name: /^Suggested weight: / }));
+        await advance(300);
+        expect(within(screen.getByRole('dialog', { name: 'Suggested weight' })).getByText('Last time you deloaded. Today, go back to 100 kg.')).toBeTruthy();
+      });
+
+      it('ripresa della bozza con la prima serie fatta a 87,5: il campo parte da quel peso, il bottone dice ancora lo scarico', async () => {
+        withDay(pressDay(press(rows)));
+        stall100();
+        const day = pressDay(press(rows));
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ...savedDraft, activePlan: { id: 6, name: 'Pressa', days: [day] }, selectedDay: day, selectedDayId: 4,
+          completedSets: { 12: [{ setNumber: 1, weight: 87.5, reps: '8', intensity_technique: '' }] }, currentSetIndex: 1,
+        }));
+        await mount();
+        click('Riprendi allenamento');
+        await advance(0);
+        expect(suggestedButton().textContent).toBe('Scarica a 90\u00a0kg');
+        expect(weightField().value).toBe('87.5');
+      });
+    });
+
     describe('ripresa della bozza prima che arrivi lo storico', () => {
       const LAST_SETS = [{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }];
       // Bozza sul primo esercizio con la risposta dello storico trattenuta: «Riprendi» compare subito e si può toccare prima.
       // `outcome`: 'arriva' (lo storico di `historyOf`, di default la pressa, con le serie `lastSets`), 'altro' (arriva ma senza
       // questo esercizio), '404', 'rete' (la richiesta fallisce). `lastSets` sono le serie dell'ultima volta: per il corpo libero
-      // vanno passate (con zavorra) perché LAST_SETS è un bilanciere. `after`: altri esercizi del giorno dopo la pressa.
+      // vanno passate (con zavorra) perché LAST_SETS è un bilanciere. `earlier`: le sessioni prima di `lastSets`, la più recente per prima. `after`: altri esercizi del giorno dopo la pressa.
       // Restituisce `settle` (la risposta arriva) e `historyJson` (spia di `json()` della risposta, se c'è).
       const held = async ({
         rows = [{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 8, max: 8 }], equipment = 'bilanciere', completed = [], currentSetIndex = 0,
-        outcome = 'arriva', resume = true, lastSets = LAST_SETS, after = [], historyOf = outcome === 'arriva' ? 6 : 99,
+        outcome = 'arriva', resume = true, lastSets = LAST_SETS, earlier = [], after = [], historyOf = outcome === 'arriva' ? 6 : 99,
       } = {}) => {
         let settle;
         let historyJson = null;
         const answer = new Promise((resolve, reject) => {
           settle = () => {
             if (outcome === 'rete') { reject(new Error('rete')); return; }
-            const records = [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: historyOf, name: 'Esercizio', sets: lastSets }] }];
+            const records = [lastSets, ...earlier].map((sets, i) => ({ id: i + 1, date: `2026-10-${13 - i}`, exercises: [{ exercise_id: historyOf, name: 'Esercizio', sets }] }));
             const response = outcome === '404' ? json({}, 404) : json({ records });
             historyJson = vi.spyOn(response, 'json');
             resolve(response);
@@ -2098,6 +2235,15 @@ describe('strumenti della serie', () => {
         await arrive(settle);
         expect(suggestedButton().textContent).toBe('Sali a 87,5\u00a0kg');
         expect(weightField().value).toBe('87.5');
+      });
+
+      it('stallo di tre sessioni: quando lo storico arriva il campo ancora intatto parte dal peso dello scarico', async () => {
+        const missed = [{ weight: 100, reps: '7' }, { weight: 100, reps: '7' }];
+        const { settle } = await held({ rows: [{ min: 8, max: 8 }, { min: 8, max: 8 }], lastSets: missed, earlier: [missed, missed] });
+        expect(suggestedButton()).toBeNull();
+        await arrive(settle);
+        expect(suggestedButton().textContent).toBe('Scarica a 90\u00a0kg');
+        expect(weightField().value).toBe('90');
       });
 
       it('se nel frattempo hai scritto un peso, l\'arrivo dello storico non lo cambia', async () => {

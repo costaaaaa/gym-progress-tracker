@@ -1,6 +1,6 @@
-// Peso suggerito per serie (#148): per ogni serie allenante della scheda dice se salire o restare, guardando le serie
-// allenanti dell'ultima sessione dell'esercizio. Funzione pura, regola e casi (tests/fixtures/suggestion_cases.json)
-// uguali nell'altro client.
+// Peso suggerito per serie (#148): per ogni serie allenante della scheda dice se salire, restare o scaricare, guardando le
+// serie allenanti dell'ultima sessione dell'esercizio e, per lo scarico (#215), delle tre prima. Funzione pura, regola e casi
+// (tests/fixtures/suggestion_cases.json) uguali nell'altro client.
 //
 // - La serie allenante k della scheda guarda la k-esima serie allenante dell'ultima volta; l'obiettivo è quello di oggi.
 // - Un blocco sono le serie dell'ultima volta fatte con lo stesso peso come lo vede l'utente (anche non vicine). Sale se

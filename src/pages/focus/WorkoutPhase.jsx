@@ -26,12 +26,16 @@ import TechniqueRow from './TechniqueRow';
 import { SUGGESTION } from '../../utils/weightSuggestion';
 
 // Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
-// (senza numero), resta; «resta senza criterio» (cedimento, serie nuova) ha lo stesso bottone di «resta».
+// (senza numero), resta; «resta senza criterio» (cedimento, serie nuova) ha lo stesso bottone di «resta». Dopo uno stallo (#215):
+// scarica con numero, scarica di uno o due scatti (senza numero), torna al peso dello stallo.
 const SUGGESTION_KEYS = {
   [SUGGESTION.UP]: { button: 'focus.suggested.up', aria: 'focus.suggested.aria_up', text: 'focus.suggested.text_up' },
   [SUGGESTION.UP_STEP]: { button: 'focus.suggested.up_step', aria: 'focus.suggested.aria_up_step', text: 'focus.suggested.text_up_step' },
   [SUGGESTION.STAY]: { button: 'focus.suggested.stay', aria: 'focus.suggested.aria_stay', text: 'focus.suggested.text_stay' },
   [SUGGESTION.STAY_NO_CRITERION]: { button: 'focus.suggested.stay', aria: 'focus.suggested.aria_stay', text: 'focus.suggested.text_stay_no_criterion' },
+  [SUGGESTION.DELOAD]: { button: 'focus.suggested.deload', aria: 'focus.suggested.aria_deload', text: 'focus.suggested.text_deload' },
+  [SUGGESTION.DELOAD_STEP]: { button: 'focus.suggested.deload_step', aria: 'focus.suggested.aria_deload_step', text: 'focus.suggested.text_deload_step' },
+  [SUGGESTION.BACK]: { button: 'focus.suggested.back', aria: 'focus.suggested.aria_back', text: 'focus.suggested.text_back' },
 };
 
 export default function WorkoutPhase({
