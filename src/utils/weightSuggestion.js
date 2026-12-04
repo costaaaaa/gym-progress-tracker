@@ -21,11 +21,14 @@
 //   strada il più leggero: mai meno di uno scatto sotto X, anche se X non è sulla griglia dell'attrezzo (come raisedWeight, che
 //   sale di scatti da X). Scatti: bilanciere e multipower 2,5 kg; libbre (tutti e tre gli attrezzi) 5 lb sul peso mostrato; manubri in
 //   kg: i pesi validi del rack sotto X (gli interi fino a 10, poi i pari). Se Y verrebbe 0 o meno non c'è scarico: resta «resta».
-// - Ritorno: per la serie k, se il blocco della serie k di S2 (a X) era mancato in S2, S3 e S4, in S1 non c'è nessuna serie a X (lo
-//   scarico è stato fatto su tutto il blocco) e la serie k di S1 è a un peso più basso, «torna a X», con il numero per ogni attrezzo
-//   e qualunque ripetizione siano state fatte in S1. Se in S1 c'è ancora una serie a X niente «torna a»: ogni blocco di S1 segue
+// - Ritorno: per la serie k, se il blocco della serie k di S2 (a X) era mancato in S2, S3 e S4 e in S1 tutte le serie nelle posizioni
+//   in cui S2 era a X sono a un peso più basso (lo scarico è stato fatto su tutto il blocco in stallo), «torna a X», con il numero
+//   per ogni attrezzo e qualunque ripetizione siano state fatte in S1. Le posizioni sono quelle della scheda di oggi: una serie di S1
+//   oltre la scheda non conta, dove S1 non ha la serie vale la sua ultima fatta, le serie di S1 in altre posizioni (anche a X, come i
+//   back-off) non c'entrano. Se in una di quelle posizioni S1 è a X o sopra, niente «torna a» per quel blocco: ogni blocco di S1 segue
 //   la regola normale (e se X è mancato anche in S1, è di nuovo stallo e lo scarico viene riproposto).
-//   Le serie che ricevono «torna a X» non entrano nel giudizio dei blocchi di S1 per le altre serie.
+//   Le serie di S1 che ricevono «torna a X» stanno nel blocco di S1 al peso scaricato e lì non contano: le altre serie di quel blocco
+//   si giudicano senza di loro.
 // - Dopo il ritorno vale la regola normale: la sessione di scarico interrompe la fila, per un nuovo stallo servono tre sessioni a X.
 // File puro: niente import che arrivi a i18n o a React.
 
@@ -100,8 +103,7 @@ const deloadedWeight = (lastKg, equipment, unit) => {
 // anche non vicine) e, per ogni blocco, `judged` (serie con un obiettivo numerico), `reached` (le hanno raggiunto tutte il
 // massimo/numero fisso) e `missing` (la scheda ha più serie di quelle fatte e il blocco è quello dell'ultima serie fatta).
 // `blockAt(k)` è il blocco della serie allenante k della scheda (oltre l'ultima serie fatta, quello dell'ultima), `count` le serie
-// allenanti fatte, `shown` i pesi mostrati di tutte le serie allenanti fatte (anche quelle in più della scheda). `skip`: indici
-// delle serie fatte che non entrano nel giudizio dei blocchi (le serie scaricate che ricevono «torna a X»).
+// allenanti fatte. `skip`: indici delle serie fatte che non entrano nel giudizio dei blocchi (le serie scaricate che ricevono «torna a X»).
 // null se la sessione non ha serie allenanti.
 const judgeSession = (sessionSets, planned, unit, skip = new Set()) => {
   const sets = Array.isArray(sessionSets) ? sessionSets.filter(isWorkingSet) : [];
@@ -133,7 +135,6 @@ const judgeSession = (sessionSets, planned, unit, skip = new Set()) => {
     blocks,
     blockAt: (k) => blockOf(sets[Math.min(k, sets.length - 1)]),
     count: sets.length,
-    shown: new Set(sets.map((set) => kgToDisplay(kgOf(set), unit))),
   };
 };
 
@@ -146,16 +147,20 @@ const missedInAll = (sessions, from, count, key) => {
   return run.length === count && run.every((session) => session !== null && isMissed(session.blocks.get(key)));
 };
 
-// Per la serie allenante k: se in S2, S3 e S4 il blocco della serie k di S2 era mancato (stallo), in S1 non c'è nessuna serie a quel
-// peso (lo scarico è stato fatto su tutto il blocco) e la serie k di S1 è più bassa, il peso (kg) del blocco in stallo; altrimenti
-// null. `sessions`: S1..S4 giudicate (null dove non ci sono).
-const returnWeight = (sessions, k, unit) => {
+// Per la serie allenante k: se in S2, S3 e S4 il blocco della serie k di S2 (a X) era mancato (stallo) e in S1 tutte le serie delle
+// posizioni in cui S2 era a X sono più basse (lo scarico è stato fatto su tutto il blocco in stallo), il peso (kg) di X; altrimenti
+// null. Le posizioni sono quelle della scheda di oggi (una serie di S1 oltre la scheda non conta; dove S1 non ha la serie vale la sua
+// ultima fatta); le serie di S1 in altre posizioni, anche a X, non c'entrano. `sessions`: S1..S4 giudicate (null dove non ci sono).
+const returnWeight = (sessions, k, unit, plannedCount) => {
   const [latest, previous] = sessions;
   if (sessions.length < 1 + STALL_SESSIONS || latest === null || previous === null) return null;
   const block = previous.blockAt(k);
   const key = kgToDisplay(block.kg, unit);
-  if (latest.shown.has(key) || !missedInAll(sessions, 1, STALL_SESSIONS, key)) return null;
-  return kgToDisplay(latest.blockAt(k).kg, unit) < key ? block.kg : null;
+  if (!missedInAll(sessions, 1, STALL_SESSIONS, key)) return null;
+  for (let j = 0; j < plannedCount; j += 1) {
+    if (kgToDisplay(previous.blockAt(j).kg, unit) === key && kgToDisplay(latest.blockAt(j).kg, unit) >= key) return null;
+  }
+  return block.kg;
 };
 
 // Un suggerimento per ogni serie allenante di `plannedSets`: null = niente da suggerire, altrimenti
@@ -171,7 +176,7 @@ export const suggestSets = ({ lastSets, earlierSessions, plannedSets, equipment,
   if (latest === null) return planned.map(() => null);
 
   // Le serie che ricevono «torna a X» sono scaricate di proposito: non entrano nel giudizio dei blocchi di S1 per le altre serie
-  const returns = planned.map((_, k) => returnWeight(sessions, k, unit));
+  const returns = planned.map((_, k) => returnWeight(sessions, k, unit, planned.length));
   const skipped = new Set(returns.flatMap((weight, k) => (weight === null ? [] : [Math.min(k, latest.count - 1)])));
   const rest = skipped.size === 0 ? latest : judgeSession(lastSets, planned, unit, skipped);
 
