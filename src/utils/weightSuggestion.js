@@ -46,11 +46,14 @@ const LB_STEP = 5;
 const LIGHT_DUMBBELL_KG = 10; // sotto: +1 kg, da qui in su: +2 kg
 const BARBELL_STEP_KG = 2.5;
 
+// Lo scatto è standard (e quindi il numero si può scrivere) solo per questi attrezzi
+const hasKnownStep = (equipment) => equipment === 'manubri' || equipment === 'bilanciere' || equipment === 'multipower';
+
 // Peso (kg) della serie dopo un aumento, null se per questo attrezzo non c'è uno scatto standard o se supererebbe il massimo.
 // In libbre lo scatto si somma al peso mostrato (al quarto di libbra) e si riconverte: a schermo il peso è pulito.
 const raisedWeight = (lastKg, equipment, unit) => {
+  if (!hasKnownStep(equipment)) return null;
   const dumbbell = equipment === 'manubri';
-  if (!dumbbell && equipment !== 'bilanciere' && equipment !== 'multipower') return null;
   let kg;
   if (unit === 'lb') kg = inputToKg(kgToDisplay(lastKg, 'lb') + LB_STEP, 'lb');
   else if (dumbbell) kg = roundCents(lastKg + (lastKg < LIGHT_DUMBBELL_KG ? 1 : 2));
@@ -60,8 +63,7 @@ const raisedWeight = (lastKg, equipment, unit) => {
 
 const kgOf = (set) => parseFloat(set.weight) || 0;
 
-const SESSIONS_FOR_STALL = 3; // sessioni di fila con il blocco mancato: S1, S2, S3
-const SESSIONS_FOR_RETURN = 3; // sessioni dello stallo da cui si torna: S2, S3, S4
+const STALL_SESSIONS = 3; // sessioni di fila con il blocco mancato: lo stallo è in S1-S3 e, il giorno del ritorno, in S2-S4
 const DELOAD_FACTOR = 0.9;
 const EPSILON = 1e-9;
 
@@ -83,12 +85,10 @@ const deloadDumbbell = (kg) => {
   return best;
 };
 
-const hasKnownStep = (equipment) => equipment === 'manubri' || equipment === 'bilanciere' || equipment === 'multipower';
-
-// Peso (kg) dello scarico del blocco a `lastKg`: null se lo scatto dell'attrezzo non è noto (senza numero) o se lo scarico
-// verrebbe a zero o meno. In libbre il passo si applica al peso mostrato (al quarto di libbra) e si riconverte, come raisedWeight.
+// Peso (kg) dello scarico del blocco a `lastKg`, per un attrezzo con lo scatto noto (il chiamante lo ha già controllato): null se
+// lo scarico verrebbe a zero o meno. In libbre il passo si applica al peso mostrato (al quarto di libbra) e si riconverte, come
+// raisedWeight.
 const deloadedWeight = (lastKg, equipment, unit) => {
-  if (!hasKnownStep(equipment)) return null;
   let kg;
   if (unit === 'lb') kg = inputToKg(deloadBySteps(kgToDisplay(lastKg, 'lb'), LB_STEP), 'lb');
   else if (equipment === 'manubri') kg = deloadDumbbell(lastKg);
@@ -151,10 +151,10 @@ const missedInAll = (sessions, from, count, key) => {
 // null. `sessions`: S1..S4 giudicate (null dove non ci sono).
 const returnWeight = (sessions, k, unit) => {
   const [latest, previous] = sessions;
-  if (sessions.length < 1 + SESSIONS_FOR_RETURN || latest === null || previous === null) return null;
+  if (sessions.length < 1 + STALL_SESSIONS || latest === null || previous === null) return null;
   const block = previous.blockAt(k);
   const key = kgToDisplay(block.kg, unit);
-  if (latest.shown.has(key) || !missedInAll(sessions, 1, SESSIONS_FOR_RETURN, key)) return null;
+  if (latest.shown.has(key) || !missedInAll(sessions, 1, STALL_SESSIONS, key)) return null;
   return kgToDisplay(latest.blockAt(k).kg, unit) < key ? block.kg : null;
 };
 
@@ -184,7 +184,7 @@ export const suggestSets = ({ lastSets, earlierSessions, plannedSets, equipment,
     if (back !== null) return { type: SUGGESTION.BACK, suggestedKg: back, lastKg };
     if (block.judged === 0 && !block.missing) return { type: SUGGESTION.STAY_NO_CRITERION, suggestedKg: lastKg, lastKg };
     if (!block.reached) {
-      if (!missedInAll([latestForK, ...sessions.slice(1)], 0, SESSIONS_FOR_STALL, kgToDisplay(lastKg, unit))) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg };
+      if (!missedInAll([latestForK, ...sessions.slice(1)], 0, STALL_SESSIONS, kgToDisplay(lastKg, unit))) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg };
       if (!hasKnownStep(equipment)) return { type: SUGGESTION.DELOAD_STEP, suggestedKg: null, lastKg };
       const deloaded = deloadedWeight(lastKg, equipment, unit);
       return deloaded === null ? { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg } : { type: SUGGESTION.DELOAD, suggestedKg: deloaded, lastKg };

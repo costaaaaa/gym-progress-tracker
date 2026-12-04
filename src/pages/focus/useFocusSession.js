@@ -416,13 +416,14 @@ export default function useFocusSession() {
   // Un suggerimento per ogni serie allenante dell'esercizio (#148), dall'ultima sessione: sali o resta, a blocchi di serie
   // con lo stesso peso; con le tre sessioni prima (#215) anche lo scarico dopo uno stallo e il ritorno. Con il peso suggerito
   // spento non c'è niente da suggerire: il campo parte vuoto (0 per il corpo libero).
-  const getSuggestions = useCallback((exercise) => (suggestedOn
-    ? suggestSets({
-      lastSets: getLastSession(exercise)?.sets,
-      earlierSessions: (historyIndex[exercise.exercise_id]?.recentSessions ?? []).slice(1).map((session) => session.sets),
+  const getSuggestions = useCallback((exercise) => {
+    if (!suggestedOn) return [];
+    const [last, ...earlier] = historyIndex[exercise.exercise_id]?.recentSessions ?? [];
+    return suggestSets({
+      lastSets: last?.sets, earlierSessions: earlier.map((session) => session.sets),
       plannedSets: plannedOf(exercise), equipment: exercise.equipment, unit: weightUnit,
-    })
-    : []), [getLastSession, historyIndex, suggestedOn, weightUnit]);
+    });
+  }, [historyIndex, suggestedOn, weightUnit]);
 
   // Peso (kg, stringa) con cui parte la serie in posizione `slotIndex`: quello dell'ultima serie già fatta in sessione nello stesso
   // blocco che chiedeva le stesse ripetizioni o più (`doneSets`: le serie fatte dell'esercizio), altrimenti il suggerito per quella

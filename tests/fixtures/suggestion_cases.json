@@ -2559,6 +2559,115 @@
       "expect": [
         { "type": "deload", "suggested_kg": 19.28, "last_kg": 21.55 }
       ]
+    },
+    {
+      "name": "S1 più pesante di X dopo lo stallo (102,5 kg contro 100): niente «Torna a», sale dal peso di S1",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 102.5, "reps": "8" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "7" }
+        ]
+      ],
+      "expect": [
+        { "type": "up", "suggested_kg": 105, "last_kg": 102.5 }
+      ]
+    },
+    {
+      "name": "S1 con meno serie di S2 (una a 90 contro tre a 100 mancate): «Torna a 100» su tutte e tre le serie",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false },
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false },
+        { "kind": "working", "reps_min": 5, "reps_max": 5, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 90, "reps": "5" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100, "reps": "4" },
+          { "weight": 100, "reps": "4" },
+          { "weight": 100, "reps": "4" }
+        ],
+        [
+          { "weight": 100, "reps": "4" },
+          { "weight": 100, "reps": "4" },
+          { "weight": 100, "reps": "4" }
+        ],
+        [
+          { "weight": 100, "reps": "4" },
+          { "weight": 100, "reps": "4" },
+          { "weight": 100, "reps": "4" }
+        ]
+      ],
+      "expect": [
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 },
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 },
+        { "type": "back", "suggested_kg": 100, "last_kg": 90 }
+      ]
+    },
+    {
+      "name": "libbre, kg diversi che si mostrano uguali (100, 100,05 e 100,02 kg = 220,5 lb): un solo blocco, stallo, «Scarica» da 220,5 lb a 200,5 lb",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false },
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 100, "reps": "7" },
+        { "weight": 100.05, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 100.02, "reps": "7" },
+          { "weight": 100.02, "reps": "7" }
+        ],
+        [
+          { "weight": 100, "reps": "6" },
+          { "weight": 100, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 90.95, "last_kg": 100 },
+        { "type": "deload", "suggested_kg": 90.95, "last_kg": 100 }
+      ]
+    },
+    {
+      "name": "manubri a metà strada fra due pesi del rack (30 kg: il 90 % è 27, fra 26 e 28): si scende, 26 kg",
+      "equipment": "manubri",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 10, "reps_max": 10, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 30, "reps": "9" }
+      ],
+      "earlier": [
+        [
+          { "weight": 30, "reps": "9" }
+        ],
+        [
+          { "weight": 30, "reps": "8" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 26, "last_kg": 30 }
+      ]
     }
   ]
 }

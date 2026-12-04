@@ -2100,7 +2100,7 @@ describe('strumenti della serie', () => {
         expect(weightField().value).toBe('100');
         fireEvent.click(suggestedButton());
         await advance(300);
-        expect(within(screen.getByRole('dialog', { name: 'Peso suggerito' })).getByText('L\'ultima volta hai scaricato. Oggi torna a 100 kg.')).toBeTruthy();
+        expect(within(screen.getByRole('dialog', { name: 'Peso suggerito' })).getByText('Dopo tre sessioni a 100 kg senza raggiungere l\'obiettivo, l\'ultima volta hai usato meno peso. Oggi torna a 100 kg.')).toBeTruthy();
       });
 
       it('«Torna a» ha il numero anche con la macchina, e il campo parte da quel peso', async () => {
@@ -2153,7 +2153,7 @@ describe('strumenti della serie', () => {
         expect(within(screen.getByRole('dialog', { name: 'Suggested weight' })).getByText('You missed the target in your last three sessions at 100 kg. For today, go down to 90 kg; next time you go back to 100 kg.')).toBeTruthy();
       });
 
-      it('in inglese, senza numero e al ritorno', async () => {
+      it('in inglese, senza numero: bottone e spiegazione', async () => {
         withDay(pressDay(press(rows, 'macchina')));
         sessionsPress(missed(40), missed(40), missed(40));
         await startDay('Pressa');
@@ -2172,7 +2172,7 @@ describe('strumenti della serie', () => {
         expect(screen.getByRole('button', { name: 'Suggested weight: back to 100\u00a0kg' }).textContent).toBe('Back to 100\u00a0kg');
         fireEvent.click(screen.getByRole('button', { name: /^Suggested weight: / }));
         await advance(300);
-        expect(within(screen.getByRole('dialog', { name: 'Suggested weight' })).getByText('Last time you deloaded. Today, go back to 100 kg.')).toBeTruthy();
+        expect(within(screen.getByRole('dialog', { name: 'Suggested weight' })).getByText('After three sessions at 100 kg without reaching the target, last time you went lighter. Today, go back to 100 kg.')).toBeTruthy();
       });
 
       it('ripresa della bozza con la prima serie fatta a 87,5: il campo parte da quel peso, il bottone dice ancora lo scarico', async () => {
