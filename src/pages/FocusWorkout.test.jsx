@@ -2111,6 +2111,20 @@ describe('strumenti della serie', () => {
         expect(weightField().value).toBe('40');
       });
 
+      it('«Torna a 100 kg» sul top set: la serie dopo, di un altro blocco, parte dal suo suggerito (92,5) e non dal 100 appena fatto', async () => {
+        withDay(pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }, { min: 5, max: 5 }])));
+        const stalled = [{ weight: 100, reps: '4' }, { weight: 87.5, reps: '5' }, { weight: 87.5, reps: '5' }];
+        sessionsPress([{ weight: 90, reps: '5' }, { weight: 90, reps: '5' }, { weight: 90, reps: '5' }], stalled, stalled, stalled);
+        await startDay('Pressa');
+        expect(suggestedButton().textContent).toBe('Torna a 100\u00a0kg');
+        expect(weightField().value).toBe('100');
+        doSet('100', '5');
+        expect(restNextLine()).toContain('92,5\u00a0kg');
+        nextSet();
+        expect(suggestedButton().textContent).toBe('Sali a 92,5\u00a0kg');
+        expect(weightField().value).toBe('92.5');
+      });
+
       it('due sole sessioni mancate: resta, come prima', async () => {
         withDay(pressDay(press(rows)));
         sessionsPress(missed(100), missed(100));

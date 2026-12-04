@@ -185,6 +185,10 @@ const askedReps = (set) => {
   return Number.isNaN(reps) ? null : reps;
 };
 
+// Due serie sono dello stesso blocco in sessione se hanno lo stesso peso di S1 (`lastKg`) e lo stesso suggerimento (tipo e peso):
+// «Torna a X» sul top set e «Sali a Y» sulle serie dopo possono avere lo stesso `lastKg` ma sono blocchi diversi.
+const sameBlock = (a, b) => a?.lastKg === b.lastKg && a.type === b.type && a.suggestedKg === b.suggestedKg;
+
 // Peso (kg, come testo) con cui partire alla serie allenante `workingIndex`, preso dalle serie già fatte in questa sessione dello
 // stesso blocco: vale la più recente che chiedeva almeno le ripetizioni di questa (le stesse o di più); vuoto se nessuna.
 // Se una delle due serie non ha un numero di ripetizioni (cedimento senza minimo) la condizione non si applica a quella coppia
@@ -197,7 +201,7 @@ export const doneWeightInBlock = (suggestions, plannedSets, workingIndex, done) 
   const planned = workingOf(plannedSets ?? []);
   const asked = askedReps(planned[workingIndex]);
   const match = [...done].reverse().find((set) => {
-    if (suggestions[set.workingIndex]?.lastKg !== block.lastKg) return false;
+    if (!sameBlock(suggestions[set.workingIndex], block)) return false;
     const doneAsked = askedReps(planned[set.workingIndex]);
     return asked === null || doneAsked === null || asked <= doneAsked;
   });

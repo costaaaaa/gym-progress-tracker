@@ -60,6 +60,18 @@ describe('doneWeightInBlock: il peso della serie fatta nello stesso blocco che c
     expect(doneWeightInBlock([at(100), at(100), at(85)], plan(8, 8, 8), 2, done([0, 102.5]))).toBe('');
   });
 
+  it('«Torna a X» e il suo blocco di S1: il top set (back) non passa il peso alle serie con lo stesso lastKg ma un altro tipo', () => {
+    const blocks = [{ type: 'back', suggestedKg: 100, lastKg: 90 }, { type: 'up', suggestedKg: 92.5, lastKg: 90 }, { type: 'up', suggestedKg: 92.5, lastKg: 90 }];
+    const scheda = plan(5, 5, 5);
+    expect(doneWeightInBlock(blocks, scheda, 1, done([0, 100]))).toBe('');
+    expect(doneWeightInBlock(blocks, scheda, 2, done([0, 100], [1, 92.5]))).toBe('92.5');
+  });
+
+  it('stesso lastKg e stesso tipo ma un altro peso suggerito: non è lo stesso blocco', () => {
+    const blocks = [{ type: 'up', suggestedKg: 62.5, lastKg: 60 }, { type: 'up', suggestedKg: 65, lastKg: 60 }];
+    expect(doneWeightInBlock(blocks, plan(8, 8), 1, done([0, 62.5]))).toBe('');
+  });
+
   it('blocchi diversi (top set a 100, back-off a 85): restano separati', () => {
     const blocks = [at(100), at(85), at(85)];
     expect(doneWeightInBlock(blocks, plan(5, 8, 8), 1, done([0, 102.5]))).toBe('');
