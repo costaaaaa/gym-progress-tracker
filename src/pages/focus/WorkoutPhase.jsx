@@ -126,7 +126,7 @@ export default function WorkoutPhase({
           {/* Un solo bottone: i pallini sono disegno, lo stato lo dice il nome (il totale conta tutti i pallini a schermo,
               riscaldamento compreso). Apre le serie fatte */}
           <ButtonBase onClick={(e) => { e.currentTarget.focus(); setDoneOpen(true); }} aria-haspopup="dialog" aria-label={doneSetsLabel}
-            sx={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 1.5, rowGap: 1, minHeight: 44, mb: 3, mx: 'auto', px: 1, borderRadius: radius.md }}>
+            sx={{ display: 'flex', justifyContent: 'center', alignContent: 'center', flexWrap: 'wrap', gap: 1.5, rowGap: 1, minHeight: 44, mb: 3, mx: 'auto', px: 1, borderRadius: radius.md }}>
             {dotStatuses.map((status, idx) => {
               const slot = setSlot(currentExercise, idx);
               const set = dotSets[idx];

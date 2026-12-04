@@ -2991,6 +2991,11 @@ describe('pallini e «Serie fatte» (F3)', () => {
       expect(parseInt(getComputedStyle(column).minWidth, 10)).toBe(40);
     });
 
+    it('le righe dei pallini restano centrate nel bottone alto 44 px, come prima dei valori', async () => {
+      await startDay('Push');
+      expect(getComputedStyle(doneButton()).alignContent).toBe('center');
+    });
+
     it('in tema scuro il valore ha il colore del testo scuro e il × quello secondario', async () => {
       localStorage.setItem('themeMode', 'dark');
       await startDay('Push');
