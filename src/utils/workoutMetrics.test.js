@@ -43,6 +43,33 @@ describe('buildExerciseHistoryIndex: lo storico ignora il riscaldamento nei reco
   });
 });
 
+describe('buildExerciseHistoryIndex: le ultime sessioni dell\'esercizio (#215)', () => {
+  const workout = (date, ...exercises) => ({ date, exercises });
+  const ex = (id, weight) => ({ exercise_id: id, sets: [{ weight, reps: 5 }] });
+
+  it('recentSessions tiene al massimo le ultime quattro, la più recente per prima; lastSession resta la prima', () => {
+    const index = buildExerciseHistoryIndex([
+      workout('2026-10-05', ex(1, 105)),
+      workout('2026-10-04', ex(1, 104)),
+      workout('2026-10-03', ex(1, 103)),
+      workout('2026-10-02', ex(1, 102)),
+      workout('2026-10-01', ex(1, 101)),
+    ]);
+    expect(index[1].recentSessions.map((s) => s.date)).toEqual(['2026-10-05', '2026-10-04', '2026-10-03', '2026-10-02']);
+    expect(index[1].recentSessions[0].sets).toEqual([{ weight: 105, reps: 5 }]);
+    expect(index[1].lastSession).toEqual({ date: '2026-10-05', sets: [{ weight: 105, reps: 5 }] });
+  });
+
+  it('conta una sessione per allenamento e per esercizio, anche se l\'esercizio compare due volte; esercizi diversi restano separati', () => {
+    const index = buildExerciseHistoryIndex([
+      workout('2026-10-03', ex(1, 100), ex(2, 50), ex(1, 60)),
+      workout('2026-10-02', ex(2, 45)),
+    ]);
+    expect(index[1].recentSessions).toEqual([{ date: '2026-10-03', sets: [{ weight: 100, reps: 5 }] }]);
+    expect(index[2].recentSessions.map((s) => s.date)).toEqual(['2026-10-03', '2026-10-02']);
+  });
+});
+
 describe('detectPersonalRecords: un peso di riscaldamento più alto non è un PR', () => {
   it('non segnala PR se solo la serie di riscaldamento batte il precedente', () => {
     const history = { bestWeight: 100, bestOneRM: 116.7, bestSessionVolume: 500, bestBodyweightReps: 0 };

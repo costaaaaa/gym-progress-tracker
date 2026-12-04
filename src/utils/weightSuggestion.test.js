@@ -15,11 +15,11 @@ const toFixtureShape = (suggestion) => (suggestion === null
 
 describe('suggestSets: casi condivisi (#148)', () => {
   it('il file ha i casi', () => {
-    expect(cases.length).toBeGreaterThan(40);
+    expect(cases.length).toBeGreaterThan(100);
   });
 
   it.each(cases.map((c) => [c.name, c]))('%s', (_name, c) => {
-    const result = suggestSets({ lastSets: c.last, plannedSets: c.planned, equipment: c.equipment, unit: c.unit });
+    const result = suggestSets({ lastSets: c.last, earlierSessions: c.earlier, plannedSets: c.planned, equipment: c.equipment, unit: c.unit });
     expect(result.map(toFixtureShape)).toEqual(c.expect);
   });
 });
@@ -58,6 +58,18 @@ describe('doneWeightInBlock: il peso della serie fatta nello stesso blocco che c
   it('con una serie saltata in mezzo vale l\'ultima fatta dello stesso blocco, non quella del blocco di prima', () => {
     expect(doneWeightInBlock(sameBlock, plan(8, 8, 8), 2, done([0, 102.5]))).toBe('102.5');
     expect(doneWeightInBlock([at(100), at(100), at(85)], plan(8, 8, 8), 2, done([0, 102.5]))).toBe('');
+  });
+
+  it('«Torna a X» e il suo blocco di S1: il top set (back) non passa il peso alle serie con lo stesso lastKg ma un altro tipo', () => {
+    const blocks = [{ type: 'back', suggestedKg: 100, lastKg: 90 }, { type: 'up', suggestedKg: 92.5, lastKg: 90 }, { type: 'up', suggestedKg: 92.5, lastKg: 90 }];
+    const scheda = plan(5, 5, 5);
+    expect(doneWeightInBlock(blocks, scheda, 1, done([0, 100]))).toBe('');
+    expect(doneWeightInBlock(blocks, scheda, 2, done([0, 100], [1, 92.5]))).toBe('92.5');
+  });
+
+  it('stesso lastKg e stesso tipo ma un altro peso suggerito: non è lo stesso blocco', () => {
+    const blocks = [{ type: 'up', suggestedKg: 62.5, lastKg: 60 }, { type: 'up', suggestedKg: 65, lastKg: 60 }];
+    expect(doneWeightInBlock(blocks, plan(8, 8), 1, done([0, 62.5]))).toBe('');
   });
 
   it('blocchi diversi (top set a 100, back-off a 85): restano separati', () => {
@@ -113,6 +125,16 @@ describe('suggestSets: forme di ingresso', () => {
       return Object.freeze(value);
     };
     const last = deepFreeze([{ weight: 60, reps: '8' }, { weight: 40, reps: '10', is_warmup: true }]);
-    expect(() => suggestSets({ lastSets: last, plannedSets: deepFreeze(structuredClone(plan)), equipment: 'bilanciere', unit: 'kg' })).not.toThrow();
+    const earlier = deepFreeze([[{ weight: 60, reps: '7' }], [{ weight: 60, reps: '7' }, { weight: 40, reps: '10', is_warmup: true }]]);
+    expect(() => suggestSets({ lastSets: last, earlierSessions: earlier, plannedSets: deepFreeze(structuredClone(plan)), equipment: 'bilanciere', unit: 'kg' })).not.toThrow();
+  });
+
+  it('senza sessioni precedenti (assenti, vuote o non una lista) dà lo stesso risultato di oggi', () => {
+    const last = [{ weight: 60, reps: '7' }];
+    const today = suggestSets({ lastSets: last, plannedSets: plan, equipment: 'bilanciere', unit: 'kg' });
+    expect(today).toEqual([{ type: 'stay', suggestedKg: 60, lastKg: 60 }]);
+    [[], null, 'x', [null, undefined]].forEach((earlierSessions) => {
+      expect(suggestSets({ lastSets: last, earlierSessions, plannedSets: plan, equipment: 'bilanciere', unit: 'kg' })).toEqual(today);
+    });
   });
 });

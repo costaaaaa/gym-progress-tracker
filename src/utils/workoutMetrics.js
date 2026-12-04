@@ -85,6 +85,9 @@ export const summarizeSets = (sets) => {
   return { bestWeight, bestOneRM, sessionVolume, bestBodyweightReps };
 };
 
+// Sessioni dell'esercizio che l'indice tiene per lo scarico dopo uno stallo (#215)
+const RECENT_SESSIONS = 4;
+
 /**
  * Costruisce un indice exercise_id -> statistiche storiche, a partire dai
  * record restituiti da api/workout_history/read.php.
@@ -96,6 +99,7 @@ export const summarizeSets = (sets) => {
  *
  * Ritorna una mappa con, per ogni exercise_id:
  *   { lastSession: { date, sets }, lastDate,
+ *     recentSessions: [{ date, sets }] (le ultime quattro, la più recente per prima; lastSession è la prima),
  *     bestWeight, bestOneRM, bestSessionVolume, bestBodyweightReps }
  * dove i "best" rappresentano i record personali considerando TUTTO lo storico.
  */
@@ -105,6 +109,7 @@ export const buildExerciseHistoryIndex = (records) => {
 
   records.forEach((workout) => {
     const exercises = workout.exercises || [];
+    const seen = new Set(); // una sessione per allenamento e per esercizio: vale la prima occorrenza
     exercises.forEach((ex) => {
       const key = ex.exercise_id;
       if (key === undefined || key === null) return;
@@ -113,6 +118,7 @@ export const buildExerciseHistoryIndex = (records) => {
         index[key] = {
           lastSession: null,
           lastDate: null,
+          recentSessions: [],
           bestWeight: 0,
           bestOneRM: 0,
           bestSessionVolume: 0,
@@ -128,6 +134,10 @@ export const buildExerciseHistoryIndex = (records) => {
         entry.lastSession = { date: workout.date, sets: ex.sets || [] };
         entry.lastDate = workout.date;
       }
+      if (!seen.has(key) && entry.recentSessions.length < RECENT_SESSIONS) {
+        entry.recentSessions.push({ date: workout.date, sets: ex.sets || [] });
+      }
+      seen.add(key);
 
       // I record personali considerano tutto lo storico
       if (bestWeight > entry.bestWeight) entry.bestWeight = bestWeight;
