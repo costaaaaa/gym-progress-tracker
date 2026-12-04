@@ -9,7 +9,7 @@ Il kit è separato dall'app: ha un suo `package.json` e non tocca quello di `gym
 ## Script
 
 - `shots.mjs <cartella> [porta]`: 30 pagine, «Tutti gli esercizi» (2 immagini), la pagina di una scheda in modifica con i dialog dell'editor
-  delle serie (4 immagini) e le 8 schermate del Focus (le 5 del flusso, quelle con un giorno solo o vuoto e quella con i nomi lunghi), con 390 e 1440 px di larghezza e tema
+  delle serie (4 immagini) e le 10 schermate del Focus (le 5 del flusso, quelle con un giorno solo o vuoto, quella con i nomi lunghi e le 2 con le serie fatte sotto i pallini), con 390 e 1440 px di larghezza e tema
   chiaro/scuro. Ogni schermata usa un contesto browser nuovo con orologio fisso
   (2026-10-23 10:00, Europe/Rome), `reducedMotion: reduce`, animazioni CSS azzerate, font pronti
   e rete ferma.
@@ -34,6 +34,7 @@ Pagine (file `<nome>_<390|1440>_<light|dark>.png`): `landing` (ospite), `home`, 
 `storico-calendario` (vista «Calendario»: ottobre con tre giorni allenati e il 22 scelto, col suo allenamento), `storico-calendario-vuoto` (il giorno scelto, oggi, senza allenamenti), `admin` (utente con `is_admin`),
 `focus-scelta-giorno`, `focus-scelta-giorno-nomi-lunghi`, `focus-scelta-giorno-un-giorno` (scheda con un solo giorno, già scelto), `focus-scelta-giorno-vuoto` (un solo giorno senza esercizi), `focus-allenamento`, `focus-recupero`, `focus-riscaldamento`, `focus-riepilogo`,
 `focus-peso-suggerito-sali`, `focus-peso-suggerito-resta` e `focus-peso-suggerito-scatto` (il bottone del peso suggerito nei tre casi: «Sali a 57,5 kg», «Resta a 62,5 kg» sulla panca, «Sali di uno scatto» sulle croci alla macchina; scheda `plans: 'suggerito'`, utente `suggerito`), `focus-peso-suggerito-meno-serie` (la finestra del «Resta» sul rematore: la scheda ha più serie dell'ultima volta),
+`focus-serie-fatte` (peso e ripetizioni sotto i pallini: cinque serie allenanti, tre fatte con pesi diversi, una col decimale, una saltata, la quinta in corso; scheda `plans: 'serie-fatte'`) e `focus-serie-fatte-molte` (due serie di riscaldamento e otto allenanti, tutte fatte tranne l'ultima, con un peso a tre cifre e il decimale; scheda `plans: 'serie-fatte-molte'`),
 `email-striscia` (home con la striscia «Conferma la tua email», 5 giorni alla scadenza), `email-blocco` (home con la schermata di blocco, scadenza passata),
 `email-account-da-confermare`, `email-account-confermata` e `email-account-cambio-in-attesa` (la pagina «Profilo e preferenze» con la riga «Email» nei tre stati),
 `email-dialogo-conferma` (la finestra del codice, aperta dal promemoria in home) ed `email-dialogo-cambia-indirizzo` (la finestra «Cambia indirizzo email», aperta dalla riga «Email»).

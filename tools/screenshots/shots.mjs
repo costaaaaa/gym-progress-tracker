@@ -17,6 +17,12 @@ const FOCUS_SHOTS = {
   riscaldamento: 'focus-riscaldamento',
   riepilogo: 'focus-riepilogo',
 };
+// Il Focus con serie fatte (#223): peso e ripetizioni sotto i pallini. `poche`: cinque serie, tre fatte (una con il decimale), una
+// saltata e la quinta in corso; `molte`: due di riscaldamento e otto allenanti, tutte fatte tranne l'ultima, con un peso a tre cifre
+const DONE_SETS_SHOTS = {
+  poche: 'focus-serie-fatte',
+  molte: 'focus-serie-fatte-molte',
+};
 // Il bottone del peso suggerito del Focus, nei tre casi: sali con il numero, resta, sali di uno scatto (senza numero)
 const SUGGESTED_SHOTS = {
   sali: 'focus-peso-suggerito-sali',
@@ -147,7 +153,12 @@ const longNamesPlan = [{
     day(4, 'Venerdì · Full body', [ex('Stacco da terra', std, 'femorali')]),
   ],
 }];
+// Esercizi con nomi che lo storico finto non ha: niente peso suggerito, la schermata mostra solo i pallini
+const DONE_SETS_PLAN = oneDayPlan([ex('Distensioni con manubri su panca inclinata', planned(0, times(5, { min: 8, max: 10 })))]);
+const DONE_SETS_MANY_PLAN = oneDayPlan([ex('Squat con bilanciere', planned(2, times(8, { min: 5, max: 10 })), 'quadricipiti')]);
 const PLAN_SETS = {
+  'serie-fatte': DONE_SETS_PLAN,
+  'serie-fatte-molte': DONE_SETS_MANY_PLAN,
   ricche: richPlans,
   'nomi-lunghi': longNamesPlan,
   suggerito: SUGGERITO_PLAN,
@@ -729,6 +740,42 @@ for (const vp of viewports) {
         await ctx.close();
       }
     });
+
+    // Serie fatte sotto i pallini (#223): si confermano le serie dal Focus, come fa l'app
+    for (const [key, plans] of [['poche', 'serie-fatte'], ['molte', 'serie-fatte-molte']]) {
+      if (!want(DONE_SETS_SHOTS[key])) continue;
+      await attempt(tag, DONE_SETS_SHOTS[key], async () => {
+        const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans }, tag);
+        try {
+          await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
+          await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
+          await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
+          const confirmSet = async (weight, reps) => {
+            await page.getByLabel('Peso (kg)').fill(weight);
+            await page.getByLabel('Ripetizioni').fill(reps);
+            await page.getByRole('button', { name: 'Conferma serie', exact: true }).click();
+            await page.getByText('Recupero', { exact: true }).waitFor();
+            await page.getByRole('button', { name: 'Salta timer', exact: true }).click();
+            await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
+          };
+          if (key === 'poche') {
+            await confirmSet('32.5', '10');
+            await confirmSet('35', '8');
+            await confirmSet('35', '7');
+            await page.getByRole('button', { name: 'Altre azioni', exact: true }).click();
+            await page.getByRole('menuitem', { name: 'Salta serie', exact: true }).click();
+            await page.getByRole('menu').waitFor({ state: 'detached' });
+          } else {
+            for (const [weight, reps] of [['20', '10'], ['40', '8'], ['60', '10'], ['70', '8'], ['80', '6'], ['90', '6'], ['100', '5'], ['100', '5'], ['102.5', '10']]) {
+              await confirmSet(weight, reps);
+            }
+          }
+          await snap(page, DONE_SETS_SHOTS[key], tag);
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
 
     if (want(...Object.values(PLAN_EDITOR_SHOTS))) await attempt(tag, 'piani-editor', async () => {
       const { ctx, page } = await openPage(vp, theme, { loggedIn: true }, tag);
