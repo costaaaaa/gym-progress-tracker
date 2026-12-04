@@ -20,8 +20,8 @@ const FOCUS_SHOTS = {
 // Il Focus con serie fatte (#223): peso e ripetizioni sotto i pallini. `poche`: cinque serie, tre fatte (una con il decimale), una
 // saltata e la quinta in corso; `molte`: due di riscaldamento e otto allenanti, tutte fatte tranne l'ultima, con un peso a tre cifre
 const DONE_SETS_SHOTS = {
-  poche: 'focus-serie-fatte',
-  molte: 'focus-serie-fatte-molte',
+  poche: { shot: 'focus-serie-fatte', plans: 'serie-fatte' },
+  molte: { shot: 'focus-serie-fatte-molte', plans: 'serie-fatte-molte' },
 };
 // Il bottone del peso suggerito del Focus, nei tre casi: sali con il numero, resta, sali di uno scatto (senza numero)
 const SUGGESTED_SHOTS = {
@@ -742,9 +742,9 @@ for (const vp of viewports) {
     });
 
     // Serie fatte sotto i pallini (#223): si confermano le serie dal Focus, come fa l'app
-    for (const [key, plans] of [['poche', 'serie-fatte'], ['molte', 'serie-fatte-molte']]) {
-      if (!want(DONE_SETS_SHOTS[key])) continue;
-      await attempt(tag, DONE_SETS_SHOTS[key], async () => {
+    for (const [key, { shot, plans }] of Object.entries(DONE_SETS_SHOTS)) {
+      if (!want(shot)) continue;
+      await attempt(tag, shot, async () => {
         const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans }, tag);
         try {
           await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
@@ -770,7 +770,7 @@ for (const vp of viewports) {
               await confirmSet(weight, reps);
             }
           }
-          await snap(page, DONE_SETS_SHOTS[key], tag);
+          await snap(page, shot, tag);
         } finally {
           await ctx.close();
         }

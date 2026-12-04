@@ -2931,6 +2931,15 @@ describe('pallini e «Serie fatte» (F3)', () => {
       expect(columns()).toEqual(['×10', '2']);
     });
 
+    it('un peso che nell\'unità dell\'utente si mostra «0» dà le sole ripetizioni, non «0×10»', async () => {
+      account.weightUnit = 'lb';
+      await startDay('Push');
+      // 0,1 lb sono 0,05 kg: al quarto di libbra si mostrano 0
+      doSetLb('0.1', '10');
+      click('Salta timer');
+      expect(columns()).toEqual(['×10', '2']);
+    });
+
     it('in libbre il peso è in libbre, al quarto, con la virgola', async () => {
       account.weightUnit = 'lb';
       await startDay('Push');
@@ -2991,19 +3000,19 @@ describe('pallini e «Serie fatte» (F3)', () => {
       expect(parseInt(getComputedStyle(column).minWidth, 10)).toBe(40);
     });
 
-    it('le righe dei pallini restano centrate nel bottone alto 44 px, come prima dei valori', async () => {
+    it('le righe dei pallini sono centrate verticalmente nel bottone alto 44 px', async () => {
       await startDay('Push');
       expect(getComputedStyle(doneButton()).alignContent).toBe('center');
     });
 
-    it('in tema scuro il valore ha il colore del testo scuro e il × quello secondario', async () => {
+    it('in tema scuro il valore è bianco e il × grigio secondario', async () => {
       localStorage.setItem('themeMode', 'dark');
       await startDay('Push');
       doSet('60', '8');
       click('Salta timer');
       const value = columnEls()[0].children[1];
       expect(getComputedStyle(value).color).toBe('rgb(255, 255, 255)');
-      expect(getComputedStyle(value.children[0]).color).not.toBe('rgb(255, 255, 255)');
+      expect(getComputedStyle(value.children[0]).color).toBe('rgb(160, 160, 162)');
     });
 
     it('i valori sono solo disegno: aria-hidden', async () => {

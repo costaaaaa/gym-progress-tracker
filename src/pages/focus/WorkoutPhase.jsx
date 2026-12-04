@@ -38,6 +38,10 @@ const SUGGESTION_KEYS = {
   [SUGGESTION.BACK]: { button: 'focus.suggested.back', aria: 'focus.suggested.aria_back', text: 'focus.suggested.text_back' },
 };
 
+// Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
+const DOT_SIZE = 40;
+const WARMUP_DOT_SIZE = 32;
+
 export default function WorkoutPhase({
   currentExercise, currentExerciseIndex, totalExercises, currentSetIndex, totalSlotsForCurrentExercise,
   currentSlot, currentExerciseSets, canSwap, currentSkippedSets, lastSession, exerciseTransition, clockStart,
@@ -131,13 +135,14 @@ export default function WorkoutPhase({
               const slot = setSlot(currentExercise, idx);
               const set = dotSets[idx];
               // Il riscaldamento ha pallini più piccoli (R1, R2) davanti a quelli delle serie allenanti
-              const size = slot.isWarmup ? 32 : 40;
-              // Peso (nell'unità dell'utente, senza unità) e ripetizioni; a corpo libero solo le ripetizioni
-              const weight = Number(set?.weight) > 0 ? formatWeightInUnit(set.weight, weightUnit, intlLocale(), { unit: false }) : null;
+              const size = slot.isWarmup ? WARMUP_DOT_SIZE : DOT_SIZE;
+              // Peso (nell'unità dell'utente, senza unità) e ripetizioni; se il peso mostrato è 0 (corpo libero) solo le ripetizioni
+              const shownWeight = set ? formatWeightInUnit(set.weight, weightUnit, intlLocale(), { unit: false }) : null;
+              const weight = shownWeight === formatWeightInUnit(0, weightUnit, intlLocale(), { unit: false }) ? null : shownWeight;
               return (
-                <Box key={idx} aria-hidden="true" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', alignSelf: 'flex-start', minWidth: set ? 40 : undefined }}>
-                  {/* Il cerchio sta al centro di una fascia alta 40 px: il riscaldamento resta centrato rispetto agli altri */}
-                  <Box sx={{ height: 40, display: 'flex', alignItems: 'center' }}>
+                <Box key={idx} aria-hidden="true" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', alignSelf: 'flex-start', minWidth: set ? DOT_SIZE : undefined }}>
+                  {/* Il cerchio sta al centro di una fascia alta quanto il pallino allenante: il riscaldamento resta centrato rispetto agli altri */}
+                  <Box sx={{ height: DOT_SIZE, display: 'flex', alignItems: 'center' }}>
                     <Box sx={{
                       width: size, height: size, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
                       border: `2px ${status === 'skipped' ? 'dashed' : 'solid'} ${status === 'done' ? colors.success : status === 'active' ? colors.text : colors.border}`,
