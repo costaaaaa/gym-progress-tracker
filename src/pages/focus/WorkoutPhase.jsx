@@ -15,8 +15,8 @@ import ElapsedClock from './ElapsedClock';
 import QuitDialog from './QuitDialog';
 import { slotLabel } from './slotLabel';
 import { MAX_WEIGHT, isValidReps, plannedSetAt, slotTarget, lastSessionSets, setStatus, setSlot } from '../../utils/focusSession';
-import { formatWeightInUnit, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../../utils/weightUnit';
-import { intlLocale } from '../../i18n/format';
+import { formatWeightInUnit, kgToDisplay, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../../utils/weightUnit';
+import { intlLocale, formatSetText } from '../../i18n/format';
 import { muscleLabel, techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
 import ActionsMenu from './ActionsMenu';
@@ -37,6 +37,10 @@ const SUGGESTION_KEYS = {
   [SUGGESTION.DELOAD_STEP]: { button: 'focus.suggested.deload_step', aria: 'focus.suggested.aria_deload_step', text: 'focus.suggested.text_deload_step' },
   [SUGGESTION.BACK]: { button: 'focus.suggested.back', aria: 'focus.suggested.aria_back', text: 'focus.suggested.text_back' },
 };
+
+// Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
+const DOT_SIZE = 40;
+const WARMUP_DOT_SIZE = 32;
 
 export default function WorkoutPhase({
   currentExercise, currentExerciseIndex, totalExercises, currentSetIndex, totalSlotsForCurrentExercise,
@@ -78,9 +82,13 @@ export default function WorkoutPhase({
   const dotStatuses = Array.from({ length: Number(totalSlotsForCurrentExercise) || 0 }, (_, idx) => setStatus(idx, currentSetIndex, currentSkippedSets));
   const doneCount = dotStatuses.filter((status) => status === 'done').length;
   const skippedCount = dotStatuses.filter((status) => status === 'skipped').length;
-  const doneSetsLabel = skippedCount > 0
+  // Peso e ripetizioni sotto il pallino di ogni serie fatta (la serie con setNumber n sta sotto il pallino n−1)
+  const dotSets = dotStatuses.map((status, idx) => (status === 'done' ? currentExerciseSets.find((set) => set.setNumber === idx + 1) : undefined));
+  const doneSummary = skippedCount > 0
     ? t('focus.done_sets.aria_skipped', { done: doneCount, total: dotStatuses.length, count: skippedCount })
     : t('focus.done_sets.aria', { done: doneCount, total: dotStatuses.length });
+  const doneValues = dotSets.filter(Boolean).map((set) => formatSetText(set.weight, set.reps, weightUnit));
+  const doneSetsLabel = doneValues.length > 0 ? t('focus.done_sets.aria_values', { summary: doneSummary, values: doneValues.join(', ') }) : doneSummary;
   // "a cedimento (min. 6)" non entra nel campo a dimensione piena: placeholder più piccolo
   const failureTarget = plannedSetAt(currentExercise, currentSetIndex)?.to_failure === true;
   return (
@@ -122,20 +130,33 @@ export default function WorkoutPhase({
           {/* Un solo bottone: i pallini sono disegno, lo stato lo dice il nome (il totale conta tutti i pallini a schermo,
               riscaldamento compreso). Apre le serie fatte */}
           <ButtonBase onClick={(e) => { e.currentTarget.focus(); setDoneOpen(true); }} aria-haspopup="dialog" aria-label={doneSetsLabel}
-            sx={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 1.5, rowGap: 1, minHeight: 44, mb: 3, mx: 'auto', px: 1, borderRadius: radius.md }}>
+            sx={{ display: 'flex', justifyContent: 'center', alignContent: 'center', flexWrap: 'wrap', gap: 1.5, rowGap: 1, minHeight: 44, mb: 3, mx: 'auto', px: 1, borderRadius: radius.md }}>
             {dotStatuses.map((status, idx) => {
               const slot = setSlot(currentExercise, idx);
+              const set = dotSets[idx];
               // Il riscaldamento ha pallini più piccoli (R1, R2) davanti a quelli delle serie allenanti
-              const size = slot.isWarmup ? 32 : 40;
+              const size = slot.isWarmup ? WARMUP_DOT_SIZE : DOT_SIZE;
+              // Peso (nell'unità dell'utente, senza unità) e ripetizioni; se il peso mostrato è 0 (corpo libero) solo le ripetizioni
+              const weight = set && kgToDisplay(set.weight, weightUnit) !== 0 ? formatWeightInUnit(set.weight, weightUnit, intlLocale(), { unit: false }) : null;
               return (
-                <Box key={idx} aria-hidden="true" sx={{
-                  width: size, height: size, alignSelf: 'center', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  border: `2px ${status === 'skipped' ? 'dashed' : 'solid'} ${status === 'done' ? colors.success : status === 'active' ? colors.text : colors.border}`,
-                  bgcolor: status === 'done' ? colors.success : status === 'skipped' ? colors.bgElevated : 'transparent',
-                  color: status === 'done' ? colors.onSuccess : status === 'active' ? colors.text : colors.textSecondary,
-                  fontWeight: 700, fontSize: slot.isWarmup ? '0.75rem' : '0.875rem', transition: 'all 0.3s ease'
-                }}>
-                  {status === 'done' ? <CheckIcon sx={{ fontSize: 18 }} /> : status === 'skipped' ? <RemoveIcon sx={{ fontSize: 18 }} /> : slotLabel(t, slot, 'dot')}
+                <Box key={idx} aria-hidden="true" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', alignSelf: 'flex-start', minWidth: set ? DOT_SIZE : undefined }}>
+                  {/* Il cerchio sta al centro di una fascia alta quanto il pallino allenante: il riscaldamento resta centrato rispetto agli altri */}
+                  <Box sx={{ height: DOT_SIZE, display: 'flex', alignItems: 'center' }}>
+                    <Box sx={{
+                      width: size, height: size, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      border: `2px ${status === 'skipped' ? 'dashed' : 'solid'} ${status === 'done' ? colors.success : status === 'active' ? colors.text : colors.border}`,
+                      bgcolor: status === 'done' ? colors.success : status === 'skipped' ? colors.bgElevated : 'transparent',
+                      color: status === 'done' ? colors.onSuccess : status === 'active' ? colors.text : colors.textSecondary,
+                      fontWeight: 700, fontSize: slot.isWarmup ? '0.75rem' : '0.875rem', transition: 'all 0.3s ease'
+                    }}>
+                      {status === 'done' ? <CheckIcon sx={{ fontSize: 18 }} /> : status === 'skipped' ? <RemoveIcon sx={{ fontSize: 18 }} /> : slotLabel(t, slot, 'dot')}
+                    </Box>
+                  </Box>
+                  {set && (
+                    <Box sx={{ mt: 0.5, fontSize: '0.8125rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums', lineHeight: 1.2, whiteSpace: 'nowrap', color: colors.text }}>
+                      {weight}<Box component="span" sx={{ color: colors.textSecondary }}>×</Box>{set.reps}
+                    </Box>
+                  )}
                 </Box>
               );
             })}

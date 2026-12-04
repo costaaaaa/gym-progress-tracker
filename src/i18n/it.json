@@ -940,6 +940,7 @@
   "focus.done_sets.aria": "Serie fatte: {{done}} di {{total}}",
   "focus.done_sets.aria_skipped_one": "Serie fatte: {{done}} di {{total}}, {{count}} saltata",
   "focus.done_sets.aria_skipped_other": "Serie fatte: {{done}} di {{total}}, {{count}} saltate",
+  "focus.done_sets.aria_values": "{{summary}}. {{values}}",
   "focus.done_sets.empty": "Ancora nessuna serie fatta in questo esercizio.",
   "focus.done_sets.help": "Tocca una serie per correggerla.",
   "focus.edit_set.group": "Correggi {{name}}",
