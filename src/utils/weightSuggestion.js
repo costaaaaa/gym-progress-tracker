@@ -17,9 +17,10 @@
 // mancanti non contano. Il blocco è lo stesso se, nella sua unità, il peso mostrato è lo stesso.
 // - Stallo: il blocco a X è mancato in S1, S2 e S3 (tre sessioni di fila, in ognuna c'è un blocco a X). Per le sue serie, al posto
 //   di «resta»: «scarica a Y» (bilanciere, multipower, manubri, libbre) o «scarica di uno o due scatti» (senza numero, altri attrezzi).
-//   Y = il 90 % di X, al passo più vicino dell'attrezzo (a metà strada il più leggero) e comunque almeno un passo sotto X; passi:
-//   bilanciere e multipower 2,5 kg, manubri 1 kg sotto i 10 kg e 2 kg da 10 in su (pesi validi: gli interi fino a 10, poi i pari),
-//   libbre 5 lb sul peso mostrato. Se Y verrebbe 0 o meno non c'è scarico: resta «resta».
+//   Y = fra i pesi raggiungibili scendendo di scatti a partire da X (X − n · scatto, n ≥ 1) quello più vicino al 90 % di X, a metà
+//   strada il più leggero: mai meno di uno scatto sotto X, anche se X non è sulla griglia dell'attrezzo (come raisedWeight, che
+//   sale di scatti da X). Scatti: bilanciere e multipower 2,5 kg; libbre (tutti e tre gli attrezzi) 5 lb sul peso mostrato; manubri in
+//   kg: i pesi validi del rack sotto X (gli interi fino a 10, poi i pari). Se Y verrebbe 0 o meno non c'è scarico: resta «resta».
 // - Ritorno: per la serie k, se il blocco della serie k di S2 (a X) era mancato in S2, S3 e S4, in S1 non c'è nessuna serie a X (lo
 //   scarico è stato fatto su tutto il blocco) e la serie k di S1 è a un peso più basso, «torna a X», con il numero per ogni attrezzo
 //   e qualunque ripetizione siano state fatte in S1. Se in S1 c'è ancora una serie a X niente «torna a»: ogni blocco di S1 segue
@@ -64,17 +65,16 @@ const SESSIONS_FOR_RETURN = 3; // sessioni dello stallo da cui si torna: S2, S3,
 const DELOAD_FACTOR = 0.9;
 const EPSILON = 1e-9;
 
-// Il passo di `step` più vicino al 90 % di `value` (a metà strada il più leggero) e comunque un passo sotto `value`: ritorna il
-// peso (nella stessa unità di `value`); 0 o meno se non c'è modo di scendere.
-const onStepGrid = (value, step) => {
-  const nearest = Math.ceil((value * DELOAD_FACTOR) / step - 0.5 - EPSILON);
-  const oneStepBelow = Math.floor((value - step) / step + EPSILON);
-  return Math.min(nearest, oneStepBelow) * step;
+// Peso dello scarico scendendo di scatti da `weight` (nella sua unità): fra X − n·step (n ≥ 1) quello più vicino al 90 % di X, a metà
+// strada il più leggero; quindi mai meno di uno scatto sotto X, anche se X non è sulla griglia dell'attrezzo. 0 o meno: nessuno scarico.
+const deloadBySteps = (weight, step) => {
+  const steps = Math.max(1, Math.floor(((1 - DELOAD_FACTOR) * weight) / step + 0.5 + EPSILON));
+  return weight - steps * step;
 };
 
-// Manubri in kg: i pesi validi sono gli interi fino a 10 kg e poi i pari. Il più vicino al 90 % di `kg` fra quelli sotto `kg`
-// (a metà strada il più leggero); 0 se non ce n'è.
-const dumbbellBelow = (kg) => {
+// Manubri in kg: i pesi validi del rack sotto `kg` sono gli interi fino a 10 e poi i pari. Il più vicino al 90 % di `kg` (a metà
+// strada il più leggero); 0 se non ce n'è.
+const deloadDumbbell = (kg) => {
   const target = kg * DELOAD_FACTOR;
   let best = 0;
   for (let w = 1; w < kg; w += w < LIGHT_DUMBBELL_KG ? 1 : 2) {
@@ -90,9 +90,9 @@ const hasKnownStep = (equipment) => equipment === 'manubri' || equipment === 'bi
 const deloadedWeight = (lastKg, equipment, unit) => {
   if (!hasKnownStep(equipment)) return null;
   let kg;
-  if (unit === 'lb') kg = inputToKg(onStepGrid(kgToDisplay(lastKg, 'lb'), LB_STEP), 'lb');
-  else if (equipment === 'manubri') kg = dumbbellBelow(lastKg);
-  else kg = roundCents(onStepGrid(lastKg, BARBELL_STEP_KG));
+  if (unit === 'lb') kg = inputToKg(deloadBySteps(kgToDisplay(lastKg, 'lb'), LB_STEP), 'lb');
+  else if (equipment === 'manubri') kg = deloadDumbbell(lastKg);
+  else kg = roundCents(deloadBySteps(lastKg, BARBELL_STEP_KG));
   return kg !== null && kg > 0 ? kg : null;
 };
 
