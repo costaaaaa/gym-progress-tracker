@@ -1,5 +1,5 @@
 {
-  "_doc": "Peso suggerito per serie (#148): per ogni serie allenante della scheda, cosa suggerire dato l'ultimo allenamento dell'esercizio. planned = planned_sets della scheda (riscaldamenti compresi), last = serie dell'ultima sessione (null = mai fatto), equipment = slug dell'attrezzo, unit = unità dell'utente. expect = un elemento per serie allenante della scheda: null = nessun suggerimento, altrimenti type (up = sali con numero, up_step = sali di uno scatto senza numero, stay = resta, stay_no_criterion = resta senza criterio per salire, deload = scarica a Y, deload_step = scarica di uno o due scatti, back = torna a X), suggested_kg (null se senza numero) e last_kg (il peso dell'ultima volta). Letto da src/utils/weightSuggestion.test.js e dal test dell'altro client. Blocco = serie dell'ultima volta con lo stesso peso come lo vede l'utente (kg com'è; libbre: kg / 0,45359237 arrotondato al quarto di libbra); last_kg è il peso della prima serie del blocco. Le serie della scheda senza corrispondente appartengono al blocco dell'ultima serie fatta e, se hanno un obiettivo numerico (anche se il blocco ha solo cedimenti), contano come non raggiunte: il blocco resta. stay_no_criterion vale solo se nel blocco, serie mancanti comprese, non c'è nessun obiettivo numerico. fewer_sets: true (assente = falso) compare solo su un stay e dice che il blocco resta soltanto per le serie mancanti, cioè nessuna serie fatta e giudicata del blocco ha mancato l'obiettivo; il client usa un testo suo («hai fatto meno serie di quelle in scheda»). Se nel blocco c'è anche una serie fatta che non ha raggiunto l'obiettivo, fewer_sets manca e vale il testo normale del «resta». Aumento: bilanciere e multipower +2,5 kg, manubri +1 kg sotto i 10 kg e +2 kg da 10 kg in su; in libbre +5 lb per tutti e tre, calcolato sul peso mostrato (peso in lb al quarto di libbra, più 5) e riportato in kg come lb × 0,45359237 arrotondato a 0,01 con i mezzi per eccesso (100 lb -> 105 lb -> 47.63; 60 kg -> 132,25 lb -> 137,25 lb -> 62.26). Se il peso nuovo supera 999.99 kg: up_step. Scarico dopo uno stallo (#215): earlier (facoltativo, assente = []) = le sessioni prima dell'ultima, ognuna come lista di serie, la più recente per prima (S2, S3, S4; last è S1). Ogni sessione si giudica con gli obiettivi di oggi come last: un blocco è mancato se ha almeno una serie con obiettivo numerico e non tutte l'hanno raggiunto (non conta lo stay con fewer_sets né un blocco senza obiettivo numerico). Stallo: il blocco a X è mancato in S1, S2 e S3 (in ognuna c'è un blocco allo stesso peso mostrato). Per quel blocco, al posto di stay: deload con suggested_kg = Y (bilanciere, multipower, manubri, libbre) oppure deload_step con suggested_kg null (attrezzi senza scatto noto: macchina, cavi, kettlebell, zavorra, sconosciuto); last_kg = X. Y = fra i pesi raggiungibili scendendo di scatti a partire da X (X − n · scatto, n ≥ 1) quello più vicino al 90 % di X, a metà strada il più leggero: mai meno di uno scatto sotto X, anche se X non è sulla griglia dell'attrezzo (es. bilanciere 11 kg → 8,5 kg, non 7,5). Scatti: bilanciere e multipower 2,5 kg; libbre (tutti e tre gli attrezzi) 5 lb sul peso mostrato (da lb a kg a 0,01 come l'aumento); manubri in kg: i pesi validi del rack sotto X (interi fino a 10, poi i pari). Se Y è 0 o meno resta stay. Ritorno: per la serie k, se il blocco della serie k di S2 (a X) è mancato in S2, S3 e S4 e in S1 tutte le serie nelle posizioni in cui S2 era a X sono a un peso mostrato più basso (lo scarico è stato fatto su tutto il blocco in stallo), type back con suggested_kg = X (anche senza scatto noto) e last_kg = il peso del blocco in S1, qualunque ripetizione siano state fatte in S1; vince su up, stay e stay_no_criterion. Le posizioni sono quelle della scheda di oggi: una serie di S1 oltre la scheda non conta, dove S1 non ha la serie vale la sua ultima fatta, le serie di S1 in altre posizioni (anche a X, come i back-off) non c'entrano. Se in una di quelle posizioni S1 è a X o sopra niente back per quel blocco: ogni blocco di S1 segue la regola normale (se X è mancato anche in S1 è di nuovo stallo: deload). Le serie di S1 che ricevono back stanno nel blocco di S1 al peso scaricato e lì non contano: le altre serie di quel blocco si giudicano senza di loro (un back-off a 90 a segno dopo un top set scaricato sale, non resta). Dopo il ritorno vale la regola normale: la sessione di scarico interrompe la fila. Copia identica nell'altro client.",
+  "_doc": "Peso suggerito per serie (#148): per ogni serie allenante della scheda, cosa suggerire dato l'ultimo allenamento dell'esercizio. planned = planned_sets della scheda (riscaldamenti compresi), last = serie dell'ultima sessione (null = mai fatto), equipment = slug dell'attrezzo, unit = unità dell'utente. expect = un elemento per serie allenante della scheda: null = nessun suggerimento, altrimenti type (up = sali con numero, up_step = sali di uno scatto senza numero, stay = resta, stay_no_criterion = resta senza criterio per salire, deload = scarica a Y, deload_step = scarica di uno o due scatti, back = torna a X), suggested_kg (null se senza numero) e last_kg (il peso dell'ultima volta). Letto da src/utils/weightSuggestion.test.js e dal test dell'altro client. Blocco = serie dell'ultima volta con lo stesso peso come lo vede l'utente (kg com'è; libbre: kg / 0,45359237 arrotondato al quarto di libbra); last_kg è il peso della prima serie del blocco. Le serie della scheda senza corrispondente appartengono al blocco dell'ultima serie fatta e, se hanno un obiettivo numerico (anche se il blocco ha solo cedimenti), contano come non raggiunte: il blocco resta. stay_no_criterion vale solo se nel blocco, serie mancanti comprese, non c'è nessun obiettivo numerico. fewer_sets: true (assente = falso) compare solo su un stay e dice che il blocco resta soltanto per le serie mancanti, cioè nessuna serie fatta e giudicata del blocco ha mancato l'obiettivo; il client usa un testo suo («hai fatto meno serie di quelle in scheda»). Se nel blocco c'è anche una serie fatta che non ha raggiunto l'obiettivo, fewer_sets manca e vale il testo normale del «resta». Aumento: bilanciere e multipower +2,5 kg, manubri +1 kg sotto i 10 kg e +2 kg da 10 kg in su; in libbre +5 lb per tutti e tre, calcolato sul peso mostrato (peso in lb al quarto di libbra, più 5) e riportato in kg come lb × 0,45359237 arrotondato a 0,01 con i mezzi per eccesso (100 lb -> 105 lb -> 47.63; 60 kg -> 132,25 lb -> 137,25 lb -> 62.26). Se il peso nuovo supera 999.99 kg: up_step. Scarico dopo uno stallo (#215): earlier (facoltativo, assente = []) = le sessioni prima dell'ultima, ognuna come lista di serie, la più recente per prima (S2, S3, S4; last è S1). Ogni sessione si giudica con gli obiettivi di oggi come last: un blocco è mancato se ha almeno una serie con obiettivo numerico e non tutte l'hanno raggiunto (non conta lo stay con fewer_sets né un blocco senza obiettivo numerico). Stallo: il blocco a X è mancato in S1, S2 e S3 (in ognuna c'è un blocco allo stesso peso mostrato). Per quel blocco, al posto di stay: deload con suggested_kg = Y (bilanciere, multipower, manubri, libbre) oppure deload_step con suggested_kg null (attrezzi senza scatto noto: macchina, cavi, kettlebell, zavorra, sconosciuto); last_kg = X. Y = fra i pesi raggiungibili scendendo di scatti a partire da X (X − n · scatto, n ≥ 1) quello più vicino al 90 % di X, a metà strada il più leggero: mai meno di uno scatto sotto X, anche se X non è sulla griglia dell'attrezzo (es. bilanciere 11 kg → 8,5 kg, non 7,5). Scatti: bilanciere e multipower 2,5 kg; libbre (tutti e tre gli attrezzi) 5 lb sul peso mostrato (da lb a kg a 0,01 come l'aumento); manubri in kg: i pesi validi del rack sotto X (interi fino a 10, poi i pari). Se Y è sotto il 75 % di X (o 0 o meno: con pesi piccoli lo scatto è troppo grande) non c'è scarico e resta stay; il 75 % esatto è ancora uno scarico. Ritorno: per la serie k, se il blocco della serie k di S2 (a X) è mancato in S2, S3 e S4 e in S1 tutte le serie nelle posizioni in cui S2 era a X sono a un peso mostrato più basso (lo scarico è stato fatto su tutto il blocco in stallo), type back con suggested_kg = X (anche senza scatto noto) e last_kg = il peso del blocco in S1, qualunque ripetizione siano state fatte in S1; vince su up, stay e stay_no_criterion. Le posizioni sono quelle della scheda di oggi: una serie di S1 oltre la scheda non conta, dove S1 non ha la serie vale la sua ultima fatta, le serie di S1 in altre posizioni (anche a X, come i back-off) non c'entrano. Se in una di quelle posizioni S1 è a X o sopra niente back per quel blocco: ogni blocco di S1 segue la regola normale (se X è mancato anche in S1 è di nuovo stallo: deload). Le serie di S1 che ricevono back stanno nel blocco di S1 al peso scaricato e lì non contano: le altre serie di quel blocco si giudicano senza di loro (un back-off a 90 a segno dopo un top set scaricato sale, non resta). Dopo il ritorno vale la regola normale: la sessione di scarico interrompe la fila. Copia identica nell'altro client.",
   "cases": [
     {
       "name": "3x8-10 tutto a 10: sale",
@@ -2473,7 +2473,7 @@
       ]
     },
     {
-      "name": "X fuori griglia in libbre, manubri 17,5 lb: 17,5 − 5 = 12,5 lb",
+      "name": "X fuori griglia in libbre, manubri 17,5 lb: 17,5 − 5 = 12,5 lb sarebbe il 71 %, sotto il 75 %: niente scarico, resta",
       "equipment": "manubri",
       "unit": "lb",
       "planned": [
@@ -2491,7 +2491,7 @@
         ]
       ],
       "expect": [
-        { "type": "deload", "suggested_kg": 5.67, "last_kg": 7.94 }
+        { "type": "stay", "suggested_kg": 7.94, "last_kg": 7.94 }
       ]
     },
     {
@@ -2773,6 +2773,182 @@
         { "type": "back", "suggested_kg": 100, "last_kg": 90 },
         { "type": "back", "suggested_kg": 100, "last_kg": 90 },
         { "type": "up", "suggested_kg": 100, "last_kg": 97.5 }
+      ]
+    },
+    {
+      "name": "scarico minimo: bilanciere 10 kg → 7,5 kg (il 75 % esatto) è ancora uno scarico",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 10, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 10, "reps": "7" }
+        ],
+        [
+          { "weight": 10, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 7.5, "last_kg": 10 }
+      ]
+    },
+    {
+      "name": "niente scarico se scende sotto il 75 %: bilanciere 7,5 kg → 5 kg (67 %), resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 7.5, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 7.5, "reps": "7" }
+        ],
+        [
+          { "weight": 7.5, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 7.5, "last_kg": 7.5 }
+      ]
+    },
+    {
+      "name": "niente scarico con pesi piccolissimi: bilanciere 3 kg → 0,5 kg, resta",
+      "equipment": "bilanciere",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 3, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 3, "reps": "7" }
+        ],
+        [
+          { "weight": 3, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 3, "last_kg": 3 }
+      ]
+    },
+    {
+      "name": "scarico minimo, manubri: 4 kg → 3 kg (75 %) è ancora uno scarico",
+      "equipment": "manubri",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 4, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 4, "reps": "7" }
+        ],
+        [
+          { "weight": 4, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 3, "last_kg": 4 }
+      ]
+    },
+    {
+      "name": "niente scarico, manubri: 3 kg → 2 kg (67 %), resta",
+      "equipment": "manubri",
+      "unit": "kg",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 3, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 3, "reps": "7" }
+        ],
+        [
+          { "weight": 3, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 3, "last_kg": 3 }
+      ]
+    },
+    {
+      "name": "scarico minimo in libbre: bilanciere 20 lb → 15 lb (75 %) è ancora uno scarico",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 9.07, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 9.07, "reps": "7" }
+        ],
+        [
+          { "weight": 9.07, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 6.8, "last_kg": 9.07 }
+      ]
+    },
+    {
+      "name": "niente scarico in libbre: bilanciere 15 lb → 10 lb (67 %), resta",
+      "equipment": "bilanciere",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 6.8, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 6.8, "reps": "7" }
+        ],
+        [
+          { "weight": 6.8, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "stay", "suggested_kg": 6.8, "last_kg": 6.8 }
+      ]
+    },
+    {
+      "name": "X fuori griglia in libbre, manubri 27,5 lb: il 90 % è 24,75 lb, 27,5 − 5 = 22,5 lb (82 %)",
+      "equipment": "manubri",
+      "unit": "lb",
+      "planned": [
+        { "kind": "working", "reps_min": 8, "reps_max": 8, "to_failure": false }
+      ],
+      "last": [
+        { "weight": 12.47, "reps": "7" }
+      ],
+      "earlier": [
+        [
+          { "weight": 12.47, "reps": "7" }
+        ],
+        [
+          { "weight": 12.47, "reps": "6" }
+        ]
+      ],
+      "expect": [
+        { "type": "deload", "suggested_kg": 10.21, "last_kg": 12.47 }
       ]
     }
   ]

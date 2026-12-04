@@ -20,7 +20,7 @@
 //   Y = fra i pesi raggiungibili scendendo di scatti a partire da X (X − n · scatto, n ≥ 1) quello più vicino al 90 % di X, a metà
 //   strada il più leggero: mai meno di uno scatto sotto X, anche se X non è sulla griglia dell'attrezzo (come raisedWeight, che
 //   sale di scatti da X). Scatti: bilanciere e multipower 2,5 kg; libbre (tutti e tre gli attrezzi) 5 lb sul peso mostrato; manubri in
-//   kg: i pesi validi del rack sotto X (gli interi fino a 10, poi i pari). Se Y verrebbe 0 o meno non c'è scarico: resta «resta».
+//   kg: i pesi validi del rack sotto X (gli interi fino a 10, poi i pari). Se Y verrebbe sotto il 75 % di X (o 0 o meno: con pesi piccoli lo scatto è troppo grande) non c'è scarico: resta «resta».
 // - Ritorno: per la serie k, se il blocco della serie k di S2 (a X) era mancato in S2, S3 e S4 e in S1 tutte le serie nelle posizioni
 //   in cui S2 era a X sono a un peso più basso (lo scarico è stato fatto su tutto il blocco in stallo), «torna a X», con il numero
 //   per ogni attrezzo e qualunque ripetizione siano state fatte in S1. Le posizioni sono quelle della scheda di oggi: una serie di S1
@@ -68,10 +68,11 @@ const kgOf = (set) => parseFloat(set.weight) || 0;
 
 const STALL_SESSIONS = 3; // sessioni di fila con il blocco mancato: lo stallo è in S1-S3 e, il giorno del ritorno, in S2-S4
 const DELOAD_FACTOR = 0.9;
+const MIN_DELOAD_RATIO = 0.75; // sotto il 75 % di X lo scatto è troppo grande per il peso: niente scarico
 const EPSILON = 1e-9;
 
 // Peso dello scarico scendendo di scatti da `weight` (nella sua unità): fra X − n·step (n ≥ 1) quello più vicino al 90 % di X, a metà
-// strada il più leggero; quindi mai meno di uno scatto sotto X, anche se X non è sulla griglia dell'attrezzo. 0 o meno: nessuno scarico.
+// strada il più leggero; quindi mai meno di uno scatto sotto X, anche se X non è sulla griglia dell'attrezzo. Può venire 0 o meno: lo scarta deloadedWeight.
 const deloadBySteps = (weight, step) => {
   const steps = Math.max(1, Math.floor(((1 - DELOAD_FACTOR) * weight) / step + 0.5 + EPSILON));
   return weight - steps * step;
@@ -89,14 +90,15 @@ const deloadDumbbell = (kg) => {
 };
 
 // Peso (kg) dello scarico del blocco a `lastKg`, per un attrezzo con lo scatto noto (il chiamante lo ha già controllato): null se
-// lo scarico verrebbe a zero o meno. In libbre il passo si applica al peso mostrato (al quarto di libbra) e si riconverte, come
-// raisedWeight.
+// lo scarico scenderebbe sotto il 75 % di X (compreso zero o meno: con pesi piccoli lo scatto è troppo grande). In libbre il passo
+// si applica al peso mostrato (al quarto di libbra) e si riconverte, come raisedWeight.
 const deloadedWeight = (lastKg, equipment, unit) => {
   let kg;
   if (unit === 'lb') kg = inputToKg(deloadBySteps(kgToDisplay(lastKg, 'lb'), LB_STEP), 'lb');
   else if (equipment === 'manubri') kg = deloadDumbbell(lastKg);
   else kg = roundCents(deloadBySteps(lastKg, BARBELL_STEP_KG));
-  return kg !== null && kg > 0 ? kg : null;
+  if (kg === null || kgToDisplay(kg, unit) < MIN_DELOAD_RATIO * kgToDisplay(lastKg, unit) - EPSILON) return null;
+  return kg;
 };
 
 // Una sessione giudicata con gli obiettivi di oggi: i blocchi (serie con lo stesso peso come lo vede l'utente nella sua unità,
