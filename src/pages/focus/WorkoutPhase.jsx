@@ -16,7 +16,7 @@ import QuitDialog from './QuitDialog';
 import { slotLabel } from './slotLabel';
 import { MAX_WEIGHT, isValidReps, plannedSetAt, slotTarget, lastSessionSets, setStatus, setSlot } from '../../utils/focusSession';
 import { formatWeightInUnit, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../../utils/weightUnit';
-import { intlLocale } from '../../i18n/format';
+import { intlLocale, formatSetText } from '../../i18n/format';
 import { muscleLabel, techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
 import ActionsMenu from './ActionsMenu';
@@ -78,9 +78,13 @@ export default function WorkoutPhase({
   const dotStatuses = Array.from({ length: Number(totalSlotsForCurrentExercise) || 0 }, (_, idx) => setStatus(idx, currentSetIndex, currentSkippedSets));
   const doneCount = dotStatuses.filter((status) => status === 'done').length;
   const skippedCount = dotStatuses.filter((status) => status === 'skipped').length;
-  const doneSetsLabel = skippedCount > 0
+  // Peso e ripetizioni sotto il pallino di ogni serie fatta (la serie con setNumber n sta sotto il pallino n−1)
+  const dotSets = dotStatuses.map((status, idx) => (status === 'done' ? currentExerciseSets.find((set) => set.setNumber === idx + 1) : undefined));
+  const doneSummary = skippedCount > 0
     ? t('focus.done_sets.aria_skipped', { done: doneCount, total: dotStatuses.length, count: skippedCount })
     : t('focus.done_sets.aria', { done: doneCount, total: dotStatuses.length });
+  const doneValues = dotSets.filter(Boolean).map((set) => formatSetText(set.weight, set.reps, weightUnit));
+  const doneSetsLabel = doneValues.length > 0 ? t('focus.done_sets.aria_values', { summary: doneSummary, values: doneValues.join(', ') }) : doneSummary;
   // "a cedimento (min. 6)" non entra nel campo a dimensione piena: placeholder più piccolo
   const failureTarget = plannedSetAt(currentExercise, currentSetIndex)?.to_failure === true;
   return (
@@ -125,17 +129,30 @@ export default function WorkoutPhase({
             sx={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 1.5, rowGap: 1, minHeight: 44, mb: 3, mx: 'auto', px: 1, borderRadius: radius.md }}>
             {dotStatuses.map((status, idx) => {
               const slot = setSlot(currentExercise, idx);
+              const set = dotSets[idx];
               // Il riscaldamento ha pallini più piccoli (R1, R2) davanti a quelli delle serie allenanti
               const size = slot.isWarmup ? 32 : 40;
+              // Peso (nell'unità dell'utente, senza unità) e ripetizioni; a corpo libero solo le ripetizioni
+              const weight = Number(set?.weight) > 0 ? formatWeightInUnit(set.weight, weightUnit, intlLocale(), { unit: false }) : null;
               return (
-                <Box key={idx} aria-hidden="true" sx={{
-                  width: size, height: size, alignSelf: 'center', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  border: `2px ${status === 'skipped' ? 'dashed' : 'solid'} ${status === 'done' ? colors.success : status === 'active' ? colors.text : colors.border}`,
-                  bgcolor: status === 'done' ? colors.success : status === 'skipped' ? colors.bgElevated : 'transparent',
-                  color: status === 'done' ? colors.onSuccess : status === 'active' ? colors.text : colors.textSecondary,
-                  fontWeight: 700, fontSize: slot.isWarmup ? '0.75rem' : '0.875rem', transition: 'all 0.3s ease'
-                }}>
-                  {status === 'done' ? <CheckIcon sx={{ fontSize: 18 }} /> : status === 'skipped' ? <RemoveIcon sx={{ fontSize: 18 }} /> : slotLabel(t, slot, 'dot')}
+                <Box key={idx} aria-hidden="true" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', alignSelf: 'flex-start', minWidth: set ? 40 : undefined }}>
+                  {/* Il cerchio sta al centro di una fascia alta 40 px: il riscaldamento resta centrato rispetto agli altri */}
+                  <Box sx={{ height: 40, display: 'flex', alignItems: 'center' }}>
+                    <Box sx={{
+                      width: size, height: size, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      border: `2px ${status === 'skipped' ? 'dashed' : 'solid'} ${status === 'done' ? colors.success : status === 'active' ? colors.text : colors.border}`,
+                      bgcolor: status === 'done' ? colors.success : status === 'skipped' ? colors.bgElevated : 'transparent',
+                      color: status === 'done' ? colors.onSuccess : status === 'active' ? colors.text : colors.textSecondary,
+                      fontWeight: 700, fontSize: slot.isWarmup ? '0.75rem' : '0.875rem', transition: 'all 0.3s ease'
+                    }}>
+                      {status === 'done' ? <CheckIcon sx={{ fontSize: 18 }} /> : status === 'skipped' ? <RemoveIcon sx={{ fontSize: 18 }} /> : slotLabel(t, slot, 'dot')}
+                    </Box>
+                  </Box>
+                  {set && (
+                    <Box sx={{ mt: 0.5, fontSize: '0.8125rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums', lineHeight: 1.2, whiteSpace: 'nowrap', color: colors.text }}>
+                      {weight}<Box component="span" sx={{ color: colors.textSecondary }}>×</Box>{set.reps}
+                    </Box>
+                  )}
                 </Box>
               );
             })}

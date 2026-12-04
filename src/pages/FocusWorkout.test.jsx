@@ -1258,13 +1258,13 @@ describe('serie di riscaldamento della scheda (#67)', () => {
 
   it('il bottone dei pallini dice le serie fatte e quelle saltate', async () => {
     await startDay('Gambe');
-    const name = () => screen.getByRole('button', { name: /^Serie fatte/ }).getAttribute('aria-label');
+    const name = () => screen.getByRole('button', { name: /^Serie fatte/ }).getAttribute('aria-label').replace(/\u00a0/g, ' ');
     expect(name()).toBe('Serie fatte: 0 di 4');
     doSet('20', '10');
     click('Salta timer');
-    expect(name()).toBe('Serie fatte: 1 di 4');
+    expect(name()).toBe('Serie fatte: 1 di 4. 20 kg × 10');
     await chooseAction('Salta riscaldamento');
-    expect(name()).toBe('Serie fatte: 1 di 4, 1 saltata');
+    expect(name()).toBe('Serie fatte: 1 di 4, 1 saltata. 20 kg × 10');
   });
 });
 
@@ -2839,7 +2839,7 @@ describe('pallini e «Serie fatte» (F3)', () => {
       expect(parseInt(getComputedStyle(doneButton()).minHeight, 10)).toBeGreaterThanOrEqual(44);
       doSet();
       click('Salta timer');
-      expect(doneButton().getAttribute('aria-label')).toBe('Serie fatte: 1 di 2');
+      expect(doneButton().getAttribute('aria-label').replace(/\u00a0/g, ' ')).toBe('Serie fatte: 1 di 2. 60 kg × 8');
     });
 
     it('con serie saltate le dice a parte, al singolare e al plurale', async () => {
@@ -2856,7 +2856,7 @@ describe('pallini e «Serie fatte» (F3)', () => {
       doSet('60', '5');
       click('Salta timer');
       await chooseAction('Salta serie');
-      expect(doneButton().getAttribute('aria-label')).toBe('Serie fatte: 1 di 4, 2 saltate');
+      expect(doneButton().getAttribute('aria-label').replace(/\u00a0/g, ' ')).toBe('Serie fatte: 1 di 4, 2 saltate. 60 kg × 5');
     });
 
     it('in inglese il nome è in inglese', async () => {
@@ -2880,6 +2880,173 @@ describe('pallini e «Serie fatte» (F3)', () => {
       expect(screen.queryByText('Serie completate')).toBeNull();
       expect(screen.queryByRole('heading', { name: 'Serie fatte' })).toBeNull();
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  // #223: sotto il pallino di una serie fatta, peso e ripetizioni. Una colonna per pallino: il testo della colonna è il
+  // numero del pallino (da fare, in corso), vuoto (saltata, fatta senza valore), o «peso×ripetizioni» (fatta)
+  describe('peso e ripetizioni sotto i pallini', () => {
+    const columnEls = () => Array.from(doneButton().querySelectorAll(':scope > [aria-hidden="true"]'));
+    const columns = () => columnEls().map((c) => c.textContent);
+    const name = () => doneButton().getAttribute('aria-label').replace(/\u00a0/g, ' ');
+
+    it('una serie confermata mostra «peso×ripetizioni» sotto il suo pallino, senza unità', async () => {
+      await startDay('Push');
+      expect(columns()).toEqual(['1', '2']);
+      doSet('60', '8');
+      click('Salta timer');
+      expect(columns()).toEqual(['60×8', '2']);
+    });
+
+    it('il peso ha il decimale con la virgola', async () => {
+      await startDay('Push');
+      doSet('32.5', '10');
+      click('Salta timer');
+      expect(columns()).toEqual(['32,5×10', '2']);
+    });
+
+    it('saltata, in corso e da fare non hanno valore', async () => {
+      withLegs();
+      await startDay('Gambe');
+      await chooseAction('Salta riscaldamento');
+      doSet('60', '5');
+      click('Salta timer');
+      expect(columns()).toEqual(['', '60×5', '2', '3']);
+      await chooseAction('Salta serie');
+      expect(columns()).toEqual(['', '60×5', '', '3']);
+    });
+
+    it('anche il riscaldamento mostra il suo valore', async () => {
+      withLegs();
+      await startDay('Gambe');
+      doSet('20', '10');
+      click('Salta timer');
+      expect(columns()).toEqual(['20×10', '1', '2', '3']);
+    });
+
+    it('a corpo libero (peso 0) restano le sole ripetizioni', async () => {
+      await startDay('Push');
+      doSet('0', '10');
+      click('Salta timer');
+      expect(columns()).toEqual(['×10', '2']);
+    });
+
+    it('in libbre il peso è in libbre, al quarto, con la virgola', async () => {
+      account.weightUnit = 'lb';
+      await startDay('Push');
+      doSetLb('72.5', '10');
+      click('Salta timer');
+      expect(columns()).toEqual(['72,5×10', '2']);
+    });
+
+    it('in inglese il decimale è il punto', async () => {
+      await startDay('Push');
+      doSet('32.5', '10');
+      click('Salta timer');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      expect(columns()).toEqual(['32.5×10', '2']);
+    });
+
+    it('corretta una serie dalla finestra, il valore sotto il pallino si aggiorna', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      click('Salta timer');
+      expect(columns()).toEqual(['32×9', '2']);
+      fireEvent.click(doneButton());
+      await advance(500);
+      fireEvent.click(within(doneDialog()).getByRole('button', { name: /^Serie 1/ }));
+      fireEvent.change(within(doneDialog()).getByLabelText('Peso (kg)'), { target: { value: '34' } });
+      fireEvent.change(within(doneDialog()).getByLabelText('Ripetizioni'), { target: { value: '8' } });
+      fireEvent.click(within(doneDialog()).getByRole('button', { name: 'Salva' }));
+      await closeDone();
+      expect(columns()).toEqual(['34×8', '2']);
+    });
+
+    it('cambiato esercizio, i valori sono quelli dell\'esercizio in corso', async () => {
+      await startDay('Push completo');
+      doSet('60', '8');
+      click('Salta timer');
+      doSet('62.5', '6');
+      await advance(500);
+      expect(screen.getByRole('heading', { name: 'Croci' })).toBeTruthy();
+      expect(columns()).toEqual(['1', '2']);
+      doSet('15', '12');
+      click('Salta timer');
+      expect(columns()).toEqual(['15×12', '2']);
+    });
+
+    it('il valore è in 13 px, 600, cifre tabulari, su una riga; il × è secondario; la colonna è larga almeno 40 px', async () => {
+      await startDay('Push');
+      doSet('60', '8');
+      click('Salta timer');
+      const column = columnEls()[0];
+      const value = column.children[1];
+      const style = getComputedStyle(value);
+      expect([style.fontSize, style.fontWeight, style.fontVariantNumeric, style.lineHeight, style.whiteSpace])
+        .toEqual(['13px', '600', 'tabular-nums', '1.2', 'nowrap']);
+      expect(getComputedStyle(value).color).toBe('rgb(26, 24, 22)');
+      expect(value.children).toHaveLength(1);
+      expect(value.children[0].textContent).toBe('×');
+      expect(getComputedStyle(value.children[0]).color).toBe('rgb(107, 102, 99)');
+      expect(parseInt(getComputedStyle(column).minWidth, 10)).toBe(40);
+    });
+
+    it('in tema scuro il valore ha il colore del testo scuro e il × quello secondario', async () => {
+      localStorage.setItem('themeMode', 'dark');
+      await startDay('Push');
+      doSet('60', '8');
+      click('Salta timer');
+      const value = columnEls()[0].children[1];
+      expect(getComputedStyle(value).color).toBe('rgb(255, 255, 255)');
+      expect(getComputedStyle(value.children[0]).color).not.toBe('rgb(255, 255, 255)');
+    });
+
+    it('i valori sono solo disegno: aria-hidden', async () => {
+      await startDay('Push');
+      doSet('60', '8');
+      click('Salta timer');
+      expect(columnEls()).toHaveLength(2);
+      expect(columnEls()[0].textContent).toBe('60×8');
+    });
+
+    describe('il nome del bottone', () => {
+      it('senza serie fatte è quello di prima', async () => {
+        withLegs();
+        await startDay('Gambe');
+        expect(name()).toBe('Serie fatte: 0 di 4');
+        await chooseAction('Salta riscaldamento');
+        expect(name()).toBe('Serie fatte: 0 di 4, 1 saltata');
+      });
+
+      it('dice anche i valori, nell\'ordine dei pallini', async () => {
+        withLegs();
+        await startDay('Gambe');
+        doSet('20', '10');
+        click('Salta timer');
+        doSet('60', '5');
+        click('Salta timer');
+        expect(name()).toBe('Serie fatte: 2 di 4. 20 kg × 10, 60 kg × 5');
+      });
+
+      it('con le saltate le dice prima dei valori', async () => {
+        withLegs();
+        await startDay('Gambe');
+        await chooseAction('Salta riscaldamento');
+        doSet('60', '5');
+        click('Salta timer');
+        doSet('62.5', '4');
+        click('Salta timer');
+        expect(name()).toBe('Serie fatte: 2 di 4, 1 saltata. 60 kg × 5, 62,5 kg × 4');
+      });
+
+      it('in libbre e in inglese', async () => {
+        account.weightUnit = 'lb';
+        await startDay('Push');
+        doSetLb('72.5', '10');
+        click('Salta timer');
+        await act(async () => { await i18n.changeLanguage('en'); });
+        expect(name()).toBe('Sets done: 1 of 2. 72.5 lb × 10');
+      });
     });
   });
 
@@ -3173,13 +3340,13 @@ describe('pallini e «Serie fatte» (F3)', () => {
     });
 
     describe('effetti sul resto della schermata', () => {
-      it('i pallini, «Ultima volta» e il peso già scritto nel campo della serie in corso non cambiano', async () => {
+      it('i conteggi dei pallini, «Ultima volta» e il peso già scritto nel campo della serie in corso non cambiano; il valore sotto il pallino sì', async () => {
         responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 50, reps: '10' }, { weight: 55, reps: '8' }] }] }] });
         await startDay('Push');
         doSet('60', '8');
         click('Salta timer');
         fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '70' } });
-        const name = doneButton().getAttribute('aria-label');
+        const name = doneButton().getAttribute('aria-label').replace(/\u00a0/g, ' ');
         const last = screen.getByText('Ultima volta').parentElement.textContent;
         const dialog = await openDone();
         fireEvent.click(row(dialog, 'Serie 1'));
@@ -3187,7 +3354,8 @@ describe('pallini e «Serie fatte» (F3)', () => {
         save();
         await closeDone();
         expect(screen.getByLabelText('Peso (kg)').value).toBe('70');
-        expect(doneButton().getAttribute('aria-label')).toBe(name);
+        expect(name).toBe('Serie fatte: 1 di 2. 60 kg × 8');
+        expect(doneButton().getAttribute('aria-label').replace(/\u00a0/g, ' ')).toBe('Serie fatte: 1 di 2. 80 kg × 8');
         expect(screen.getByText('Ultima volta').parentElement.textContent).toBe(last);
         expect(screen.getByText(/^Serie 2 di 2$/)).toBeTruthy();
       });
