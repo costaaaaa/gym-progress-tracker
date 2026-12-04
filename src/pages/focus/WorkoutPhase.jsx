@@ -15,7 +15,7 @@ import ElapsedClock from './ElapsedClock';
 import QuitDialog from './QuitDialog';
 import { slotLabel } from './slotLabel';
 import { MAX_WEIGHT, isValidReps, plannedSetAt, slotTarget, lastSessionSets, setStatus, setSlot } from '../../utils/focusSession';
-import { formatWeightInUnit, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../../utils/weightUnit';
+import { formatWeightInUnit, kgToDisplay, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../../utils/weightUnit';
 import { intlLocale, formatSetText } from '../../i18n/format';
 import { muscleLabel, techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
@@ -137,8 +137,7 @@ export default function WorkoutPhase({
               // Il riscaldamento ha pallini più piccoli (R1, R2) davanti a quelli delle serie allenanti
               const size = slot.isWarmup ? WARMUP_DOT_SIZE : DOT_SIZE;
               // Peso (nell'unità dell'utente, senza unità) e ripetizioni; se il peso mostrato è 0 (corpo libero) solo le ripetizioni
-              const shownWeight = set ? formatWeightInUnit(set.weight, weightUnit, intlLocale(), { unit: false }) : null;
-              const weight = shownWeight === formatWeightInUnit(0, weightUnit, intlLocale(), { unit: false }) ? null : shownWeight;
+              const weight = set && kgToDisplay(set.weight, weightUnit) !== 0 ? formatWeightInUnit(set.weight, weightUnit, intlLocale(), { unit: false }) : null;
               return (
                 <Box key={idx} aria-hidden="true" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', alignSelf: 'flex-start', minWidth: set ? DOT_SIZE : undefined }}>
                   {/* Il cerchio sta al centro di una fascia alta quanto il pallino allenante: il riscaldamento resta centrato rispetto agli altri */}
