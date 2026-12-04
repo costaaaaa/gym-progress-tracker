@@ -189,7 +189,7 @@ export const suggestSets = ({ lastSets, earlierSessions, plannedSets, equipment,
     if (back !== null) return { type: SUGGESTION.BACK, suggestedKg: back, lastKg };
     if (block.judged === 0 && !block.missing) return { type: SUGGESTION.STAY_NO_CRITERION, suggestedKg: lastKg, lastKg };
     if (!block.reached) {
-      if (!missedInAll([latestForK, ...sessions.slice(1)], 0, STALL_SESSIONS, kgToDisplay(lastKg, unit))) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg };
+      if (!missedInAll(sessions, 0, STALL_SESSIONS, kgToDisplay(lastKg, unit))) return { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg };
       if (!hasKnownStep(equipment)) return { type: SUGGESTION.DELOAD_STEP, suggestedKg: null, lastKg };
       const deloaded = deloadedWeight(lastKg, equipment, unit);
       return deloaded === null ? { type: SUGGESTION.STAY, suggestedKg: lastKg, lastKg } : { type: SUGGESTION.DELOAD, suggestedKg: deloaded, lastKg };
