@@ -4065,6 +4065,19 @@ describe('riepilogo di fine allenamento (F5)', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('riaprendo la finestra si riparte puliti: il messaggio di prima non c\'è e si apre la serie toccata', async () => {
+      await resumeMixed();
+      responses['update_set.php'] = () => updated(101, 65, 8);
+      await correct('Correggi Panca piana, Serie 2: 60 kg × 8', 65);
+      expect(dialog().getByRole('status').textContent).toBe('Serie corretta.');
+      await closeDialog();
+      fireEvent.click(chip('Correggi Squat, Serie 3: 90 kg × 5, Drop set (stripping)'));
+      await advance(500);
+      expect(dialog().getByRole('status').textContent).toBe('');
+      expect(screen.getByRole('group', { name: 'Correggi Serie 3' })).toBeTruthy();
+      expect(dialog().getByLabelText('Peso (kg)').value).toBe('90');
+    });
+
     it('con la correzione in attesa che riesce la finestra resta aperta e poi si chiude come sempre', async () => {
       await resumeMixed();
       let finish;
