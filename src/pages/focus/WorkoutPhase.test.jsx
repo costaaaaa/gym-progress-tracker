@@ -41,16 +41,38 @@ describe('chip "Ultima volta" senza peso', () => {
 
 describe('barra in alto', () => {
   // jsdom non fa il layout: non si può misurare il centro dello schermo, si controlla la struttura che lo produce
-  it('X e orologio, contatore, menu stanno in una griglia 1fr auto 1fr: il contatore è al centro dello schermo (su schermi stretti con l\'orologio lungo slitta di qualche px verso destra)', async () => {
+  it('X, testo centrale, menu stanno in una griglia 44px 1fr 44px: i tasti laterali hanno la stessa larghezza, il centro è esatto', async () => {
     await i18n.changeLanguage('it');
     renderPhase();
-    const counter = screen.getByText('Esercizio 1 di 1');
-    const bar = counter.parentElement;
+    const quit = screen.getByRole('button', { name: 'Esci dall\'allenamento' });
+    const bar = quit.parentElement;
     expect(getComputedStyle(bar).display).toBe('grid');
-    expect(getComputedStyle(bar).gridTemplateColumns).toBe('1fr auto 1fr');
+    expect(getComputedStyle(bar).gridTemplateColumns).toBe('44px 1fr 44px');
     const [left, center, right] = Array.from(bar.children);
-    expect(within(left).getByRole('button', { name: 'Esci dall\'allenamento' })).toBeTruthy();
-    expect(center).toBe(counter);
+    expect(left).toBe(quit);
+    expect(getComputedStyle(quit).width).toBe('44px');
+    expect(center.textContent).toBe('Esercizio 1 di 1 · 00:00');
     expect(right.querySelector('button')).toBeTruthy();
+    expect(getComputedStyle(right.querySelector('button')).width).toBe('44px');
+  });
+
+  it('contatore e orologio stanno nello stesso elemento centrale, su una riga, con cifre a larghezza fissa', async () => {
+    await i18n.changeLanguage('it');
+    renderPhase();
+    const center = screen.getByText('Esercizio 1 di 1', { exact: false });
+    expect(center.textContent).toBe('Esercizio 1 di 1 · 00:00');
+    const style = getComputedStyle(center);
+    expect(style.whiteSpace).toBe('nowrap');
+    expect(style.textAlign).toBe('center');
+    expect(style.fontVariantNumeric).toBe('tabular-nums');
+    // L'orologio non è una regione live: il lettore di schermo non lo rilegge a ogni secondo
+    expect(center.querySelector('[aria-live], [role="timer"], [role="status"]')).toBeNull();
+    expect(center.getAttribute('aria-live')).toBeNull();
+  });
+
+  it('non c\'è l\'icona dell\'orologio', async () => {
+    await i18n.changeLanguage('it');
+    const { container } = renderPhase();
+    expect(container.querySelector('[data-testid="AccessTimeIcon"]')).toBeNull();
   });
 });

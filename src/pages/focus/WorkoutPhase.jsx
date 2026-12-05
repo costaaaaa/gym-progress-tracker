@@ -4,7 +4,7 @@ import {
   IconButton, Chip, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Fade
 } from '@mui/material';
 import {
-  Check as CheckIcon, Close as CloseIcon, Info as InfoIcon, AccessTime as AccessTimeIcon,
+  Check as CheckIcon, Close as CloseIcon, Info as InfoIcon,
   History as HistoryIcon, Remove as RemoveIcon
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
@@ -93,17 +93,12 @@ export default function WorkoutPhase({
   const failureTarget = plannedSetAt(currentExercise, currentSetIndex)?.to_failure === true;
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: colors.bg, color: colors.text, display: 'flex', flexDirection: 'column' }}>
-      {/* Tre colonne 1fr auto 1fr: il contatore sta al centro dello schermo, non dello spazio che resta; su schermi stretti con l'orologio lungo slitta di qualche px verso destra */}
-      <Box sx={{ px: 1, py: 1, display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', columnGap: 0.5, borderBottom: `1px solid ${colors.border}` }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, justifySelf: 'start' }}>
-          <IconButton onClick={onQuit} aria-label={t('focus.quit_aria')} sx={{ width: 44, height: 44, color: colors.textSecondary }}><CloseIcon /></IconButton>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <AccessTimeIcon sx={{ fontSize: 16, color: colors.textSecondary }} />
-            <Typography variant="caption" sx={{ ...TABULAR, whiteSpace: 'nowrap', color: colors.textSecondary }}><ElapsedClock startTime={clockStart} /></Typography>
-          </Box>
-        </Box>
-        <Typography variant="caption" sx={{ textAlign: 'center', whiteSpace: 'nowrap', color: colors.textSecondary }}>
-          {t('focus.exercise_of', { current: currentExerciseIndex + 1, total: totalExercises })}
+      {/* Tre colonne 44px 1fr 44px: i due tasti laterali sono larghi uguale, quindi il testo centrale (contatore e orologio) sta
+          al centro esatto dello schermo a ogni larghezza e con qualunque durata */}
+      <Box sx={{ px: 1, py: 1, display: 'grid', gridTemplateColumns: '44px 1fr 44px', alignItems: 'center', columnGap: 0.5, borderBottom: `1px solid ${colors.border}` }}>
+        <IconButton onClick={onQuit} aria-label={t('focus.quit_aria')} sx={{ width: 44, height: 44, color: colors.textSecondary }}><CloseIcon /></IconButton>
+        <Typography variant="caption" sx={{ ...TABULAR, textAlign: 'center', whiteSpace: 'nowrap', color: colors.textSecondary }}>
+          {t('focus.exercise_of', { current: currentExerciseIndex + 1, total: totalExercises })}{' · '}<ElapsedClock startTime={clockStart} />
         </Typography>
         <Box sx={{ justifySelf: 'end' }}>
           <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap}
