@@ -1,8 +1,9 @@
 import { vi } from 'vitest';
 import { json } from './dom';
 
-// Dati e fetch finta delle schermate dello Storico (elenco e pagina di un allenamento), nella forma di read.php.
-export const exercise = (id, name, sets = [{ set_number: 1, weight: 60, reps: 8 }]) => ({
+// Dati e fetch finta delle schermate dello Storico (elenco e pagina di un allenamento), nella forma di read.php:
+// ogni serie ha il suo `id` (quella di default: id dell'esercizio × 100 + 1).
+export const exercise = (id, name, sets = [{ id: id * 100 + 1, set_number: 1, weight: 60, reps: 8 }]) => ({
   exercise_id: id, name, muscle_group: 'petto', sets,
 });
 
