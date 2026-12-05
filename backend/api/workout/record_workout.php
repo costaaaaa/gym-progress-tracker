@@ -13,12 +13,13 @@ require_once '../../lib/workout_set_rules.php';
 
 // Id delle serie di un allenamento, nell'ordine di $records (gli elementi del salvataggio): un id per elemento, null per quelli
 // senza exercise_id, che non si salvano. Serve al Focus per correggere una serie dopo il salvataggio.
-// Rileggendo un allenamento già salvato l'elenco si ricava solo se le righe corrispondono agli elementi, uno per uno
-// (stesso esercizio e stesso numero di serie, nell'ordine in cui sono state scritte); altrimenti ritorna null e il campo
-// non c'è: mai un id abbinato a una serie sbagliata.
+// Rileggendo un allenamento già salvato l'elenco si ricava solo se le righe corrispondono agli elementi, una per una: stesso
+// esercizio, stesso numero di serie e stessi valori (peso, ripetizioni, tecnica, con lo stesso confronto di update_set.php per
+// «serie identica»), nell'ordine in cui sono state scritte. Altrimenti ritorna null e il campo non c'è: il client non deve
+// mostrare come salvato un valore che per il server è un altro, né correggere con un id abbinato a una serie sbagliata.
 function saved_set_ids(PDO $db, int $workout_id, array $records): ?array
 {
-    $stmt = $db->prepare("SELECT id, exercise_id, set_number FROM gym_workout_sets WHERE workout_history_id = ? ORDER BY id");
+    $stmt = $db->prepare("SELECT id, exercise_id, set_number, weight, reps, intensity_technique, is_warmup FROM gym_workout_sets WHERE workout_history_id = ? ORDER BY id");
     $stmt->execute([$workout_id]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $ids = [];
@@ -30,6 +31,14 @@ function saved_set_ids(PDO $db, int $workout_id, array $records): ?array
         }
         $row = $rows[$next++] ?? null;
         if ($row === null || (int) $row['exercise_id'] !== (int) $record->exercise_id || (int) $row['set_number'] !== (int) $record->set_number) {
+            return null;
+        }
+        // Il riscaldamento non ha tecnica: da una parte e dall'altra non conta
+        $is_warmup = (bool) $row['is_warmup'];
+        if ($is_warmup !== filter_var($record->is_warmup ?? false, FILTER_VALIDATE_BOOLEAN)) return null;
+        $sent_technique = isset($record->intensity_technique) ? $record->intensity_technique : null;
+        if (set_state($row['weight'], $row['reps'], $is_warmup ? null : $row['intensity_technique'])
+            !== set_state($record->weight, $record->reps, $is_warmup ? null : $sent_technique)) {
             return null;
         }
         $ids[] = (int) $row['id'];

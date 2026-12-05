@@ -1,6 +1,7 @@
 <?php
 // Regole di una serie di allenamento: limiti di peso e ripetizioni (uguali nel salvataggio e nella correzione di
-// una serie già salvata), volume della serie e forma con cui read.php e update_set.php la mostrano.
+// una serie già salvata), come si confrontano i valori di una serie (update_set.php, reinvio di record_workout.php),
+// volume della serie e forma con cui read.php e update_set.php la mostrano.
 require_once __DIR__ . '/gamification_rules.php';
 
 // Messaggio d'errore del peso (kg), o null se è valido: numerico da 0 a 999,99. Peso 0 ammesso (corpo libero,
@@ -33,6 +34,18 @@ function workout_set_volume($weight, $reps, bool $is_warmup): float
     if ($is_warmup) return 0.0;
     $r = parseReps($reps);
     return $r > 0 ? (float) $weight * $r : 0.0;
+}
+
+// Valori di una serie come si confrontano. Come scrive il salvataggio (WorkoutSet::create): peso a due decimali, ripetizioni
+// come testo tagliato, tecnica tagliata. Qui ripetizioni intere e tecnica si riducono alla stessa forma: "05" e "5" sono le stesse
+// ripetizioni; tecnica NULL, vuota o di soli spazi (il salvataggio la scrive "") sono la stessa cosa. Ripetizioni non intere
+// ("8-10", salvate da client vecchi) restano com'è: mandare un intero è sempre un cambiamento.
+function set_state($weight, $reps, $technique): array
+{
+    $reps = trim((string) $reps);
+    if (preg_match('/^\d+$/', $reps)) $reps = (string) (int) $reps;
+    $technique = $technique === null ? '' : trim((string) $technique);
+    return [number_format((float) $weight, 2, '.', ''), $reps, $technique === '' ? null : $technique];
 }
 
 // Una serie (riga di gym_workout_sets) nella forma di workout_history/read.php e di update_set.php
