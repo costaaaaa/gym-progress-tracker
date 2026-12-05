@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
+import { barMetrics, BAR_METRICS } from '../../test/focusBar';
 
 const noop = () => {};
 const props = {
@@ -40,6 +41,13 @@ describe('chip "Ultima volta" senza peso', () => {
 });
 
 describe('barra in alto', () => {
+  it('padding e tasti della barra: px 8, py 8, tasti 44x44 (stessa barra di scelta del giorno e riepilogo)', async () => {
+    await i18n.changeLanguage('it');
+    renderPhase();
+    const quit = screen.getByRole('button', { name: 'Esci dall\'allenamento' });
+    expect(barMetrics(quit)).toEqual(BAR_METRICS);
+  });
+
   // jsdom non fa il layout: non si può misurare il centro dello schermo, si controlla la struttura che lo produce
   it('X, testo centrale, menu stanno in una griglia 44px 1fr 44px: i tasti laterali hanno la stessa larghezza, il centro è esatto', async () => {
     await i18n.changeLanguage('it');

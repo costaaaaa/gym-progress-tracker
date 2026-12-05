@@ -43,10 +43,10 @@ export default function SelectDayPhase({
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: colors.bg, color: colors.text }}>
       <Box sx={{
-        px: 2.5, py: 2, display: 'flex', alignItems: 'center', gap: 1.25,
+        px: 1, py: 1, display: 'flex', alignItems: 'center', gap: 1.25,
         borderBottom: `1px solid ${colors.border}`
       }}>
-        <IconButton onClick={onBack} aria-label={t('common.back')} sx={{ color: colors.text }}>
+        <IconButton onClick={onBack} aria-label={t('common.back')} sx={{ width: 44, height: 44, color: colors.text }}>
           <ArrowBackIcon />
         </IconButton>
         <Box sx={{
