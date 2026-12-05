@@ -1,10 +1,20 @@
 // Riepilogo di Focus: barra in alto e, con il testo al 200%, un layout che va a capo invece di uscire dallo schermo
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import SummaryPhase from './SummaryPhase';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
+import { buildShareStats } from '../../utils/shareCard';
+
+// Il disegno della card non gira in jsdom (vedi ShareCardDialog.test)
+vi.mock('../../utils/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../utils/renderShareCard', () => ({
+  loadCardFonts: () => Promise.resolve(),
+  renderCardToCanvas: vi.fn(),
+  canvasToPngFile: () => Promise.resolve(null),
+  loadPhoto: vi.fn(() => Promise.resolve(null)),
+}));
 
 const noop = () => {};
 const props = {
@@ -48,5 +58,16 @@ describe('testo al 200%', () => {
     });
     expect(getComputedStyle(screen.getByRole('heading', { name: 'Allenamento completato!' })).overflowWrap).toBe('anywhere');
     expect(getComputedStyle(screen.getByRole('heading', { name: 'Distensioni' })).overflowWrap).toBe('anywhere');
+  });
+
+  it('la finestra Condividi spezza le parole lunghe e i suoi bottoni vanno a capo', async () => {
+    const shareStats = buildShareStats({
+      exercises: [{ name: 'Panca piana', muscle_group: 'petto', sets: [{ weight: 80, reps: 5 }] }],
+      date: '2026-10-18 10:00:00', durationSec: 3600, title: 'Petto', records: [],
+    });
+    await renderSummary({ shareStats, savedResult: { success: true } });
+    const dialog = await screen.findByRole('dialog', { name: 'Condividi' });
+    expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(screen.getByRole('button', { name: 'Scarica' }).parentElement).flexWrap).toBe('wrap');
   });
 });

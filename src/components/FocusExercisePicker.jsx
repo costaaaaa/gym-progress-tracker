@@ -145,8 +145,11 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
         ) : (
           <>
             <TextField
-              fullWidth size="small" placeholder={t('picker.search')} inputProps={{ 'aria-label': t('picker.search') }} value={query}
+              fullWidth size="small" placeholder={t('picker.search')} inputProps={{ 'aria-label': t('picker.search'), enterKeyHint: 'search' }} value={query}
               onChange={(e) => setQuery(e.target.value)}
+              // Un campo di più righe, perché il suggerimento («Cerca un esercizio») col testo ingrandito va a capo invece di tagliarsi;
+              // Invio non va a capo: la ricerca è una riga sola
+              multiline onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
               InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} /> }}
               sx={{ mb: 1.5 }}
             />

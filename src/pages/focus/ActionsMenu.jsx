@@ -41,7 +41,7 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, onSk
   ];
   // Dal tablet in su MUI riporta le voci ad altezza libera: i 44 px valgono a ogni larghezza
   // Con il testo al 200% le voci vanno a capo (MUI di base non lo fa: nowrap) invece di uscire dal menu
-  const itemSx = { minHeight: { xs: 44 }, gap: 1.5, color: colors.text, whiteSpace: 'normal' };
+  const itemSx = { minHeight: { xs: 44 }, gap: 1.5, color: colors.text, whiteSpace: 'normal', overflowWrap: 'anywhere' };
 
   return (
     <>

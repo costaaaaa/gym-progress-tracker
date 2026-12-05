@@ -54,4 +54,12 @@ describe('FocusExercisePicker · testo al 200%', () => {
     }
     expect(getComputedStyle(screen.getByRole('button', { name: 'Indietro' }).parentElement).flexWrap).toBe('wrap');
   });
+
+  it('la ricerca è un campo che può andare a capo («Cerca un esercizio» non sta in una riga): Invio non aggiunge una riga', async () => {
+    await i18n.changeLanguage('it');
+    await apri();
+    const search = screen.getByRole('textbox', { name: 'Cerca un esercizio' });
+    expect(search.tagName).toBe('TEXTAREA');
+    expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false);
+  });
 });

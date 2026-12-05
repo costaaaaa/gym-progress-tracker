@@ -138,4 +138,13 @@ describe('testo al 200%', () => {
     const row = screen.getByRole('group', { name: 'Tecnica di intensità' });
     expect(getComputedStyle(row).gridTemplateColumns).toMatch(/^repeat\(auto-fit, minmax\(max\([\d.]+rem, calc\(\(100% - 18px\) \/ 4\)\), 1fr\)\)$/);
   });
+
+  it('«a cedimento (min. 6)» nel campo delle ripetizioni: il padding laterale resta 14 px a 100% e si riduce quando il testo cresce', async () => {
+    await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 6, reps_max: null, to_failure: true }] } });
+    const input = screen.getByLabelText('Ripetizioni');
+    expect(input.getAttribute('placeholder')).toBe('a cedimento (min. 6)');
+    // jsdom scarta i valori con max() dallo stile calcolato: si legge la regola che emotion ha messo nella pagina
+    const css = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+    for (const side of ['padding-left', 'padding-right']) expect(css).toContain(`${side}:max(8px, calc(30px - 1rem))`);
+  });
 });

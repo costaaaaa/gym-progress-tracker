@@ -22,7 +22,10 @@ describe('testo al 200%', () => {
   it('le voci del menu possono andare a capo (di base il testo di MUI non va a capo)', async () => {
     await open(true);
     for (const name of ['Salta riscaldamento', 'Salta esercizio', 'Cambia esercizio', 'Aggiungi esercizio']) {
-      expect(getComputedStyle(screen.getByRole('menuitem', { name })).whiteSpace).toBe('normal');
+      const style = getComputedStyle(screen.getByRole('menuitem', { name }));
+      expect(style.whiteSpace).toBe('normal');
+      // «riscaldamento» al 200% è più largo del menu: la parola si spezza
+      expect(style.overflowWrap).toBe('anywhere');
     }
   });
 

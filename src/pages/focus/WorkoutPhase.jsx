@@ -9,7 +9,7 @@ import {
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
-import { focusFieldSx } from './focusField';
+import { focusFieldSx, FOCUS_FIELD_PADDING } from './focusField';
 import { TABULAR, CHIP_FONT } from '../../utils/fonts';
 import ElapsedClock from './ElapsedClock';
 import QuitDialog from './QuitDialog';
@@ -41,6 +41,12 @@ const SUGGESTION_KEYS = {
 // Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
 const FIELD_IN_ROW = { flex: '1 1 7.5rem', minWidth: 0 };
+// «a cedimento (min. 6)»: placeholder più piccolo. Il padding laterale è i 14 px di MUI a 100% e scende fino a 8 px quando il
+// testo cresce (1 rem = 16 px → 14 px; 2 rem → 8 px), così il testo ingrandito sta nel campo senza rimpicciolirlo
+const FAILURE_PLACEHOLDER_SX = {
+  '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 },
+  '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: 'max(8px, calc(30px - 1rem))', paddingRight: 'max(8px, calc(30px - 1rem))' },
+};
 
 const DOT_SIZE = 40;
 const WARMUP_DOT_SIZE = 32;
@@ -225,7 +231,7 @@ export default function WorkoutPhase({
               placeholder={target}
               onFocus={(e) => e.target.select()}
               fullWidth inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
-              sx={focusFieldSx(colors, '1.2rem', { ...FIELD_IN_ROW, ...(failureTarget && { '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 } }) })} />
+              sx={focusFieldSx(colors, '1.2rem', { ...FIELD_IN_ROW, ...(failureTarget && FAILURE_PLACEHOLDER_SX) })} />
           </Box>
 
           {/* Il riscaldamento non ha tecnica di intensità; con lo strumento spento la riga non c'è */}
