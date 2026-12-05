@@ -31,7 +31,7 @@ export default function ResumePromptPhase({ draftToResume, timeZone, retroDateIn
       display: 'flex', alignItems: 'center', justifyContent: 'center', p: 3
     }}>
       <Paper sx={{
-        bgcolor: colors.bgCard, p: 4, maxWidth: 400, textAlign: 'center',
+        bgcolor: colors.bgCard, p: 4, maxWidth: 400, minWidth: 0, textAlign: 'center', overflowWrap: 'anywhere',
         border: `1px solid ${colors.border}`,
         boxShadow: '0 10px 40px rgba(0,0,0,0.5)'
       }}>

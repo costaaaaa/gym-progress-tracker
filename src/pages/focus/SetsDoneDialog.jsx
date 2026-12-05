@@ -41,11 +41,11 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, s
                       onSave={(changes) => save(set.setNumber, changes)} onCancel={() => close(set.setNumber)} />
                   ) : (
                     <ButtonBase onClick={() => open(set.setNumber)} ref={rowRef(set.setNumber)} sx={{
-                      width: '100%', minHeight: 44, py: 1, px: 0.5, borderRadius: radius.sm, justifyContent: 'space-between', alignItems: 'center', textAlign: 'left', gap: 2,
+                      width: '100%', minHeight: 44, py: 1, px: 0.5, borderRadius: radius.sm, justifyContent: 'space-between', alignItems: 'center', textAlign: 'left', gap: 2, flexWrap: 'wrap',
                     }}>
                       {/* setNumber è la posizione (da 1) della serie: si mostra il numero dentro il suo tipo */}
                       <Typography variant="body2" sx={{ color: colors.textSecondary }}>{slotLabel(t, setSlot(exercise, set.setNumber - 1), 'name')}</Typography>
-                      <Box sx={{ textAlign: 'right' }}>
+                      <Box sx={{ textAlign: 'right', ml: 'auto' }}>
                         <Typography variant="body2" sx={{ color: colors.text, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{formatSetText(set.weight, set.reps, weightUnit)}</Typography>
                         {set.intensity_technique && (
                           <Typography variant="caption" sx={{ color: colors.textSecondary, display: 'block' }}>{techniqueLabel(set.intensity_technique)}</Typography>
@@ -61,7 +61,7 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, s
         {/* Sempre nel DOM, ma vuota non occupa spazio */}
         <Typography role="status" variant="body2" sx={{ color: colors.text, mt: message ? 1 : 0 }}>{message}</Typography>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: 'wrap' }}>
         <Button onClick={onClose} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
       </DialogActions>
     </>
@@ -72,7 +72,7 @@ export default function SetsDoneDialog({ open, onClose, ...content }) {
   const { colors } = useFocusColors();
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="sets-done-title"
-      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl } }}>
+      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, overflowWrap: 'anywhere' } }}>
       <SetsDoneContent {...content} onClose={onClose} />
     </Dialog>
   );

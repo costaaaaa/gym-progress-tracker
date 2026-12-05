@@ -1,0 +1,27 @@
+// Conferma d'uscita del Focus con il testo al 200% (WCAG 1.4.4): titolo e testo si spezzano, i bottoni vanno a capo.
+// jsdom non fa il layout: si controlla la struttura, la prova vera è la misura in browser
+import { describe, it, expect } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { ThemeModeProvider } from '../../context/ThemeModeContext';
+import QuitDialog from './QuitDialog';
+
+const noop = () => {};
+const renderDialog = () => render(
+  <ThemeModeProvider>
+    <QuitDialog open onClose={noop} onConfirm={noop} title="Interrompere l'allenamento?" text="Hai completato 1 serie." stayLabel="Continua" exitLabel="Esci" />
+  </ThemeModeProvider>
+);
+
+describe('testo al 200%', () => {
+  it('titolo e testo si spezzano anche dentro una parola lunga', () => {
+    renderDialog();
+    expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
+  });
+
+  it('i due bottoni vanno a capo invece di uscire dalla finestra', () => {
+    renderDialog();
+    const actions = screen.getByRole('button', { name: 'Continua' }).parentElement;
+    expect(actions.contains(screen.getByRole('button', { name: 'Esci' }))).toBe(true);
+    expect(getComputedStyle(actions).flexWrap).toBe('wrap');
+  });
+});
