@@ -572,10 +572,10 @@ export default function useFocusSession() {
     }
   };
 
-  // Corregge una serie già fatta (peso, ripetizioni, tecnica). Prima del salvataggio è solo locale e immediata: la bozza si
-  // riscrive da sola come per ogni cambio. Dopo, la serie è sul server: si chiede a update_set.php e la serie del riepilogo
-  // cambia solo se il server la accetta. Ritorna una promessa con { error } se non è riuscita (il modulo resta aperto col
-  // messaggio), altrimenti nulla di notevole.
+  // Corregge una serie già fatta (peso, ripetizioni, tecnica). Prima del salvataggio è solo locale e immediata (non ritorna
+  // niente): la bozza si riscrive da sola come per ogni cambio. Dopo, la serie è sul server: si chiede a update_set.php e la
+  // serie del riepilogo cambia solo se il server la accetta. Ritorna una promessa che si risolve in { set } (riuscita) o
+  // { error } (il modulo resta aperto col messaggio).
   const applyEditSet = (rowId, setNumber, changes) => {
     setCompletedSets(prev => ({ ...prev, [rowId]: editSet(prev[rowId] || [], setNumber, changes) }));
   };
@@ -584,9 +584,8 @@ export default function useFocusSession() {
       applyEditSet(rowId, setNumber, changes);
       return undefined;
     }
-    const setId = savedSetIds[rowId]?.[setNumber];
-    if (!setId) return Promise.resolve({ error: t('history.set_edit.error') });
-    return correctSavedSet(t, setId, changes).then((result) => {
+    // Il riepilogo apre la finestra solo per le serie che hanno il loro id (savedSetIds)
+    return correctSavedSet(t, savedSetIds[rowId][setNumber], changes).then((result) => {
       if (!result.error) applyEditSet(rowId, setNumber, changes);
       return result;
     });

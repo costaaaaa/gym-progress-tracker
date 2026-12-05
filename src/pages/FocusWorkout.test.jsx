@@ -4011,6 +4011,52 @@ describe('riepilogo di fine allenamento (F5)', () => {
       expect(dialog().queryByRole('group', { name: 'Correggi Serie 2' })).toBeNull();
     });
 
+    it('con la correzione in attesa la finestra non si chiude (Chiudi, Esc, sfondo); all\'errore il messaggio è nel modulo coi valori scritti', async () => {
+      await resumeMixed();
+      let fail;
+      responses['update_set.php'] = () => new Promise((resolve) => { fail = () => resolve(json({ success: false, message: 'Salvataggio non riuscito.' }, 503)); });
+      fireEvent.click(chip('Correggi Panca piana, Serie 2: 60 kg × 8'));
+      await advance(500);
+      fireEvent.change(dialog().getByLabelText('Peso (kg)'), { target: { value: '65' } });
+      submit();
+      await advance(0);
+      const closeButton = dialog().getByRole('button', { name: 'Chiudi' });
+      expect(closeButton.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(closeButton);
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      fireEvent.click(document.querySelector('.MuiBackdrop-root'));
+      await advance(500);
+      expect(screen.getByRole('dialog', { name: 'Serie fatte' })).toBeTruthy();
+      expect(updateCalls()).toHaveLength(1);
+      await act(async () => { fail(); });
+      await advance(0);
+      expect(dialog().getByRole('alert').textContent).toBe('Salvataggio non riuscito.');
+      expect(dialog().getByLabelText('Peso (kg)').value).toBe('65');
+      expect(dialog().getByRole('button', { name: 'Chiudi' }).getAttribute('aria-disabled')).toBeNull();
+      await closeDialog();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('con la correzione in attesa che riesce la finestra resta aperta e poi si chiude come sempre', async () => {
+      await resumeMixed();
+      let finish;
+      responses['update_set.php'] = () => new Promise((resolve) => { finish = () => resolve(updated(101, 65, 8)); });
+      fireEvent.click(chip('Correggi Panca piana, Serie 2: 60 kg × 8'));
+      await advance(500);
+      fireEvent.change(dialog().getByLabelText('Peso (kg)'), { target: { value: '65' } });
+      submit();
+      await advance(0);
+      fireEvent.click(dialog().getByRole('button', { name: 'Chiudi' }));
+      await advance(500);
+      expect(screen.getByRole('dialog', { name: 'Serie fatte' })).toBeTruthy();
+      await act(async () => { finish(); });
+      await advance(0);
+      expect(dialog().getByRole('status').textContent).toBe('Serie corretta.');
+      await closeDialog();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(chip('Correggi Panca piana, Serie 2: 65 kg × 8')).toBeTruthy();
+    });
+
     it('errore del server: il messaggio nel modulo (role=alert), il modulo resta aperto coi valori scritti e la serie non cambia', async () => {
       await resumeMixed();
       responses['update_set.php'] = () => json({ success: false, code: 'update_failed', message: 'Salvataggio non riuscito.' }, 503);

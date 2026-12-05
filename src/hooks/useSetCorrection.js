@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 // allenamento nello Storico): quale riga è in modifica, il salvataggio, l'errore, l'esito letto da un `role="status"` e il
 // fuoco che torna sulla riga quando il modulo si chiude. Non sa come si disegna niente.
 //
-// `onSave(id, valori)` salva e risponde subito (Focus) o con una promessa (Storico): { error } = rifiutato, il modulo resta
-// aperto col messaggio; altro = riuscito. `startEditing`: la riga aperta fin dall'inizio.
+// `onSave(id, valori)` salva e risponde subito (Focus prima del salvataggio dell'allenamento) o con una promessa (Storico e Focus
+// dopo il salvataggio): { error } = rifiutato, il modulo resta aperto col messaggio; altro = riuscito. `startEditing`: la riga aperta fin dall'inizio.
 // Ritorna editing (id della riga aperta o null), saving, error, message (da mostrare in una regione role="status"),
 // open(id), close(id), save(id, valori) e rowRef(id) (il `ref` del bottone della riga).
 export default function useSetCorrection({ onSave, startEditing = null }) {

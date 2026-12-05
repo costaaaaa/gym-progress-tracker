@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Box, ButtonBase, Dialog, DialogTitle, DialogContent, DialogActions, Button, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
@@ -10,17 +11,24 @@ import { formatSetText } from '../../i18n/format';
 import { techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
 
-// Le serie fatte dell'esercizio (le saltate non ci sono), nell'ordine in cui sono state fatte; una alla volta si apre
-// in modifica; dopo il salvataggio dell'allenamento «Salva» aspetta il server (bottone occupato, errore nel modulo).
+// Le serie fatte dell'esercizio (le saltate non ci sono; dopo il salvataggio dell'allenamento mancano anche quelle senza id sul
+// server), nell'ordine in cui sono state fatte; una alla volta si apre in modifica. Dopo il salvataggio dell'allenamento «Salva»
+// aspetta il server (bottone occupato, errore nel modulo) e la finestra non si chiude finché non risponde.
 // L'esito si legge qui dentro: la pagina dietro la finestra è nascosta ai lettori di schermo.
 // È separato dalla finestra perché si smonta con lei: a ogni apertura riga in modifica e messaggio ripartono da capo.
-function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, startEditing, onClose }) {
+function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, startEditing, onClose, onBusyChange }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
   const { editing, saving, error, message, open, close, save, rowRef } = useSetCorrection({
     onSave: (setNumber, changes) => onEditSet(exercise.id, setNumber, changes),
     startEditing,
   });
+
+  // Mentre una correzione aspetta il server la finestra non si chiude: il modulo (e l'errore che può arrivare) deve restare
+  useEffect(() => {
+    onBusyChange(saving);
+    return () => onBusyChange(false);
+  }, [saving, onBusyChange]);
 
   return (
     <>
@@ -64,7 +72,9 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, s
         <Typography role="status" variant="body2" sx={{ color: colors.text, mt: message ? 1 : 0 }}>{message}</Typography>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
+        {/* Occupato ma non spento, come «Annulla» nel modulo: il fuoco resta sul bottone */}
+        <Button onClick={saving ? undefined : onClose} aria-disabled={saving || undefined}
+          sx={{ color: colors.text, minHeight: 44, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('common.close')}</Button>
       </DialogActions>
     </>
   );
@@ -72,10 +82,11 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, s
 
 export default function SetsDoneDialog({ open, onClose, ...content }) {
   const { colors } = useFocusColors();
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="sets-done-title"
+    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby="sets-done-title"
       PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl } }}>
-      <SetsDoneContent {...content} onClose={onClose} />
+      <SetsDoneContent {...content} onClose={onClose} onBusyChange={setBusy} />
     </Dialog>
   );
 }
