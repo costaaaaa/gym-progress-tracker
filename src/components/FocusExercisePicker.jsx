@@ -31,7 +31,7 @@ import { DIALOG_ROOT_SX, DIALOG_ACTIONS_WRAP_SX } from '../theme/dialogActionsWr
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
-const FIELD_IN_ROW = { flex: '1 1 4.4rem', minWidth: 0 };
+const FIELD_IN_ROW = { flex: '1 1 3.75rem', minWidth: 0 };
 
 // Valori di partenza dell'aggiunta: la forma compatta dell'esercizio corrente, se ha un target fisso (non a cedimento)
 const startValues = (exercise) => {
@@ -130,7 +130,7 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {[muscleLabel(selected.muscle_group), equipmentName(selected.equipment)].filter(Boolean).join(' · ')}
             </Typography>
-            {/* I tre campi stanno in fila finché c'è posto (4,4 rem l'uno: a 320 px a dimensione normale ci stanno), poi vanno a capo */}
+            {/* I tre campi stanno in fila finché c'è posto (3,75 rem l'uno: a 320 px a dimensione normale ci stanno), poi vanno a capo */}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
               <TextField label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)}
                 inputProps={{ inputMode: 'numeric' }} size="small" sx={FIELD_IN_ROW} />
@@ -150,9 +150,10 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
               fullWidth size="small" placeholder={t('picker.search')} inputProps={{ 'aria-label': t('picker.search'), enterKeyHint: 'search' }} value={query}
               onChange={(e) => setQuery(e.target.value)}
               // Un campo di più righe, perché il suggerimento («Cerca un esercizio») col testo ingrandito va a capo invece di tagliarsi;
-              // Invio non va a capo: la ricerca è una riga sola. Il padding verticale è quello dei campi del tema (il multiline lo mette sulla radice), così a 100% l'altezza non cambia
+              // Invio non va a capo: la ricerca è una riga sola. A 100% l'altezza non cambia: il padding verticale è quello dei campi
+              // del tema (il multiline lo mette sulla radice) e l'icona (24px, più alta della riga di testo di 23px) ha margini negativi
               multiline onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
-              InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} /> }}
+              InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, my: '-0.5px', color: 'text.secondary' }} /> }}
               sx={{ mb: 1.5, '& .MuiOutlinedInput-root': { paddingTop: FIELD_INPUT_PADDING_Y, paddingBottom: FIELD_INPUT_PADDING_Y } }}
             />
             {!query.trim() && (
