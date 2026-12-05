@@ -13,6 +13,7 @@ import ShareCardDialog from '../../components/ShareCardDialog';
 import TimeZoneBadge from '../../components/TimeZoneBadge';
 import { formatClockTime, formatDate, formatSetText } from '../../i18n/format';
 import { track } from '../../utils/analytics';
+import { isToolOn } from '../../utils/focusTools';
 import { clockDay } from '../../utils/calendarDay';
 import { DANGER_TEXT, NEUTRAL_OUTLINED } from '../../utils/buttonStyles';
 import useWorkoutHistory from './useWorkoutHistory';
@@ -43,7 +44,7 @@ const WorkoutPage = () => {
   const levelsOn = isModuleActive(user, 'levels');
   const {
     workouts, summaries, loading, loadFailed, refresh, snackbar, closeSnackbar,
-    previewDelete, moveWorkoutDate, shareStatsFor,
+    previewDelete, moveWorkoutDate, correctSet, shareStatsFor,
   } = useWorkoutHistory();
   const workout = workouts.find((w) => String(w.id) === id);
   usePageMeta(workout ? workoutTitle(workout) : t('nav.history'), t('history.meta.description'));
@@ -142,7 +143,12 @@ const WorkoutPage = () => {
         )}
 
         <Card sx={{ pt: 2, mb: 3 }}>
-          <WorkoutDetail workout={workout} weightUnit={weightUnit} />
+          <WorkoutDetail
+            workout={workout}
+            weightUnit={weightUnit}
+            onCorrectSet={(setId, changes) => correctSet(workout.id, setId, changes)}
+            techniqueOn={isToolOn(user, 'technique')}
+          />
         </Card>
 
         <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 1.5 }}>

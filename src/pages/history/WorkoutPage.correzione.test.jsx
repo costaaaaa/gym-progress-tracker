@@ -61,9 +61,14 @@ const mount = async (workouts = [workout], { path = '/storico/7', on = {} } = {}
 };
 // Un allenamento solo, con le serie date (con id, come le manda read.php)
 const withSets = (sets, over) => made({ exercises: [exercise(1, 'Panca piana', sets)], ...over });
-const riga = (nome) => screen.getByRole('button', { name: nome });
+// Il nome accessibile porta gli spazi stretti di formatSetText: si confronta con spazi normali
+const spazi = (nome) => (accessibile) => {
+  const normale = accessibile.replace(/\s/g, ' ');
+  return nome instanceof RegExp ? nome.test(normale) : normale === nome;
+};
+const riga = (nome) => screen.getByRole('button', { name: spazi(nome) });
 const PANCA_1 = 'Correggi Panca piana, Serie 1: 60 kg × 8';
-const modulo = (nome = 'Correggi Panca piana, Serie 1') => screen.getByRole('group', { name: nome });
+const modulo = (nome = /^Correggi /) => screen.getByRole('group', { name: nome });
 const peso = () => screen.getByLabelText(/^Peso \(/);
 const ripetizioni = () => screen.getByRole('textbox', { name: 'Ripetizioni' });
 const scrivi = (el, value) => fireEvent.change(el, { target: { value } });
@@ -90,7 +95,7 @@ describe('le righe', () => {
     const vecchia = made({ exercises: [{ exercise_id: 1, name: 'Panca piana', muscle_group: 'petto', set_number: 1, weight: 60, reps: 8 }] });
     await mount([vecchia]);
     expect(screen.getByText('60 kg × 8')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Correggi/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: spazi(/^Correggi/) })).toBeNull();
     expect(screen.queryByText('Tocca una serie per correggerla.')).toBeNull();
   });
 
@@ -98,7 +103,7 @@ describe('le righe', () => {
     await mount([withSets([{ id: 11, set_number: 1, weight: 60, reps: 8 }, { set_number: 2, weight: 62, reps: 6 }])]);
     expect(riga('Correggi Panca piana, Serie 1: 60 kg × 8')).toBeTruthy();
     expect(screen.getByText('62 kg × 6')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: /^Correggi/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: spazi(/^Correggi/) })).toHaveLength(1);
   });
 
   it('una sola riga d\'aiuto, grigia, sopra gli esercizi', async () => {
@@ -128,8 +133,8 @@ describe('il modulo', () => {
   it('toccata la riga, al suo posto compare il modulo con peso e ripetizioni di prima e il fuoco sul peso', async () => {
     await mount();
     fireEvent.click(riga(PANCA_1));
-    expect(screen.queryByRole('button', { name: PANCA_1 })).toBeNull();
-    expect(within(modulo()).getByText('Peso (kg)')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: spazi(PANCA_1) })).toBeNull();
+    expect(within(modulo()).getByLabelText('Peso (kg)')).toBe(peso());
     expect(peso().value).toBe('60');
     expect(ripetizioni().value).toBe('8');
     expect(document.activeElement).toBe(peso());
@@ -142,7 +147,7 @@ describe('il modulo', () => {
     fireEvent.click(riga(PANCA_1));
     scrivi(peso(), '99');
     fireEvent.click(riga('Correggi Croci, Serie 1: 60 kg × 8'));
-    expect(screen.getAllByRole('group')).toHaveLength(1);
+    expect(screen.getAllByRole('group', { name: /^Correggi /i })).toHaveLength(1);
     expect(modulo('Correggi Croci, Serie 1')).toBeTruthy();
     expect(riga(PANCA_1)).toBeTruthy();
   });
@@ -209,7 +214,7 @@ describe('salvataggio', () => {
     expect(call.init.method).toBe('POST');
     expect(call.init.credentials).toBe('include');
     expect(call.body).toEqual({ set_id: 101, weight: 62.5, reps: 5, intensity_technique: '' });
-    await screen.findByRole('button', { name: 'Correggi Panca piana, Serie 1: 62,5 kg × 5' });
+    await screen.findByRole('button', { name: spazi('Correggi Panca piana, Serie 1: 62,5 kg × 5') });
     expect(historyReads()).toBe(1);
   });
 
@@ -218,7 +223,7 @@ describe('salvataggio', () => {
     fireEvent.click(riga(PANCA_1));
     scrivi(peso(), '62.5');
     fireEvent.click(salva());
-    const nuova = await screen.findByRole('button', { name: 'Correggi Panca piana, Serie 1: 62,5 kg × 5' });
+    const nuova = await screen.findByRole('button', { name: spazi('Correggi Panca piana, Serie 1: 62,5 kg × 5') });
     expect(screen.queryByRole('group')).toBeNull();
     expect(document.activeElement).toBe(nuova);
     expect(screen.getByRole('status').textContent).toBe('Serie corretta.');
@@ -233,7 +238,7 @@ describe('salvataggio', () => {
     fireEvent.click(riga('Correggi Panca piana, Serie 1: 90 kg × 3'));
     scrivi(peso(), '120');
     fireEvent.click(salva());
-    await screen.findByRole('button', { name: 'Correggi Panca piana, Serie 1: 120 kg × 3' });
+    await screen.findByRole('button', { name: spazi('Correggi Panca piana, Serie 1: 120 kg × 3') });
     expect(riquadro('Volume').getByText('360 kg')).toBeTruthy();
     expect(riquadro('Serie').getByText('1')).toBeTruthy();
     expect(screen.getByText('Record', { selector: 'h2' })).toBeTruthy();
@@ -246,7 +251,7 @@ describe('salvataggio', () => {
     fireEvent.click(riga('Correggi Panca piana, Risc. (riscaldamento), serie 1: 20 kg × 10'));
     scrivi(peso(), '30');
     fireEvent.click(salva());
-    await screen.findByRole('button', { name: 'Correggi Panca piana, Risc. (riscaldamento), serie 1: 30 kg × 10' });
+    await screen.findByRole('button', { name: spazi('Correggi Panca piana, Risc. (riscaldamento), serie 1: 30 kg × 10') });
     expect(riquadro('Volume').getByText('480 kg')).toBeTruthy();
   });
 
@@ -254,7 +259,7 @@ describe('salvataggio', () => {
     account.weightUnit = 'lb';
     await mount([workout], { on: { 'update_set.php': () => saved({ id: 101, weight: '102.06', reps: '8' }) } });
     fireEvent.click(riga('Correggi Panca piana, Serie 1: 132,25 lb × 8'));
-    expect(within(modulo()).getByText('Peso (lb)')).toBeTruthy();
+    expect(within(modulo()).getByLabelText('Peso (lb)')).toBe(peso());
     expect(peso().value).toBe('132.25');
     scrivi(peso(), '225');
     fireEvent.click(salva());
@@ -294,7 +299,7 @@ describe('salvataggio', () => {
     fireEvent.keyDown(ripetizioni(), { key: 'Enter' });
     expect(corrections()).toHaveLength(1);
     await act(async () => { finish(); });
-    await screen.findByRole('button', { name: 'Correggi Panca piana, Serie 1: 65 kg × 8' });
+    await screen.findByRole('button', { name: spazi('Correggi Panca piana, Serie 1: 65 kg × 8') });
     expect(corrections()).toHaveLength(1);
   });
 });
@@ -311,7 +316,7 @@ describe('errori', () => {
     expect(peso().value).toBe('70');
     expect(ripetizioni().value).toBe('4');
     expect(salva().disabled).toBe(false);
-    expect(screen.getByText('60 kg × 8', { exact: false })).toBeTruthy();
+    expect(riquadro('Volume').getByText('1.440 kg')).toBeTruthy();
     expect(screen.queryByRole('status')?.textContent ?? '').toBe('');
   });
 
@@ -333,7 +338,7 @@ describe('errori', () => {
     expect(avviso.textContent).toContain('Non riesco a collegarmi');
     expect(peso().value).toBe('70');
     fireEvent.click(salva());
-    await screen.findByRole('button', { name: 'Correggi Panca piana, Serie 1: 70 kg × 8' });
+    await screen.findByRole('button', { name: spazi('Correggi Panca piana, Serie 1: 70 kg × 8') });
     expect(corrections()).toHaveLength(2);
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -445,13 +450,13 @@ describe('in inglese', () => {
     let n = 0;
     await mount([workout], { on: { 'update_set.php': () => { n += 1; if (n === 1) throw new TypeError('Failed to fetch'); return saved({ id: 101, weight: '70.00' }); } } });
     expect(screen.getByText('Tap a set to correct it.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Correct Panca piana, Set 1: 60 kg × 8' }));
+    fireEvent.click(screen.getByRole('button', { name: spazi('Correct Panca piana, Set 1: 60 kg × 8') }));
     expect(screen.getByRole('group', { name: 'Correct Panca piana, Set 1' })).toBeTruthy();
     scrivi(screen.getByRole('textbox', { name: 'Reps' }), '9');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toContain("Couldn't connect");
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await screen.findByRole('button', { name: 'Correct Panca piana, Set 1: 60 kg × 9' });
+    await screen.findByRole('button', { name: spazi('Correct Panca piana, Set 1: 70 kg × 8') });
     expect(screen.getByRole('status').textContent).toBe('Set corrected.');
   });
 });

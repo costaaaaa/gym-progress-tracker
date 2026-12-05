@@ -992,6 +992,8 @@
   "focus.discard_stay": "Stay",
   "focus.discard_exit": "Discard and exit",
   "history.load_error": "Error loading history",
+  "history.set_edit.error": "Couldn't correct the set.",
+  "history.set_edit.network_error": "Couldn't connect: the set wasn't corrected. Try again.",
   "history.recorded": "Workout recorded successfully",
   "history.delete.error": "Error while deleting",
   "history.date.updated": "Date updated successfully",
