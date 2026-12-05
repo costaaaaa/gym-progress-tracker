@@ -775,10 +775,11 @@ for (const vp of viewports) {
             }
           }
           if (key === 'correggi') {
-            await page.getByRole('button', { name: /^Serie fatte: 3 di 5/ }).click();
-            await page.getByRole('dialog').waitFor();
-            await page.getByRole('button', { name: /^Correggi .*Serie 1:/ }).click();
-            await page.getByRole('group', { name: /^Correggi .*Serie 1$/ }).waitFor();
+            await page.getByRole('button', { name: /^Serie fatte: / }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.waitFor();
+            await dialog.getByRole('button', { name: /^Serie 1/ }).click();
+            await dialog.getByRole('group', { name: /^Correggi / }).waitFor();
           }
           await snap(page, shot, tag, key === 'correggi' ? page.getByRole('dialog') : undefined);
         } finally {
