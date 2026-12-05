@@ -78,7 +78,7 @@ $new_technique = isset($data->intensity_technique) ? trim($data->intensity_techn
 
 // Valori nuovi di una serie: il riscaldamento non ha tecnica
 $new_state_for = function (array $set) use ($new_weight, $new_reps, $new_technique): array {
-    return set_state($new_weight, $new_reps, $set['is_warmup'] ? null : $new_technique);
+    return workout_set_state($new_weight, $new_reps, $set['is_warmup'] ? null : $new_technique);
 };
 
 try {
@@ -87,7 +87,7 @@ try {
     $set = find_user_set($db, $user_id, $set_id, false);
     if ($set === null) set_not_found();
     $unchanged = function (array $set) use ($new_state_for): bool {
-        return set_state($set['weight'], $set['reps'], $set['intensity_technique']) === $new_state_for($set);
+        return workout_set_state($set['weight'], $set['reps'], $set['intensity_technique']) === $new_state_for($set);
     };
     if ($unchanged($set)) {
         $stmt = $db->prepare("SELECT lifetime_volume_kg FROM gym_user_gamification WHERE user_id = ?");

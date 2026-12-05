@@ -37,8 +37,8 @@ function saved_set_ids(PDO $db, int $workout_id, array $records): ?array
         $is_warmup = (bool) $row['is_warmup'];
         if ($is_warmup !== filter_var($record->is_warmup ?? false, FILTER_VALIDATE_BOOLEAN)) return null;
         $sent_technique = isset($record->intensity_technique) ? $record->intensity_technique : null;
-        if (set_state($row['weight'], $row['reps'], $is_warmup ? null : $row['intensity_technique'])
-            !== set_state($record->weight, $record->reps, $is_warmup ? null : $sent_technique)) {
+        if (workout_set_state($row['weight'], $row['reps'], $is_warmup ? null : $row['intensity_technique'])
+            !== workout_set_state($record->weight, $record->reps, $is_warmup ? null : $sent_technique)) {
             return null;
         }
         $ids[] = (int) $row['id'];

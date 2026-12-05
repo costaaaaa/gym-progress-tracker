@@ -40,7 +40,7 @@ function workout_set_volume($weight, $reps, bool $is_warmup): float
 // come testo tagliato, tecnica tagliata. Qui ripetizioni intere e tecnica si riducono alla stessa forma: "05" e "5" sono le stesse
 // ripetizioni; tecnica NULL, vuota o di soli spazi (il salvataggio la scrive "") sono la stessa cosa. Ripetizioni non intere
 // ("8-10", salvate da client vecchi) restano com'è: mandare un intero è sempre un cambiamento.
-function set_state($weight, $reps, $technique): array
+function workout_set_state($weight, $reps, $technique): array
 {
     $reps = trim((string) $reps);
     if (preg_match('/^\d+$/', $reps)) $reps = (string) (int) $reps;
