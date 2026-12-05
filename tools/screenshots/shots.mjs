@@ -190,7 +190,9 @@ const CATALOG_COMPLETO = [
   { id: 15, name: 'Squat con pausa', name_it: 'Squat con pausa', name_en: 'Pause squat', muscle_group: 'quadricipiti', equipment: 'bilanciere', is_mine: true, status: 'pending' },
 ];
 
-const set = (n, weight, reps) => ({ set_number: n, weight, reps: String(reps) });
+// Ogni serie ha il suo `id`, come le manda read.php (da lì la pagina di un allenamento rende le righe toccabili per correggerle)
+let nextSetId = 5000;
+const set = (n, weight, reps) => ({ id: nextSetId++, set_number: n, weight, reps: String(reps) });
 const HISTORY = Array.from({ length: 12 }, (_, i) => ({
   id: 200 - i,
   date: isoDay(-(i * 3 + 1)),
@@ -887,6 +889,20 @@ for (const vp of viewports) {
         await page.getByRole('button', { name: 'Elimina', exact: true }).click();
         await page.getByRole('dialog').waitFor();
         await snap(page, 'storico-allenamento-elimina', tag, page.getByRole('dialog'));
+      } finally {
+        await ctx.close();
+      }
+    });
+    // La pagina di un allenamento con il modulo di correzione aperto sulla prima serie della panca (nessun salvataggio: la fixture
+    // di update_set.php non serve)
+    if (want('storico-correggi-serie')) await attempt(tag, 'storico-correggi-serie', async () => {
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, utente: 'storico' }, tag);
+      try {
+        await page.goto(`${base}/storico/250`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('heading', { level: 1, name: 'Push A' }).waitFor();
+        await page.getByRole('button', { name: /^Correggi Panca piana, Serie 1:/ }).click();
+        await page.getByRole('group', { name: 'Correggi Panca piana, Serie 1' }).waitFor();
+        await snap(page, 'storico-correggi-serie', tag);
       } finally {
         await ctx.close();
       }
