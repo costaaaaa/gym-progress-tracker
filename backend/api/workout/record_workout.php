@@ -11,19 +11,61 @@ require_once '../../lib/home_rules.php';
 require_once '../../lib/workout_gamification.php';
 require_once '../../lib/workout_set_rules.php';
 
+// Id delle serie di un allenamento, nell'ordine di $records (gli elementi del salvataggio): un id per elemento, null per quelli
+// senza exercise_id, che non si salvano. Serve al Focus per correggere una serie dopo il salvataggio.
+// Rileggendo un allenamento già salvato l'elenco si ricava solo se le righe corrispondono agli elementi, una per una: stesso
+// esercizio, stesso numero di serie, riscaldamento e stessi valori (peso, ripetizioni, tecnica, con lo stesso confronto di
+// update_set.php per «serie identica») e stesso momento (seconds_from_start), nell'ordine in cui sono state scritte.
+// Altrimenti ritorna null e il campo non c'è: il client non deve mostrare come salvato un valore che per il server è un altro,
+// né correggere con un id abbinato a una serie sbagliata.
+function saved_set_ids(PDO $db, int $workout_id, array $records): ?array
+{
+    $stmt = $db->prepare("SELECT id, exercise_id, set_number, weight, reps, intensity_technique, is_warmup, seconds_from_start FROM gym_workout_sets WHERE workout_history_id = ? ORDER BY id");
+    $stmt->execute([$workout_id]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $ids = [];
+    $next = 0;
+    foreach ($records as $record) {
+        if (!isset($record->exercise_id) || empty($record->exercise_id)) {
+            $ids[] = null;
+            continue;
+        }
+        $row = $rows[$next++] ?? null;
+        if ($row === null || (int) $row['exercise_id'] !== (int) $record->exercise_id || (int) $row['set_number'] !== (int) $record->set_number) {
+            return null;
+        }
+        // Il riscaldamento non ha tecnica: da una parte e dall'altra non conta
+        $is_warmup = (bool) $row['is_warmup'];
+        if ($is_warmup !== filter_var($record->is_warmup ?? false, FILTER_VALIDATE_BOOLEAN)) return null;
+        $sent_technique = isset($record->intensity_technique) ? $record->intensity_technique : null;
+        if (workout_set_state($row['weight'], $row['reps'], $is_warmup ? null : $row['intensity_technique'])
+            !== workout_set_state($record->weight, $record->reps, $is_warmup ? null : $sent_technique)) {
+            return null;
+        }
+        // Il momento della serie, normalizzato come lo scrive il salvataggio: due serie uguali si distinguono solo da lui
+        $row_seconds = $row['seconds_from_start'] === null ? null : (int) $row['seconds_from_start'];
+        if ($row_seconds !== workout_seconds_from_start($record->seconds_from_start ?? null)) return null;
+        $ids[] = (int) $row['id'];
+    }
+    return $next === count($rows) ? $ids : null;
+}
+
 // Allenamento già salvato con la stessa chiave: per il client è un successo, senza nuovi XP.
 // Lo streak serve al riepilogo e alla card di condivisione, che altrimenti lo mostrerebbero vuoto.
-function already_saved_response($db, $user_id, $workout_id)
+function already_saved_response($db, $user_id, $workout_id, array $records)
 {
     $stmt = $db->prepare("SELECT current_streak_weeks FROM gym_user_gamification WHERE user_id = ?");
     $stmt->execute([$user_id]);
-    api_json_response([
+    $response = [
         'success'              => true,
         'already_saved'        => true,
         'message'              => t_server('workout.record_already_saved'),
         'id'                   => $workout_id,
         'current_streak_weeks' => (int) $stmt->fetchColumn(),
-    ]);
+    ];
+    $set_ids = saved_set_ids($db, (int) $workout_id, $records);
+    if ($set_ids !== null) $response['set_ids'] = $set_ids;
+    api_json_response($response);
 }
 
 $database = new Database();
@@ -93,7 +135,7 @@ try {
         }
         $idempotency_key = $data->idempotency_key;
         $saved_id = WorkoutHistory::findIdByIdempotencyKey($db, $user_id, $idempotency_key);
-        if ($saved_id !== null) already_saved_response($db, $user_id, $saved_id);
+        if ($saved_id !== null) already_saved_response($db, $user_id, $saved_id, $data->workout_records);
     }
 
     // Solo esercizi approvati o creati dall'utente: quelli in attesa degli altri non si usano
@@ -234,10 +276,14 @@ try {
 
         $workout_id = $workout_history->id;
         $sets_saved = 0;
+        $set_ids = []; // un posto per ogni elemento di workout_records: l'id della serie, null se l'elemento non si salva
         $workout_set = new WorkoutSet($db);
 
         foreach ($data->workout_records as $record) {
-            if (!isset($record->exercise_id) || empty($record->exercise_id)) continue;
+            if (!isset($record->exercise_id) || empty($record->exercise_id)) {
+                $set_ids[] = null;
+                continue;
+            }
 
             $workout_set->workout_history_id = $workout_id;
             $workout_set->exercise_id = $record->exercise_id;
@@ -247,13 +293,12 @@ try {
             $workout_set->intensity_technique = isset($record->intensity_technique) && $record->intensity_technique !== "" ? $record->intensity_technique : null;
             // true/1/"1"/"true" = riscaldamento; false/0/"0"/"false"/assente = serie allenante
             $workout_set->is_warmup = filter_var($record->is_warmup ?? false, FILTER_VALIDATE_BOOLEAN);
-            // Orario della serie (#26): solo un intero JSON da 0 a 86400 (secondi dall'inizio della sessione);
-            // assente o altro (negativo, oltre un giorno, testo, decimale, stringa) diventa NULL, mai un errore
-            $seconds = $record->seconds_from_start ?? null;
-            $workout_set->seconds_from_start = is_int($seconds) && $seconds >= 0 && $seconds <= 86400 ? $seconds : null;
+            // Orario della serie (#26): vedi workout_seconds_from_start
+            $workout_set->seconds_from_start = workout_seconds_from_start($record->seconds_from_start ?? null);
 
             if ($workout_set->create()) {
                 $sets_saved++;
+                $set_ids[] = (int) $workout_set->id;
             } else {
                 throw new Exception("Impossibile salvare il set per l'esercizio ID: {$record->exercise_id}");
             }
@@ -270,6 +315,7 @@ try {
             'id'               => $workout_id,
             'sets_saved'       => $sets_saved,
             'duration_seconds' => $duration_seconds,
+            'set_ids'          => $set_ids,
         ], $gamification));
 
     } catch (Exception $e) {
@@ -277,7 +323,7 @@ try {
         // Due invii con la stessa chiave arrivati insieme: il secondo trova l'indice unico occupato
         if ($idempotency_key !== null && $e instanceof PDOException && ($e->errorInfo[1] ?? null) == 1062) {
             $saved_id = WorkoutHistory::findIdByIdempotencyKey($db, $user_id, $idempotency_key);
-            if ($saved_id !== null) already_saved_response($db, $user_id, $saved_id);
+            if ($saved_id !== null) already_saved_response($db, $user_id, $saved_id, $data->workout_records);
         }
         throw $e;
     }

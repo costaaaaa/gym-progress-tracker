@@ -66,7 +66,7 @@ function SummaryCard({ title, help, children }) {
 
 export default function SummaryPhase({
   weightUnit, activePlan, selectedDay, completedSets, historyIndex, shareDate, elapsedSeconds, elapsedTime, totalCompletedSets,
-  workoutNotes, onNotesChange, saving, savedResult, onSave, onQuit, onGoHome,
+  workoutNotes, onNotesChange, saving, savedResult, savedSetIds, onSave, onQuit, onGoHome,
   levelsOn, techniqueOn, onEditSet, shareStats, onOpenShare, onCloseShare,
   quitDialogOpen, onCloseQuitDialog, onConfirmQuit
 }) {
@@ -92,6 +92,9 @@ export default function SummaryPhase({
     sets: completedSets[ex.id] || [],
   }));
   const records = sessionRecords(cardExercises, historyIndex);
+  // Una serie si corregge prima del salvataggio, e dopo solo se il server ci ha dato il suo id (senza, la correzione non saprebbe dove andare)
+  const correctable = (exercise, set) => !savedResult || Boolean(savedSetIds?.[exercise.id]?.[set.setNumber]);
+  const anyCorrectable = !savedResult || Object.keys(savedSetIds || {}).length > 0;
 
   const handleShare = () => {
     onOpenShare(buildShareStats({
@@ -165,7 +168,7 @@ export default function SummaryPhase({
           </SummaryCard>
         )}
 
-        <SummaryCard title={t('focus.detail')} help={savedResult ? null : t('focus.done_sets.help')}>
+        <SummaryCard title={t('focus.detail')} help={anyCorrectable ? t('focus.done_sets.help') : null}>
           {selectedDay?.exercises?.map((exercise) => {
             const sets = completedSets[exercise.id];
             if (!sets || sets.length === 0) return null;
@@ -187,8 +190,8 @@ export default function SummaryPhase({
                       fontSize: 12, fontWeight: 600, color: colors.textSecondary, fontVariantNumeric: 'tabular-nums',
                     };
                     const content = <>{set.is_warmup && <WarmupBadge sx={{ mr: 0.75 }} />}{text}</>;
-                    // Prima del salvataggio ogni serie si può correggere; dopo no
-                    return savedResult ? (
+                    // Ogni serie si può correggere, prima e dopo il salvataggio (dopo, se ha il suo id sul server)
+                    return !correctable(exercise, set) ? (
                       <Box key={set.setNumber} role="listitem" sx={chipSx}>{content}</Box>
                     ) : (
                       <Box key={set.setNumber} role="listitem" sx={{ display: 'flex' }}>
@@ -267,7 +270,7 @@ export default function SummaryPhase({
 
       {correction.exercise && (
         <SetsDoneDialog open={correction.open} onClose={() => setCorrection((c) => ({ ...c, open: false }))} exercise={correction.exercise}
-          sets={completedSets[correction.exercise.id] || []} weightUnit={weightUnit} techniqueOn={techniqueOn} onEditSet={onEditSet}
+          sets={(completedSets[correction.exercise.id] || []).filter((set) => correctable(correction.exercise, set))} weightUnit={weightUnit} techniqueOn={techniqueOn} onEditSet={onEditSet}
           startEditing={correction.setNumber} />
       )}
 

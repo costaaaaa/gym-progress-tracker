@@ -431,6 +431,163 @@ $ro = saveWorkout($other, PORT_B);
 $os = flatSets($other, (int) ($ro[1]['id'] ?? 0))[1]['id'];
 check('altro utente: 200', fix($other, $os, 90, 5, null, PORT_B)[0] === 200);
 
+echo "record_workout.php: set_ids (un id per ogni elemento di workout_records, null per quelli non salvati)\n";
+$ids_user = newUser('csids');
+$e1 = exerciseId(0);
+$e2 = exerciseId(1);
+// Il 2° elemento non ha exercise_id: non si salva e nell'elenco ha il suo posto, vuoto. Il 3° e il 4° sono di due esercizi
+// diversi: l'abbinamento è per posizione, non per esercizio e numero
+$records = [
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 20, 'reps' => 10, 'is_warmup' => true],
+    ['weight' => 5, 'reps' => 5, 'set_number' => 1],
+    ['exercise_id' => $e2, 'set_number' => 1, 'weight' => 50, 'reps' => 8],
+    ['exercise_id' => $e1, 'set_number' => 2, 'weight' => 100, 'reps' => 5, 'intensity_technique' => 'Drop set'],
+];
+$payload = ['workout_records' => $records, 'idempotency_key' => 'prova-set-ids-0001', 'start_time' => gmdate('Y-m-d\TH:i:s\Z', time() - 1800), 'duration_seconds' => 1500];
+$r = api('POST', '/api/workout/record_workout.php', $ids_user, $payload);
+check('1° invio: 201 con sets_saved 3', $r[0] === 201 && ($r[1]['sets_saved'] ?? null) === 3, $r[2]);
+$set_ids = $r[1]['set_ids'] ?? null;
+$idsWorkout = (int) ($r[1]['id'] ?? 0);
+$dbIds = array_map('intval', array_column(rows("SELECT id FROM gym_workout_sets WHERE workout_history_id = ? ORDER BY id", [$idsWorkout]), 'id'));
+check('set_ids: 4 voci, int per le serie salvate e null per quella senza exercise_id',
+    is_array($set_ids) && count($set_ids) === 4 && is_int($set_ids[0]) && $set_ids[1] === null && is_int($set_ids[2]) && is_int($set_ids[3]), $r[2]);
+check('gli id sono quelli delle tre righe salvate, nell\'ordine dell\'invio', $set_ids === [$dbIds[0], null, $dbIds[1], $dbIds[2]], json_encode($set_ids) . ' / ' . json_encode($dbIds));
+$byId = [];
+foreach (rows("SELECT id, exercise_id, set_number, weight, reps, is_warmup FROM gym_workout_sets WHERE workout_history_id = ?", [$idsWorkout]) as $row) $byId[(int) $row['id']] = $row;
+check('ogni id è la serie di quell\'elemento (esercizio, numero, peso, riscaldamento)',
+    (int) $byId[$set_ids[0]]['exercise_id'] === $e1 && (int) $byId[$set_ids[0]]['is_warmup'] === 1 && $byId[$set_ids[0]]['weight'] === '20.00'
+    && (int) $byId[$set_ids[2]]['exercise_id'] === $e2 && $byId[$set_ids[2]]['weight'] === '50.00' && (int) $byId[$set_ids[2]]['set_number'] === 1
+    && (int) $byId[$set_ids[3]]['exercise_id'] === $e1 && $byId[$set_ids[3]]['weight'] === '100.00' && (int) $byId[$set_ids[3]]['set_number'] === 2);
+check('il resto della risposta è quello di sempre', !array_diff(['success', 'message', 'id', 'sets_saved', 'duration_seconds'], array_keys($r[1] ?? [])), $r[2]);
+
+$r2 = api('POST', '/api/workout/record_workout.php', $ids_user, $payload);
+check('reinvio con la stessa chiave: 200 already_saved con lo stesso id', $r2[0] === 200 && ($r2[1]['already_saved'] ?? null) === true && ($r2[1]['id'] ?? null) === $idsWorkout, $r2[2]);
+check('reinvio: stessi set_ids del primo invio', is_array($set_ids) && ($r2[1]['set_ids'] ?? null) === $set_ids, $r2[2]);
+check('reinvio: nessuna serie in più', count(rows("SELECT id FROM gym_workout_sets WHERE workout_history_id = ?", [$idsWorkout])) === 3);
+
+$changed = $payload;
+$changed['workout_records'] = array_slice($records, 0, 3);
+$r3 = api('POST', '/api/workout/record_workout.php', $ids_user, $changed);
+check('reinvio con un elenco diverso (una serie in meno): 200 già salvato, senza set_ids (non si indovina)', $r3[0] === 200 && ($r3[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $r3[1] ?? []), $r3[2]);
+$swapped = $payload;
+$swapped['workout_records'][2]['exercise_id'] = $e1;
+$r4 = api('POST', '/api/workout/record_workout.php', $ids_user, $swapped);
+check('reinvio con un esercizio diverso nella stessa posizione: senza set_ids', $r4[0] === 200 && ($r4[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $r4[1] ?? []), $r4[2]);
+
+// Reinvio con valori diversi da quelli salvati (il riepilogo li ha corretti in locale prima di «Salva»): gli id non si danno, il
+// client lascia le serie ferme. Lo stesso confronto di update_set.php per «serie identica»
+$variant = function (callable $edit) use ($payload, $ids_user) {
+    $p = $payload;
+    $edit($p['workout_records']);
+    return api('POST', '/api/workout/record_workout.php', $ids_user, $p);
+};
+$r = $variant(function (&$recs) { $recs[2]['weight'] = 51; });
+check('reinvio con un peso diverso: già salvato, senza set_ids', $r[0] === 200 && ($r[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $r[1] ?? []), $r[2]);
+$r = $variant(function (&$recs) { $recs[3]['reps'] = 6; });
+check('reinvio con ripetizioni diverse: senza set_ids', $r[0] === 200 && !array_key_exists('set_ids', $r[1] ?? []), $r[2]);
+$r = $variant(function (&$recs) { $recs[3]['intensity_technique'] = 'Rest Pause'; });
+check('reinvio con una tecnica diversa: senza set_ids', $r[0] === 200 && !array_key_exists('set_ids', $r[1] ?? []), $r[2]);
+$r = $variant(function (&$recs) { unset($recs[3]['intensity_technique']); });
+check('reinvio senza la tecnica salvata: senza set_ids', $r[0] === 200 && !array_key_exists('set_ids', $r[1] ?? []), $r[2]);
+$r = $variant(function (&$recs) { $recs[0]['weight'] = 25; });
+check('reinvio con un peso diverso nel riscaldamento: senza set_ids', $r[0] === 200 && !array_key_exists('set_ids', $r[1] ?? []), $r[2]);
+$r = $variant(function (&$recs) {
+    $recs[0]['intensity_technique'] = '';      // riscaldamento: nessuna tecnica
+    $recs[2]['intensity_technique'] = '';      // "" contro NULL salvato
+    $recs[2]['weight'] = 50.001;               // arrotonda a 50,00
+    $recs[3]['reps'] = '5';                    // intero scritto come testo
+    $recs[3]['weight'] = '100.0';
+});
+check('reinvio identico ma scritto in altra forma (testo, "" contro null, più decimali): set_ids come prima', $r[0] === 200 && ($r[1]['set_ids'] ?? null) === $set_ids, $r[2]);
+
+// Lo stesso esercizio due volte con lo stesso set_number: gli id vanno per posizione
+$twice_user = newUser('cstwice');
+$twice = ['workout_records' => [
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 50, 'reps' => 5],
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 60, 'reps' => 5],
+], 'idempotency_key' => 'prova-set-ids-0002'];
+$t1 = api('POST', '/api/workout/record_workout.php', $twice_user, $twice);
+$tids = $t1[1]['set_ids'] ?? null;
+check('lo stesso esercizio due volte: 201 con due id diversi', $t1[0] === 201 && is_array($tids) && count($tids) === 2 && $tids[0] !== $tids[1], $t1[2]);
+check('gli id seguono la posizione (50 poi 60)', is_array($tids) && setRow($tids[0])['weight'] === '50.00' && setRow($tids[1])['weight'] === '60.00');
+$t2 = api('POST', '/api/workout/record_workout.php', $twice_user, $twice);
+check('reinvio nello stesso ordine: gli stessi id', ($t2[1]['already_saved'] ?? null) === true && ($t2[1]['set_ids'] ?? null) === $tids, $t2[2]);
+$swappedTwice = $twice;
+$swappedTwice['workout_records'] = array_reverse($twice['workout_records']);
+$t3 = api('POST', '/api/workout/record_workout.php', $twice_user, $swappedTwice);
+check('reinvio in ordine inverso: senza set_ids (i pesi non coincidono)', ($t3[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $t3[1] ?? []), $t3[2]);
+
+// Il momento della serie (seconds_from_start) fa parte del confronto: due serie identiche si distinguono solo da lui
+$moment_user = newUser('csmoment');
+$moment = ['workout_records' => [
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 100],
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 200],
+], 'idempotency_key' => 'prova-set-ids-0003'];
+$m1 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment);
+$mids = $m1[1]['set_ids'] ?? null;
+check('stesso esercizio, stesso numero e stessi valori, momenti diversi: 201 con due id', $m1[0] === 201 && is_array($mids) && count($mids) === 2 && $mids[0] !== $mids[1], $m1[2]);
+check('gli id seguono la posizione (momento 100 poi 200)', is_array($mids) && (int) setRow($mids[0])['seconds_from_start'] === 100 && (int) setRow($mids[1])['seconds_from_start'] === 200);
+$m2 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment);
+check('reinvio identico: gli stessi id', ($m2[1]['already_saved'] ?? null) === true && ($m2[1]['set_ids'] ?? null) === $mids, $m2[2]);
+$moment_swapped = $moment;
+$moment_swapped['workout_records'] = array_reverse($moment['workout_records']);
+$m3 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment_swapped);
+check('reinvio in ordine inverso (stessi valori, momenti scambiati): senza set_ids', ($m3[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $m3[1] ?? []), $m3[2]);
+$moment_other = $moment;
+$moment_other['workout_records'][1]['seconds_from_start'] = 250;
+$m4 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment_other);
+check('reinvio con un momento diverso: senza set_ids', ($m4[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $m4[1] ?? []), $m4[2]);
+$moment_dropped = $moment;
+unset($moment_dropped['workout_records'][1]['seconds_from_start']);
+$m5 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment_dropped);
+check('reinvio senza il momento che era stato salvato: senza set_ids', ($m5[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $m5[1] ?? []), $m5[2]);
+
+// Un allenamento salvato senza momento, o con momenti che il salvataggio scarta (stringa, negativo, oltre un giorno, decimale),
+// reinviato uguale riceve gli id: il confronto normalizza come il salvataggio
+$nomoment_user = newUser('csnomoment');
+$nomoment = ['workout_records' => [
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 50, 'reps' => 5],
+    ['exercise_id' => $e1, 'set_number' => 2, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => '120'],
+    ['exercise_id' => $e1, 'set_number' => 3, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => -5],
+    ['exercise_id' => $e1, 'set_number' => 4, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 86401],
+    ['exercise_id' => $e1, 'set_number' => 5, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 12.5],
+    ['exercise_id' => $e1, 'set_number' => 6, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 86400],
+    ['exercise_id' => $e1, 'set_number' => 7, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 0],
+], 'idempotency_key' => 'prova-set-ids-0004'];
+$n1 = api('POST', '/api/workout/record_workout.php', $nomoment_user, $nomoment);
+$nids = $n1[1]['set_ids'] ?? null;
+check('momenti assenti o scartati dal salvataggio: 201 con sette id', $n1[0] === 201 && is_array($nids) && count($nids) === 7, $n1[2]);
+check('salvati NULL, NULL, NULL, NULL, NULL, 86400, 0', is_array($nids) && array_map(fn ($id) => setRow($id)['seconds_from_start'] === null ? null : (int) setRow($id)['seconds_from_start'], $nids) === [null, null, null, null, null, 86400, 0]);
+$n2 = api('POST', '/api/workout/record_workout.php', $nomoment_user, $nomoment);
+check('reinvio identico: gli stessi id', ($n2[1]['already_saved'] ?? null) === true && ($n2[1]['set_ids'] ?? null) === $nids, $n2[2]);
+$nomoment_clean = $nomoment;
+foreach ([1, 2, 3, 4] as $i) unset($nomoment_clean['workout_records'][$i]['seconds_from_start']);
+$n3 = api('POST', '/api/workout/record_workout.php', $nomoment_user, $nomoment_clean);
+check('reinvio senza i momenti che il salvataggio aveva scartato: gli stessi id', ($n3[1]['set_ids'] ?? null) === $nids, $n3[2]);
+
+// Kg con più di due decimali: il salvataggio li lascia arrotondare a MySQL (decimal(5,2)), il confronto del reinvio li arrotonda
+// in PHP. Se i due arrotondamenti divergono per qualche valore, il reinvio identico perde gli id (direzione sicura)
+$dec_user = newUser('csdecimals');
+$dec_weights = [60.125, 60.135, 32.005, 60.115, 0.005, 99.995, 100.015, 1.005, 2.675, 0.125, 0.135];
+$dec_records = [];
+foreach ($dec_weights as $i => $w) $dec_records[] = ['exercise_id' => $e1, 'set_number' => $i + 1, 'weight' => $w, 'reps' => 5];
+$dec = ['workout_records' => $dec_records, 'idempotency_key' => 'prova-set-ids-0005'];
+$d1 = api('POST', '/api/workout/record_workout.php', $dec_user, $dec);
+$dids = $d1[1]['set_ids'] ?? null;
+check('kg con più di due decimali: 201 con un id per serie', $d1[0] === 201 && is_array($dids) && count($dids) === count($dec_weights), $d1[2]);
+check('i kg sono salvati arrotondati da MySQL (60.125 -> 60.13, 60.135 -> 60.14, 32.005 -> 32.01)', is_array($dids) && setRow($dids[0])['weight'] === '60.13' && setRow($dids[1])['weight'] === '60.14' && setRow($dids[2])['weight'] === '32.01');
+$d2 = api('POST', '/api/workout/record_workout.php', $dec_user, $dec);
+check('reinvio identico con più decimali: gli stessi id', ($d2[1]['already_saved'] ?? null) === true && ($d2[1]['set_ids'] ?? null) === $dids, $d2[2]);
+
+$r5 = fix($ids_user, $set_ids[2], 55, 8);
+check('update_set.php con set_ids[2] corregge la serie dell\'esercizio 2 e nessun\'altra', $r5[0] === 200 && setRow($set_ids[2])['weight'] === '55.00'
+    && setRow($set_ids[0])['weight'] === '20.00' && setRow($set_ids[3])['weight'] === '100.00', $r5[2]);
+$r6 = fix($ids_user, $r2[1]['set_ids'][3], 105, 5, 'Drop set');
+check('con un id dal reinvio: corregge la serie giusta', $r6[0] === 200 && setRow($set_ids[3])['weight'] === '105.00' && setRow($set_ids[2])['weight'] === '55.00', $r6[2]);
+
+$legacy = api('POST', '/api/workout/record_workout.php', $ids_user, ['workout_records' => [['exercise_id' => $e1, 'weight' => 40, 'reps' => 5, 'set_number' => 1]]]);
+check('senza idempotency_key: 201 con set_ids di una voce', $legacy[0] === 201 && is_array($legacy[1]['set_ids'] ?? null) && count($legacy[1]['set_ids']) === 1 && is_int($legacy[1]['set_ids'][0]), $legacy[2]);
+
 echo "Il salvataggio di record_workout.php non è cambiato\n";
 $r = api('POST', '/api/workout/record_workout.php', $a, ['workout_records' => [['exercise_id' => exerciseId(0), 'weight' => 1000, 'reps' => 5, 'set_number' => 1]]]);
 check('peso 1000: 400 con il messaggio di sempre', $r[0] === 400 && ($r[1]['message'] ?? '') === 'Peso non valido: usa un valore tra 0 e 999,99 kg.' && !array_key_exists('code', $r[1] ?? []), $r[2]);

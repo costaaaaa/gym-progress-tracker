@@ -3396,7 +3396,7 @@ describe('pallini e «Serie fatte» (F3)', () => {
     // Il nome porta gli spazi stretti di formatSetText: si confronta con spazi normali
     const chip = (name) => screen.getAllByRole('button').find((b) => b.getAttribute('aria-label')?.replace(/\s/g, ' ') === name);
 
-    it('prima del salvataggio ogni serie è un bottone con esercizio, serie e valori; dopo non lo è più', async () => {
+    it('prima del salvataggio ogni serie è un bottone con esercizio, serie e valori; dopo, senza gli id nella risposta, non lo è più', async () => {
       await goSummary(summaryDraft());
       const first = chip('Correggi Panca piana, Serie 1: 70 kg × 8');
       expect(first).toBeTruthy();
@@ -3847,12 +3847,334 @@ describe('riepilogo di fine allenamento (F5)', () => {
     });
   });
   describe('serie per esercizio', () => {
-    it('prima del salvataggio c\'è la riga «Tocca una serie per correggerla.», dopo no', async () => {
+    it('prima del salvataggio c\'è la riga «Tocca una serie per correggerla.»; dopo, se la risposta non ha gli id delle serie, no', async () => {
       await goSummary([[80, '8']]);
       expect(screen.getByText('Tocca una serie per correggerla.')).toBeTruthy();
       await saveNow();
       expect(screen.queryByText('Tocca una serie per correggerla.')).toBeNull();
       expect(screen.getByRole('heading', { level: 2, name: 'Dettaglio esercizi' })).toBeTruthy();
+    });
+  });
+
+  describe('correggere una serie dopo il salvataggio (#172)', () => {
+    const squat = { id: 11, exercise_id: 5, exercise_name: 'Squat', rest: 60, muscle_group: 'gambe', planned_sets: plannedSets(1, times(3, { min: 5, max: 5 })) };
+    // Esercizio aggiunto in sessione al posto di «Croci»: id testuale, come li fa buildSessionEntry
+    const cables = { id: 'x-1-1', exercise_id: 20, exercise_name: 'Croci ai cavi', replaces: 'Croci', rest: 60, muscle_group: 'petto', planned_sets: plannedSets(0, times(1, { min: 12, max: 12 })) };
+    const mixedDay = { id: 4, name: 'Misto', exercises: [squat, bench, cables] };
+    const set = (setNumber, weight, reps, extra = {}) => ({ setNumber, weight, reps, intensity_technique: '', is_warmup: false, ...extra });
+    // Panca: solo la 2ª serie (la 1ª saltata). Squat: riscaldamento, serie 1, serie 3 con tecnica (la 2ª saltata). Croci ai cavi: una serie.
+    // Ordine di esecuzione (per orario della prima serie): panca, squat, cavi → record 1..5 del salvataggio
+    const mixedDraft = () => ({
+      ...savedDraft, activePlan: { id: 5, name: 'Misto', days: [mixedDay] }, selectedDay: mixedDay, selectedDayId: 4, phase: 'summary',
+      completedSets: {
+        11: [set(1, 20, '10', { is_warmup: true, seconds_from_start: 200 }), set(2, 100, '5', { seconds_from_start: 300 }), set(4, 90, '5', { intensity_technique: DROP, seconds_from_start: 400 })],
+        9: [set(2, 60, '8', { seconds_from_start: 100 })],
+        'x-1-1': [set(1, 30, '12', { seconds_from_start: 500 })],
+      },
+    });
+    const SET_IDS = [101, 102, 103, 104, 105];
+    const resumeMixed = async (saveResponse = { set_ids: SET_IDS }) => {
+      responses['record_workout.php'] = () => json({ success: true, id: 77, ...saveResponse });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(mixedDraft()));
+      await mount();
+      click('Riprendi allenamento');
+      await saveNow();
+    };
+    const updateCalls = () => fetchMock.mock.calls.filter(([url]) => url.includes('update_set.php'));
+    const updateBodies = () => updateCalls().map(([, init]) => JSON.parse(init.body));
+    const updated = (setId, weight, reps, technique = null) => json({
+      success: true, set: { id: setId, set_number: 1, weight: Number(weight).toFixed(2), reps: String(reps), intensity_technique: technique, is_warmup: false, seconds_from_start: null },
+      lifetime_volume_kg: 1000,
+    });
+    // Il nome porta gli spazi stretti di formatSetText: si confronta con spazi normali
+    const chip = (name) => screen.getAllByRole('button').find((b) => b.getAttribute('aria-label')?.replace(/\s/g, ' ') === name);
+    const dialog = () => within(screen.getByRole('dialog', { name: 'Serie fatte' }));
+    const submit = () => fireEvent.click(dialog().getByRole('button', { name: 'Salva' }));
+    const correct = async (chipName, weight, reps) => {
+      fireEvent.click(chip(chipName));
+      await advance(500);
+      if (weight !== undefined) fireEvent.change(dialog().getByLabelText(/^Peso/), { target: { value: String(weight) } });
+      if (reps !== undefined) fireEvent.change(dialog().getByLabelText('Ripetizioni'), { target: { value: String(reps) } });
+      submit();
+      await advance(0);
+    };
+    const closeDialog = async () => { fireEvent.click(dialog().getByRole('button', { name: 'Chiudi' })); await advance(500); };
+    const rewardRows = () => screen.queryByRole('heading', { level: 2, name: /^(Streak, livello e traguardi)$/ })?.closest('.MuiPaper-root')?.textContent ?? null;
+
+    it('con gli id nella risposta le serie restano bottoni (stesso nome e stessa altezza di prima) e la riga d\'aiuto resta', async () => {
+      await resumeMixed();
+      const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')?.replace(/\s/g, ' ')).filter((n) => n?.startsWith('Correggi '));
+      expect(names).toEqual([
+        'Correggi Squat, Riscaldamento 1: 20 kg × 10',
+        'Correggi Squat, Serie 1: 100 kg × 5',
+        'Correggi Squat, Serie 3: 90 kg × 5, Drop set (stripping)',
+        'Correggi Panca piana, Serie 2: 60 kg × 8',
+        'Correggi Croci ai cavi, Serie 1: 30 kg × 12',
+      ]);
+      expect(parseInt(getComputedStyle(chip(names[0])).minHeight, 10)).toBeGreaterThanOrEqual(44);
+      expect(screen.getByText('Tocca una serie per correggerla.')).toBeTruthy();
+    });
+
+    it('il tocco apre «Serie fatte» di quell\'esercizio con la serie già in modifica', async () => {
+      await resumeMixed();
+      fireEvent.click(chip('Correggi Squat, Serie 3: 90 kg × 5, Drop set (stripping)'));
+      await advance(500);
+      expect(screen.getByRole('group', { name: 'Correggi Serie 3' })).toBeTruthy();
+      expect(dialog().getByLabelText('Peso (kg)').value).toBe('90');
+      expect(updateCalls()).toHaveLength(0);
+    });
+
+    it('«Salva» manda il set_id giusto per ogni serie: con serie saltate, riscaldamento ed esercizio aggiunto', async () => {
+      await resumeMixed();
+      responses['update_set.php'] = () => updated(0, 0, 0);
+      await correct('Correggi Panca piana, Serie 2: 60 kg × 8', 65);
+      await closeDialog();
+      await correct('Correggi Squat, Riscaldamento 1: 20 kg × 10', 25);
+      await closeDialog();
+      await correct('Correggi Squat, Serie 3: 90 kg × 5, Drop set (stripping)', 95, 4);
+      await closeDialog();
+      await correct('Correggi Croci ai cavi, Serie 1: 30 kg × 12', 32.5);
+      await closeDialog();
+      await correct('Correggi Squat, Serie 1: 100 kg × 5', 105);
+      expect(updateBodies()).toEqual([
+        { set_id: 101, weight: 65, reps: 8, intensity_technique: '' },
+        { set_id: 102, weight: 25, reps: 10, intensity_technique: '' },
+        { set_id: 104, weight: 95, reps: 4, intensity_technique: DROP },
+        { set_id: 105, weight: 32.5, reps: 12, intensity_technique: '' },
+        { set_id: 103, weight: 105, reps: 5, intensity_technique: '' },
+      ]);
+      expect(updateCalls().every(([, init]) => init.method === 'POST' && init.credentials === 'include')).toBe(true);
+    });
+
+    it('riuscita: la serie prende il valore nuovo, il modulo si chiude, l\'esito è letto e il fuoco torna alla serie', async () => {
+      await resumeMixed();
+      responses['update_set.php'] = () => updated(101, 65, 8);
+      await correct('Correggi Panca piana, Serie 2: 60 kg × 8', 65);
+      expect(dialog().queryByRole('group', { name: 'Correggi Serie 2' })).toBeNull();
+      expect(dialog().getByRole('status').textContent).toBe('Serie corretta.');
+      await closeDialog();
+      expect(chip('Correggi Panca piana, Serie 2: 65 kg × 8')).toBeTruthy();
+      expect(chip('Correggi Panca piana, Serie 2: 60 kg × 8')).toBeUndefined();
+    });
+
+    it('«Record di oggi» e la card da condividere si ricalcolano dalla serie corretta; i premi mostrati non cambiano', async () => {
+      lastTime([{ weight: 60, reps: '8' }]);
+      responses['record_workout.php'] = () => json({
+        success: true, id: 77, set_ids: [31], level: 3, xp_gained: 40, xp_session_awarded: true, current_streak_weeks: 2, week_completed_now: false,
+      });
+      account.user = { modules: { body: true, recovery: true, levels: true, groups: true, ai: true } };
+      await goSummary([[80, '8']]);
+      await saveNow();
+      expect(recordRows()).toEqual(['Panca piana Record di peso: 80 kg × 8']);
+      const rewardsBefore = rewardRows();
+      expect(rewardsBefore).toContain('Livello 3');
+      responses['update_set.php'] = () => updated(31, 50, 8);
+      await correct('Correggi Panca piana, Serie 1: 80 kg × 8', 50);
+      await closeDialog();
+      expect(screen.queryByRole('heading', { name: 'Record di oggi' })).toBeNull();
+      expect(rewardRows()).toBe(rewardsBefore);
+      click('Condividi');
+      expect(screen.getByTestId('share-records').textContent).toBe('');
+    });
+
+    it('con le lb il peso scritto va al server in kg; non toccato, i kg salvati restano identici', async () => {
+      account.weightUnit = 'lb';
+      await resumeMixed();
+      responses['update_set.php'] = () => updated(101, 0, 0);
+      await correct('Correggi Panca piana, Serie 2: 132,25 lb × 8', 150);
+      await closeDialog();
+      await correct('Correggi Squat, Serie 1: 220,5 lb × 5', undefined, 6);
+      expect(updateBodies()).toEqual([
+        { set_id: 101, weight: expect.closeTo(68.04, 2), reps: 8, intensity_technique: '' },
+        { set_id: 103, weight: 100, reps: 6, intensity_technique: '' },
+      ]);
+    });
+
+    it('mentre aspetta il bottone è occupato e un secondo tocco non manda un secondo invio', async () => {
+      await resumeMixed();
+      let finish;
+      responses['update_set.php'] = () => new Promise((resolve) => { finish = () => resolve(updated(101, 65, 8)); });
+      fireEvent.click(chip('Correggi Panca piana, Serie 2: 60 kg × 8'));
+      await advance(500);
+      fireEvent.change(dialog().getByLabelText('Peso (kg)'), { target: { value: '65' } });
+      submit();
+      await advance(0);
+      const button = dialog().getByRole('button', { name: 'Salva' });
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('aria-busy')).toBe('true');
+      submit();
+      await advance(0);
+      expect(updateCalls()).toHaveLength(1);
+      await act(async () => { finish(); });
+      await advance(0);
+      expect(updateCalls()).toHaveLength(1);
+      expect(dialog().queryByRole('group', { name: 'Correggi Serie 2' })).toBeNull();
+    });
+
+    // Apre la correzione della Serie 2 della panca, cambia il peso e preme «Salva»: la richiesta resta in sospeso finché il test non
+    // risponde con respond(risposta)
+    async function startWaitingCorrection() {
+      await resumeMixed();
+      let resolveRequest;
+      responses['update_set.php'] = () => new Promise((resolve) => { resolveRequest = resolve; });
+      fireEvent.click(chip('Correggi Panca piana, Serie 2: 60 kg × 8'));
+      await advance(500);
+      fireEvent.change(dialog().getByLabelText('Peso (kg)'), { target: { value: '65' } });
+      submit();
+      await advance(0);
+      return { respond: (response) => act(async () => { resolveRequest(response); }) };
+    }
+
+    const stillOpen = async () => {
+      await advance(500);
+      expect(screen.getByRole('dialog', { name: 'Serie fatte' })).toBeTruthy();
+      expect(updateCalls()).toHaveLength(1);
+    };
+
+    it('con la correzione in attesa «Chiudi» è occupato e non chiude la finestra', async () => {
+      await startWaitingCorrection();
+      const closeButton = dialog().getByRole('button', { name: 'Chiudi' });
+      expect(closeButton.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(closeButton);
+      await stillOpen();
+    });
+
+    it('con la correzione in attesa Esc non chiude la finestra', async () => {
+      await startWaitingCorrection();
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      await stillOpen();
+    });
+
+    it('con la correzione in attesa il tocco sullo sfondo non chiude la finestra', async () => {
+      await startWaitingCorrection();
+      // Come in un browser: il tocco sullo sfondo arriva al contenitore del Dialog (mouseDown + click sullo stesso elemento)
+      const container = document.querySelector('.MuiDialog-container');
+      fireEvent.mouseDown(container);
+      fireEvent.click(container);
+      await stillOpen();
+    });
+
+    it('con la correzione in attesa che fallisce il messaggio è nel modulo coi valori scritti e «Chiudi» torna attivo', async () => {
+      const { respond } = await startWaitingCorrection();
+      await respond(json({ success: false, message: 'Salvataggio non riuscito.' }, 503));
+      await advance(0);
+      expect(dialog().getByRole('alert').textContent).toBe('Salvataggio non riuscito.');
+      expect(dialog().getByLabelText('Peso (kg)').value).toBe('65');
+      expect(dialog().getByRole('button', { name: 'Chiudi' }).getAttribute('aria-disabled')).toBeNull();
+      await closeDialog();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('riaprendo la finestra si riparte puliti: il messaggio di prima non c\'è e si apre la serie toccata', async () => {
+      await resumeMixed();
+      responses['update_set.php'] = () => updated(101, 65, 8);
+      await correct('Correggi Panca piana, Serie 2: 60 kg × 8', 65);
+      expect(dialog().getByRole('status').textContent).toBe('Serie corretta.');
+      await closeDialog();
+      fireEvent.click(chip('Correggi Squat, Serie 3: 90 kg × 5, Drop set (stripping)'));
+      await advance(500);
+      expect(dialog().getByRole('status').textContent).toBe('');
+      expect(screen.getByRole('group', { name: 'Correggi Serie 3' })).toBeTruthy();
+      expect(dialog().getByLabelText('Peso (kg)').value).toBe('90');
+    });
+
+    it('con la correzione in attesa che riesce la finestra resta aperta e poi si chiude come sempre', async () => {
+      await resumeMixed();
+      let finish;
+      responses['update_set.php'] = () => new Promise((resolve) => { finish = () => resolve(updated(101, 65, 8)); });
+      fireEvent.click(chip('Correggi Panca piana, Serie 2: 60 kg × 8'));
+      await advance(500);
+      fireEvent.change(dialog().getByLabelText('Peso (kg)'), { target: { value: '65' } });
+      submit();
+      await advance(0);
+      fireEvent.click(dialog().getByRole('button', { name: 'Chiudi' }));
+      await advance(500);
+      expect(screen.getByRole('dialog', { name: 'Serie fatte' })).toBeTruthy();
+      await act(async () => { finish(); });
+      await advance(0);
+      expect(dialog().getByRole('status').textContent).toBe('Serie corretta.');
+      await closeDialog();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(chip('Correggi Panca piana, Serie 2: 65 kg × 8')).toBeTruthy();
+    });
+
+    it('errore del server: il messaggio nel modulo (role=alert), il modulo resta aperto coi valori scritti e la serie non cambia', async () => {
+      await resumeMixed();
+      responses['update_set.php'] = () => json({ success: false, code: 'update_failed', message: 'Salvataggio non riuscito.' }, 503);
+      await correct('Correggi Panca piana, Serie 2: 60 kg × 8', 65, 9);
+      expect(dialog().getByRole('alert').textContent).toBe('Salvataggio non riuscito.');
+      expect(dialog().getByLabelText('Peso (kg)').value).toBe('65');
+      expect(dialog().getByLabelText('Ripetizioni').value).toBe('9');
+      expect(dialog().getByRole('button', { name: 'Salva' }).getAttribute('aria-busy')).toBeNull();
+      await closeDialog();
+      expect(chip('Correggi Panca piana, Serie 2: 60 kg × 8')).toBeTruthy();
+    });
+
+    it('errore di rete: messaggio nel modulo, si riprova dallo stesso modulo', async () => {
+      await resumeMixed();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      responses['update_set.php'] = () => { throw new TypeError('Failed to fetch'); };
+      await correct('Correggi Panca piana, Serie 2: 60 kg × 8', 65);
+      expect(dialog().getByRole('alert').textContent).toBe('Non riesco a collegarmi: la serie non è stata corretta. Riprova.');
+      expect(dialog().getByLabelText('Peso (kg)').value).toBe('65');
+      responses['update_set.php'] = () => updated(101, 65, 8);
+      submit();
+      await advance(0);
+      expect(updateCalls()).toHaveLength(2);
+      expect(dialog().queryByRole('alert')).toBeNull();
+    });
+
+    it('risposta senza id (o con un elenco che non torna): le serie restano testo fermo e la riga d\'aiuto non c\'è', async () => {
+      for (const saveResponse of [{}, { set_ids: [] }, { set_ids: [101, 102] }, { set_ids: 'x' }]) {
+        cleanup();
+        localStorage.clear();
+        await resumeMixed(saveResponse);
+        expect(screen.queryAllByRole('button', { name: /^Correggi / })).toEqual([]);
+        expect(screen.getByText('60 kg × 8')).toBeTruthy();
+        expect(screen.queryByText('Tocca una serie per correggerla.')).toBeNull();
+      }
+    });
+
+    it('un id mancante per una serie la lascia ferma, le altre restano toccabili', async () => {
+      await resumeMixed({ set_ids: [101, null, 103, 104, 105] });
+      expect(chip('Correggi Panca piana, Serie 2: 60 kg × 8')).toBeTruthy();
+      expect(chip('Correggi Squat, Riscaldamento 1: 20 kg × 10')).toBeUndefined();
+      expect(screen.getByText('20 kg × 10')).toBeTruthy();
+      fireEvent.click(chip('Correggi Squat, Serie 1: 100 kg × 5'));
+      await advance(500);
+      expect(dialog().queryByText('Riscaldamento 1')).toBeNull();
+      expect(dialog().getByText('Serie 3')).toBeTruthy();
+    });
+
+    it('reinvio già salvato con gli id: le serie sono toccabili e correggono la serie giusta', async () => {
+      await resumeMixed({ already_saved: true, current_streak_weeks: 4, set_ids: SET_IDS });
+      responses['update_set.php'] = () => updated(105, 31, 12);
+      await correct('Correggi Croci ai cavi, Serie 1: 30 kg × 12', 31);
+      expect(updateBodies()).toEqual([{ set_id: 105, weight: 31, reps: 12, intensity_technique: '' }]);
+    });
+
+    it('prima del salvataggio nessuna chiamata al server: la correzione è locale e immediata', async () => {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(mixedDraft()));
+      await mount();
+      click('Riprendi allenamento');
+      fireEvent.click(chip('Correggi Panca piana, Serie 2: 60 kg × 8'));
+      await advance(500);
+      fireEvent.change(dialog().getByLabelText('Peso (kg)'), { target: { value: '65' } });
+      submit();
+      await closeDialog();
+      expect(chip('Correggi Panca piana, Serie 2: 65 kg × 8')).toBeTruthy();
+      expect(updateCalls()).toHaveLength(0);
+      expect(fetchMock.mock.calls.filter(([url]) => url.includes('record_workout.php'))).toHaveLength(0);
+    });
+
+    it('dopo il salvataggio la correzione non riscrive la bozza', async () => {
+      await resumeMixed();
+      expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+      responses['update_set.php'] = () => updated(101, 65, 8);
+      await correct('Correggi Panca piana, Serie 2: 60 kg × 8', 65);
+      await closeDialog();
+      await advance(5);
+      expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
     });
   });
 
