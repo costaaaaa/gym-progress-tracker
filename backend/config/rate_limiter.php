@@ -135,7 +135,7 @@ function rate_limit_rule($name)
         'similar_ip' => [(int)(getenv('RL_SIMILAR_IP_MAX') ?: 60), (int)(getenv('RL_SIMILAR_IP_DECAY') ?: 60)],
         // salvataggi di allenamento: per utente (anti scritture a raffica)
         'workout_save_user' => [(int)(getenv('RL_WORKOUT_SAVE_USER_MAX') ?: 60), (int)(getenv('RL_WORKOUT_SAVE_USER_DECAY') ?: 3600)],
-        // correzioni di una serie già salvata: per utente (anti scritture a raffica); conta solo quelle che scrivono
+        // correzioni di una serie già salvata: per utente (anti scritture a raffica); non conta le richieste rifiutate né le correzioni identiche (richieste uguali e contemporanee contano tutte)
         'set_correct_user' => [(int)(getenv('RL_SET_CORRECT_USER_MAX') ?: 60), (int)(getenv('RL_SET_CORRECT_USER_DECAY') ?: 3600)],
         // segnalazioni dei contenuti nei gruppi: per utente (anti spam di segnalazioni e di email)
         'report_user' => [(int)(getenv('RL_REPORT_USER_MAX') ?: 5), (int)(getenv('RL_REPORT_USER_DECAY') ?: 3600)],

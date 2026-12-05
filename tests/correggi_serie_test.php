@@ -316,6 +316,46 @@ fix($a, $w1, 101, 5);
 check('un valore diverso scrive una volta', updatesOf($w1) === $before2 + 1);
 fix($a, $w1, 100, 5);
 
+echo "Rimandare il valore com'è salvato è sempre una correzione identica\n";
+// Cosa scrive davvero il salvataggio (record_workout.php + WorkoutSet::create): le ripetizioni come testo tagliato ("05" resta
+// "05"), la tecnica tagliata (di soli spazi diventa "", mancante o vuota NULL)
+$sv = newUser('csverbatim');
+$rsv = api('POST', '/api/workout/record_workout.php', $sv, [
+    'workout_records' => [
+        ['exercise_id' => exerciseId(0), 'set_number' => 1, 'weight' => 60, 'reps' => '05', 'intensity_technique' => '   '],
+        ['exercise_id' => exerciseId(0), 'set_number' => 2, 'weight' => 60, 'reps' => 8, 'intensity_technique' => '  Rest Pause '],
+        ['exercise_id' => exerciseId(0), 'set_number' => 3, 'weight' => 60, 'reps' => 8, 'intensity_technique' => ''],
+        ['exercise_id' => exerciseId(0), 'set_number' => 4, 'weight' => 60, 'reps' => 8],
+    ],
+    'start_time' => gmdate('Y-m-d\TH:i:s\Z', time() - 1800),
+    'duration_seconds' => 1500,
+]);
+$vs = flatSets($sv, (int) ($rsv[1]['id'] ?? 0));
+$stored = array_map(fn($x) => setRow($x['id']), $vs);
+check('il salvataggio scrive "05", la tecnica di soli spazi come "", quella con spazi tagliata, vuota e mancante come NULL',
+    $stored[0]['reps'] === '05' && $stored[0]['intensity_technique'] === '' && $stored[1]['intensity_technique'] === 'Rest Pause'
+    && $stored[2]['intensity_technique'] === null && $stored[3]['intensity_technique'] === null, json_encode($stored));
+foreach ([
+    ['"05" com\'è salvato (tecnica ""): rimandato com\'è', 0, 60, '05', null],
+    ['"05" e "5" sono le stesse ripetizioni', 0, 60, 5, ''],
+    ['tecnica salvata "" e rimandata di soli spazi', 0, 60, '05', '   '],
+    ['tecnica salvata "" e rimandata NULL/assente', 0, 60, 5, null],
+    ['tecnica salvata tagliata e rimandata con gli spazi', 1, 60, 8, ' Rest Pause  '],
+    ['tecnica salvata NULL e rimandata vuota', 2, 60, 8, ''],
+    ['tecnica salvata NULL e rimandata di soli spazi', 3, 60, 8, '   '],
+] as [$label, $i, $w, $reps, $tech]) {
+    $id = $vs[$i]['id'];
+    $updates = updatesOf($id);
+    $attempts = rateAttempts($sv['id']);
+    $r = fix($sv, $id, $w, $reps, $tech);
+    check("$label: 200, nessuna scrittura e niente nel limite", $r[0] === 200 && updatesOf($id) === $updates && rateAttempts($sv['id']) === $attempts, $r[2]);
+}
+check('le serie sono ancora quelle salvate', setRow($vs[0]['id'])['reps'] === '05' && setRow($vs[0]['id'])['intensity_technique'] === '');
+$id = $vs[0]['id'];
+$updates = updatesOf($id);
+$r = fix($sv, $id, 61, '05');
+check('un peso diverso scrive una volta e normalizza le ripetizioni', $r[0] === 200 && updatesOf($id) === $updates + 1 && setRow($id)['reps'] === '5', $r[2]);
+
 echo "Tonnellaggio mai sotto zero\n";
 sql("UPDATE gym_user_gamification SET lifetime_volume_kg = 10 WHERE user_id = ?", [$a['id']]);
 $r = fix($a, $w1, 0, 5);
