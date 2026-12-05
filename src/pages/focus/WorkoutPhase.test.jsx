@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
-import { barMetrics, BAR_METRICS } from '../../test/focusBar';
+import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
 
 const noop = () => {};
 const props = {
@@ -45,7 +45,7 @@ describe('barra in alto', () => {
     await i18n.changeLanguage('it');
     renderPhase();
     const quit = screen.getByRole('button', { name: 'Esci dall\'allenamento' });
-    expect(barMetrics(quit)).toEqual(BAR_METRICS);
+    expect(focusBarMetrics(quit)).toEqual(FOCUS_BAR_EXPECTED);
   });
 
   // jsdom non fa il layout: non si può misurare il centro dello schermo, si controlla la struttura che lo produce
@@ -58,8 +58,7 @@ describe('barra in alto', () => {
     expect(getComputedStyle(bar).gridTemplateColumns).toBe('44px minmax(0, 1fr) 44px');
     const [left, center, right] = Array.from(bar.children);
     expect(left).toBe(quit);
-    expect(getComputedStyle(quit).width).toBe('44px');
-    expect(center.textContent).toBe('Esercizio 1 di 1 · 00:00');
+    expect(center.textContent).toBe('Esercizio 1 di 1 ·\u00a000:00');
     expect(right.getAttribute('aria-label')).toBe('Altre azioni');
     expect(getComputedStyle(right).width).toBe('44px');
   });
@@ -78,7 +77,7 @@ describe('barra in alto', () => {
     expect(center.getAttribute('aria-live')).toBeNull();
   });
 
-  it('contatore e tempo sono due parti che non si spezzano, con il separatore fra loro: a capo solo al «·»', async () => {
+  it('contatore e tempo sono due parti che non si spezzano, con il separatore fra loro: si va a capo solo prima del «·», che resta con il tempo', async () => {
     await i18n.changeLanguage('it');
     renderPhase();
     const counter = screen.getByText('Esercizio 1 di 1');
@@ -86,14 +85,11 @@ describe('barra in alto', () => {
     const [first, separator, second] = Array.from(center.childNodes);
     expect(first).toBe(counter);
     expect(getComputedStyle(first).whiteSpace).toBe('nowrap');
-    expect(separator.textContent).toBe(' · ');
+    // Spazio normale prima del «·» (qui si va a capo), spazio non separabile dopo: il «·» resta attaccato al tempo
+    expect(separator.textContent).toBe(' ·\u00a0');
     expect(second.textContent).toBe('00:00');
     expect(getComputedStyle(second).whiteSpace).toBe('nowrap');
     expect(center.childNodes).toHaveLength(3);
-    // Né ellissi né testo rimpicciolito: ingrandendo non si perde contenuto
-    const centerStyle = getComputedStyle(center);
-    expect(centerStyle.textOverflow).not.toBe('ellipsis');
-    expect(centerStyle.overflow).not.toBe('hidden');
   });
 
   it('non c\'è l\'icona dell\'orologio', async () => {

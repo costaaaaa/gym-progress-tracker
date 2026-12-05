@@ -7,7 +7,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import SelectDayPhase from './SelectDayPhase';
 import { json } from '../../test/dom';
-import { barMetrics, BAR_METRICS } from '../../test/focusBar';
+import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
 import { closed, staysOpen, deferred } from '../../test/settingRows';
 
 const account = vi.hoisted(() => ({ user: undefined }));
@@ -27,7 +27,7 @@ describe('barra in alto', () => {
   it('stesse misure della barra dell\'allenamento: px 8, py 8, freccia 44x44', async () => {
     await i18n.changeLanguage('it');
     renderPhase(1);
-    expect(barMetrics(screen.getByRole('button', { name: 'Indietro' }))).toEqual(BAR_METRICS);
+    expect(focusBarMetrics(screen.getByRole('button', { name: 'Indietro' }))).toEqual(FOCUS_BAR_EXPECTED);
   });
 });
 

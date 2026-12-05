@@ -137,8 +137,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// Testo al centro della barra in alto: contatore, «·» e tempo sono nodi separati, si legge dal contenitore
+// Testo al centro della barra in alto: contatore, «·» e tempo sono nodi separati, si legge dal contenitore.
+// Dopo il «·» c'è uno spazio non separabile: nel confronto diventa uno spazio normale
 const barText = () => screen.getByRole('button', { name: 'Esci dall\'allenamento' }).nextElementSibling;
+const barLabel = () => barText().textContent.replace('\u00a0', ' ');
 
 describe('flusso completo e salvataggio', () => {
   it('giorno, serie, recupero, riepilogo: salva le serie con la durata ferma all\'arrivo nel riepilogo', async () => {
@@ -178,12 +180,12 @@ describe('flusso completo e salvataggio', () => {
 
   it('il cronometro dell\'allenamento avanza ogni secondo, senza toccare niente', async () => {
     await startDay('Push');
-    expect(barText().textContent).toBe('Esercizio 1 di 1 · 00:00');
+    expect(barLabel()).toBe('Esercizio 1 di 1 · 00:00');
 
     await advance(1);
-    expect(barText().textContent).toBe('Esercizio 1 di 1 · 00:01');
+    expect(barLabel()).toBe('Esercizio 1 di 1 · 00:01');
     await advance(64);
-    expect(barText().textContent).toBe('Esercizio 1 di 1 · 01:05');
+    expect(barLabel()).toBe('Esercizio 1 di 1 · 01:05');
   });
 });
 
@@ -523,7 +525,7 @@ describe('ripresa dal riepilogo: il tempo a pagina chiusa è una pausa', () => {
     vi.setSystemTime(at(21, 30));
     await mount();
     click('Riprendi allenamento');
-    expect(barText().textContent).toMatch(/ · 90:00$/);
+    expect(barLabel()).toMatch(/ · 90:00$/);
 
     vi.setSystemTime(at(21, 35));
     doSet('62.5', '7');

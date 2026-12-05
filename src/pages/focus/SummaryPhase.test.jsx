@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import SummaryPhase from './SummaryPhase';
-import { barMetrics, BAR_METRICS } from '../../test/focusBar';
+import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
 
 const noop = () => {};
 const props = {
@@ -19,6 +19,6 @@ describe('barra in alto', () => {
   it('stesse misure della barra dell\'allenamento: px 8, py 8, freccia 44x44', async () => {
     await i18n.changeLanguage('it');
     render(<ThemeModeProvider><SummaryPhase {...props} /></ThemeModeProvider>);
-    expect(barMetrics(screen.getByRole('button', { name: 'Esci dall\'allenamento' }))).toEqual(BAR_METRICS);
+    expect(focusBarMetrics(screen.getByRole('button', { name: 'Esci dall\'allenamento' }))).toEqual(FOCUS_BAR_EXPECTED);
   });
 });
