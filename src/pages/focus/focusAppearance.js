@@ -1,15 +1,13 @@
 import { radius } from '../../theme/radius';
-import { choiceSx } from '../../theme/choiceSx';
+import { techniqueCellSx } from '../../theme/choiceSx';
 import { focusFieldSx } from './focusField';
 
-// L'aspetto del Focus: tutti gli stili del Focus per la correzione di una serie stanno qui. Li usano il modulo
-// (components/SetCorrectionForm, dalla finestra «Serie fatte») e gli involucri della riga della tecnica e della conferma delle
-// ripetizioni (TechniqueRow.jsx, RepsConfirmDialog.jsx), che mettono i colori del Focus ai componenti comuni.
+// L'aspetto che il Focus dà ai componenti comuni: la riga della tecnica e la conferma delle ripetizioni (TechniqueRow.jsx e
+// RepsConfirmDialog.jsx, usate durante l'allenamento e nella correzione) e il modulo di correzione di una serie
+// (components/SetCorrectionForm, dalla finestra «Serie fatte»).
 
-// Le celle della tecnica; la scelta ha anche il grassetto (la cella ha larghezza fissa)
-export const focusTechniqueCellSx = (colors) => (selected) => ({
-  fontSize: '0.75rem', ...choiceSx(colors, selected), ...(selected && { fontWeight: 700 }),
-});
+// Le celle della tecnica
+export const focusTechniqueCellSx = (colors) => techniqueCellSx(colors, '0.75rem');
 
 // La conferma delle ripetizioni insolite
 export const focusRepsConfirmProps = (colors) => ({

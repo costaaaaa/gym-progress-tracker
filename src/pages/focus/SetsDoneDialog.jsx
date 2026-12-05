@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import { slotLabel } from './slotLabel';
 import SetCorrectionForm from '../../components/SetCorrectionForm';
-import { focusSetCorrectionAppearance } from './setCorrectionAppearance';
+import { focusSetCorrectionAppearance } from './focusAppearance';
 import useSetCorrection from '../../hooks/useSetCorrection';
 import { plannedSetAt, setSlot } from '../../utils/focusSession';
 import { formatSetText } from '../../i18n/format';

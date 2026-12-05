@@ -1,5 +1,5 @@
 import { useFocusColors } from './useFocusColors';
-import { focusRepsConfirmProps } from './setCorrectionAppearance';
+import { focusRepsConfirmProps } from './focusAppearance';
 import RepsConfirmDialog from '../../components/RepsConfirmDialog';
 
 // Conferma delle ripetizioni insolite del Focus (vedi components/RepsConfirmDialog)
