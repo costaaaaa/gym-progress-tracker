@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import RepsConfirmDialog from './RepsConfirmDialog';
+import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../../test/dialogWrap';
 
 const noop = () => {};
 
@@ -19,10 +20,11 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });
 
-  it('i due bottoni vanno a capo invece di uscire dalla finestra', async () => {
+  it('i due bottoni vanno a capo con la finestra stretta in rem (a 100% la riga non cambia), misurata sulla radice del dialogo', async () => {
     await renderDialog();
     const actions = screen.getByRole('button', { name: 'Correggi' }).parentElement;
     expect(actions.contains(screen.getByRole('button', { name: 'Sì, confermo' }))).toBe(true);
-    expect(getComputedStyle(actions).flexWrap).toBe('wrap');
+    expect(wrapsOnlyInNarrowContainer(actions)).toBe(true);
+    expect(isInlineContainer(screen.getByRole('dialog').closest('.MuiDialog-root'))).toBe(true);
   });
 });

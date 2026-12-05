@@ -18,6 +18,7 @@ import { track } from '../../utils/analytics';
 import { techniqueLabel } from '../../i18n/labels';
 import { formatSetText } from '../../i18n/format';
 import { radius } from '../../theme/radius';
+import { DIALOG_ROOT_SX, DIALOG_ACTIONS_WRAP_SX } from '../../theme/dialogActionsWrap';
 import SetsDoneDialog from './SetsDoneDialog';
 import { slotLabel } from './slotLabel';
 import { setSlot } from '../../utils/focusSession';
@@ -239,7 +240,7 @@ export default function SummaryPhase({
               {t('focus.share')}
             </Button>
             <ShareCardDialog open={!!shareStats} stats={shareStats} weightUnit={weightUnit} onClose={onCloseShare}
-              paperSx={{ overflowWrap: 'anywhere' }} actionsSx={{ flexWrap: 'wrap' }} />
+              rootSx={DIALOG_ROOT_SX} paperSx={{ overflowWrap: 'anywhere' }} actionsSx={DIALOG_ACTIONS_WRAP_SX} />
 
             <Button
               variant="contained" fullWidth size="large"

@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import QuitDialog from './QuitDialog';
+import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../../test/dialogWrap';
 
 const noop = () => {};
 const renderDialog = () => render(
@@ -18,10 +19,11 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });
 
-  it('i due bottoni vanno a capo invece di uscire dalla finestra', () => {
+  it('i due bottoni vanno a capo con la finestra stretta in rem (a 100% la riga non cambia), misurata sulla radice del dialogo', () => {
     renderDialog();
     const actions = screen.getByRole('button', { name: 'Continua' }).parentElement;
     expect(actions.contains(screen.getByRole('button', { name: 'Esci' }))).toBe(true);
-    expect(getComputedStyle(actions).flexWrap).toBe('wrap');
+    expect(wrapsOnlyInNarrowContainer(actions)).toBe(true);
+    expect(isInlineContainer(screen.getByRole('dialog').closest('.MuiDialog-root'))).toBe(true);
   });
 });

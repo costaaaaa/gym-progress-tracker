@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import SummaryPhase from './SummaryPhase';
+import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../../test/dialogWrap';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
 import { buildShareStats } from '../../utils/shareCard';
 
@@ -68,6 +69,7 @@ describe('testo al 200%', () => {
     await renderSummary({ shareStats, savedResult: { success: true } });
     const dialog = await screen.findByRole('dialog', { name: 'Condividi' });
     expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
-    expect(getComputedStyle(screen.getByRole('button', { name: 'Scarica' }).parentElement).flexWrap).toBe('wrap');
+    expect(wrapsOnlyInNarrowContainer(screen.getByRole('button', { name: 'Scarica' }).parentElement)).toBe(true);
+    expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(true);
   });
 });

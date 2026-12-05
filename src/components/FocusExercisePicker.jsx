@@ -26,6 +26,8 @@ import { muscleLabel, equipmentName } from '../i18n/labels';
 import { compactForm, plannedOf, targetLabel } from '../utils/plannedSets';
 import { addedPlannedSets } from '../utils/focusSession';
 import { radius } from '../theme/radius';
+import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
+import { DIALOG_ROOT_SX, DIALOG_ACTIONS_WRAP_SX } from '../theme/dialogActionsWrap';
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
@@ -110,7 +112,7 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
   const canAdd = selected && plannedSets !== null;
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: radius.xxl, overflowWrap: 'anywhere' } }}>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" sx={DIALOG_ROOT_SX} PaperProps={{ sx: { borderRadius: radius.xxl, overflowWrap: 'anywhere' } }}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
         {mode === 'swap' ? t('picker.swap_title') : t('picker.add_title')}
         <IconButton onClick={onClose} aria-label={t('common.close')} size="small" sx={{ flexShrink: 0 }}><CloseIcon /></IconButton>
@@ -148,10 +150,10 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
               fullWidth size="small" placeholder={t('picker.search')} inputProps={{ 'aria-label': t('picker.search'), enterKeyHint: 'search' }} value={query}
               onChange={(e) => setQuery(e.target.value)}
               // Un campo di più righe, perché il suggerimento («Cerca un esercizio») col testo ingrandito va a capo invece di tagliarsi;
-              // Invio non va a capo: la ricerca è una riga sola
+              // Invio non va a capo: la ricerca è una riga sola. Il padding verticale è quello dei campi del tema (il multiline lo mette sulla radice), così a 100% l'altezza non cambia
               multiline onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
               InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} /> }}
-              sx={{ mb: 1.5 }}
+              sx={{ mb: 1.5, '& .MuiOutlinedInput-root': { paddingTop: FIELD_INPUT_PADDING_Y, paddingBottom: FIELD_INPUT_PADDING_Y } }}
             />
             {!query.trim() && (
               <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>
@@ -188,7 +190,7 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
         )}
       </DialogContent>
       {selected && (
-        <DialogActions sx={{ flexWrap: 'wrap' }}>
+        <DialogActions sx={DIALOG_ACTIONS_WRAP_SX}>
           <Button onClick={() => setSelected(null)}>{t('picker.back')}</Button>
           <Button variant="contained" disabled={!canAdd}
             onClick={() => onPick(selected, {

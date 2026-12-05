@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import i18n from '../i18n';
 import ShareCardDialog from './ShareCardDialog';
+import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../test/dialogWrap';
+import { DIALOG_ROOT_SX, DIALOG_ACTIONS_WRAP_SX } from '../theme/dialogActionsWrap';
 import { buildShareStats } from '../utils/shareCard';
 import { setBrowserTimeZone } from '../test/timeZone';
 import { renderCardToCanvas, loadPhoto } from '../utils/renderShareCard';
@@ -132,14 +134,18 @@ describe('foto: spostamento da tastiera', () => {
 });
 
 describe('testo al 200%', () => {
-  it('chi apre la finestra può spezzare le parole (paperSx) e far andare a capo i bottoni (actionsSx); senza, restano come prima', async () => {
+  it('chi apre la finestra può spezzare le parole (paperSx), far andare a capo i bottoni (actionsSx) e fare della radice un contenitore (rootSx); senza, restano come prima', async () => {
     const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
     const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    const root = () => screen.getByRole('dialog').closest('.MuiDialog-root');
     expect(getComputedStyle(actions()).flexWrap).toBe('nowrap');
+    expect(wrapsOnlyInNarrowContainer(actions())).toBe(false);
+    expect(isInlineContainer(root())).toBe(false);
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('normal');
-    rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} paperSx={{ overflowWrap: 'anywhere' }} actionsSx={{ flexWrap: 'wrap' }} />);
-    expect(getComputedStyle(actions()).flexWrap).toBe('wrap');
+    rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} rootSx={DIALOG_ROOT_SX} paperSx={{ overflowWrap: 'anywhere' }} actionsSx={DIALOG_ACTIONS_WRAP_SX} />);
+    expect(wrapsOnlyInNarrowContainer(actions())).toBe(true);
+    expect(isInlineContainer(root())).toBe(true);
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });
 });

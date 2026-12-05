@@ -1,6 +1,7 @@
 import { radius } from '../../theme/radius';
 import { techniqueCellSxFor } from '../../theme/choiceSx';
 import { focusFieldSx } from './focusField';
+import { DIALOG_ROOT_SX, DIALOG_ACTIONS_WRAP_SX } from '../../theme/dialogActionsWrap';
 
 // L'aspetto che il Focus dà ai componenti comuni: la riga della tecnica e la conferma delle ripetizioni
 // (components/TechniqueRow e components/RepsConfirmDialog: durante l'allenamento passano dagli involucri di questa cartella,
@@ -12,9 +13,10 @@ export const focusTechniqueCellSx = (colors) => techniqueCellSxFor(colors, '0.75
 
 // La conferma delle ripetizioni insolite
 export const focusRepsConfirmProps = (colors) => ({
+  rootSx: DIALOG_ROOT_SX,
   paperSx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, overflowWrap: 'anywhere' },
   titleSx: { color: colors.text },
-  actionsSx: { flexWrap: 'wrap' },
+  actionsSx: DIALOG_ACTIONS_WRAP_SX,
   cancelSx: { color: colors.textSecondary },
   confirmSx: { color: colors.text },
 });

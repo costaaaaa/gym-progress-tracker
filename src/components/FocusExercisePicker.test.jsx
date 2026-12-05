@@ -4,6 +4,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import i18n from '../i18n';
 import FocusExercisePicker from './FocusExercisePicker';
 import { json } from '../test/dom';
+import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
+import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../test/dialogWrap';
 
 const CATALOG = [{ id: 20, name: 'Plank', muscle_group: 'addome', equipment: 'corpo_libero' }];
 
@@ -52,7 +54,8 @@ describe('FocusExercisePicker · testo al 200%', () => {
     for (const label of ['Serie', 'Ripetizioni', 'Recupero (s)']) {
       expect(getComputedStyle(screen.getByLabelText(label).closest('.MuiFormControl-root')).minWidth).toBe('0px');
     }
-    expect(getComputedStyle(screen.getByRole('button', { name: 'Indietro' }).parentElement).flexWrap).toBe('wrap');
+    expect(wrapsOnlyInNarrowContainer(screen.getByRole('button', { name: 'Indietro' }).parentElement)).toBe(true);
+    expect(isInlineContainer(screen.getByRole('dialog').closest('.MuiDialog-root'))).toBe(true);
   });
 
   it('la ricerca è un campo che può andare a capo («Cerca un esercizio» non sta in una riga): Invio non aggiunge una riga', async () => {
@@ -61,5 +64,13 @@ describe('FocusExercisePicker · testo al 200%', () => {
     const search = screen.getByRole('textbox', { name: 'Cerca un esercizio' });
     expect(search.tagName).toBe('TEXTAREA');
     expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false);
+  });
+
+  it('a 100% la ricerca resta alta come un campo del tema (44px): il padding verticale va sulla radice del campo di più righe', async () => {
+    await i18n.changeLanguage('it');
+    await apri();
+    const root = screen.getByRole('textbox', { name: 'Cerca un esercizio' }).closest('.MuiOutlinedInput-root');
+    expect(getComputedStyle(root).paddingTop).toBe(FIELD_INPUT_PADDING_Y);
+    expect(getComputedStyle(root).paddingBottom).toBe(FIELD_INPUT_PADDING_Y);
   });
 });

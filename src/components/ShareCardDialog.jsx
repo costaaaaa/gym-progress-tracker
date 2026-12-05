@@ -54,9 +54,9 @@ const CHECKERBOARD = {
  * Anteprima e condivisione della card di un allenamento come immagine.
  * stats = buildShareStats(...) da utils/shareCard.js. La foto scelta resta nel
  * browser: si disegna sul canvas e non viene mai inviata al server.
- * `paperSx` e `actionsSx`: stile in più per la finestra e per la riga dei bottoni (il Focus li usa per il testo ingrandito).
+ * `rootSx`, `paperSx` e `actionsSx`: stile in più per la radice del dialogo, per la finestra e per la riga dei bottoni (il Focus li usa per il testo ingrandito).
  */
-const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx }) => {
+const ShareCardDialog = ({ open, onClose, stats, weightUnit, rootSx, paperSx, actionsSx }) => {
   const { t, i18n } = useTranslation();
   const bgLabel = (bg) => t(`share.bg.${bg.id}`, { defaultValue: bg.label });
   const theme = useTheme();
@@ -317,7 +317,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="xs" fullWidth aria-labelledby="share-dialog-title"
+    <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="xs" fullWidth aria-labelledby="share-dialog-title" sx={rootSx}
       PaperProps={{ sx: { borderRadius: fullScreen ? 0 : radius.xxl, ...paperSx } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pt: 1.5 }}>
         <Typography id="share-dialog-title" variant="h6" component="h2" sx={{ flex: 1, fontWeight: 700 }}>{t('share.title')}</Typography>
