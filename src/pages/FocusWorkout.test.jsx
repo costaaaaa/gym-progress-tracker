@@ -4011,24 +4011,52 @@ describe('riepilogo di fine allenamento (F5)', () => {
       expect(dialog().queryByRole('group', { name: 'Correggi Serie 2' })).toBeNull();
     });
 
-    it('con la correzione in attesa la finestra non si chiude (Chiudi, Esc, sfondo); all\'errore il messaggio è nel modulo coi valori scritti', async () => {
+    // Apre la correzione della Serie 2 della panca, cambia il peso e preme «Salva»: la richiesta resta in sospeso finché il test non
+    // risponde con respond(risposta)
+    async function startWaitingCorrection() {
       await resumeMixed();
-      let fail;
-      responses['update_set.php'] = () => new Promise((resolve) => { fail = () => resolve(json({ success: false, message: 'Salvataggio non riuscito.' }, 503)); });
+      let resolveRequest;
+      responses['update_set.php'] = () => new Promise((resolve) => { resolveRequest = resolve; });
       fireEvent.click(chip('Correggi Panca piana, Serie 2: 60 kg × 8'));
       await advance(500);
       fireEvent.change(dialog().getByLabelText('Peso (kg)'), { target: { value: '65' } });
       submit();
       await advance(0);
-      const closeButton = dialog().getByRole('button', { name: 'Chiudi' });
-      expect(closeButton.getAttribute('aria-disabled')).toBe('true');
-      fireEvent.click(closeButton);
-      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-      fireEvent.click(document.querySelector('.MuiBackdrop-root'));
+      return { respond: (response) => act(async () => { resolveRequest(response); }) };
+    }
+
+    const stillOpen = async () => {
       await advance(500);
       expect(screen.getByRole('dialog', { name: 'Serie fatte' })).toBeTruthy();
       expect(updateCalls()).toHaveLength(1);
-      await act(async () => { fail(); });
+    };
+
+    it('con la correzione in attesa «Chiudi» è occupato e non chiude la finestra', async () => {
+      await startWaitingCorrection();
+      const closeButton = dialog().getByRole('button', { name: 'Chiudi' });
+      expect(closeButton.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(closeButton);
+      await stillOpen();
+    });
+
+    it('con la correzione in attesa Esc non chiude la finestra', async () => {
+      await startWaitingCorrection();
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      await stillOpen();
+    });
+
+    it('con la correzione in attesa il tocco sullo sfondo non chiude la finestra', async () => {
+      await startWaitingCorrection();
+      // Come in un browser: il tocco sullo sfondo arriva al contenitore del Dialog (mouseDown + click sullo stesso elemento)
+      const container = document.querySelector('.MuiDialog-container');
+      fireEvent.mouseDown(container);
+      fireEvent.click(container);
+      await stillOpen();
+    });
+
+    it('con la correzione in attesa che fallisce il messaggio è nel modulo coi valori scritti e «Chiudi» torna attivo', async () => {
+      const { respond } = await startWaitingCorrection();
+      await respond(json({ success: false, message: 'Salvataggio non riuscito.' }, 503));
       await advance(0);
       expect(dialog().getByRole('alert').textContent).toBe('Salvataggio non riuscito.');
       expect(dialog().getByLabelText('Peso (kg)').value).toBe('65');
