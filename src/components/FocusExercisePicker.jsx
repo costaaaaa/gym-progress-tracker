@@ -29,6 +29,7 @@ import { radius } from '../theme/radius';
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
+const FIELD_IN_ROW = { flex: '1 1 4.4rem', minWidth: 0 };
 
 // Valori di partenza dell'aggiunta: la forma compatta dell'esercizio corrente, se ha un target fisso (non a cedimento)
 const startValues = (exercise) => {
@@ -109,10 +110,10 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
   const canAdd = selected && plannedSets !== null;
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: radius.xxl } }}>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: radius.xxl, overflowWrap: 'anywhere' } }}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
         {mode === 'swap' ? t('picker.swap_title') : t('picker.add_title')}
-        <IconButton onClick={onClose} aria-label={t('common.close')} size="small"><CloseIcon /></IconButton>
+        <IconButton onClick={onClose} aria-label={t('common.close')} size="small" sx={{ flexShrink: 0 }}><CloseIcon /></IconButton>
       </DialogTitle>
       <DialogContent dividers>
         {mode === 'swap' && currentExercise && (
@@ -127,12 +128,13 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {[muscleLabel(selected.muscle_group), equipmentName(selected.equipment)].filter(Boolean).join(' · ')}
             </Typography>
-            <Box sx={{ display: 'flex', gap: 1.5, mt: 2 }}>
+            {/* I tre campi stanno in fila finché c'è posto (4,4 rem l'uno: a 320 px a dimensione normale ci stanno), poi vanno a capo */}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
               <TextField label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)}
-                inputProps={{ inputMode: 'numeric' }} size="small" />
-              <TextField label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} size="small" />
+                inputProps={{ inputMode: 'numeric' }} size="small" sx={FIELD_IN_ROW} />
+              <TextField label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} size="small" sx={FIELD_IN_ROW} />
               <TextField label={t('picker.rest')} value={rest} onChange={(e) => setRest(e.target.value)}
-                inputProps={{ inputMode: 'numeric' }} size="small" />
+                inputProps={{ inputMode: 'numeric' }} size="small" sx={FIELD_IN_ROW} />
             </Box>
             <ToggleButtonGroup exclusive fullWidth size="small" value={position}
               onChange={(_, v) => v && setPosition(v)} sx={{ mt: 2 }}>
@@ -183,7 +185,7 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
         )}
       </DialogContent>
       {selected && (
-        <DialogActions>
+        <DialogActions sx={{ flexWrap: 'wrap' }}>
           <Button onClick={() => setSelected(null)}>{t('picker.back')}</Button>
           <Button variant="contained" disabled={!canAdd}
             onClick={() => onPick(selected, {
