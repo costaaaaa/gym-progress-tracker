@@ -98,3 +98,44 @@ describe('barra in alto', () => {
     expect(container.querySelector('[data-testid="AccessTimeIcon"]')).toBeNull();
   });
 });
+
+// jsdom non fa il layout: con il testo al 200% (WCAG 1.4.4) si controlla la struttura che permette di andare a capo,
+// la prova vera è la misura in browser
+describe('testo al 200%', () => {
+  const renderPhase200 = async (extra = {}) => {
+    await i18n.changeLanguage('it');
+    render(<ThemeModeProvider><WorkoutPhase {...props} exerciseTransition techniqueOn {...extra} /></ThemeModeProvider>);
+  };
+
+  it('il nome dell\'esercizio si spezza anche dentro una parola lunga', async () => {
+    await renderPhase200();
+    expect(getComputedStyle(screen.getByRole('heading', { name: 'Trazioni' })).overflowWrap).toBe('anywhere');
+  });
+
+  it('peso e ripetizioni vanno uno sotto l\'altro quando non stanno affiancati: riga che va a capo, campi con base in rem', async () => {
+    await renderPhase200();
+    const weight = screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root');
+    const reps = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root');
+    const row = weight.parentElement;
+    expect(reps.parentElement).toBe(row);
+    expect(getComputedStyle(row).flexWrap).toBe('wrap');
+    // La base è in rem: a 100% sono 120 px (due campi stanno affiancati a 320 px), con il testo al 200% sono 240 px e non stanno più
+    // in due nella riga: vanno uno sotto l'altro
+    for (const field of [weight, reps]) {
+      expect(getComputedStyle(field).flexBasis).toBe('120px');
+      expect(getComputedStyle(field).flexGrow).toBe('1');
+    }
+    document.documentElement.style.fontSize = '200%';
+    try {
+      for (const field of [weight, reps]) expect(getComputedStyle(field).flexBasis).toBe('240px');
+    } finally {
+      document.documentElement.style.fontSize = '';
+    }
+  });
+
+  it('la riga della tecnica ha celle con una larghezza minima in rem: passano da quattro in fila a due per riga quando il testo cresce', async () => {
+    await renderPhase200();
+    const row = screen.getByRole('group', { name: 'Tecnica di intensità' });
+    expect(getComputedStyle(row).gridTemplateColumns).toMatch(/^repeat\(auto-fit, minmax\([\d.]+rem, 1fr\)\)$/);
+  });
+});

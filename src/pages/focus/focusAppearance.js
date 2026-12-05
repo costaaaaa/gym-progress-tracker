@@ -6,7 +6,8 @@ import { focusFieldSx } from './focusField';
 // (components/TechniqueRow e components/RepsConfirmDialog: durante l'allenamento passano dagli involucri di questa cartella,
 // nella correzione dal modulo) e il modulo di correzione di una serie (components/SetCorrectionForm, dalla finestra «Serie fatte»).
 
-// Le celle della tecnica
+// Le celle della tecnica (e la loro larghezza minima in rem: quattro in fila a 320 px a dimensione normale, due per riga al 200%)
+export const FOCUS_TECHNIQUE_MIN_CELL = '4.2rem';
 export const focusTechniqueCellSx = (colors) => techniqueCellSxFor(colors, '0.75rem');
 
 // La conferma delle ripetizioni insolite

@@ -39,6 +39,9 @@ const SUGGESTION_KEYS = {
 };
 
 // Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
+// Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
+const FIELD_IN_ROW = { flex: '1 1 7.5rem', minWidth: 0 };
+
 const DOT_SIZE = 40;
 const WARMUP_DOT_SIZE = 32;
 
@@ -115,7 +118,7 @@ export default function WorkoutPhase({
         <Container maxWidth="sm" sx={{ py: 3, flex: 1, display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ textAlign: 'center', mb: 3 }}>
             <Chip label={muscleLabel(currentExercise.muscle_group)} size="small" sx={{ bgcolor: colors.bgElevated, color: colors.textSecondary, mb: 1, fontWeight: 500 }} />
-            <Typography variant="h4" component="h1" tabIndex={-1} sx={{ fontWeight: 700, color: colors.text, lineHeight: 1.2 }}>{currentExercise.exercise_name}</Typography>
+            <Typography variant="h4" component="h1" tabIndex={-1} sx={{ fontWeight: 700, color: colors.text, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{currentExercise.exercise_name}</Typography>
             {currentExercise.notes && (
               <Alert severity="info" icon={<InfoIcon />}
                 sx={{ mt: 2, bgcolor: colors.bgElevated, color: colors.textSecondary, '& .MuiAlert-icon': { color: colors.textSecondary }, border: `1px solid ${colors.border}`, borderRadius: radius.sm }}>
@@ -212,16 +215,17 @@ export default function WorkoutPhase({
             );
           })()}
 
-          <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
+          {/* Due campi affiancati; con il testo ingrandito (la base è in rem) vanno uno sotto l'altro, a tutta larghezza */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
             <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weightInput} onChange={(e) => onWeightChange(e.target.value)}
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
-              sx={focusFieldSx(colors, '1.2rem')} />
+              sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
             {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
             <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
               placeholder={target}
               onFocus={(e) => e.target.select()}
               fullWidth inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
-              sx={focusFieldSx(colors, '1.2rem', failureTarget && { '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 } })} />
+              sx={focusFieldSx(colors, '1.2rem', { ...FIELD_IN_ROW, ...(failureTarget && { '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 } }) })} />
           </Box>
 
           {/* Il riscaldamento non ha tecnica di intensità; con lo strumento spento la riga non c'è */}
