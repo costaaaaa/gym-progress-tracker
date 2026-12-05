@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Box, ButtonBase, Dialog, DialogTitle, DialogContent, DialogActions, Button, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
@@ -10,17 +11,14 @@ import { formatSetText } from '../../i18n/format';
 import { techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
 
-// Le serie fatte dell'esercizio (le saltate non ci sono), nell'ordine in cui sono state fatte; una alla volta si apre
-// in modifica. L'esito si legge qui dentro: la pagina dietro la finestra è nascosta ai lettori di schermo.
-// È separato dalla finestra perché si smonta con lei: a ogni apertura riga in modifica e messaggio ripartono da capo.
-function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, startEditing, onClose }) {
+// Le serie fatte dell'esercizio (le saltate non ci sono; dopo il salvataggio dell'allenamento mancano anche quelle senza id sul
+// server), nell'ordine in cui sono state fatte; una alla volta si apre in modifica. Dopo il salvataggio dell'allenamento «Salva»
+// aspetta il server (bottone occupato, errore nel modulo) e la finestra non si chiude finché non risponde.
+// L'esito si legge qui dentro: la pagina dietro la finestra è nascosta ai lettori di schermo.
+function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, onClose }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
-  const { editing, message, open, close, save, rowRef } = useSetCorrection({
-    onSave: (setNumber, changes) => onEditSet(exercise.id, setNumber, changes),
-    startEditing,
-  });
-
+  const { editing, saving, error, message, open, close, save, rowRef } = correction;
   return (
     <>
       <DialogTitle id="sets-done-title" sx={{ color: colors.text }}>{t('focus.done_sets.title')}</DialogTitle>
@@ -38,6 +36,7 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, s
                       groupName={t('focus.edit_set.group', { name: slotLabel(t, setSlot(exercise, set.setNumber - 1), 'name') })}
                       showTechnique={!setSlot(exercise, set.setNumber - 1).isWarmup && techniqueOn}
                       plannedSet={plannedSetAt(exercise, set.setNumber - 1)}
+                      saving={saving} error={error}
                       onSave={(changes) => save(set.setNumber, changes)} onCancel={() => close(set.setNumber)} />
                   ) : (
                     <ButtonBase onClick={() => open(set.setNumber)} ref={rowRef(set.setNumber)} sx={{
@@ -62,18 +61,34 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, s
         <Typography role="status" variant="body2" sx={{ color: colors.text, mt: message ? 1 : 0 }}>{message}</Typography>
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap' }}>
-        <Button onClick={onClose} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
+        {/* Occupato ma non spento, come «Salva» nel modulo: il fuoco resta sul bottone */}
+        <Button onClick={saving ? undefined : onClose} aria-disabled={saving || undefined}
+          sx={{ color: colors.text, minHeight: 44, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('common.close')}</Button>
       </DialogActions>
     </>
   );
 }
 
-export default function SetsDoneDialog({ open, onClose, ...content }) {
+// Possiede la finestra e lo stato della correzione, così «Chiudi», Esc e lo sfondo leggono lo stesso `saving`: mentre una
+// correzione aspetta il server la finestra non si chiude (il modulo e l'errore che può arrivare devono restare).
+function SetsDoneDialogSession({ open, onClose, onEditSet, startEditing, ...content }) {
   const { colors } = useFocusColors();
+  const correction = useSetCorrection({
+    onSave: (setNumber, changes) => onEditSet(content.exercise.id, setNumber, changes),
+    startEditing,
+  });
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="sets-done-title"
+    <Dialog open={open} onClose={correction.saving ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby="sets-done-title"
       PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, overflowWrap: 'anywhere' } }}>
-      <SetsDoneContent {...content} onClose={onClose} />
+      <SetsDoneContent {...content} correction={correction} onClose={onClose} />
     </Dialog>
   );
+}
+
+// A ogni apertura riga in modifica, messaggio ed errore ripartono da capo: a ogni apertura una chiave nuova, decisa nel render
+// quando `open` passa da falso a vero (la finestra chiusa tiene lo stato fino alla riapertura, ma non si vede)
+export default function SetsDoneDialog({ open, ...props }) {
+  const [opening, setOpening] = useState({ open, count: 0 });
+  if (opening.open !== open) setOpening({ open, count: opening.count + (open ? 1 : 0) });
+  return <SetsDoneDialogSession key={opening.count} open={open} {...props} />;
 }

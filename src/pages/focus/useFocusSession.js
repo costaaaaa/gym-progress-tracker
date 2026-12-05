@@ -13,7 +13,7 @@ import {
   FEATURE_SESSION_EDIT, MAX_WEIGHT, slotWeight, totalSlots, setSlot, skipWarmup,
   isValidReps, repsNeedConfirm, plannedSetAt, slotTechnique, isCurrentDraft,
   numberedSets, groupsInExecutionOrder, withWarmupRule, buildSessionEntry, swapExercise, insertExercise,
-  newIdempotencyKey, draftIdempotencyKey, editSet, restNextWeight, slotTarget
+  newIdempotencyKey, draftIdempotencyKey, editSet, restNextWeight, slotTarget, savedSetIdsOf
 } from '../../utils/focusSession';
 import { celebrate, celebratePR, celebrateStreak, celebrateLevelUp } from '../../utils/celebrate';
 import { track } from '../../utils/analytics';
@@ -23,6 +23,7 @@ import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
 import { useSaveFocusTool } from '../../hooks/useSaveFocusTool';
+import { correctSavedSet } from '../../api/setCorrection';
 
 // Tecnica con cui parte la serie: quella della scheda, solo se si può ancora scegliere (una tecnica tolta: nessuna)
 const startTechnique = (exercise, index) => {
@@ -112,6 +113,8 @@ export default function useFocusSession() {
   const [pausedMs, setPausedMs] = useState(0);
   const [saving, setSaving] = useState(false);
   const [savedResult, setSavedResult] = useState(null); // streak flags after successful save
+  // Id che il server ha dato alle serie salvate: { [riga di scheda]: { [setNumber della serie]: id } }. Vuoto se la risposta non li ha
+  const [savedSetIds, setSavedSetIds] = useState({});
   const [shareStats, setShareStats] = useState(null); // card da condividere, null = dialog chiuso
 
   // UI state
@@ -138,7 +141,8 @@ export default function useFocusSession() {
   // ================================================
   useEffect(() => {
     // Salva solo se siamo in una fase attiva di allenamento
-    if (['workout', 'rest_timer', 'summary'].includes(phase) && selectedDay) {
+    // Salvato l'allenamento la bozza è chiusa: una correzione dopo «Salva» non la riapre
+    if (['workout', 'rest_timer', 'summary'].includes(phase) && selectedDay && !savedResult) {
       const draft = {
         activePlan,
         selectedDay,
@@ -163,7 +167,7 @@ export default function useFocusSession() {
       };
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     }
-  }, [phase, activePlan, selectedDay, selectedDayId, completedSets, skippedExercises, skippedSets, currentExerciseIndex, currentSetIndex, workoutNotes, startTime, timeZone, idempotencyKey, lastActivityAt, pausedMs, endTime]);
+  }, [phase, activePlan, selectedDay, selectedDayId, completedSets, skippedExercises, skippedSets, currentExerciseIndex, currentSetIndex, workoutNotes, startTime, timeZone, idempotencyKey, lastActivityAt, pausedMs, endTime, savedResult]);
 
   const clearDraft = useCallback(() => {
     localStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -568,9 +572,23 @@ export default function useFocusSession() {
     }
   };
 
-  // Corregge una serie già fatta (peso, ripetizioni, tecnica): la bozza si riscrive da sola come per ogni cambio
-  const handleEditSet = (rowId, setNumber, changes) => {
+  // Corregge una serie già fatta (peso, ripetizioni, tecnica). Prima del salvataggio è solo locale e immediata (non ritorna
+  // niente): la bozza si riscrive da sola come per ogni cambio. Dopo, la serie è sul server: si chiede a update_set.php e la
+  // serie del riepilogo cambia solo se il server la accetta. Ritorna una promessa che si risolve in { set } (riuscita) o
+  // { error } (il modulo resta aperto col messaggio).
+  const applyEditSet = (rowId, setNumber, changes) => {
     setCompletedSets(prev => ({ ...prev, [rowId]: editSet(prev[rowId] || [], setNumber, changes) }));
+  };
+  const handleEditSet = (rowId, setNumber, changes) => {
+    if (!savedResult) {
+      applyEditSet(rowId, setNumber, changes);
+      return undefined;
+    }
+    // Il riepilogo apre la finestra solo per le serie che hanno il loro id (savedSetIds)
+    return correctSavedSet(t, savedSetIds[rowId][setNumber], changes).then((result) => {
+      if (!result.error) applyEditSet(rowId, setNumber, changes);
+      return result;
+    });
   };
 
   // ================================================
@@ -796,6 +814,8 @@ export default function useFocusSession() {
     try {
       // Costruisci workout_records nel formato atteso dal backend
       const workoutRecords = [];
+      // Di ogni record, nello stesso ordine: la serie del Focus a cui appartiene [riga di scheda, setNumber]
+      const recordSets = [];
 
       groupsInExecutionOrder(completedSets).forEach(([exerciseId, sets]) => {
         // Trova l'esercizio per ottenere l'exercise_id originale
@@ -815,6 +835,7 @@ export default function useFocusSession() {
             set_number: set.set_number,
             seconds_from_start: set.seconds_from_start ?? null
           });
+          recordSets.push([exerciseId, set.setNumber]);
         });
       });
 
@@ -847,6 +868,7 @@ export default function useFocusSession() {
       }
 
       clearDraft();
+      setSavedSetIds(savedSetIdsOf(data.set_ids, recordSets));
       setSavedResult(data);
       // Risposta del primo invio persa: l'allenamento c'era già, nessun XP nuovo da festeggiare
       if (data.already_saved) {
@@ -1014,6 +1036,7 @@ export default function useFocusSession() {
     onNotesChange: setWorkoutNotes,
     saving,
     savedResult,
+    savedSetIds,
     levelsOn,
     onSave: handleSave,
     onQuit: handleQuit,

@@ -16,18 +16,6 @@ require_once '../../lib/id_rules.php';
 require_once '../../lib/workout_gamification.php';
 require_once '../../lib/workout_set_rules.php';
 
-// Valori di una serie come si confrontano. Come scrive il salvataggio (WorkoutSet::create): peso a due decimali, ripetizioni
-// come testo tagliato, tecnica tagliata. Qui ripetizioni intere e tecnica si riducono alla stessa forma: "05" e "5" sono le stesse
-// ripetizioni; tecnica NULL, vuota o di soli spazi (il salvataggio la scrive "") sono la stessa cosa. Ripetizioni non intere
-// ("8-10", salvate da client vecchi) restano com'è: mandare un intero è sempre un cambiamento.
-function set_state($weight, $reps, $technique): array
-{
-    $reps = trim((string) $reps);
-    if (preg_match('/^\d+$/', $reps)) $reps = (string) (int) $reps;
-    $technique = $technique === null ? '' : trim((string) $technique);
-    return [number_format((float) $weight, 2, '.', ''), $reps, $technique === '' ? null : $technique];
-}
-
 // Serie con il suo allenamento, se è dell'utente; $lock = FOR UPDATE sulla sola serie
 function find_user_set(PDO $db, int $user_id, int $set_id, bool $lock): ?array
 {
@@ -90,7 +78,7 @@ $new_technique = isset($data->intensity_technique) ? trim($data->intensity_techn
 
 // Valori nuovi di una serie: il riscaldamento non ha tecnica
 $new_state_for = function (array $set) use ($new_weight, $new_reps, $new_technique): array {
-    return set_state($new_weight, $new_reps, $set['is_warmup'] ? null : $new_technique);
+    return workout_set_state($new_weight, $new_reps, $set['is_warmup'] ? null : $new_technique);
 };
 
 try {
@@ -99,7 +87,7 @@ try {
     $set = find_user_set($db, $user_id, $set_id, false);
     if ($set === null) set_not_found();
     $unchanged = function (array $set) use ($new_state_for): bool {
-        return set_state($set['weight'], $set['reps'], $set['intensity_technique']) === $new_state_for($set);
+        return workout_set_state($set['weight'], $set['reps'], $set['intensity_technique']) === $new_state_for($set);
     };
     if ($unchanged($set)) {
         $stmt = $db->prepare("SELECT lifetime_volume_kg FROM gym_user_gamification WHERE user_id = ?");

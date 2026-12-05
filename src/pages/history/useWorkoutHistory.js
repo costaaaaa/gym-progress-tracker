@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE_URL } from '../../config';
+import { correctSavedSet } from '../../api/setCorrection';
 import { buildShareStats, historyRecords, muscleGroupsTitle } from '../../utils/shareCard';
 import { muscleLabel } from '../../i18n/labels';
 import { clockDate } from '../../utils/calendarDay';
@@ -88,25 +89,14 @@ export default function useWorkoutHistory({ refreshKey = null } = {}) {
 
   // Corregge una serie già salvata: il server risponde con la serie com'è ora e la pagina la sostituisce in locale (volume, serie e
   // record si ricalcolano da soli), senza rileggere lo storico. Ritorna { ok: true } oppure { error } col messaggio da mostrare.
-  const correctSet = async (workoutId, setId, { weight, reps, intensity_technique }) => {
-    try {
-      const response = await fetch(`${API_BASE_URL}api/workout_history/update_set.php`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ set_id: setId, weight, reps: parseInt(reps, 10), intensity_technique }),
-        credentials: 'include'
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.success || !data.set) return { error: data.message || t('history.set_edit.error') };
-      const merge = (sets) => sets.map((s) => (s.id === setId ? { ...s, ...data.set } : s));
-      setWorkouts(prev => prev.map(w => (w.id === workoutId
-        ? { ...w, exercises: w.exercises.map((e) => (Array.isArray(e.sets) ? { ...e, sets: merge(e.sets) } : e)) }
-        : w)));
-      return { ok: true };
-    } catch (error) {
-      console.error('Error correcting set:', error);
-      return { error: t('history.set_edit.network_error') };
-    }
+  const correctSet = async (workoutId, setId, changes) => {
+    const result = await correctSavedSet(t, setId, changes);
+    if (result.error) return result;
+    const merge = (sets) => sets.map((s) => (s.id === setId ? { ...s, ...result.set } : s));
+    setWorkouts(prev => prev.map(w => (w.id === workoutId
+      ? { ...w, exercises: w.exercises.map((e) => (Array.isArray(e.sets) ? { ...e, sets: merge(e.sets) } : e)) }
+      : w)));
+    return { ok: true };
   };
 
   // Uno per lettura (e per spostamento di data), su tutti gli allenamenti: l'«Annulla» in attesa non rifà i conti

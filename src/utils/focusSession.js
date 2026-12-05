@@ -171,6 +171,20 @@ export const editSet = (sets, setNumber, { weight, reps, intensity_technique }) 
     : set
 ));
 
+// Id che il server ha dato alle serie salvate. `setIds` è il campo `set_ids` della risposta di record_workout.php: una voce per
+// ogni record inviato, nello stesso ordine (null per uno non salvato). `recordSets`: per ogni record inviato, [riga di scheda,
+// setNumber della serie nel Focus]. Ritorna { [riga]: { [setNumber]: id } }. Un elenco che non ha un posto per ogni record lo
+// scarta tutto, un id che non è un intero positivo lascia quella serie senza: mai un id abbinato alla serie sbagliata.
+export const savedSetIdsOf = (setIds, recordSets) => {
+  const ids = {};
+  if (!Array.isArray(setIds) || setIds.length !== recordSets.length) return ids;
+  recordSets.forEach(([rowId, setNumber], i) => {
+    if (!Number.isInteger(setIds[i]) || setIds[i] < 1) return;
+    ids[rowId] = { ...ids[rowId], [setNumber]: setIds[i] };
+  });
+  return ids;
+};
+
 // Gruppi di serie (uno per riga di scheda, [id riga, serie]) nell'ordine in cui sono stati iniziati:
 // per orario della prima serie, serie del gruppo contigue. I gruppi la cui prima serie è senza orario
 // (bozze vecchie, serie confermate nel salvataggio "già finito") vanno in fondo, nell'ordine di prima.
