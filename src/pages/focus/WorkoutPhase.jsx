@@ -93,12 +93,15 @@ export default function WorkoutPhase({
   const failureTarget = plannedSetAt(currentExercise, currentSetIndex)?.to_failure === true;
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: colors.bg, color: colors.text, display: 'flex', flexDirection: 'column' }}>
-      {/* Tre colonne 44px 1fr 44px: i due tasti laterali sono larghi uguale, quindi il testo centrale (contatore e orologio) sta
-          al centro esatto dello schermo a ogni larghezza e con qualunque durata */}
-      <Box sx={{ px: 1, py: 1, display: 'grid', gridTemplateColumns: '44px 1fr 44px', alignItems: 'center', columnGap: 0.5, borderBottom: `1px solid ${colors.border}` }}>
+      {/* Tre colonne 44px minmax(0, 1fr) 44px: i due tasti laterali sono larghi uguale, quindi il testo centrale (contatore e orologio) sta
+          al centro esatto dello schermo a ogni larghezza e con qualunque durata. Il centro non supera mai lo spazio fra i tasti: con il testo
+          ingrandito va a capo al «·» (contatore e tempo restano interi), così X e ••• non escono dallo schermo */}
+      <Box sx={{ px: 1, py: 1, display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 44px', alignItems: 'center', columnGap: 0.5, borderBottom: `1px solid ${colors.border}` }}>
         <IconButton onClick={onQuit} aria-label={t('focus.quit_aria')} sx={{ width: 44, height: 44, color: colors.textSecondary }}><CloseIcon /></IconButton>
-        <Typography variant="caption" sx={{ ...TABULAR, textAlign: 'center', whiteSpace: 'nowrap', color: colors.textSecondary }}>
-          {t('focus.exercise_of', { current: currentExerciseIndex + 1, total: totalExercises })}{' · '}<ElapsedClock startTime={clockStart} />
+        <Typography variant="caption" sx={{ ...TABULAR, textAlign: 'center', color: colors.textSecondary }}>
+          <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{t('focus.exercise_of', { current: currentExerciseIndex + 1, total: totalExercises })}</Box>
+          {' · '}
+          <Box component="span" sx={{ whiteSpace: 'nowrap' }}><ElapsedClock startTime={clockStart} /></Box>
         </Typography>
         <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap}
           onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onOpenPicker={onOpenPicker} />

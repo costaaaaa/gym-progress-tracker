@@ -49,13 +49,13 @@ describe('barra in alto', () => {
   });
 
   // jsdom non fa il layout: non si può misurare il centro dello schermo, si controlla la struttura che lo produce
-  it('X, testo centrale, menu stanno in una griglia 44px 1fr 44px: i tasti laterali hanno la stessa larghezza, il centro è esatto', async () => {
+  it('X, testo centrale, menu stanno in una griglia 44px minmax(0, 1fr) 44px: i tasti laterali hanno la stessa larghezza, il centro è esatto e non supera lo spazio fra i tasti', async () => {
     await i18n.changeLanguage('it');
     renderPhase();
     const quit = screen.getByRole('button', { name: 'Esci dall\'allenamento' });
     const bar = quit.parentElement;
     expect(getComputedStyle(bar).display).toBe('grid');
-    expect(getComputedStyle(bar).gridTemplateColumns).toBe('44px 1fr 44px');
+    expect(getComputedStyle(bar).gridTemplateColumns).toBe('44px minmax(0, 1fr) 44px');
     const [left, center, right] = Array.from(bar.children);
     expect(left).toBe(quit);
     expect(getComputedStyle(quit).width).toBe('44px');
@@ -64,17 +64,36 @@ describe('barra in alto', () => {
     expect(getComputedStyle(right).width).toBe('44px');
   });
 
-  it('contatore e orologio stanno nello stesso elemento centrale, su una riga, con cifre a larghezza fissa', async () => {
+  it('contatore e orologio stanno nello stesso elemento centrale, centrato, con cifre a larghezza fissa', async () => {
     await i18n.changeLanguage('it');
     renderPhase();
-    const center = screen.getByText('Esercizio 1 di 1', { exact: false });
+    const center = screen.getByText('Esercizio 1 di 1', { exact: false }).closest('span.MuiTypography-root');
     const style = getComputedStyle(center);
-    expect(style.whiteSpace).toBe('nowrap');
     expect(style.textAlign).toBe('center');
     expect(style.fontVariantNumeric).toBe('tabular-nums');
+    // Può andare a capo (testo al 200%): niente nowrap sull'insieme, solo sulle due parti
+    expect(style.whiteSpace).not.toBe('nowrap');
     // L'orologio non è una regione live: il lettore di schermo non lo rilegge a ogni secondo
     expect(center.querySelector('[aria-live], [role="timer"], [role="status"]')).toBeNull();
     expect(center.getAttribute('aria-live')).toBeNull();
+  });
+
+  it('contatore e tempo sono due parti che non si spezzano, con il separatore fra loro: a capo solo al «·»', async () => {
+    await i18n.changeLanguage('it');
+    renderPhase();
+    const counter = screen.getByText('Esercizio 1 di 1');
+    const center = counter.parentElement;
+    const [first, separator, second] = Array.from(center.childNodes);
+    expect(first).toBe(counter);
+    expect(getComputedStyle(first).whiteSpace).toBe('nowrap');
+    expect(separator.textContent).toBe(' · ');
+    expect(second.textContent).toBe('00:00');
+    expect(getComputedStyle(second).whiteSpace).toBe('nowrap');
+    expect(center.childNodes).toHaveLength(3);
+    // Né ellissi né testo rimpicciolito: ingrandendo non si perde contenuto
+    const centerStyle = getComputedStyle(center);
+    expect(centerStyle.textOverflow).not.toBe('ellipsis');
+    expect(centerStyle.overflow).not.toBe('hidden');
   });
 
   it('non c\'è l\'icona dell\'orologio', async () => {
