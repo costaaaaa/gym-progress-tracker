@@ -15,6 +15,7 @@ include_once '../../config/api_helpers.php';
 include_once '../../models/WorkoutHistory.php';
 include_once '../../models/WorkoutSet.php';
 include_once '../../models/Exercise.php';
+require_once '../../lib/workout_set_rules.php';
 
 try {
     $database = new Database();
@@ -50,27 +51,13 @@ try {
             $last_idx = count($sets_by_workout[$wh_id]) - 1;
 
             if ($last_idx >= 0 && $sets_by_workout[$wh_id][$last_idx]['exercise_id'] == $exercise_id) {
-                $sets_by_workout[$wh_id][$last_idx]['sets'][] = [
-                    "set_number" => $set['set_number'],
-                    "weight" => $set['weight'],
-                    "reps" => $set['reps'],
-                    "intensity_technique" => $set['intensity_technique'],
-                    "is_warmup" => (bool) $set['is_warmup'],
-                    "seconds_from_start" => $set['seconds_from_start'] === null ? null : (int) $set['seconds_from_start']
-                ];
+                $sets_by_workout[$wh_id][$last_idx]['sets'][] = workout_set_payload($set);
             } else {
                 $sets_by_workout[$wh_id][] = [
                     "exercise_id" => $exercise_id,
                     "name" => $set['exercise_name'],
                     "muscle_group" => $set['muscle_group'],
-                    "sets" => [[
-                        "set_number" => $set['set_number'],
-                        "weight" => $set['weight'],
-                        "reps" => $set['reps'],
-                        "intensity_technique" => $set['intensity_technique'],
-                        "is_warmup" => (bool) $set['is_warmup'],
-                        "seconds_from_start" => $set['seconds_from_start'] === null ? null : (int) $set['seconds_from_start']
-                    ]]
+                    "sets" => [workout_set_payload($set)]
                 ];
             }
         }

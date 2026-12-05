@@ -9,6 +9,7 @@ include_once '../../models/Exercise.php';
 require_once '../../lib/id_rules.php';
 require_once '../../lib/home_rules.php';
 require_once '../../lib/workout_gamification.php';
+require_once '../../lib/workout_set_rules.php';
 
 // Allenamento già salvato con la stessa chiave: per il client è un successo, senza nuovi XP.
 // Lo streak serve al riepilogo e alla card di condivisione, che altrimenti lo mostrerebbero vuoto.
@@ -67,17 +68,14 @@ try {
         $weight = $record->weight ?? null;
         $reps = $record->reps ?? null;
         $set_number = $record->set_number ?? null;
-        if (!is_numeric($weight) || $weight < 0 || $weight > 999.99) {
-            // Il limite applicato è sempre 999,99 kg; per chi usa le libbre il messaggio lo dice in libbre:
-            // 2204,5 lb, il quarto di libbra più alto sotto il limite (come maxWeightInUnit in src/utils/weightUnit.js)
-            $unit_stmt = $db->prepare("SELECT weight_unit FROM gym_users WHERE id = ?");
-            $unit_stmt->execute([$user_id]);
-            $key = $unit_stmt->fetchColumn() === 'lb' ? 'workout.record_weight_invalid_lb' : 'workout.record_weight_invalid';
-            api_json_response(['success' => false, 'message' => t_server($key)], 400);
+        // Limiti di peso e ripetizioni: gli stessi della correzione di una serie salvata (lib/workout_set_rules.php)
+        $weight_error = workout_weight_error($db, $user_id, $weight);
+        if ($weight_error !== null) {
+            api_json_response(['success' => false, 'message' => $weight_error], 400);
         }
-        if (!(is_string($reps) || is_int($reps)) || !preg_match('/^\d{1,3}$/', (string) $reps)
-            || (int) $reps < 1 || (int) $reps > 250) {
-            api_json_response(['success' => false, 'message' => t_server('workout.record_reps_invalid')], 400);
+        $reps_error = workout_reps_error($reps);
+        if ($reps_error !== null) {
+            api_json_response(['success' => false, 'message' => $reps_error], 400);
         }
         if (!is_int($set_number) || $set_number < 1 || $set_number > 100) {
             api_json_response(['success' => false, 'message' => t_server('workout.record_sets_invalid')], 400);

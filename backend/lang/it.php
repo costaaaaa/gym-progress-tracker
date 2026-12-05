@@ -282,6 +282,11 @@ return array(
     'history.date_incomplete' => 'Dati incompleti. Specificare ID allenamento e nuova data.',
     'history.health_invalid' => 'Dati non validi: servono liste di ID allenamento (al massimo 500).',
     'history.health_failed' => 'Impossibile aggiornare lo stato di Salute degli allenamenti.',
+    'history.set_invalid' => 'Serie mancante o non valida.',
+    'history.set_technique_invalid' => 'Tecnica non valida: usa un testo di al massimo 100 caratteri.',
+    'history.set_not_yours' => "Serie non trovata o non appartiene all'utente corrente.",
+    'history.set_update_failed' => 'Impossibile correggere la serie.',
+    'history.set_updated' => 'Serie corretta.',
 
     // Esercizi, gamification, statistiche, utente
     'exercise.name_invalid' => 'Il nome deve avere da 2 a 60 caratteri (lettere, numeri e punteggiatura semplice) e non può contenere link.',

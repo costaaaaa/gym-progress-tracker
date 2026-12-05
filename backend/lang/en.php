@@ -282,6 +282,11 @@ return array(
     'history.date_incomplete' => 'Incomplete data. Specify the workout ID and the new date.',
     'history.health_invalid' => 'Invalid data: expected lists of workout IDs (500 at most).',
     'history.health_failed' => "Couldn't update the Health status of the workouts.",
+    'history.set_invalid' => 'Set missing or not valid.',
+    'history.set_technique_invalid' => 'Invalid technique: use text of at most 100 characters.',
+    'history.set_not_yours' => "Set not found or it doesn't belong to the current user.",
+    'history.set_update_failed' => "Couldn't correct the set.",
+    'history.set_updated' => 'Set corrected.',
 
     // Esercizi, gamification, statistiche, utente
     'exercise.name_invalid' => "The name must be 2 to 60 characters (letters, numbers and simple punctuation) and can't contain links.",

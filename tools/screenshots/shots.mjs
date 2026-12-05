@@ -22,6 +22,8 @@ const FOCUS_SHOTS = {
 const DONE_SETS_SHOTS = {
   poche: { shot: 'focus-serie-fatte', plans: 'serie-fatte' },
   molte: { shot: 'focus-serie-fatte-molte', plans: 'serie-fatte-molte' },
+  // La finestra «Serie fatte» aperta, con il modulo di correzione sulla prima serie (stessa scheda di `poche`)
+  correggi: { shot: 'focus-serie-fatte-correggi', plans: 'serie-fatte' },
 };
 // Il bottone del peso suggerito del Focus, nei tre casi: sali con il numero, resta, sali di uno scatto (senza numero)
 const SUGGESTED_SHOTS = {
@@ -190,7 +192,9 @@ const CATALOG_COMPLETO = [
   { id: 15, name: 'Squat con pausa', name_it: 'Squat con pausa', name_en: 'Pause squat', muscle_group: 'quadricipiti', equipment: 'bilanciere', is_mine: true, status: 'pending' },
 ];
 
-const set = (n, weight, reps) => ({ set_number: n, weight, reps: String(reps) });
+// Ogni serie ha il suo `id`, come le manda read.php (da lì la pagina di un allenamento rende le righe toccabili per correggerle)
+let nextSetId = 5000;
+const set = (n, weight, reps) => ({ id: nextSetId++, set_number: n, weight, reps: String(reps) });
 const HISTORY = Array.from({ length: 12 }, (_, i) => ({
   id: 200 - i,
   date: isoDay(-(i * 3 + 1)),
@@ -758,7 +762,7 @@ for (const vp of viewports) {
             await page.getByRole('button', { name: 'Salta timer', exact: true }).click();
             await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
           };
-          if (key === 'poche') {
+          if (key === 'poche' || key === 'correggi') {
             await confirmSet('32.5', '10');
             await confirmSet('35', '8');
             await confirmSet('35', '7');
@@ -770,7 +774,14 @@ for (const vp of viewports) {
               await confirmSet(weight, reps);
             }
           }
-          await snap(page, shot, tag);
+          if (key === 'correggi') {
+            await page.getByRole('button', { name: /^Serie fatte: / }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.waitFor();
+            await dialog.getByRole('button', { name: /^Serie 1/ }).click();
+            await dialog.getByRole('group', { name: /^Correggi / }).waitFor();
+          }
+          await snap(page, shot, tag, key === 'correggi' ? page.getByRole('dialog') : undefined);
         } finally {
           await ctx.close();
         }
@@ -887,6 +898,20 @@ for (const vp of viewports) {
         await page.getByRole('button', { name: 'Elimina', exact: true }).click();
         await page.getByRole('dialog').waitFor();
         await snap(page, 'storico-allenamento-elimina', tag, page.getByRole('dialog'));
+      } finally {
+        await ctx.close();
+      }
+    });
+    // La pagina di un allenamento con il modulo di correzione aperto sulla prima serie della panca (nessun salvataggio: la fixture
+    // di update_set.php non serve)
+    if (want('storico-correggi-serie')) await attempt(tag, 'storico-correggi-serie', async () => {
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, utente: 'storico' }, tag);
+      try {
+        await page.goto(`${base}/storico/250`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('heading', { level: 1, name: 'Push A' }).waitFor();
+        await page.getByRole('button', { name: /^Correggi Panca piana, Serie 1:/ }).click();
+        await page.getByRole('group', { name: 'Correggi Panca piana, Serie 1' }).waitFor();
+        await snap(page, 'storico-correggi-serie', tag);
       } finally {
         await ctx.close();
       }

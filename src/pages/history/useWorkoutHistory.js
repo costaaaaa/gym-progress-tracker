@@ -13,7 +13,8 @@ const newestFirst = (a, b) => clockDate(b.date) - clockDate(a.date);
 // volume, serie e record di ognuno (`summaries`, per id), `loading`, `loadFailed` (la lettura non è riuscita: diverso da
 // «nessun allenamento»), `refresh` (rilegge), gli avvisi (`snackbar`, `notify`, `closeSnackbar`), e i comandi:
 // previewDelete(id) chiede al server cosa si perderebbe (la risposta, o null se non arriva), moveWorkoutDate sposta la data
-// in locale, shareStatsFor prepara la card da condividere. La scheda attiva e l'eliminazione con «Annulla» sono dell'elenco
+// in locale, correctSet(workoutId, setId, valori) corregge una serie (la risposta: { ok } o { error } col messaggio),
+// shareStatsFor prepara la card da condividere. La scheda attiva e l'eliminazione con «Annulla» sono dell'elenco
 // (useActivePlan, useUndoableWorkoutDelete). Non sa nulla di come le pagine mostrano i dati.
 export default function useWorkoutHistory({ refreshKey = null } = {}) {
   const { t } = useTranslation();
@@ -85,6 +86,29 @@ export default function useWorkoutHistory({ refreshKey = null } = {}) {
     notify(t('history.date.updated'), 'success');
   };
 
+  // Corregge una serie già salvata: il server risponde con la serie com'è ora e la pagina la sostituisce in locale (volume, serie e
+  // record si ricalcolano da soli), senza rileggere lo storico. Ritorna { ok: true } oppure { error } col messaggio da mostrare.
+  const correctSet = async (workoutId, setId, { weight, reps, intensity_technique }) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}api/workout_history/update_set.php`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ set_id: setId, weight, reps: parseInt(reps, 10), intensity_technique }),
+        credentials: 'include'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success || !data.set) return { error: data.message || t('history.set_edit.error') };
+      const merge = (sets) => sets.map((s) => (s.id === setId ? { ...s, ...data.set } : s));
+      setWorkouts(prev => prev.map(w => (w.id === workoutId
+        ? { ...w, exercises: w.exercises.map((e) => (Array.isArray(e.sets) ? { ...e, sets: merge(e.sets) } : e)) }
+        : w)));
+      return { ok: true };
+    } catch (error) {
+      console.error('Error correcting set:', error);
+      return { error: t('history.set_edit.network_error') };
+    }
+  };
+
   // Uno per lettura (e per spostamento di data), su tutti gli allenamenti: l'«Annulla» in attesa non rifà i conti
   const summaries = useMemo(() => workoutSummaries(workouts), [workouts]);
 
@@ -100,6 +124,6 @@ export default function useWorkoutHistory({ refreshKey = null } = {}) {
     workouts, summaries, loading, loadFailed,
     snackbar, notify, closeSnackbar,
     refresh: fetchWorkoutHistory,
-    previewDelete, moveWorkoutDate, shareStatsFor,
+    previewDelete, moveWorkoutDate, correctSet, shareStatsFor,
   };
 }
