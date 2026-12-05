@@ -1,33 +1,33 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Box, Button, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from './ButtonSpinner';
-import { useFocusColors } from '../pages/focus/useFocusColors';
-import { focusFieldSx } from '../pages/focus/focusField';
-import TechniqueRow from '../pages/focus/TechniqueRow';
-import RepsConfirmDialog from '../pages/focus/RepsConfirmDialog';
+import TechniqueRow from './TechniqueRow';
+import RepsConfirmDialog from './RepsConfirmDialog';
 import { MAX_WEIGHT, isValidReps, repsNeedConfirm } from '../utils/focusSession';
 import { fieldToKg, maxWeightInUnit, weightStepInUnit, weightToField, weightUnitLabel } from '../utils/weightUnit';
 
-// Correzione di una serie: peso, ripetizioni e tecnica. È il modulo di due schermate: la finestra «Serie fatte» del Focus
-// (`look="focus"`: i campi grandi e i colori del Focus) e la pagina di un allenamento salvato nello Storico (`look="app"`:
-// i campi e i bottoni del tema dell'app).
+// Correzione di una serie: peso, ripetizioni e tecnica. È il modulo di due schermate: la finestra «Serie fatte» del Focus e la
+// pagina di un allenamento salvato nello Storico. Non conosce nessuna delle due: come appare lo decide chi lo usa, con `appearance`.
 //
 // `set` = { weight (kg, testo), reps, intensity_technique }: il peso parte dai kg salvati nell'unità dell'utente; se non si
-// tocca il campo i kg restano quelli salvati (in libbre niente arrotondamenti di andata e ritorno). `showTechnique`: la scelta
-// della tecnica compare solo nelle serie allenanti e con lo strumento acceso; senza, la tecnica salvata resta com'è.
-// `plannedSet`: la serie prevista dalla scheda, se c'è; la conferma delle ripetizioni alte (repsNeedConfirm) scatta con la
-// sola soglia quando manca.
+// tocca il campo i kg restano quelli salvati. `showTechnique`: la scelta della tecnica compare solo nelle serie allenanti e con lo
+// strumento acceso; senza, la tecnica salvata resta com'è. `plannedSet`: la serie prevista dalla scheda, se c'è; la conferma delle
+// ripetizioni alte (repsNeedConfirm) scatta con la sola soglia quando manca.
 // Salvare (con la conferma, se serve) chiama onSave({ weight (kg, numero), reps (testo), intensity_technique }).
-// `saving`: salvataggio in corso (il bottone è occupato); `error`: messaggio da mostrare nel modulo (role="alert").
-// `keyboard`: Invio in un campo salva ed Esc annulla.
+// `saving`: salvataggio in corso (il bottone è occupato, non spento: un bottone spento perde il fuoco); `error`: messaggio da
+// mostrare nel modulo (role="alert"). `keyboard`: Invio in un campo salva ed Esc annulla. `heading`: cosa sta sopra i campi (di
+// solito l'etichetta della riga). `explainReps`: sotto le ripetizioni non valide compare il motivo.
+//
+// `appearance` (tutto facoltativo; senza, i campi e i bottoni del tema): rootSx (il contenitore), fieldSx (i due campi), cancelSx e
+// saveSx (i bottoni), techniqueCellSx(selected) (le celle della tecnica), confirm = { paperSx, titleSx, cancelSx, confirmSx }
+// (la conferma delle ripetizioni).
 export default function SetCorrectionForm({
-  groupName, set, weightUnit, showTechnique, plannedSet = null, look = 'app',
+  groupName, set, weightUnit, showTechnique, plannedSet = null, appearance = {}, heading = null, explainReps = false,
   onSave, onCancel, saving = false, error = '', keyboard = false,
 }) {
   const { t } = useTranslation();
-  const { colors } = useFocusColors();
-  const isFocus = look === 'focus';
+  const repsHintId = useId();
   const [origin] = useState(() => {
     const text = weightToField(String(set.weight), weightUnit);
     return { text, kg: String(set.weight) };
@@ -40,7 +40,9 @@ export default function SetCorrectionForm({
   useEffect(() => { weightRef.current?.focus(); }, []);
 
   const weightKg = fieldToKg(weight, weightUnit, MAX_WEIGHT, origin);
-  const valid = weightKg !== null && isValidReps(reps);
+  const repsOk = isValidReps(reps);
+  const valid = weightKg !== null && repsOk;
+  const repsHint = explainReps && !repsOk;
   const commit = () => {
     setConfirmOpen(false);
     onSave({ weight: weightKg, reps, intensity_technique: technique });
@@ -62,31 +64,30 @@ export default function SetCorrectionForm({
     }
   };
 
-  const fieldSx = isFocus ? focusFieldSx(colors, '1.1rem') : undefined;
-  const cancelSx = isFocus ? { color: colors.textSecondary, minHeight: 44 } : { color: 'text.secondary', minHeight: 44, fontSize: 16 };
-  const saveSx = isFocus
-    ? { minHeight: 44, bgcolor: colors.primary, color: colors.primaryContrast, boxShadow: 'none', '&:hover': { bgcolor: colors.primaryDark, boxShadow: 'none' },
-      '&:disabled': { bgcolor: colors.bgElevated, color: colors.textSecondary } }
-    : { minHeight: 44, fontSize: 16 };
   return (
-    <Box role="group" aria-label={groupName} aria-busy={saving || undefined} onKeyDown={onKeyDown} sx={{ py: 1.5 }}>
-      <Box sx={{ display: 'flex', gap: 1.5, mb: 2 }}>
+    <Box role="group" aria-label={groupName} aria-busy={saving || undefined} onKeyDown={onKeyDown} sx={{ py: 1.5, ...appearance.rootSx }}>
+      {heading}
+      <Box sx={{ display: 'flex', gap: 1.5, mb: repsHint ? 0.5 : 2 }}>
         <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weight} onChange={(e) => setWeight(e.target.value)}
-          fullWidth inputRef={weightRef} sx={fieldSx}
+          fullWidth inputRef={weightRef} sx={appearance.fieldSx}
           inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }} />
         <TextField label={t('record.reps')} value={reps} onChange={(e) => setReps(e.target.value)} onFocus={(e) => e.target.select()}
-          fullWidth sx={fieldSx} inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }} />
+          fullWidth sx={appearance.fieldSx} error={repsHint}
+          inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', 'aria-describedby': repsHint ? repsHintId : undefined }} />
       </Box>
-      {showTechnique && <TechniqueRow value={technique} onChange={setTechnique} columns={2} />}
+      {repsHint && <Box id={repsHintId} sx={{ color: 'error.main', fontSize: 16, mb: 2 }}>{t('history.set_edit.reps_invalid')}</Box>}
+      {showTechnique && <TechniqueRow value={technique} onChange={setTechnique} columns={2} cellSx={appearance.techniqueCellSx} />}
       {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
-        <Button onClick={onCancel} disabled={saving} sx={cancelSx}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={save} disabled={!valid || saving} sx={saveSx}
+        <Button onClick={onCancel} disabled={saving} sx={appearance.cancelSx}>{t('common.cancel')}</Button>
+        {/* Occupato ma non spento: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
+        <Button variant="contained" onClick={save} disabled={!valid} aria-disabled={saving || undefined} aria-busy={saving || undefined}
+          sx={{ ...appearance.saveSx, '&[aria-disabled="true"]': { opacity: 0.5 } }}
           startIcon={saving ? <ButtonSpinner size={16} /> : null}>
           {t('common.save')}
         </Button>
       </Box>
-      <RepsConfirmDialog open={confirmOpen} reps={reps} onClose={() => setConfirmOpen(false)} onConfirm={commit} />
+      <RepsConfirmDialog open={confirmOpen} reps={reps} onClose={() => setConfirmOpen(false)} onConfirm={commit} {...appearance.confirm} />
     </Box>
   );
 }

@@ -994,6 +994,7 @@
   "history.load_error": "Errore nel caricamento della cronologia",
   "history.set_edit.error": "Non è stato possibile correggere la serie.",
   "history.set_edit.network_error": "Non riesco a collegarmi: la serie non è stata corretta. Riprova.",
+  "history.set_edit.reps_invalid": "Le ripetizioni devono essere un numero intero da 1 a 250.",
   "history.recorded": "Allenamento registrato con successo",
   "history.delete.error": "Errore durante l'eliminazione",
   "history.date.updated": "Data aggiornata con successo",

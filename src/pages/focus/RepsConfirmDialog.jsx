@@ -1,20 +1,17 @@
-import { Dialog, DialogTitle, DialogActions, Button } from '@mui/material';
-import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import { radius } from '../../theme/radius';
+import RepsConfirmDialog from '../../components/RepsConfirmDialog';
 
-// Conferma delle ripetizioni insolite (vedi repsNeedConfirm), per la serie in corso e per la correzione di una fatta
-export default function RepsConfirmDialog({ open, reps, onClose, onConfirm }) {
-  const { t } = useTranslation();
+// Gli stili della conferma delle ripetizioni nei colori del Focus
+export const focusRepsConfirmProps = (colors) => ({
+  paperSx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl },
+  titleSx: { color: colors.text },
+  cancelSx: { color: colors.textSecondary },
+  confirmSx: { color: colors.text },
+});
+
+// Conferma delle ripetizioni insolite del Focus (vedi components/RepsConfirmDialog)
+export default function FocusRepsConfirmDialog(props) {
   const { colors } = useFocusColors();
-  return (
-    <Dialog open={open} onClose={onClose}
-      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl } }}>
-      <DialogTitle sx={{ color: colors.text }}>{t('record.confirm_reps', { reps: parseInt(reps, 10) })}</DialogTitle>
-      <DialogActions>
-        <Button onClick={onClose} sx={{ color: colors.textSecondary }}>{t('record.fix')}</Button>
-        <Button onClick={onConfirm} sx={{ color: colors.text }}>{t('record.confirm_yes')}</Button>
-      </DialogActions>
-    </Dialog>
-  );
+  return <RepsConfirmDialog {...props} {...focusRepsConfirmProps(colors)} />;
 }
