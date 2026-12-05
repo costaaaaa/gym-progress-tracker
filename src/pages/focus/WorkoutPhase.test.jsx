@@ -136,6 +136,6 @@ describe('testo al 200%', () => {
   it('la riga della tecnica ha celle con una larghezza minima in rem: passano da quattro in fila a due per riga quando il testo cresce', async () => {
     await renderPhase200();
     const row = screen.getByRole('group', { name: 'Tecnica di intensità' });
-    expect(getComputedStyle(row).gridTemplateColumns).toMatch(/^repeat\(auto-fit, minmax\([\d.]+rem, 1fr\)\)$/);
+    expect(getComputedStyle(row).gridTemplateColumns).toMatch(/^repeat\(auto-fit, minmax\(max\([\d.]+rem, calc\(\(100% - 18px\) \/ 4\)\), 1fr\)\)$/);
   });
 });

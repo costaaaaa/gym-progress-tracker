@@ -235,7 +235,7 @@ export default function SummaryPhase({
             >
               {t('focus.share')}
             </Button>
-            <ShareCardDialog open={!!shareStats} stats={shareStats} weightUnit={weightUnit} onClose={onCloseShare} />
+            <ShareCardDialog open={!!shareStats} stats={shareStats} weightUnit={weightUnit} onClose={onCloseShare} actionsSx={{ flexWrap: 'wrap' }} />
 
             <Button
               variant="contained" fullWidth size="large"

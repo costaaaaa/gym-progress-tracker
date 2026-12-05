@@ -130,3 +130,14 @@ describe('foto: spostamento da tastiera', () => {
     expect(fireEvent.keyDown(surface, { key: 'ArrowLeft' })).toBe(false);
   });
 });
+
+describe('testo al 200%', () => {
+  it('chi apre la finestra può far andare a capo i bottoni (actionsSx); senza, restano come prima', async () => {
+    const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
+    await act(async () => {});
+    const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    expect(getComputedStyle(actions()).flexWrap).toBe('nowrap');
+    rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} actionsSx={{ flexWrap: 'wrap' }} />);
+    expect(getComputedStyle(actions()).flexWrap).toBe('wrap');
+  });
+});

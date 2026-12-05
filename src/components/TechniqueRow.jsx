@@ -9,12 +9,17 @@ import { radius } from '../theme/radius';
 // Il testo è corto per stare su una riga a 320 px; il nome per i lettori di schermo è quello intero.
 // `cellSx(selected)`: colori, carattere e dimensione del testo di una cella, scelti da chi la usa (Focus o resto dell'app).
 // `minCell`: larghezza minima di una cella (una lunghezza CSS in rem); con lei le celle vanno a capo in più righe quando il testo
-// ingrandito non sta più in `columns` colonne. Senza, le colonne sono sempre `columns`.
+// ingrandito non sta più in `columns` colonne, ma non diventano mai più di `columns`. Senza, le colonne sono sempre `columns`.
+const GAP_PX = 6;
+
 export default function TechniqueRow({ value, onChange, columns = 4, cellSx, minCell }) {
   const { t } = useTranslation();
+  // La cella non è mai più stretta della sua quota di `columns` colonne: così non si aggiungono colonne quando c'è spazio
+  const share = `calc((100% - ${(columns - 1) * GAP_PX}px) / ${columns})`;
+  const gridTemplateColumns = minCell ? `repeat(auto-fit, minmax(max(${minCell}, ${share}), 1fr))` : `repeat(${columns}, minmax(0, 1fr))`;
   return (
     <Box role="group" aria-label={t('focus.technique')}
-      sx={{ display: 'grid', gridTemplateColumns: minCell ? `repeat(auto-fit, minmax(${minCell}, 1fr))` : `repeat(${columns}, minmax(0, 1fr))`, gap: 0.75, mb: 3 }}>
+      sx={{ display: 'grid', gridTemplateColumns, gap: 0.75, mb: 3 }}>
       {SELECTABLE_TECHNIQUES.map((tech) => {
         const selected = value === tech;
         return (

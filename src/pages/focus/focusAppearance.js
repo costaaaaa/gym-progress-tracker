@@ -12,15 +12,20 @@ export const focusTechniqueCellSx = (colors) => techniqueCellSxFor(colors, '0.75
 
 // La conferma delle ripetizioni insolite
 export const focusRepsConfirmProps = (colors) => ({
-  paperSx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl },
+  paperSx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, overflowWrap: 'anywhere' },
   titleSx: { color: colors.text },
+  actionsSx: { flexWrap: 'wrap' },
   cancelSx: { color: colors.textSecondary },
   confirmSx: { color: colors.text },
 });
 
 // Come appare il modulo di correzione nella finestra «Serie fatte» del Focus
 export const focusSetCorrectionAppearance = (colors) => ({
-  fieldSx: focusFieldSx(colors, '1.1rem'),
+  // I due campi stanno affiancati finché c'è posto (6,5 rem l'uno: a 320 px a dimensione normale ci stanno), poi uno sotto l'altro
+  fieldSx: focusFieldSx(colors, '1.1rem', { flex: '1 1 6.5rem', minWidth: 0 }),
+  rowSx: { flexWrap: 'wrap' },
+  actionsSx: { flexWrap: 'wrap' },
+  techniqueMinCell: '6.5rem',
   cancelSx: { color: colors.textSecondary, minHeight: 44 },
   saveSx: {
     minHeight: 44, bgcolor: colors.primary, color: colors.primaryContrast, boxShadow: 'none', '&:hover': { bgcolor: colors.primaryDark, boxShadow: 'none' },

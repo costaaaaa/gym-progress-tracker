@@ -54,8 +54,9 @@ const CHECKERBOARD = {
  * Anteprima e condivisione della card di un allenamento come immagine.
  * stats = buildShareStats(...) da utils/shareCard.js. La foto scelta resta nel
  * browser: si disegna sul canvas e non viene mai inviata al server.
+ * `actionsSx`: stile in più per la riga dei bottoni (il Focus la fa andare a capo con il testo ingrandito).
  */
-const ShareCardDialog = ({ open, onClose, stats, weightUnit }) => {
+const ShareCardDialog = ({ open, onClose, stats, weightUnit, actionsSx }) => {
   const { t, i18n } = useTranslation();
   const bgLabel = (bg) => t(`share.bg.${bg.id}`, { defaultValue: bg.label });
   const theme = useTheme();
@@ -426,7 +427,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit }) => {
 
         {error && <Typography variant="body2" color="error">{error}</Typography>}
       </DialogContent>
-      <DialogActions sx={{ gap: 1 }}>
+      <DialogActions sx={{ gap: 1, ...actionsSx }}>
         <Button variant="outlined" startIcon={<DownloadIcon />} onClick={handleDownload} disabled={!ready}>
           {t('share.download')}
         </Button>

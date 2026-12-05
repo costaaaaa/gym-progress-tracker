@@ -1,7 +1,7 @@
 // Finestra «Serie fatte» del Focus con il testo al 200% (WCAG 1.4.4): niente scorrimento orizzontale, le righe vanno a capo.
 // jsdom non fa il layout: si controlla la struttura, la prova vera è la misura in browser
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import SetsDoneDialog from './SetsDoneDialog';
@@ -37,5 +37,20 @@ describe('testo al 200%', () => {
     await renderDialog();
     const close = screen.getByRole('button', { name: 'Chiudi' });
     expect(getComputedStyle(close.parentElement).flexWrap).toBe('wrap');
+  });
+
+  it('il modulo di correzione: i campi e i bottoni vanno a capo, le tecniche scendono a una colonna (con il testo al 100% restano due)', async () => {
+    await renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: /62,5/ }));
+    const form = screen.getByRole('group', { name: /Serie/ });
+    const weight = screen.getByLabelText(/Peso/);
+    const fieldsRow = weight.closest('.MuiFormControl-root').parentElement;
+    expect(getComputedStyle(fieldsRow).flexWrap).toBe('wrap');
+    expect(getComputedStyle(weight.closest('.MuiFormControl-root')).minWidth).toBe('0px');
+    const actions = screen.getByRole('button', { name: 'Salva' }).parentElement;
+    expect(getComputedStyle(actions).flexWrap).toBe('wrap');
+    const techniques = within(form).getByRole('group', { name: 'Tecnica di intensità' });
+    // due colonne al massimo (la metà dello spazio), una sola quando il testo ingrandito non lascia posto
+    expect(getComputedStyle(techniques).gridTemplateColumns).toMatch(/^repeat\(auto-fit, minmax\(max\([\d.]+rem, calc\(\(100% - 6px\) \/ 2\)\), 1fr\)\)$/);
   });
 });
