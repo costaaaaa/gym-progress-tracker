@@ -133,10 +133,17 @@ describe('testo al 200%', () => {
     }
   });
 
-  it('la riga della tecnica ha celle con una larghezza minima in rem: passano da quattro in fila a due per riga quando il testo cresce', async () => {
+  it('la riga della tecnica: quattro colonne a 100%; con il testo ingrandito, due e poi una (container query in rem)', async () => {
     await renderPhase200();
     const row = screen.getByRole('group', { name: 'Tecnica di intensità' });
-    expect(getComputedStyle(row).gridTemplateColumns).toMatch(/^repeat\(auto-fit, minmax\(max\([\d.]+rem, calc\(\(100% - 18px\) \/ 4\)\), 1fr\)\)$/);
+    expect(getComputedStyle(row).display).toBe('grid');
+    expect(getComputedStyle(row).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+    // jsdom non valuta le container query: si legge la regola che emotion ha messo nella pagina. Sotto la larghezza di quattro celle da
+    // 4,2 rem (e tre spazi da 6 px) la riga passa a due colonne, sotto quella di due celle a una
+    const css = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+    expect(css).toContain('@container (max-width: calc(16.8rem + 18px - 0.01px)){');
+    expect(css).toContain('@container (max-width: calc(8.4rem + 6px - 0.01px)){');
+    expect(css).toContain('container-type:inline-size');
   });
 
   it('«a cedimento (min. 6)» nel campo delle ripetizioni: il padding laterale resta 14 px a 100% e si riduce quando il testo cresce', async () => {

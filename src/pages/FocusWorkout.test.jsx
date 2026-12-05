@@ -1869,12 +1869,12 @@ describe('strumenti della serie', () => {
       return screen.getByRole('dialog', { name: 'Peso suggerito' });
     };
 
-    it('testo al 200%: la finestra spezza le parole lunghe e i suoi bottoni vanno a capo', async () => {
+    it('testo al 200%: la finestra spezza le parole lunghe', async () => {
       haveLastTime();
       await startDay('Pressa');
       const dialog = await openExplanation();
+      // I bottoni restano in riga come a 100% (il testo di «Non suggerire più» va a capo dentro il bottone)
       expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
-      expect(getComputedStyle(within(dialog).getByRole('button', { name: 'Non suggerire più' }).parentElement).flexWrap).toBe('wrap');
     });
 
     it('obiettivo raggiunto: «Sali a 62,5 kg» nel riquadro «Ultima volta», col campo già precompilato', async () => {
@@ -3279,12 +3279,12 @@ describe('pallini e «Serie fatte» (F3)', () => {
 
     it('nella finestra le tecniche stanno su due colonne (a 320 px quattro non ci stanno), nella serie su quattro', async () => {
       await resume({ ...savedDraft });
+      // Quattro colonne nella serie e due nella finestra (poi meno, con il testo ingrandito: container query)
       const columns = (root) => getComputedStyle(root.getByRole('group', { name: 'Tecnica di intensità' })).gridTemplateColumns;
-      // Nella serie le colonne si adattano allo spazio (al 200% scendono a due o una): a 100% ne stanno quattro
-      expect(columns(screen)).toMatch(/^repeat\(auto-fit, minmax\(/);
+      expect(columns(screen)).toContain('repeat(4');
       const dialog = await openDone();
       fireEvent.click(row(dialog, 'Serie 1'));
-      expect(columns(inDialog())).toContain('calc((100% - 6px) / 2)');
+      expect(columns(inDialog())).toContain('repeat(2');
     });
 
     it('corpo libero: la serie con peso 0 si apre con 0 nel campo e correggere le ripetizioni lascia il peso a 0', async () => {

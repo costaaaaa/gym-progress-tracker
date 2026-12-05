@@ -39,7 +39,7 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(close.parentElement).flexWrap).toBe('wrap');
   });
 
-  it('il modulo di correzione: i campi e i bottoni vanno a capo, le tecniche scendono a una colonna (con il testo al 100% restano due)', async () => {
+  it('il modulo di correzione: i campi e i bottoni vanno a capo, le tecniche scendono a una colonna con il testo ingrandito', async () => {
     await renderDialog();
     fireEvent.click(screen.getByRole('button', { name: /62,5/ }));
     const form = screen.getByRole('group', { name: /Serie/ });
@@ -51,6 +51,9 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(actions).flexWrap).toBe('wrap');
     const techniques = within(form).getByRole('group', { name: 'Tecnica di intensità' });
     // due colonne al massimo (la metà dello spazio), una sola quando il testo ingrandito non lascia posto
-    expect(getComputedStyle(techniques).gridTemplateColumns).toMatch(/^repeat\(auto-fit, minmax\(max\([\d.]+rem, calc\(\(100% - 6px\) \/ 2\)\), 1fr\)\)$/);
+    // Due colonne a 100% (nella finestra a 320 px quattro non ci stanno), una sola quando il testo ingrandito non lascia posto a due
+    expect(getComputedStyle(techniques).gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+    const css = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+    expect(css).toContain('@container (max-width: calc(12rem + 6px - 0.01px)){');
   });
 });

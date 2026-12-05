@@ -21,11 +21,11 @@ export const focusRepsConfirmProps = (colors) => ({
 
 // Come appare il modulo di correzione nella finestra «Serie fatte» del Focus
 export const focusSetCorrectionAppearance = (colors) => ({
-  // I due campi stanno affiancati finché c'è posto (6,5 rem l'uno: a 320 px a dimensione normale ci stanno), poi uno sotto l'altro
-  fieldSx: focusFieldSx(colors, '1.1rem', { flex: '1 1 6.5rem', minWidth: 0 }),
+  // I due campi stanno affiancati finché c'è posto (6 rem l'uno: nella finestra a 320 px a dimensione normale ci stanno), poi uno sotto l'altro
+  fieldSx: focusFieldSx(colors, '1.1rem', { flex: '1 1 6rem', minWidth: 0 }),
   rowSx: { flexWrap: 'wrap' },
   actionsSx: { flexWrap: 'wrap' },
-  techniqueMinCell: '6.5rem',
+  techniqueMinCell: '6rem',
   cancelSx: { color: colors.textSecondary, minHeight: 44 },
   saveSx: {
     minHeight: 44, bgcolor: colors.primary, color: colors.primaryContrast, boxShadow: 'none', '&:hover': { bgcolor: colors.primaryDark, boxShadow: 'none' },
