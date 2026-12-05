@@ -100,10 +100,8 @@ export default function WorkoutPhase({
         <Typography variant="caption" sx={{ ...TABULAR, textAlign: 'center', whiteSpace: 'nowrap', color: colors.textSecondary }}>
           {t('focus.exercise_of', { current: currentExerciseIndex + 1, total: totalExercises })}{' · '}<ElapsedClock startTime={clockStart} />
         </Typography>
-        <Box sx={{ justifySelf: 'end' }}>
-          <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap}
-            onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onOpenPicker={onOpenPicker} />
-        </Box>
+        <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap}
+          onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onOpenPicker={onOpenPicker} />
       </Box>
 
       <LinearProgress variant="determinate" value={((currentExerciseIndex) / totalExercises) * 100} aria-label={t('focus.progress_aria')}

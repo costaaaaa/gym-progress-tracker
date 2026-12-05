@@ -52,15 +52,14 @@ describe('barra in alto', () => {
     expect(left).toBe(quit);
     expect(getComputedStyle(quit).width).toBe('44px');
     expect(center.textContent).toBe('Esercizio 1 di 1 · 00:00');
-    expect(right.querySelector('button')).toBeTruthy();
-    expect(getComputedStyle(right.querySelector('button')).width).toBe('44px');
+    expect(right.getAttribute('aria-label')).toBe('Altre azioni');
+    expect(getComputedStyle(right).width).toBe('44px');
   });
 
   it('contatore e orologio stanno nello stesso elemento centrale, su una riga, con cifre a larghezza fissa', async () => {
     await i18n.changeLanguage('it');
     renderPhase();
     const center = screen.getByText('Esercizio 1 di 1', { exact: false });
-    expect(center.textContent).toBe('Esercizio 1 di 1 · 00:00');
     const style = getComputedStyle(center);
     expect(style.whiteSpace).toBe('nowrap');
     expect(style.textAlign).toBe('center');
