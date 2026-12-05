@@ -293,7 +293,10 @@ describe('salvataggio', () => {
     fireEvent.click(riga(PANCA_1));
     scrivi(peso(), '65');
     fireEvent.click(salva());
-    expect(salva().disabled).toBe(true);
+    // Occupato ma non disabilitato: un bottone spento perde il fuoco e dopo un errore nessuno lo rimetterebbe nel modulo
+    expect(salva().disabled).toBe(false);
+    expect(salva().getAttribute('aria-disabled')).toBe('true');
+    expect(salva().getAttribute('aria-busy')).toBe('true');
     expect(modulo().getAttribute('aria-busy')).toBe('true');
     fireEvent.click(salva());
     fireEvent.keyDown(ripetizioni(), { key: 'Enter' });
@@ -318,6 +321,18 @@ describe('errori', () => {
     expect(salva().disabled).toBe(false);
     expect(riquadro('Volume').getByText('1.440 kg')).toBeTruthy();
     expect(screen.queryByRole('status')?.textContent ?? '').toBe('');
+  });
+
+  it('dopo un errore il fuoco è ancora su «Salva», dentro il modulo', async () => {
+    await mount([workout], { on: { 'update_set.php': () => rejected('Peso non valido.') } });
+    fireEvent.click(riga(PANCA_1));
+    scrivi(peso(), '70');
+    salva().focus();
+    fireEvent.click(salva());
+    await within(modulo()).findByRole('alert');
+    expect(salva().disabled).toBe(false);
+    expect(salva().getAttribute('aria-disabled')).not.toBe('true');
+    expect(document.activeElement).toBe(salva());
   });
 
   it('un 404 (serie non più sua) mostra il messaggio del server nel modulo', async () => {
@@ -441,6 +456,97 @@ describe('tecnica', () => {
     fireEvent.click(salva());
     await waitFor(() => expect(corrections()).toHaveLength(1));
     expect(corrections()[0].body.intensity_technique).toBe('');
+  });
+});
+
+describe('ripetizioni salvate non intere (serie vecchie)', () => {
+  const VECCHIA = /^Correggi Panca piana, Serie 1: 60 kg × 8-10/;
+  const MOTIVO = 'Le ripetizioni devono essere un numero intero da 1 a 250.';
+  const vecchia = () => [withSets([{ id: 11, set_number: 1, weight: 60, reps: '8-10' }])];
+
+  it('«Salva» è spento e sotto il campo compare il motivo, legato al campo', async () => {
+    await mount(vecchia());
+    fireEvent.click(riga(VECCHIA));
+    expect(ripetizioni().value).toBe('8-10');
+    expect(salva().disabled).toBe(true);
+    const motivo = screen.getByText(MOTIVO);
+    expect(ripetizioni().getAttribute('aria-describedby')).toBe(motivo.id);
+    expect(ripetizioni().getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('scritto un intero valido il motivo sparisce e «Salva» si accende', async () => {
+    await mount(vecchia());
+    fireEvent.click(riga(VECCHIA));
+    scrivi(ripetizioni(), '10');
+    expect(screen.queryByText(MOTIVO)).toBeNull();
+    expect(ripetizioni().getAttribute('aria-describedby')).toBeNull();
+    expect(salva().disabled).toBe(false);
+  });
+
+  it('lo stesso motivo per 0, 251 e il campo vuoto; per un valore valido niente', async () => {
+    await mount();
+    fireEvent.click(riga(PANCA_1));
+    expect(screen.queryByText(MOTIVO)).toBeNull();
+    for (const value of ['0', '251', '']) {
+      scrivi(ripetizioni(), value);
+      expect(screen.getByText(MOTIVO)).toBeTruthy();
+    }
+    scrivi(ripetizioni(), '250');
+    expect(screen.queryByText(MOTIVO)).toBeNull();
+  });
+
+  it('in inglese', async () => {
+    await act(async () => { await i18n.changeLanguage('en'); });
+    await mount(vecchia());
+    fireEvent.click(screen.getByRole('button', { name: spazi(/^Correct Panca piana, Set 1: 60 kg × 8-10/) }));
+    expect(screen.getByText('Reps must be a whole number from 1 to 250.')).toBeTruthy();
+  });
+});
+
+describe('aspetto nello Storico', () => {
+  const tecniche = () => within(modulo()).getByRole('group', { name: 'Tecnica di intensità' });
+  const RED = 'rgb(213, 0, 0)';
+
+  it('sopra i campi resta l\'etichetta della riga, grigia a 16 px', async () => {
+    await mount();
+    fireEvent.click(riga(PANCA_1));
+    const etichetta = within(modulo()).getByText('Serie 1');
+    expect(getComputedStyle(etichetta).color).toBe(GREY);
+    expect(parseFloat(getComputedStyle(etichetta).fontSize)).toBeGreaterThanOrEqual(16);
+    expect(etichetta.compareDocumentPosition(peso()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('un riscaldamento mostra anche il segno «Risc.»', async () => {
+    await mount([withSets([{ id: 11, set_number: 1, weight: 20, reps: 10, is_warmup: true }])]);
+    fireEvent.click(riga('Correggi Panca piana, Risc. (riscaldamento), serie 1: 20 kg × 10'));
+    const gruppo = within(modulo());
+    expect(gruppo.getByText('Serie 1')).toBeTruthy();
+    expect(gruppo.getByText('Risc.')).toBeTruthy();
+  });
+
+  it('la tecnica ha il testo a 16 px', async () => {
+    await mount();
+    fireEvent.click(riga(PANCA_1));
+    const celle = within(tecniche()).getAllByRole('button');
+    expect(celle.length).toBeGreaterThan(0);
+    for (const cella of celle) expect(parseFloat(getComputedStyle(cella).fontSize)).toBeGreaterThanOrEqual(16);
+  });
+
+  it('il modulo non si allarga oltre 480 px', async () => {
+    await mount();
+    fireEvent.click(riga(PANCA_1));
+    expect(getComputedStyle(modulo()).maxWidth).toBe('480px');
+  });
+
+  it('«Annulla» e la conferma delle ripetizioni hanno lo stile dei bottoni delle altre finestre (rosso del tema, non il grigio del Focus)', async () => {
+    await mount();
+    fireEvent.click(riga(PANCA_1));
+    expect(getComputedStyle(within(modulo()).getByRole('button', { name: 'Annulla' })).color).toBe(RED);
+    scrivi(ripetizioni(), '31');
+    fireEvent.click(salva());
+    const conferma = within(screen.getByRole('dialog'));
+    expect(getComputedStyle(conferma.getByRole('button', { name: 'Correggi' })).color).toBe(RED);
+    expect(getComputedStyle(conferma.getByRole('button', { name: 'Sì, confermo' })).color).toBe(RED);
   });
 });
 
