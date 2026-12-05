@@ -517,6 +517,54 @@ $swappedTwice['workout_records'] = array_reverse($twice['workout_records']);
 $t3 = api('POST', '/api/workout/record_workout.php', $twice_user, $swappedTwice);
 check('reinvio in ordine inverso: senza set_ids (i pesi non coincidono)', ($t3[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $t3[1] ?? []), $t3[2]);
 
+// Il momento della serie (seconds_from_start) fa parte del confronto: due serie identiche si distinguono solo da lui
+$moment_user = newUser('csmoment');
+$moment = ['workout_records' => [
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 100],
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 200],
+], 'idempotency_key' => 'prova-set-ids-0003'];
+$m1 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment);
+$mids = $m1[1]['set_ids'] ?? null;
+check('stesso esercizio, stesso numero e stessi valori, momenti diversi: 201 con due id', $m1[0] === 201 && is_array($mids) && count($mids) === 2 && $mids[0] !== $mids[1], $m1[2]);
+check('gli id seguono la posizione (momento 100 poi 200)', is_array($mids) && (int) setRow($mids[0])['seconds_from_start'] === 100 && (int) setRow($mids[1])['seconds_from_start'] === 200);
+$m2 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment);
+check('reinvio identico: gli stessi id', ($m2[1]['already_saved'] ?? null) === true && ($m2[1]['set_ids'] ?? null) === $mids, $m2[2]);
+$moment_swapped = $moment;
+$moment_swapped['workout_records'] = array_reverse($moment['workout_records']);
+$m3 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment_swapped);
+check('reinvio in ordine inverso (stessi valori, momenti scambiati): senza set_ids', ($m3[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $m3[1] ?? []), $m3[2]);
+$moment_other = $moment;
+$moment_other['workout_records'][1]['seconds_from_start'] = 250;
+$m4 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment_other);
+check('reinvio con un momento diverso: senza set_ids', ($m4[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $m4[1] ?? []), $m4[2]);
+$moment_dropped = $moment;
+unset($moment_dropped['workout_records'][1]['seconds_from_start']);
+$m5 = api('POST', '/api/workout/record_workout.php', $moment_user, $moment_dropped);
+check('reinvio senza il momento che era stato salvato: senza set_ids', ($m5[1]['already_saved'] ?? null) === true && !array_key_exists('set_ids', $m5[1] ?? []), $m5[2]);
+
+// Un allenamento salvato senza momento, o con momenti che il salvataggio scarta (stringa, negativo, oltre un giorno, decimale),
+// reinviato uguale riceve gli id: il confronto normalizza come il salvataggio
+$nomoment_user = newUser('csnomoment');
+$nomoment = ['workout_records' => [
+    ['exercise_id' => $e1, 'set_number' => 1, 'weight' => 50, 'reps' => 5],
+    ['exercise_id' => $e1, 'set_number' => 2, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => '120'],
+    ['exercise_id' => $e1, 'set_number' => 3, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => -5],
+    ['exercise_id' => $e1, 'set_number' => 4, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 86401],
+    ['exercise_id' => $e1, 'set_number' => 5, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 12.5],
+    ['exercise_id' => $e1, 'set_number' => 6, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 86400],
+    ['exercise_id' => $e1, 'set_number' => 7, 'weight' => 50, 'reps' => 5, 'seconds_from_start' => 0],
+], 'idempotency_key' => 'prova-set-ids-0004'];
+$n1 = api('POST', '/api/workout/record_workout.php', $nomoment_user, $nomoment);
+$nids = $n1[1]['set_ids'] ?? null;
+check('momenti assenti o scartati dal salvataggio: 201 con sette id', $n1[0] === 201 && is_array($nids) && count($nids) === 7, $n1[2]);
+check('salvati NULL, NULL, NULL, NULL, NULL, 86400, 0', is_array($nids) && array_map(fn ($id) => setRow($id)['seconds_from_start'] === null ? null : (int) setRow($id)['seconds_from_start'], $nids) === [null, null, null, null, null, 86400, 0]);
+$n2 = api('POST', '/api/workout/record_workout.php', $nomoment_user, $nomoment);
+check('reinvio identico: gli stessi id', ($n2[1]['already_saved'] ?? null) === true && ($n2[1]['set_ids'] ?? null) === $nids, $n2[2]);
+$nomoment_clean = $nomoment;
+foreach ([1, 2, 3, 4] as $i) unset($nomoment_clean['workout_records'][$i]['seconds_from_start']);
+$n3 = api('POST', '/api/workout/record_workout.php', $nomoment_user, $nomoment_clean);
+check('reinvio senza i momenti che il salvataggio aveva scartato: gli stessi id', ($n3[1]['set_ids'] ?? null) === $nids, $n3[2]);
+
 $r5 = fix($ids_user, $set_ids[2], 55, 8);
 check('update_set.php con set_ids[2] corregge la serie dell\'esercizio 2 e nessun\'altra', $r5[0] === 200 && setRow($set_ids[2])['weight'] === '55.00'
     && setRow($set_ids[0])['weight'] === '20.00' && setRow($set_ids[3])['weight'] === '100.00', $r5[2]);

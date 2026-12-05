@@ -48,6 +48,13 @@ function workout_set_state($weight, $reps, $technique): array
     return [number_format((float) $weight, 2, '.', ''), $reps, $technique === '' ? null : $technique];
 }
 
+// Orario della serie (#26): solo un intero JSON da 0 a 86400 (secondi dall'inizio della sessione); assente o altro (negativo,
+// oltre un giorno, testo, decimale, stringa) diventa NULL, mai un errore. Lo usano il salvataggio e il confronto del reinvio.
+function workout_seconds_from_start($value): ?int
+{
+    return is_int($value) && $value >= 0 && $value <= 86400 ? $value : null;
+}
+
 // Una serie (riga di gym_workout_sets) nella forma di workout_history/read.php e di update_set.php
 function workout_set_payload(array $row): array
 {

@@ -14,12 +14,13 @@ require_once '../../lib/workout_set_rules.php';
 // Id delle serie di un allenamento, nell'ordine di $records (gli elementi del salvataggio): un id per elemento, null per quelli
 // senza exercise_id, che non si salvano. Serve al Focus per correggere una serie dopo il salvataggio.
 // Rileggendo un allenamento già salvato l'elenco si ricava solo se le righe corrispondono agli elementi, una per una: stesso
-// esercizio, stesso numero di serie e stessi valori (peso, ripetizioni, tecnica, con lo stesso confronto di update_set.php per
-// «serie identica»), nell'ordine in cui sono state scritte. Altrimenti ritorna null e il campo non c'è: il client non deve
-// mostrare come salvato un valore che per il server è un altro, né correggere con un id abbinato a una serie sbagliata.
+// esercizio, stesso numero di serie, riscaldamento e stessi valori (peso, ripetizioni, tecnica, con lo stesso confronto di
+// update_set.php per «serie identica») e stesso momento (seconds_from_start), nell'ordine in cui sono state scritte.
+// Altrimenti ritorna null e il campo non c'è: il client non deve mostrare come salvato un valore che per il server è un altro,
+// né correggere con un id abbinato a una serie sbagliata.
 function saved_set_ids(PDO $db, int $workout_id, array $records): ?array
 {
-    $stmt = $db->prepare("SELECT id, exercise_id, set_number, weight, reps, intensity_technique, is_warmup FROM gym_workout_sets WHERE workout_history_id = ? ORDER BY id");
+    $stmt = $db->prepare("SELECT id, exercise_id, set_number, weight, reps, intensity_technique, is_warmup, seconds_from_start FROM gym_workout_sets WHERE workout_history_id = ? ORDER BY id");
     $stmt->execute([$workout_id]);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $ids = [];
@@ -41,6 +42,9 @@ function saved_set_ids(PDO $db, int $workout_id, array $records): ?array
             !== workout_set_state($record->weight, $record->reps, $is_warmup ? null : $sent_technique)) {
             return null;
         }
+        // Il momento della serie, normalizzato come lo scrive il salvataggio: due serie uguali si distinguono solo da lui
+        $row_seconds = $row['seconds_from_start'] === null ? null : (int) $row['seconds_from_start'];
+        if ($row_seconds !== workout_seconds_from_start($record->seconds_from_start ?? null)) return null;
         $ids[] = (int) $row['id'];
     }
     return $next === count($rows) ? $ids : null;
@@ -289,10 +293,8 @@ try {
             $workout_set->intensity_technique = isset($record->intensity_technique) && $record->intensity_technique !== "" ? $record->intensity_technique : null;
             // true/1/"1"/"true" = riscaldamento; false/0/"0"/"false"/assente = serie allenante
             $workout_set->is_warmup = filter_var($record->is_warmup ?? false, FILTER_VALIDATE_BOOLEAN);
-            // Orario della serie (#26): solo un intero JSON da 0 a 86400 (secondi dall'inizio della sessione);
-            // assente o altro (negativo, oltre un giorno, testo, decimale, stringa) diventa NULL, mai un errore
-            $seconds = $record->seconds_from_start ?? null;
-            $workout_set->seconds_from_start = is_int($seconds) && $seconds >= 0 && $seconds <= 86400 ? $seconds : null;
+            // Orario della serie (#26): vedi workout_seconds_from_start
+            $workout_set->seconds_from_start = workout_seconds_from_start($record->seconds_from_start ?? null);
 
             if ($workout_set->create()) {
                 $sets_saved++;
