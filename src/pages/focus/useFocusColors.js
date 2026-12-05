@@ -11,7 +11,7 @@ export function useFocusColors() {
     bg: theme.palette.background.default,
     bgCard: theme.palette.background.paper,
     bgElevated: theme.palette.action.hover,
-    // primary, primaryText, textSecondary, fieldBorder
+    // I colori delle scelte (choiceSx)
     ...choiceColors(theme.palette),
     primaryDark: theme.palette.primary.dark,
     primaryContrast: theme.palette.primary.contrastText,

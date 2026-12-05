@@ -1,13 +1,13 @@
 import { radius } from '../../theme/radius';
-import { techniqueCellSx } from '../../theme/choiceSx';
+import { techniqueCellSxFor } from '../../theme/choiceSx';
 import { focusFieldSx } from './focusField';
 
-// L'aspetto che il Focus dà ai componenti comuni: la riga della tecnica e la conferma delle ripetizioni (TechniqueRow.jsx e
-// RepsConfirmDialog.jsx, usate durante l'allenamento e nella correzione) e il modulo di correzione di una serie
-// (components/SetCorrectionForm, dalla finestra «Serie fatte»).
+// L'aspetto che il Focus dà ai componenti comuni: la riga della tecnica e la conferma delle ripetizioni
+// (components/TechniqueRow e components/RepsConfirmDialog: durante l'allenamento passano dagli involucri di questa cartella,
+// nella correzione dal modulo) e il modulo di correzione di una serie (components/SetCorrectionForm, dalla finestra «Serie fatte»).
 
 // Le celle della tecnica
-export const focusTechniqueCellSx = (colors) => techniqueCellSx(colors, '0.75rem');
+export const focusTechniqueCellSx = (colors) => techniqueCellSxFor(colors, '0.75rem');
 
 // La conferma delle ripetizioni insolite
 export const focusRepsConfirmProps = (colors) => ({

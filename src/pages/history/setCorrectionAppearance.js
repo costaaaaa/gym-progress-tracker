@@ -1,4 +1,4 @@
-import { choiceColors, techniqueCellSx } from '../../theme/choiceSx';
+import { choiceColors, techniqueCellSxFor } from '../../theme/choiceSx';
 
 // Come appare il modulo di correzione di una serie (components/SetCorrectionForm) nella pagina di un allenamento: i campi, i
 // bottoni e la conferma delle ripetizioni sono quelli del tema dell'app, tutto a 16 px, largo al massimo 480 px e a sinistra.
@@ -7,5 +7,5 @@ export const historySetCorrectionAppearance = ({ palette }) => ({
   rootSx: { maxWidth: 480 },
   cancelSx: { minHeight: 44, fontSize: 16 },
   saveSx: { minHeight: 44, fontSize: 16 },
-  techniqueCellSx: techniqueCellSx(choiceColors(palette), 16),
+  techniqueCellSx: techniqueCellSxFor(choiceColors(palette), 16),
 });
