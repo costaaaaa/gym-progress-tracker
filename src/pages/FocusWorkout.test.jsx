@@ -175,12 +175,12 @@ describe('flusso completo e salvataggio', () => {
 
   it('il cronometro dell\'allenamento avanza ogni secondo, senza toccare niente', async () => {
     await startDay('Push');
-    expect(screen.getByText('00:00')).toBeTruthy();
+    expect(screen.getByText('Esercizio 1 di 1 · 00:00')).toBeTruthy();
 
     await advance(1);
-    expect(screen.getByText('00:01')).toBeTruthy();
+    expect(screen.getByText('Esercizio 1 di 1 · 00:01')).toBeTruthy();
     await advance(64);
-    expect(screen.getByText('01:05')).toBeTruthy();
+    expect(screen.getByText('Esercizio 1 di 1 · 01:05')).toBeTruthy();
   });
 });
 
@@ -520,7 +520,7 @@ describe('ripresa dal riepilogo: il tempo a pagina chiusa è una pausa', () => {
     vi.setSystemTime(at(21, 30));
     await mount();
     click('Riprendi allenamento');
-    expect(screen.getByText('90:00')).toBeTruthy();
+    expect(screen.getByText(/ · 90:00$/)).toBeTruthy();
 
     vi.setSystemTime(at(21, 35));
     doSet('62.5', '7');
@@ -745,8 +745,7 @@ describe('colori di Focus: rosso solo per ciò che è distruttivo', () => {
 
   it('il cronometro e il contatore degli esercizi sono in text.secondary', async () => {
     await startDay('Push');
-    expect(getComputedStyle(screen.getByText('00:00')).color).toBe(GREY);
-    expect(getComputedStyle(screen.getByText('Esercizio 1 di 1')).color).toBe(GREY);
+    expect(getComputedStyle(screen.getByText('Esercizio 1 di 1 · 00:00')).color).toBe(GREY);
   });
 
   it('il campo con il focus ha il bordo in inchiostro, non rosso', async () => {
@@ -2653,7 +2652,7 @@ describe('barra in alto e menu «⋯» (F3)', () => {
   it('la barra dice «Esercizio 1 di 2» in parole', async () => {
     withLegs();
     await startDay('Gambe');
-    expect(screen.getByText('Esercizio 1 di 2')).toBeTruthy();
+    expect(screen.getByText('Esercizio 1 di 2', { exact: false })).toBeTruthy();
     expect(screen.queryByText('1/2')).toBeNull();
   });
 
