@@ -11,12 +11,13 @@ import { techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
 
 // Le serie fatte dell'esercizio (le saltate non ci sono), nell'ordine in cui sono state fatte; una alla volta si apre
-// in modifica. L'esito si legge qui dentro: la pagina dietro la finestra è nascosta ai lettori di schermo.
+// in modifica; dopo il salvataggio dell'allenamento «Salva» aspetta il server (bottone occupato, errore nel modulo).
+// L'esito si legge qui dentro: la pagina dietro la finestra è nascosta ai lettori di schermo.
 // È separato dalla finestra perché si smonta con lei: a ogni apertura riga in modifica e messaggio ripartono da capo.
 function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, startEditing, onClose }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
-  const { editing, message, open, close, save, rowRef } = useSetCorrection({
+  const { editing, saving, error, message, open, close, save, rowRef } = useSetCorrection({
     onSave: (setNumber, changes) => onEditSet(exercise.id, setNumber, changes),
     startEditing,
   });
@@ -38,6 +39,7 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, s
                       groupName={t('focus.edit_set.group', { name: slotLabel(t, setSlot(exercise, set.setNumber - 1), 'name') })}
                       showTechnique={!setSlot(exercise, set.setNumber - 1).isWarmup && techniqueOn}
                       plannedSet={plannedSetAt(exercise, set.setNumber - 1)}
+                      saving={saving} error={error}
                       onSave={(changes) => save(set.setNumber, changes)} onCancel={() => close(set.setNumber)} />
                   ) : (
                     <ButtonBase onClick={() => open(set.setNumber)} ref={rowRef(set.setNumber)} sx={{

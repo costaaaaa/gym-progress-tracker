@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   lastSessionSets, totalSlots, setSlot, skipWarmup, slotWeight, numberedSets, withWarmupRule, isCurrentDraft, swapExercise, buildSessionEntry,
-  plannedSetAt, slotTarget, slotTechnique, repsNeedConfirm, addedPlannedSets, editSet, restNextWeight, clockText,
+  plannedSetAt, slotTarget, slotTechnique, repsNeedConfirm, addedPlannedSets, editSet, restNextWeight, clockText, savedSetIdsOf,
 } from './focusSession';
 import { DROP, plannedSets, times, work } from '../test/plannedSets';
 
@@ -297,5 +297,26 @@ describe('clockText: i secondi come mm:ss', () => {
     expect(clockText(0)).toBe('00:00');
     expect(clockText(75)).toBe('01:15');
     expect(clockText(600)).toBe('10:00');
+  });
+});
+
+describe('savedSetIdsOf: gli id del server abbinati alle serie del Focus', () => {
+  // Tre record inviati: panca (setNumber 2, la 1ª saltata), squat (1 e 4)
+  const recordSets = [['9', 2], ['11', 1], ['11', 4]];
+
+  it('abbina per posizione: riga di scheda e setNumber della serie', () => {
+    expect(savedSetIdsOf([101, 102, 103], recordSets)).toEqual({ 9: { 2: 101 }, 11: { 1: 102, 4: 103 } });
+  });
+
+  it('un elenco che non ha un posto per ogni record, o che non è un elenco, non abbina niente', () => {
+    expect(savedSetIdsOf([101, 102], recordSets)).toEqual({});
+    expect(savedSetIdsOf([101, 102, 103, 104], recordSets)).toEqual({});
+    expect(savedSetIdsOf(undefined, recordSets)).toEqual({});
+    expect(savedSetIdsOf('101', recordSets)).toEqual({});
+  });
+
+  it('un id che non è un intero positivo lascia quella serie senza id', () => {
+    expect(savedSetIdsOf([101, null, '103'], recordSets)).toEqual({ 9: { 2: 101 } });
+    expect(savedSetIdsOf([0, 1.5, -2], recordSets)).toEqual({});
   });
 });
