@@ -695,6 +695,14 @@ describe('errori e funzioni bloccate', () => {
     expect(screen.getByRole('link', { name: 'Confronta i piani' }).getAttribute('href')).toBe('/piani');
     expect(fetchMock.mock.calls.some(([url]) => url.includes('exercise/read_all.php'))).toBe(false);
   });
+
+  it('testo al 200%: la finestra Plus spezza le parole lunghe e i suoi bottoni vanno a capo', async () => {
+    await startDay('Push');
+    await chooseAction('Cambia esercizio (Plus)');
+    const dialog = screen.getByRole('dialog');
+    expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(within(dialog).getByRole('button', { name: 'Ho capito' }).parentElement).flexWrap).toBe('wrap');
+  });
 });
 
 describe('intestazione della scelta del giorno', () => {
@@ -1860,6 +1868,14 @@ describe('strumenti della serie', () => {
       await advance(300);
       return screen.getByRole('dialog', { name: 'Peso suggerito' });
     };
+
+    it('testo al 200%: la finestra spezza le parole lunghe e i suoi bottoni vanno a capo', async () => {
+      haveLastTime();
+      await startDay('Pressa');
+      const dialog = await openExplanation();
+      expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
+      expect(getComputedStyle(within(dialog).getByRole('button', { name: 'Non suggerire più' }).parentElement).flexWrap).toBe('wrap');
+    });
 
     it('obiettivo raggiunto: «Sali a 62,5 kg» nel riquadro «Ultima volta», col campo già precompilato', async () => {
       haveLastTime();

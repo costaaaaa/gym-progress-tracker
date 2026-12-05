@@ -135,7 +135,7 @@ const FocusWorkout = () => {
     <Box role="status" aria-live="polite" sx={visuallyHidden}>{restOver ? t('focus.rest_over') : restLeft || savedAnnouncement}</Box>
       <FocusExercisePicker {...picker} />
       <Dialog open={lockedDialog.open} onClose={lockedDialog.onClose}
-        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl } }}>
+        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, overflowWrap: 'anywhere' } }}>
         <DialogTitle sx={{ color: colors.text, display: 'flex', alignItems: 'center', gap: 1 }}>
           <LockIcon sx={{ color: colors.warningText }} /> {t('focus.plus_title')}
         </DialogTitle>
@@ -147,7 +147,7 @@ const FocusWorkout = () => {
             {t('plans.compare')}
           </Link>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ flexWrap: 'wrap' }}>
           <Button onClick={lockedDialog.onClose} sx={{ color: colors.text }}>{t('focus.plus_ok')}</Button>
         </DialogActions>
       </Dialog>
