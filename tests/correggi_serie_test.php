@@ -565,6 +565,20 @@ foreach ([1, 2, 3, 4] as $i) unset($nomoment_clean['workout_records'][$i]['secon
 $n3 = api('POST', '/api/workout/record_workout.php', $nomoment_user, $nomoment_clean);
 check('reinvio senza i momenti che il salvataggio aveva scartato: gli stessi id', ($n3[1]['set_ids'] ?? null) === $nids, $n3[2]);
 
+// Kg con più di due decimali: il salvataggio li lascia arrotondare a MySQL (decimal(5,2)), il confronto del reinvio li arrotonda
+// in PHP. Se i due arrotondamenti divergono per qualche valore, il reinvio identico perde gli id (direzione sicura)
+$dec_user = newUser('csdecimals');
+$dec_weights = [60.125, 60.135, 32.005, 60.115, 0.005, 99.995, 100.015, 1.005, 2.675, 0.125, 0.135];
+$dec_records = [];
+foreach ($dec_weights as $i => $w) $dec_records[] = ['exercise_id' => $e1, 'set_number' => $i + 1, 'weight' => $w, 'reps' => 5];
+$dec = ['workout_records' => $dec_records, 'idempotency_key' => 'prova-set-ids-0005'];
+$d1 = api('POST', '/api/workout/record_workout.php', $dec_user, $dec);
+$dids = $d1[1]['set_ids'] ?? null;
+check('kg con più di due decimali: 201 con un id per serie', $d1[0] === 201 && is_array($dids) && count($dids) === count($dec_weights), $d1[2]);
+check('i kg sono salvati arrotondati da MySQL (60.125 -> 60.13, 60.135 -> 60.14, 32.005 -> 32.01)', is_array($dids) && setRow($dids[0])['weight'] === '60.13' && setRow($dids[1])['weight'] === '60.14' && setRow($dids[2])['weight'] === '32.01');
+$d2 = api('POST', '/api/workout/record_workout.php', $dec_user, $dec);
+check('reinvio identico con più decimali: gli stessi id', ($d2[1]['already_saved'] ?? null) === true && ($d2[1]['set_ids'] ?? null) === $dids, $d2[2]);
+
 $r5 = fix($ids_user, $set_ids[2], 55, 8);
 check('update_set.php con set_ids[2] corregge la serie dell\'esercizio 2 e nessun\'altra', $r5[0] === 200 && setRow($set_ids[2])['weight'] === '55.00'
     && setRow($set_ids[0])['weight'] === '20.00' && setRow($set_ids[3])['weight'] === '100.00', $r5[2]);
