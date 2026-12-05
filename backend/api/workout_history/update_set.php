@@ -107,9 +107,9 @@ try {
         set_updated_response($set, (float) $stmt->fetchColumn());
     }
 
-    // Il limite non conta le richieste rifiutate (400, 404) né le correzioni identiche. Si conta qui, dopo il controllo senza
-    // blocchi e prima della transazione: richieste uguali e contemporanee, che trovano tutte la serie ancora da cambiare,
-    // contano tutte (anche se solo la prima scrive), come nel salvataggio
+    // Il limite non conta le richieste rifiutate ai controlli iniziali (400, 404) né le correzioni identiche; conta tutto quello
+    // che arriva alla transazione (anche una richiesta che poi trova la serie sparita, o che non scrive perché un'altra uguale è
+    // arrivata prima). Si conta qui, dopo il controllo senza blocchi e prima della transazione, come nel salvataggio
     enforce_rate_limit($db, 'set_correct_user', 'workout:setfix:user:' . $user_id);
 
     $db->beginTransaction();
