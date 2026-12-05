@@ -137,6 +137,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// Testo al centro della barra in alto: contatore, «·» e tempo sono nodi separati, si legge dal contenitore
+const barText = () => screen.getByRole('button', { name: 'Esci dall\'allenamento' }).nextElementSibling;
+
 describe('flusso completo e salvataggio', () => {
   it('giorno, serie, recupero, riepilogo: salva le serie con la durata ferma all\'arrivo nel riepilogo', async () => {
     await startDay('Push');
@@ -175,12 +178,12 @@ describe('flusso completo e salvataggio', () => {
 
   it('il cronometro dell\'allenamento avanza ogni secondo, senza toccare niente', async () => {
     await startDay('Push');
-    expect(screen.getByText('Esercizio 1 di 1 · 00:00')).toBeTruthy();
+    expect(barText().textContent).toBe('Esercizio 1 di 1 · 00:00');
 
     await advance(1);
-    expect(screen.getByText('Esercizio 1 di 1 · 00:01')).toBeTruthy();
+    expect(barText().textContent).toBe('Esercizio 1 di 1 · 00:01');
     await advance(64);
-    expect(screen.getByText('Esercizio 1 di 1 · 01:05')).toBeTruthy();
+    expect(barText().textContent).toBe('Esercizio 1 di 1 · 01:05');
   });
 });
 
@@ -520,7 +523,7 @@ describe('ripresa dal riepilogo: il tempo a pagina chiusa è una pausa', () => {
     vi.setSystemTime(at(21, 30));
     await mount();
     click('Riprendi allenamento');
-    expect(screen.getByText(/ · 90:00$/)).toBeTruthy();
+    expect(barText().textContent).toMatch(/ · 90:00$/);
 
     vi.setSystemTime(at(21, 35));
     doSet('62.5', '7');
@@ -745,7 +748,7 @@ describe('colori di Focus: rosso solo per ciò che è distruttivo', () => {
 
   it('il cronometro e il contatore degli esercizi sono in text.secondary', async () => {
     await startDay('Push');
-    expect(getComputedStyle(screen.getByText('Esercizio 1 di 1 · 00:00')).color).toBe(GREY);
+    expect(getComputedStyle(barText()).color).toBe(GREY);
   });
 
   it('il campo con il focus ha il bordo in inchiostro, non rosso', async () => {
