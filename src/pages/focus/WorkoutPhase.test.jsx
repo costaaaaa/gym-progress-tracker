@@ -1,6 +1,6 @@
 // Esercizio di Focus: chip "Ultima volta" (una serie senza peso, "8 rip" / "8 reps", segue la lingua) e barra in alto (contatore al centro)
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
