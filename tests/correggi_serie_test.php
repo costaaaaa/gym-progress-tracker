@@ -103,6 +103,11 @@ function volume($userId)
 {
     return (float) scalar("SELECT lifetime_volume_kg FROM gym_user_gamification WHERE user_id = ?", [$userId]);
 }
+// True se $value è un numero uguale a $expected (JSON non distingue 1500 da 1500.0)
+function isNum($value, $expected)
+{
+    return (is_int($value) || is_float($value)) && abs($value - $expected) < 0.001;
+}
 function setRow($setId)
 {
     return rows("SELECT * FROM gym_workout_sets WHERE id = ?", [$setId])[0] ?? null;
@@ -179,8 +184,8 @@ check('4 serie, ciascuna con un id intero e diverso', count($sets) === 4 && coun
 $ids = array_column($sets, 'id');
 check('gli id sono quelli delle righe di gym_workout_sets', array_map('intval', array_column(rows("SELECT id FROM gym_workout_sets WHERE workout_history_id = ? ORDER BY id", [$workoutId]), 'id')) === $ids);
 [$warm, $w1, $w2, $ex2] = $ids;
-check('i campi di prima ci sono ancora', isset($sets[1]['set_number'], $sets[1]['weight'], $sets[1]['reps'], $sets[1]['is_warmup'], $sets[1]['seconds_from_start'])
-    && array_key_exists('intensity_technique', $sets[1]));
+check('i campi di prima ci sono ancora', isset($sets[1]['set_number'], $sets[1]['weight'], $sets[1]['reps'], $sets[1]['is_warmup'])
+    && array_key_exists('intensity_technique', $sets[1]) && array_key_exists('seconds_from_start', $sets[1]) && $sets[0]['seconds_from_start'] === 120);
 
 echo "Senza accesso\n";
 $r = api('POST', '/api/workout_history/update_set.php', null, ['set_id' => $w1, 'weight' => 90, 'reps' => 5]);
@@ -193,7 +198,7 @@ $r = fix($a, $w1, 102.5, 5);
 check('peso su: 200 e success', $r[0] === 200 && ($r[1]['success'] ?? null) === true, $r[2]);
 check('la risposta ha la serie com\'è ora', ($r[1]['set']['id'] ?? null) === $w1 && ($r[1]['set']['weight'] ?? null) === '102.50' && ($r[1]['set']['reps'] ?? null) === '5'
     && ($r[1]['set']['set_number'] ?? null) === 2 && ($r[1]['set']['is_warmup'] ?? null) === false && array_key_exists('intensity_technique', $r[1]['set'] ?? []), $r[2]);
-check('la risposta ha il tonnellaggio nuovo (1500 + 12,5)', ($r[1]['lifetime_volume_kg'] ?? null) === 1512.5, $r[2]);
+check('la risposta ha il tonnellaggio nuovo (1500 + 12,5)', isNum($r[1]['lifetime_volume_kg'] ?? null, 1512.5), $r[2]);
 $readSet = flatSets($a, $workoutId)[1];
 unset($readSet['exercise_id']);
 check('la serie in risposta è identica a quella di read.php (stessi campi, stesso ordine, stessi tipi)', ($r[1]['set'] ?? null) === $readSet, json_encode($r[1]['set'] ?? null) . ' / ' . json_encode($readSet));
@@ -201,7 +206,7 @@ check('read.php rilegge il peso nuovo', flatSets($a, $workoutId)[1]['weight'] ==
 check('volume nel database: 1512,5', volume($a['id']) === 1512.5);
 
 $r = fix($a, $w1, 102.5, 3);
-check('ripetizioni giù: volume 1512,5 − 2 × 102,5 = 1307,5', $r[0] === 200 && ($r[1]['lifetime_volume_kg'] ?? null) === 1307.5 && volume($a['id']) === 1307.5, $r[2]);
+check('ripetizioni giù: volume 1512,5 − 2 × 102,5 = 1307,5', $r[0] === 200 && isNum($r[1]['lifetime_volume_kg'] ?? null, 1307.5) && volume($a['id']) === 1307.5, $r[2]);
 check('ripetizioni salvate come testo «3»', setRow($w1)['reps'] === '3');
 
 $r = fix($a, $w2, 0, 5);
@@ -231,8 +236,8 @@ $r = api('POST', '/api/workout_history/update_set.php', $a, ['set_id' => $w2, 'w
 check('tecnica non stringa: 400 invalid_technique', $r[0] === 400 && ($r[1]['code'] ?? null) === 'invalid_technique', $r[2]);
 $before = volume($a['id']);
 $r = fix($a, $warm, 25, 10, 'Drop set');
-check('riscaldamento con tecnica: 200, la tecnica resta NULL', $r[0] === 200 && setRow($warm)['intensity_technique'] === null && ($r[1]['set']['intensity_technique'] ?? 'x') === null, $r[2]);
-check('riscaldamento: peso cambiato, resta di riscaldamento e volume invariato', setRow($warm)['weight'] === '25.00' && (int) setRow($warm)['is_warmup'] === 1 && volume($a['id']) === $before && ($r[1]['lifetime_volume_kg'] ?? null) === $before, $r[2]);
+check('riscaldamento con tecnica: 200, la tecnica resta NULL', $r[0] === 200 && setRow($warm)['intensity_technique'] === null && array_key_exists('intensity_technique', $r[1]['set'] ?? []) && $r[1]['set']['intensity_technique'] === null, $r[2]);
+check('riscaldamento: peso cambiato, resta di riscaldamento e volume invariato', setRow($warm)['weight'] === '25.00' && (int) setRow($warm)['is_warmup'] === 1 && volume($a['id']) === $before && isNum($r[1]['lifetime_volume_kg'] ?? null, $before), $r[2]);
 check('riscaldamento: secondi dall\'inizio invariati', (int) setRow($warm)['seconds_from_start'] === 120);
 
 echo "Valori fuori limite\n";
@@ -291,7 +296,7 @@ check('serie che non esiste: 404 con la stessa risposta', $r2[0] === 404 && $r2[
 check('la serie e il tonnellaggio di A non sono cambiati', setRow($w1)['weight'] === $bw && volume($a['id']) === $volA && untouched($a['id'], $workoutId) === $before);
 check('B non ha toccato il proprio tonnellaggio', scalar("SELECT COUNT(*) FROM gym_user_gamification WHERE user_id = ? AND lifetime_volume_kg <> 0", [$b['id']]) == 0);
 $r = fix($lb, $w1, 1, 1);
-check('404 in inglese (account in inglese)', $r[0] === 404 && ($r[1]['message'] ?? '') === "Workout not found or it doesn't belong to the current user.", $r[2]);
+check('404 in inglese (account in inglese)', $r[0] === 404 && ($r[1]['message'] ?? '') === "Set not found or it doesn't belong to the current user.", $r[2]);
 
 echo "Correzione identica: nessuna scrittura\n";
 $set = setRow($w1);
@@ -299,7 +304,7 @@ $updates = updatesOf($w1);
 $attempts = rateAttempts($a['id']);
 $r = fix($a, $w1, (float) $set['weight'], (int) $set['reps'], $set['intensity_technique']);
 check('200 e success', $r[0] === 200 && ($r[1]['success'] ?? null) === true, $r[2]);
-check('la risposta ha la serie com\'è e il tonnellaggio', ($r[1]['set']['weight'] ?? null) === $set['weight'] && ($r[1]['lifetime_volume_kg'] ?? null) === volume($a['id']), $r[2]);
+check('la risposta ha la serie com\'è e il tonnellaggio', ($r[1]['set']['weight'] ?? null) === $set['weight'] && isNum($r[1]['lifetime_volume_kg'] ?? null, volume($a['id'])), $r[2]);
 check('nessuna UPDATE sulla serie', updatesOf($w1) === $updates);
 check('non conta nel limite di frequenza', rateAttempts($a['id']) === $attempts);
 $r = fix($a, $w1, '100', '5');
@@ -314,7 +319,7 @@ fix($a, $w1, 100, 5);
 echo "Tonnellaggio mai sotto zero\n";
 sql("UPDATE gym_user_gamification SET lifetime_volume_kg = 10 WHERE user_id = ?", [$a['id']]);
 $r = fix($a, $w1, 0, 5);
-check('si scende di più di quanto c\'è: 0', $r[0] === 200 && volume($a['id']) === 0.0 && ($r[1]['lifetime_volume_kg'] ?? null) === 0.0, $r[2]);
+check('si scende di più di quanto c\'è: 0', $r[0] === 200 && volume($a['id']) === 0.0 && isNum($r[1]['lifetime_volume_kg'] ?? null, 0.0), $r[2]);
 sql("UPDATE gym_user_gamification SET lifetime_volume_kg = 1500 WHERE user_id = ?", [$a['id']]);
 fix($a, $w1, 100, 5);
 
@@ -339,7 +344,7 @@ $oldSet = (int) $conn->lastInsertId();
 sql("INSERT INTO gym_user_gamification (user_id, lifetime_volume_kg) VALUES (?, 256) ON DUPLICATE KEY UPDATE lifetime_volume_kg = 256", [$old['id']]);
 $r = fix($old, $oldSet, 34, 8);
 check('allenamento del 2024: corretto da 32 a 34 kg', $r[0] === 200 && setRow($oldSet)['weight'] === '34.00', $r[2]);
-check('tonnellaggio spostato di 2 × 8 = 16', volume($old['id']) === 272.0 && ($r[1]['lifetime_volume_kg'] ?? null) === 272.0, $r[2]);
+check('tonnellaggio spostato di 2 × 8 = 16', volume($old['id']) === 272.0 && isNum($r[1]['lifetime_volume_kg'] ?? null, 272.0), $r[2]);
 check('la data dell\'allenamento non cambia', scalar("SELECT date FROM gym_workout_history WHERE id = ?", [$oldWorkout]) === '2024-03-04 10:00:00');
 $old2 = newUser('csold2');
 $r = fix($old2, $oldSet, 35, 8);
