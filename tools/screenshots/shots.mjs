@@ -22,6 +22,8 @@ const FOCUS_SHOTS = {
 const DONE_SETS_SHOTS = {
   poche: { shot: 'focus-serie-fatte', plans: 'serie-fatte' },
   molte: { shot: 'focus-serie-fatte-molte', plans: 'serie-fatte-molte' },
+  // La finestra «Serie fatte» aperta, con il modulo di correzione sulla prima serie (stessa scheda di `poche`)
+  correggi: { shot: 'focus-serie-fatte-correggi', plans: 'serie-fatte' },
 };
 // Il bottone del peso suggerito del Focus, nei tre casi: sali con il numero, resta, sali di uno scatto (senza numero)
 const SUGGESTED_SHOTS = {
@@ -760,7 +762,7 @@ for (const vp of viewports) {
             await page.getByRole('button', { name: 'Salta timer', exact: true }).click();
             await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
           };
-          if (key === 'poche') {
+          if (key === 'poche' || key === 'correggi') {
             await confirmSet('32.5', '10');
             await confirmSet('35', '8');
             await confirmSet('35', '7');
@@ -772,7 +774,13 @@ for (const vp of viewports) {
               await confirmSet(weight, reps);
             }
           }
-          await snap(page, shot, tag);
+          if (key === 'correggi') {
+            await page.getByRole('button', { name: /^Serie fatte: 3 di 5/ }).click();
+            await page.getByRole('dialog').waitFor();
+            await page.getByRole('button', { name: /^Correggi .*Serie 1:/ }).click();
+            await page.getByRole('group', { name: /^Correggi .*Serie 1$/ }).waitFor();
+          }
+          await snap(page, shot, tag, key === 'correggi' ? page.getByRole('dialog') : undefined);
         } finally {
           await ctx.close();
         }
