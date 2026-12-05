@@ -71,7 +71,7 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, 
 
 // Possiede la finestra e lo stato della correzione, così «Chiudi», Esc e lo sfondo leggono lo stesso `saving`: mentre una
 // correzione aspetta il server la finestra non si chiude (il modulo e l'errore che può arrivare devono restare).
-function SetsDoneDialogOpen({ open, onClose, onEditSet, startEditing, ...content }) {
+function SetsDoneDialogSession({ open, onClose, onEditSet, startEditing, ...content }) {
   const { colors } = useFocusColors();
   const correction = useSetCorrection({
     onSave: (setNumber, changes) => onEditSet(content.exercise.id, setNumber, changes),
@@ -90,5 +90,5 @@ function SetsDoneDialogOpen({ open, onClose, onEditSet, startEditing, ...content
 export default function SetsDoneDialog({ open, ...props }) {
   const [opening, setOpening] = useState({ open, count: 0 });
   if (opening.open !== open) setOpening({ open, count: opening.count + (open ? 1 : 0) });
-  return <SetsDoneDialogOpen key={opening.count} open={open} {...props} />;
+  return <SetsDoneDialogSession key={opening.count} open={open} {...props} />;
 }
