@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import { slotLabel } from './slotLabel';
 import SetCorrectionForm from '../../components/SetCorrectionForm';
-import { focusSetCorrectionLook } from './setCorrectionLook';
+import { focusSetCorrectionAppearance } from './setCorrectionAppearance';
 import useSetCorrection from '../../hooks/useSetCorrection';
 import { plannedSetAt, setSlot } from '../../utils/focusSession';
 import { formatSetText } from '../../i18n/format';
@@ -34,7 +34,7 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, onEditSet, s
               {sets.map((set) => (
                 <Box component="li" key={set.setNumber} sx={{ borderTop: `1px solid ${colors.border}` }}>
                   {editing === set.setNumber ? (
-                    <SetCorrectionForm appearance={focusSetCorrectionLook(colors)} weightUnit={weightUnit} set={set}
+                    <SetCorrectionForm appearance={focusSetCorrectionAppearance(colors)} weightUnit={weightUnit} set={set}
                       groupName={t('focus.edit_set.group', { name: slotLabel(t, setSlot(exercise, set.setNumber - 1), 'name') })}
                       showTechnique={!setSlot(exercise, set.setNumber - 1).isWarmup && techniqueOn}
                       plannedSet={plannedSetAt(exercise, set.setNumber - 1)}

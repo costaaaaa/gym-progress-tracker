@@ -19,9 +19,10 @@ import { fieldToKg, maxWeightInUnit, weightStepInUnit, weightToField, weightUnit
 // mostrare nel modulo (role="alert"). `keyboard`: Invio in un campo salva ed Esc annulla. `heading`: cosa sta sopra i campi (di
 // solito l'etichetta della riga). `explainReps`: sotto le ripetizioni non valide compare il motivo.
 //
-// `appearance` (tutto facoltativo; senza, i campi e i bottoni del tema): rootSx (il contenitore), fieldSx (i due campi), cancelSx e
-// saveSx (i bottoni), techniqueCellSx(selected) (le celle della tecnica), confirm = { paperSx, titleSx, cancelSx, confirmSx }
-// (la conferma delle ripetizioni).
+// `appearance` (tutto facoltativo; senza, i campi e i bottoni sono quelli del tema): rootSx (il contenitore), fieldSx (i due campi),
+// cancelSx e saveSx (i bottoni), techniqueCellSx(selected) (le celle della tecnica: senza, restano senza bordo né segno della
+// scelta, quindi chi mostra la tecnica la passa sempre), confirm = { paperSx, titleSx, cancelSx, confirmSx } (la conferma delle
+// ripetizioni).
 export default function SetCorrectionForm({
   groupName, set, weightUnit, showTechnique, plannedSet = null, appearance = {}, heading = null, explainReps = false,
   onSave, onCancel, saving = false, error = '', keyboard = false,

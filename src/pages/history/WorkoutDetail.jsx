@@ -1,4 +1,5 @@
 import { Box, ButtonBase, Typography, Alert } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { radius } from '../../theme/radius';
 import { formatSetText } from '../../i18n/format';
@@ -7,7 +8,7 @@ import { isWorkingSet } from '../../utils/workoutMetrics';
 import WarmupBadge from '../../components/WarmupBadge';
 import SetCorrectionForm from '../../components/SetCorrectionForm';
 import useSetCorrection from '../../hooks/useSetCorrection';
-import { STORICO_SET_CORRECTION_LOOK } from './setCorrectionLook';
+import { historySetCorrectionAppearance } from './setCorrectionAppearance';
 
 // Determina il formato dei dati e organizza gli esercizi di un allenamento in modo uniforme
 // (ex helper interno di WorkoutDetailDialog: il backend restituisce righe storiche in due forme
@@ -42,6 +43,7 @@ const organizeExercises = (exercises) => {
 // (forma vecchia) restano testo.
 const WorkoutDetail = ({ workout, weightUnit, onCorrectSet, techniqueOn = false }) => {
   const { t } = useTranslation();
+  const appearance = historySetCorrectionAppearance(useTheme());
   const exercises = organizeExercises(workout.exercises);
   const hasExercises = exercises.length > 0;
   const { editing, saving, error, message, open, close, save, rowRef } = useSetCorrection({ onSave: onCorrectSet });
@@ -113,7 +115,7 @@ const WorkoutDetail = ({ workout, weightUnit, onCorrectSet, techniqueOn = false 
                     return (
                       <SetCorrectionForm
                         key={idx}
-                        appearance={STORICO_SET_CORRECTION_LOOK}
+                        appearance={appearance}
                         keyboard
                         explainReps
                         heading={<Box sx={{ mb: 1 }}>{label}</Box>}

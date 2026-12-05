@@ -16,7 +16,7 @@ import { planSummary } from '../../utils/plannedSets';
 import { TITLE_FONT_FAMILY, CHIP_FONT } from '../../utils/fonts';
 import LogoMark from '../../components/LogoMark';
 import { radius } from '../../theme/radius';
-import { choiceSx } from './choiceSx';
+import { choiceSx } from '../../theme/choiceSx';
 
 export default function SelectDayPhase({
   activePlan, selectedDayId, selectedDay, onDayChange, onStart, onBack, onGoToPlans

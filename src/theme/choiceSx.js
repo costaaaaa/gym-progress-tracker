@@ -1,5 +1,5 @@
 import { alpha } from '@mui/material/styles';
-import { CHIP_FONT } from '../../utils/fonts';
+import { CHIP_FONT } from '../utils/fonts';
 
 // Stile di una scelta che si preme (cella della tecnica, etichetta del giorno): carattere dei chip, bordo sempre da 1 px.
 // La scelta si vede dal colore, dallo sfondo e dal bordo ispessito da un'ombra interna: il peso del testo è lo stesso
