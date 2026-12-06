@@ -17,3 +17,9 @@ export const inputRulesOf = (field) => {
   const text = css();
   return classesOf(field).flatMap((c) => [...text.matchAll(new RegExp(`\\.${c} \\.MuiOutlinedInput-input\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
 };
+
+// Le dichiarazioni che emotion ha scritto per l'elemento stesso (`.classe{...}`, senza query né figli)
+export const ownRulesOf = (el) => {
+  const text = css();
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
+};

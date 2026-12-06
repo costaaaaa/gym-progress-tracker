@@ -45,7 +45,10 @@ const SUGGESTION_KEYS = {
 const FIELD_IN_ROW = fieldInRow(7.5);
 // «a cedimento (min. 6)»: placeholder più piccolo. Il padding laterale è i 14 px di MUI a 100% e scende fino a 8 px quando il
 // testo cresce (1 rem = 16 px → 14 px; 2 rem → 8 px), così il testo ingrandito sta nel campo senza rimpicciolirlo
+// La base del campo cresce con (1rem - 16px), che vale 0 a 100%: lì resta i 7,5 rem di prima. A 200% diventa 288 px e il campo,
+// che con due colonne sarebbe largo 268 px, va a capo sotto il peso e trova lo spazio per il testo
 const FAILURE_PLACEHOLDER_SX = {
+  flexBasis: 'max(7.5rem, calc((1rem - 16px) * 18))',
   '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 },
   '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: 'max(8px, calc(30px - 1rem))', paddingRight: 'max(8px, calc(30px - 1rem))' },
 };

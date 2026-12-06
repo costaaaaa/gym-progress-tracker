@@ -5,7 +5,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
-import { isInlineContainer, containerRulesOf, inputRulesOf } from '../../test/containerCss';
+import { isInlineContainer, containerRulesOf, inputRulesOf, ownRulesOf } from '../../test/containerCss';
 
 const noop = () => {};
 const props = {
@@ -162,5 +162,13 @@ describe('testo al 200%', () => {
     expect(inputRulesOf(field)).toContain('padding-left:max(8px, calc(30px - 1rem))');
     expect(inputRulesOf(field)).toContain('padding-right:max(8px, calc(30px - 1rem))');
     expect(inputRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).not.toContain('max(8px');
+  });
+
+  it('«a cedimento (min. 6)»: il campo delle ripetizioni parte più largo solo quando il testo cresce, così a 200% va a capo sotto il peso e il segnaposto non si taglia', async () => {
+    await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 6, reps_max: null, to_failure: true }] } });
+    const reps = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root');
+    // (1rem - 16px) vale 0 a 100% e 16px a 200%: a 100% la base resta 7,5 rem
+    expect(ownRulesOf(reps)).toContain('flex-basis:max(7.5rem, calc((1rem - 16px) * 18))');
+    expect(ownRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).not.toContain('calc((1rem');
   });
 });
