@@ -70,8 +70,11 @@ export default function RestTimerPhase({
         <ButtonBase onClick={(e) => { e.currentTarget.focus(); setDoneOpen(true); }} aria-haspopup="dialog"
           aria-label={t('focus.edit_set.open_aria', { exercise: currentExerciseName, name: justDone.name, text: justDone.aria })}
           sx={{ minHeight: 44, mb: 0.5, px: 1.5, py: 0.5, borderRadius: radius.md, textAlign: 'center', maxWidth: '100%' }}>
-          <Typography component="span" variant="body2" sx={{ color: colors.textSecondary, fontVariantNumeric: 'tabular-nums' }}>{justDone.name} · {justDone.text} · </Typography>
-          <Typography component="span" variant="body2" sx={{ color: colors.text, fontWeight: 600 }}>{t('focus.edit_set.rest_action')}</Typography>
+          {/* Un solo elemento dentro il bottone: gli spazi fra i pezzi in un bottone flex sparirebbero */}
+          <Typography component="span" variant="body2">
+            <Box component="span" sx={{ color: colors.textSecondary, fontVariantNumeric: 'tabular-nums' }}>{justDone.name} · {justDone.text} · </Box>
+            <Box component="span" sx={{ color: colors.text, fontWeight: 600 }}>{t('focus.edit_set.rest_action')}</Box>
+          </Typography>
         </ButtonBase>
       )}
       <Typography variant="body2" sx={{ color: colors.textSecondary, mb: nextLine ? 0.5 : 4 }}>{nextSet && slotLabel(t, nextSet, 'next')}</Typography>
