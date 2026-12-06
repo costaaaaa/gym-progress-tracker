@@ -4703,9 +4703,9 @@ describe('correggere una serie dal recupero e dal menu «⋯» (#230)', () => {
       });
     });
 
-    describe('ricalcolo: ripetizioni sole e altra serie dell\'elenco', () => {
-      const rows3 = [{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }];
+    const rows3 = [{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }];
 
+    describe('ricalcolo: ripetizioni sole e altra serie dell\'elenco', () => {
       it('corrette le sole ripetizioni: il peso preparato e la riga «prossima» restano quelli di prima', async () => {
         withDay(pressDay(press(rows3, 'corpo_libero')));
         await startDay('Pressa');
@@ -4743,15 +4743,13 @@ describe('correggere una serie dal recupero e dal menu «⋯» (#230)', () => {
     });
 
     describe('ricalcolo sull\'elenco corretto, con serie dello stesso blocco non vicine', () => {
-      const rows3 = [{ min: 8, max: 8 }, { min: 8, max: 8 }, { min: 8, max: 8 }];
-
       it('corretta la serie 1 dal recupero dopo la 2, la serie 3 (stesso blocco) riparte dal peso corretto', async () => {
         withDay(pressDay(press(rows3)));
         lastTimePress([{ weight: 60, reps: '8' }, { weight: 70, reps: '8' }, { weight: 60, reps: '8' }]);
         await startDay('Pressa');
         doSet('60', '8');
         click('Salta timer');
-        // La serie 1 ha raggiunto il valore dell'ultima volta: la 2 propone di salire (72,5), ma si fa 70, come l'ultima volta
+        // L'ultima volta la serie 2 (70 × 8) ha raggiunto l'obiettivo: oggi propone di salire a 72,5; si fa 70
         expect(weightField().value).toBe('72.5');
         doSet('70', '8');
         expect(nextLine()).toBe('60 kg × 8');
