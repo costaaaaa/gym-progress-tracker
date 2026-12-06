@@ -591,6 +591,17 @@ export default function useFocusSession() {
     });
   };
 
+  // Correzione fatta dal recupero: il campo della serie dopo è già pronto e nessuno l'ha toccato, quindi si ricalcola come se la
+  // serie fosse stata segnata con i valori corretti (stessa chiamata di recordSet, con le serie fatte già corrette). Prima del
+  // salvataggio dell'allenamento: il recupero non c'è dopo.
+  const handleRestEditSet = (rowId, setNumber, changes) => {
+    applyEditSet(rowId, setNumber, changes);
+    const edited = editSet(currentExerciseSets, setNumber, changes);
+    const justDone = edited.find((set) => set.setNumber === currentSetIndex);
+    if (justDone) prefillWeight(startWeight(currentExercise, currentSetIndex, { doneSets: edited, current: String(justDone.weight) }));
+    return undefined;
+  };
+
   // ================================================
   // NAVIGAZIONE TRA ESERCIZI
   // ================================================
@@ -963,6 +974,12 @@ export default function useFocusSession() {
     timerDuration,
     timerRemaining,
     currentExerciseName: currentExercise?.exercise_name,
+    // La serie appena fatta (quella prima della posizione corrente) e la finestra «Serie fatte» per correggerla
+    currentExercise,
+    currentExerciseSets,
+    justDoneSet: phase === 'rest_timer' ? currentExerciseSets.find((set) => set.setNumber === currentSetIndex) : undefined,
+    techniqueOn,
+    onEditSet: handleRestEditSet,
     nextSet: currentSlot,
     // Serie successiva: la posizione corrente è già quella dopo (goToSlot) e il campo peso è già pronto
     nextWeightKg: phase === 'rest_timer' && currentExercise && currentSetIndex > 0 ? restNextWeight({

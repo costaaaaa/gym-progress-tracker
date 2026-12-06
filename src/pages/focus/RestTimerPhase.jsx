@@ -1,19 +1,36 @@
-import { Box, Typography, Button, CircularProgress } from '@mui/material';
+import { useState } from 'react';
+import { Box, Typography, Button, ButtonBase, CircularProgress } from '@mui/material';
 import { SkipNext as SkipNextIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import { TABULAR } from '../../utils/fonts';
 import { slotLabel } from './slotLabel';
+import SetsDoneDialog from './SetsDoneDialog';
 import { radius } from '../../theme/radius';
 import { formatWeightInUnit } from '../../utils/weightUnit';
-import { clockText } from '../../utils/focusSession';
-import { intlLocale } from '../../i18n/format';
+import { clockText, setSlot } from '../../utils/focusSession';
+import { intlLocale, formatSetText } from '../../i18n/format';
+import { techniqueLabel } from '../../i18n/labels';
 
 export default function RestTimerPhase({
-  timerDuration, timerRemaining, currentExerciseName, nextSet, nextWeightKg, nextTarget, weightUnit, onAdjust, onSkip
+  timerDuration, timerRemaining, currentExerciseName, currentExercise, currentExerciseSets, justDoneSet, techniqueOn, onEditSet,
+  nextSet, nextWeightKg, nextTarget, weightUnit, onAdjust, onSkip
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
+  // La finestra sta qui e non in WorkoutPhase: a recupero finito la schermata resta (si ferma a 00:00), quindi la finestra aperta
+  // e i valori scritti non si toccano; l'unico modo di uscire dalla fase è «Salta timer», che con la finestra aperta non si raggiunge
+  const [doneOpen, setDoneOpen] = useState(false);
+  let justDone = null;
+  if (justDoneSet) {
+    const setText = formatSetText(justDoneSet.weight, justDoneSet.reps, weightUnit);
+    const technique = justDoneSet.intensity_technique ? techniqueLabel(justDoneSet.intensity_technique) : '';
+    justDone = {
+      name: slotLabel(t, setSlot(currentExercise, justDoneSet.setNumber - 1), 'name'),
+      text: technique ? `${setText} · ${technique}` : setText,
+      aria: technique ? `${setText}, ${technique}` : setText,
+    };
+  }
   const progress = timerDuration > 0 ? ((timerDuration - timerRemaining) / timerDuration) * 100 : 0;
   const nextWeight = nextWeightKg === null ? '' : formatWeightInUnit(nextWeightKg, weightUnit, intlLocale());
   let nextLine = '';
@@ -46,13 +63,27 @@ export default function RestTimerPhase({
           onClick={() => onAdjust(-15)} sx={adjustSx}>{t('focus.rest_minus15')}</Button>
         <Button variant="outlined" size="large" aria-label={t('focus.rest_plus15_aria')} onClick={() => onAdjust(15)} sx={adjustSx}>{t('focus.rest_plus15')}</Button>
       </Box>
-      <Typography variant="body1" sx={{ color: colors.textSecondary, mb: 1 }}>{currentExerciseName}</Typography>
+      <Typography variant="body1" sx={{ color: colors.textSecondary, mb: justDone ? 0.5 : 1 }}>{currentExerciseName}</Typography>
+      {justDone && (
+        // Un bottone solo con la serie appena fatta: apre «Serie fatte» con quella serie già in modifica. Il fuoco va sul bottone
+        // prima di aprire (alcuni browser non lo danno al tocco) e la finestra lo riporta lì alla chiusura
+        <ButtonBase onClick={(e) => { e.currentTarget.focus(); setDoneOpen(true); }} aria-haspopup="dialog"
+          aria-label={t('focus.edit_set.open_aria', { exercise: currentExerciseName, name: justDone.name, text: justDone.aria })}
+          sx={{ minHeight: 44, mb: 0.5, px: 1.5, py: 0.5, borderRadius: radius.md, textAlign: 'center', maxWidth: '100%' }}>
+          <Typography component="span" variant="body2" sx={{ color: colors.textSecondary, fontVariantNumeric: 'tabular-nums' }}>{justDone.name} · {justDone.text} · </Typography>
+          <Typography component="span" variant="body2" sx={{ color: colors.text, fontWeight: 600 }}>{t('focus.edit_set.rest_action')}</Typography>
+        </ButtonBase>
+      )}
       <Typography variant="body2" sx={{ color: colors.textSecondary, mb: nextLine ? 0.5 : 4 }}>{nextSet && slotLabel(t, nextSet, 'next')}</Typography>
       {nextLine && <Typography variant="body1" data-testid="rest-next-set" sx={{ color: colors.text, fontWeight: 600, mb: 4, textAlign: 'center' }}>{nextLine}</Typography>}
       <Button variant="outlined" size="large" startIcon={<SkipNextIcon />} onClick={onSkip}
         sx={{ ...buttonSx, px: 4, py: 1.5 }}>
         {t('focus.skip_timer')}
       </Button>
+      {justDone && (
+        <SetsDoneDialog open={doneOpen} onClose={() => setDoneOpen(false)} exercise={currentExercise} sets={currentExerciseSets}
+          weightUnit={weightUnit} techniqueOn={techniqueOn} onEditSet={onEditSet} startEditing={justDoneSet.setNumber} />
+      )}
     </Box>
   );
 }

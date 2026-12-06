@@ -2707,7 +2707,7 @@ describe('barra in alto e menu «⋯» (F3)', () => {
     doSet();
     click('Salta timer');
     openMenu();
-    expect(itemNames()).toEqual(['Salta serie', 'Salta esercizio', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
+    expect(itemNames()).toEqual(['Salta serie', 'Salta esercizio', 'Correggi una serie', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
     fireEvent.click(menuItem('Salta serie'));
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.getByText('Serie 3 di 3')).toBeTruthy();
@@ -2776,7 +2776,7 @@ describe('barra in alto e menu «⋯» (F3)', () => {
     expect(swap.getAttribute('aria-disabled')).toBe('true');
     expect(swap.hasAttribute('disabled')).toBe(false);
     // Con le frecce la voce si raggiunge lo stesso: è da lì che si legge perché non è disponibile
-    const before = menuItem('Salta esercizio');
+    const before = menuItem('Correggi una serie');
     before.focus();
     fireEvent.keyDown(before, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(swap);
@@ -4485,6 +4485,280 @@ describe('riepilogo di fine allenamento (F5)', () => {
       await startDay('Push');
       openMenu();
       expect(menuItem('Aggiungi esercizio')).toBeTruthy();
+    });
+  });
+});
+
+describe('correggere una serie dal recupero e dal menu «⋯» (#230)', () => {
+  const squat = {
+    id: 11, exercise_id: 5, exercise_name: 'Squat', rest: 60, muscle_group: 'gambe', equipment: 'bilanciere',
+    planned_sets: plannedSets(1, times(3, { min: 5, max: 5 })),
+  };
+  const press = (rows, equipment = 'bilanciere') => ({
+    id: 12, exercise_id: 6, exercise_name: 'Pressa', rest: 60, muscle_group: 'gambe', equipment, planned_sets: plannedSets(0, rows),
+  });
+  const withDay = (day) => { responses['read_plans.php'] = () => json({ records: [{ id: 6, name: day.name, is_active: true, days: [day] }] }); };
+  const pressDay = (exercise) => ({ id: 4, name: 'Pressa', exercises: [exercise] });
+  const lastTimePress = (sets) => { responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 6, name: 'Pressa', sets }] }] }); };
+  const flat = (text) => text.replace(/\s/g, ' ');
+  // La riga del recupero è un bottone solo, riconosciuto dal nome «Correggi {esercizio}, {serie}: {valori}»
+  const restRow = (exercise) => screen.getByRole('button', { name: new RegExp(`^Correggi ${exercise}, `) });
+  const doneDialog = () => screen.getByRole('dialog', { name: 'Serie fatte' });
+  const inDialog = () => within(doneDialog());
+  const nextLine = () => flat(screen.getByTestId('rest-next-set').textContent);
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  // Il tempo delle transizioni della finestra, in millisecondi: `advance` conta secondi e farebbe finire il recupero
+  const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(500); });
+  const openRestRow = async (exercise = 'Panca piana') => { fireEvent.click(restRow(exercise)); await settle(); };
+  const saveCorrection = async () => { fireEvent.click(inDialog().getByRole('button', { name: 'Salva' })); await advance(0); };
+  const closeDialog = async () => { fireEvent.click(inDialog().getByRole('button', { name: 'Chiudi' })); await settle(); };
+
+  describe('nel recupero', () => {
+    it('sotto il nome dell\'esercizio e sopra «prossima serie»: «Serie 1 · 32 kg × 9 · Correggi», un bottone da 44 px', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      const row = restRow('Panca piana');
+      expect(flat(row.textContent)).toBe('Serie 1 · 32 kg × 9 · Correggi');
+      expect(parseInt(getComputedStyle(row).minHeight, 10)).toBeGreaterThanOrEqual(44);
+      expect(row.getAttribute('aria-haspopup')).toBe('dialog');
+      const name = screen.getByText('Panca piana');
+      const next = screen.getByText('Prossima: Serie 2 di 2');
+      expect(name.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(row.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('il nome accessibile è quello dei chip del riepilogo: «Correggi {esercizio}, {serie}: {valori}»', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      expect(flat(restRow('Panca piana').getAttribute('aria-label'))).toBe('Correggi Panca piana, Serie 1: 32 kg × 9');
+    });
+
+    it('sobrio: etichetta e valore nel colore secondario, «Correggi» nel colore del testo e più pesante, senza icona', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      const row = restRow('Panca piana');
+      const action = within(row).getByText('Correggi');
+      const value = within(row).getByText(/32.kg × 9/);
+      // Secondario come il nome dell'esercizio, colore del testo come la riga «prossima»
+      expect(getComputedStyle(value).color).toBe(getComputedStyle(screen.getByText('Panca piana')).color);
+      expect(getComputedStyle(action).color).toBe(getComputedStyle(screen.getByTestId('rest-next-set')).color);
+      expect(getComputedStyle(action).color).not.toBe(getComputedStyle(value).color);
+      expect(Number(getComputedStyle(action).fontWeight)).toBeGreaterThanOrEqual(600);
+      expect(getComputedStyle(value).fontVariantNumeric).toBe('tabular-nums');
+      expect(row.querySelector('svg')).toBeNull();
+    });
+
+    it('in libbre il valore è in lb', async () => {
+      account.weightUnit = 'lb';
+      await startDay('Push');
+      doSetLb('220', '8');
+      expect(flat(restRow('Panca piana').textContent)).toBe('Serie 1 · 220 lb × 8 · Correggi');
+    });
+
+    it('un riscaldamento ha il nome che ha altrove: «Riscaldamento 1»', async () => {
+      withDay({ id: 3, name: 'Gambe', exercises: [squat] });
+      await startDay('Gambe');
+      doSet('20', '10');
+      expect(flat(restRow('Squat').textContent)).toBe('Riscaldamento 1 · 20 kg × 10 · Correggi');
+      expect(flat(restRow('Squat').getAttribute('aria-label'))).toBe('Correggi Squat, Riscaldamento 1: 20 kg × 10');
+    });
+
+    it('con una tecnica la riga la scrive come i chip del riepilogo, prima di «Correggi»', async () => {
+      withDay(pressDay(press([{ min: 5, max: 5 }, { min: 5, max: 5 }])));
+      await startDay('Pressa');
+      fireEvent.click(screen.getByRole('button', { name: 'Rest pause' }));
+      doSet('60', '5');
+      expect(flat(restRow('Pressa').textContent)).toBe('Serie 1 · 60 kg × 5 · Rest pause · Correggi');
+      expect(flat(restRow('Pressa').getAttribute('aria-label'))).toBe('Correggi Pressa, Serie 1: 60 kg × 5, Rest pause');
+    });
+
+    it('in inglese: «Set 1 · 32 kg × 9 · Correct»', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      expect(flat(screen.getByRole('button', { name: /^Correct Panca piana, / }).textContent)).toBe('Set 1 · 32 kg × 9 · Correct');
+    });
+
+    it('il tocco apre «Serie fatte» con quella serie già in modifica, e il recupero continua a scorrere', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      fireEvent.click(restRow('Panca piana'));
+      await settle();
+      expect(inDialog().getByRole('group', { name: 'Correggi Serie 1' })).toBeTruthy();
+      expect(inDialog().getByLabelText('Peso (kg)').value).toBe('32');
+      expect(inDialog().getByLabelText('Ripetizioni').value).toBe('9');
+      expect(screen.getByText('01:30')).toBeTruthy();
+      await advance(10);
+      expect(screen.getByText('01:20')).toBeTruthy();
+    });
+
+    it('corretta: la riga mostra il valore nuovo, la bozza anche, e chiusa la finestra il fuoco torna alla riga', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      await openRestRow();
+      fireEvent.change(inDialog().getByLabelText('Peso (kg)'), { target: { value: '34' } });
+      await saveCorrection();
+      expect(inDialog().getByRole('status').textContent).toBe('Serie corretta.');
+      await closeDialog();
+      expect(flat(restRow('Panca piana').textContent)).toBe('Serie 1 · 34 kg × 9 · Correggi');
+      expect(draft().completedSets[9][0].weight).toBe(34);
+      expect(document.activeElement).toBe(restRow('Panca piana'));
+    });
+
+    it('«Chiudi» senza correggere: niente cambia e il fuoco torna alla riga', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      await openRestRow();
+      await closeDialog();
+      expect(flat(restRow('Panca piana').textContent)).toBe('Serie 1 · 32 kg × 9 · Correggi');
+      expect(document.activeElement).toBe(restRow('Panca piana'));
+    });
+
+    describe('la serie dopo si ricalcola come se la serie fosse stata segnata giusta', () => {
+      const rows = [{ min: 8, max: 8 }, { min: 8, max: 8 }];
+
+      it('con un suggerimento (stesso blocco): peso nel campo e riga «prossima» seguono il valore corretto', async () => {
+        withDay(pressDay(press(rows)));
+        lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
+        await startDay('Pressa');
+        doSet('60', '8');
+        expect(nextLine()).toBe('60 kg × 8');
+        await openRestRow('Pressa');
+        fireEvent.change(inDialog().getByLabelText('Peso (kg)'), { target: { value: '62.5' } });
+        await saveCorrection();
+        await closeDialog();
+        expect(nextLine()).toBe('62,5 kg × 8');
+        click('Salta timer');
+        expect(weightField().value).toBe('62.5');
+        expect(screen.getByRole('button', { name: /^Peso suggerito: resta a 60/ })).toBeTruthy();
+      });
+
+      it('senza suggerimento, corpo libero con zavorra: la serie dopo riparte dal peso corretto', async () => {
+        withDay(pressDay(press(rows, 'corpo_libero')));
+        await startDay('Pressa');
+        doSet('5', '8');
+        expect(nextLine()).toBe('5 kg × 8');
+        await openRestRow('Pressa');
+        fireEvent.change(inDialog().getByLabelText('Peso (kg)'), { target: { value: '7.5' } });
+        await saveCorrection();
+        await closeDialog();
+        expect(nextLine()).toBe('7,5 kg × 8');
+        click('Salta timer');
+        expect(weightField().value).toBe('7.5');
+      });
+
+      it('senza suggerimento, attrezzo con campo vuoto: la riga «prossima» segue il peso corretto e il campo resta vuoto', async () => {
+        await startDay('Push');
+        doSet('60', '8');
+        expect(nextLine()).toBe('60 kg × 8-10');
+        await openRestRow();
+        fireEvent.change(inDialog().getByLabelText('Peso (kg)'), { target: { value: '62.5' } });
+        await saveCorrection();
+        await closeDialog();
+        expect(nextLine()).toBe('62,5 kg × 8-10');
+        click('Salta timer');
+        expect(weightField().value).toBe('');
+      });
+
+      it('in libbre: il peso corretto arriva alla serie dopo in kg giusti', async () => {
+        account.weightUnit = 'lb';
+        withDay(pressDay(press(rows, 'corpo_libero')));
+        await startDay('Pressa');
+        doSetLb('10', '8');
+        await openRestRow('Pressa');
+        fireEvent.change(inDialog().getByLabelText('Peso (lb)'), { target: { value: '15' } });
+        await saveCorrection();
+        await closeDialog();
+        click('Salta timer');
+        expect(screen.getByLabelText('Peso (lb)').value).toBe('15');
+      });
+    });
+
+    describe('il recupero che finisce', () => {
+      it('con la finestra aperta e un valore scritto: la finestra resta e il valore non si perde, poi si salva', async () => {
+        await startDay('Push');
+        doSet('32', '9');
+        await openRestRow();
+        fireEvent.change(inDialog().getByLabelText('Peso (kg)'), { target: { value: '34' } });
+        await advance(95);
+        expect(screen.getByText('00:00')).toBeTruthy();
+        expect(doneDialog()).toBeTruthy();
+        expect(inDialog().getByLabelText('Peso (kg)').value).toBe('34');
+        await saveCorrection();
+        await closeDialog();
+        expect(screen.getByText('00:00')).toBeTruthy();
+        expect(flat(restRow('Panca piana').textContent)).toBe('Serie 1 · 34 kg × 9 · Correggi');
+        expect(document.activeElement).toBe(restRow('Panca piana'));
+      });
+
+      it('la riga si può usare anche a tempo scaduto', async () => {
+        await startDay('Push');
+        doSet('32', '9');
+        await advance(95);
+        await openRestRow();
+        expect(inDialog().getByRole('group', { name: 'Correggi Serie 1' })).toBeTruthy();
+      });
+
+      it('«Salta timer» e ±15 s funzionano come prima, con la riga presente', async () => {
+        await startDay('Push');
+        doSet('32', '9');
+        click('15 secondi in più');
+        expect(screen.getByText('01:45')).toBeTruthy();
+        click('15 secondi in meno');
+        expect(screen.getByText('01:30')).toBeTruthy();
+        click('Salta timer');
+        expect(screen.queryByText('Recupero')).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Correggi Panca piana, / })).toBeNull();
+        expect(screen.getByText('Serie 2 di 2')).toBeTruthy();
+      });
+    });
+  });
+
+  describe('menu «⋯»', () => {
+    const correctItem = () => screen.queryByRole('menuitem', { name: 'Correggi una serie' });
+
+    it('senza serie fatte la voce non c\'è', async () => {
+      withDay({ id: 3, name: 'Gambe', exercises: [squat] });
+      await startDay('Gambe');
+      openMenu();
+      expect(correctItem()).toBeNull();
+    });
+
+    it('con una serie fatta c\'è: dopo «Salta…» e prima di «Cambia» e «Aggiungi», con la matita e 44 px', async () => {
+      withDay({ id: 3, name: 'Gambe', exercises: [squat] });
+      await startDay('Gambe');
+      await chooseAction('Salta riscaldamento');
+      doSet();
+      click('Salta timer');
+      openMenu();
+      expect(screen.getAllByRole('menuitem').map((el) => el.getAttribute('aria-label') ?? el.textContent))
+        .toEqual(['Salta serie', 'Salta esercizio', 'Correggi una serie', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
+      expect(correctItem().querySelector('[data-testid="EditOutlinedIcon"]')).toBeTruthy();
+      expect(parseInt(getComputedStyle(correctItem()).minHeight, 10)).toBeGreaterThanOrEqual(44);
+    });
+
+    it('apre «Serie fatte» come i pallini (elenco, nessuna serie in modifica) a menu chiuso, e chiusa riporta il fuoco su «⋯»', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      click('Salta timer');
+      openMenu();
+      fireEvent.click(correctItem());
+      await settle();
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(doneDialog()).toBeTruthy();
+      expect(inDialog().queryByRole('group')).toBeNull();
+      expect(inDialog().getByText('Tocca una serie per correggerla.')).toBeTruthy();
+      await closeDialog();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre azioni' }));
+    });
+
+    it('in inglese la voce è «Correct a set»', async () => {
+      await startDay('Push');
+      doSet('32', '9');
+      click('Salta timer');
+      await act(async () => { await i18n.changeLanguage('en'); });
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+      expect(screen.getByRole('menuitem', { name: 'Correct a set' })).toBeTruthy();
     });
   });
 });
