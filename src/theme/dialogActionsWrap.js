@@ -12,8 +12,8 @@
 //     radice di `Dialog`, tutta la finestra (a 100% i 320 px minimi sono 20rem, a 200% sono 10rem).
 //   - FULL_WIDTH_DIALOG_WRAP, per un dialogo `fullWidth` o a tutto schermo (Condividi, selettore): il contenitore è la finestra del
 //     dialogo (`Paper`), larga al massimo 600 px: a 200% sono al massimo 18,75rem anche su un tablet.
-// Chi ha dei pulsanti che vanno a capo passa tutto l'oggetto con lo spread, chi ha un solo pulsante (Plus, peso suggerito, Serie
-// fatte) usa solo `DIALOG_TEXT_SX` nella sua finestra.
+// Chi ha dei pulsanti che vanno a capo passa tutto l'oggetto con lo spread (Uscita, Conferma ripetizioni, peso suggerito), chi ha
+// un solo pulsante (Plus, Serie fatte) usa solo `DIALOG_TEXT_SX` nella sua finestra.
 const NARROW = '@container (max-width: 19rem)';
 
 export const DIALOG_TEXT_SX = { overflowWrap: 'anywhere' };

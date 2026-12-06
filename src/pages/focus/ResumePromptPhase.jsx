@@ -32,6 +32,8 @@ export default function ResumePromptPhase({ draftToResume, timeZone, retroDateIn
     }}>
       <Paper sx={{
         bgcolor: colors.bgCard, p: 4, maxWidth: 400, minWidth: 0, textAlign: 'center', overflowWrap: 'anywhere',
+        // 32 px a 100%, 16 a 200%: 1rem - 16px vale 0 e 16 px. Così «Riprendi allenamento» sta intero nel pulsante a 320 px
+        px: 'calc(32px - (1rem - 16px))',
         border: `1px solid ${colors.border}`,
         boxShadow: '0 10px 40px rgba(0,0,0,0.5)'
       }}>

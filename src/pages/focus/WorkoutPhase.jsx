@@ -24,7 +24,7 @@ import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
 import { fieldInRow } from '../../theme/fieldInRow';
-import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { SUGGESTION } from '../../utils/weightSuggestion';
 
 // Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
@@ -262,7 +262,7 @@ export default function WorkoutPhase({
         stayLabel={t('focus.quit_continue')} exitLabel={t('focus.quit_exit')} destructive />
 
       {/* Spiegazione del peso suggerito. Se «Non suggerire più» ha tolto il bottone, il fuoco va al campo del peso */}
-      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title"
+      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title" sx={SHRINK_DIALOG_WRAP.rootSx}
         TransitionProps={{ onExited: () => {
           if (!suggestion) weightRef.current?.focus();
           if (announceOff.current) {
@@ -270,7 +270,7 @@ export default function WorkoutPhase({
             onSuggestedOff();
           }
         } }}
-        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
+        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>
@@ -281,7 +281,7 @@ export default function WorkoutPhase({
           </DialogContentText>
           <Typography role="alert" sx={{ color: 'error.main', mt: disableError ? 1 : 0 }}>{disableError ? t('focus.tools.save_error') : ''}</Typography>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
           {/* Occupato ma non disabilitato: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
           <Button onClick={disableSuggested} aria-disabled={disabling} aria-busy={disabling} sx={{ color: colors.textSecondary, minHeight: 44, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
           <Button onClick={closeSuggested} disabled={disabling} sx={{ color: colors.text, minHeight: 44 }}>{t('focus.suggested.ok')}</Button>
