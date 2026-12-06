@@ -18,6 +18,7 @@ import { track } from '../../utils/analytics';
 import { techniqueLabel } from '../../i18n/labels';
 import { formatSetText } from '../../i18n/format';
 import { radius } from '../../theme/radius';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import SetsDoneDialog from './SetsDoneDialog';
 import { slotLabel } from './slotLabel';
 import { setSlot } from '../../utils/focusSession';
@@ -142,8 +143,9 @@ export default function SummaryPhase({
 
       <Container maxWidth="sm" sx={{ py: 3 }}>
         <Box sx={{ textAlign: 'center', mb: 4 }}>
-          <Typography variant="h5" component="h2" sx={{ fontWeight: 700, mb: 1 }}>{t('focus.completed')}</Typography>
-          <Box sx={{ display: 'flex', justifyContent: 'center', gap: 3, mt: 2 }}>
+          <Typography variant="h5" component="h2" sx={{ fontWeight: 700, mb: 1, overflowWrap: 'anywhere' }}>{t('focus.completed')}</Typography>
+          {/* I tre numeri vanno a capo con il testo ingrandito (al 200% non stanno su una riga) */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 3, mt: 2 }}>
             <SummaryStat value={exercisesCompleted} label={t('focus.exercises')} />
             <SummaryStat value={totalSets} label={t('focus.sets')} />
             <SummaryStat value={elapsedTime} label={t('focus.duration')} valueSx={TABULAR} />
@@ -175,7 +177,7 @@ export default function SummaryPhase({
             return (
               <Box key={exercise.id} sx={{ px: 2, py: 2, borderBottom: `1px solid ${colors.border}` }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}>
-                  <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600, color: colors.text }}>{exercise.exercise_name}</Typography>
+                  <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600, color: colors.text, overflowWrap: 'anywhere' }}>{exercise.exercise_name}</Typography>
                   {exercise.replaces && (
                     <Typography variant="caption" sx={{ color: colors.textSecondary }}>{t('focus.replaces', { name: exercise.replaces })}</Typography>
                   )}
@@ -237,7 +239,8 @@ export default function SummaryPhase({
             >
               {t('focus.share')}
             </Button>
-            <ShareCardDialog open={!!shareStats} stats={shareStats} weightUnit={weightUnit} onClose={onCloseShare} />
+            <ShareCardDialog open={!!shareStats} stats={shareStats} weightUnit={weightUnit} onClose={onCloseShare}
+              {...FULL_WIDTH_DIALOG_WRAP} />
 
             <Button
               variant="contained" fullWidth size="large"
@@ -250,7 +253,7 @@ export default function SummaryPhase({
           </Fragment>
         ) : (
           <Fragment key="editing">
-            <TextField label={t('focus.notes_label')} multiline rows={3} value={workoutNotes}
+            <TextField label={t('focus.notes_label')} multiline minRows={3} value={workoutNotes}
               onChange={(e) => onNotesChange(e.target.value)} fullWidth placeholder={t('focus.notes_placeholder')}
               sx={{ mb: 3, '& .MuiOutlinedInput-root': { color: colors.text, '& fieldset': { borderColor: colors.fieldBorder } }, '& .MuiInputLabel-root': { color: colors.textSecondary } }} />
 

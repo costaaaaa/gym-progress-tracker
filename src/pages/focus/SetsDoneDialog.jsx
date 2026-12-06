@@ -10,6 +10,7 @@ import { plannedSetAt, setSlot } from '../../utils/focusSession';
 import { formatSetText } from '../../i18n/format';
 import { techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
+import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
 
 // Le serie fatte dell'esercizio (le saltate non ci sono; dopo il salvataggio dell'allenamento mancano anche quelle senza id sul
 // server), nell'ordine in cui sono state fatte; una alla volta si apre in modifica. Dopo il salvataggio dell'allenamento «Salva»
@@ -40,11 +41,11 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, 
                       onSave={(changes) => save(set.setNumber, changes)} onCancel={() => close(set.setNumber)} />
                   ) : (
                     <ButtonBase onClick={() => open(set.setNumber)} ref={rowRef(set.setNumber)} sx={{
-                      width: '100%', minHeight: 44, py: 1, px: 0.5, borderRadius: radius.sm, justifyContent: 'space-between', alignItems: 'center', textAlign: 'left', gap: 2,
+                      width: '100%', minHeight: 44, py: 1, px: 0.5, borderRadius: radius.sm, justifyContent: 'space-between', alignItems: 'center', textAlign: 'left', gap: 2, flexWrap: 'wrap',
                     }}>
                       {/* setNumber è la posizione (da 1) della serie: si mostra il numero dentro il suo tipo */}
                       <Typography variant="body2" sx={{ color: colors.textSecondary }}>{slotLabel(t, setSlot(exercise, set.setNumber - 1), 'name')}</Typography>
-                      <Box sx={{ textAlign: 'right' }}>
+                      <Box sx={{ textAlign: 'right', ml: 'auto' }}>
                         <Typography variant="body2" sx={{ color: colors.text, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{formatSetText(set.weight, set.reps, weightUnit)}</Typography>
                         {set.intensity_technique && (
                           <Typography variant="caption" sx={{ color: colors.textSecondary, display: 'block' }}>{techniqueLabel(set.intensity_technique)}</Typography>
@@ -79,7 +80,7 @@ function SetsDoneDialogSession({ open, onClose, onEditSet, startEditing, ...cont
   });
   return (
     <Dialog open={open} onClose={correction.saving ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby="sets-done-title"
-      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl } }}>
+      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
       <SetsDoneContent {...content} correction={correction} onClose={onClose} />
     </Dialog>
   );

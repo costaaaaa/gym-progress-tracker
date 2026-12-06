@@ -4,6 +4,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import i18n from '../i18n';
 import ShareCardDialog from './ShareCardDialog';
+import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
+import { isInlineContainer, containerRulesOf } from '../test/containerCss';
+import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
 import { buildShareStats } from '../utils/shareCard';
 import { setBrowserTimeZone } from '../test/timeZone';
 import { renderCardToCanvas, loadPhoto } from '../utils/renderShareCard';
@@ -128,5 +131,33 @@ describe('foto: spostamento da tastiera', () => {
     fireEvent.keyDown(surface, { key: 'a' });
     expect(lastTransform()).toEqual(prima);
     expect(fireEvent.keyDown(surface, { key: 'ArrowLeft' })).toBe(false);
+  });
+});
+
+describe('testo al 200%', () => {
+  it('chi apre la finestra può passare le props di un dialogo fullWidth (finestra come contenitore, parole spezzate, bottoni a capo); senza, restano come prima', async () => {
+    const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
+    await act(async () => {});
+    const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    const paper = () => screen.getByRole('dialog');
+    expect(getComputedStyle(actions()).flexWrap).toBe('nowrap');
+    expect(wrapsOnlyInNarrowContainer(actions())).toBe(false);
+    expect(isInlineContainer(paper())).toBe(false);
+    expect(getComputedStyle(paper()).overflowWrap).toBe('normal');
+    rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
+    expect(wrapsOnlyInNarrowContainer(actions())).toBe(true);
+    // Il contenitore è la finestra (Paper), larga al massimo 600 px: la radice è larga quanto lo schermo (a 768 px e testo al 200%, 24rem)
+    expect(isInlineContainer(paper())).toBe(true);
+    expect(isInlineContainer(paper().closest('.MuiDialog-root'))).toBe(false);
+    expect(getComputedStyle(paper()).overflowWrap).toBe('anywhere');
+  });
+
+  it('nella finestra stretta «Condividi» va a capo intero: la base del pulsante non è più 0, quindi la parola non si spezza', async () => {
+    render(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
+    await act(async () => {});
+    const share = screen.getByRole('button', { name: 'Condividi' });
+    // A 100% e nella finestra larga resta flex: 1 (base 0); nella query stretta (19rem, sul Paper) la base è quella del contenuto
+    expect(getComputedStyle(share).flexBasis).toBe('0%');
+    expect(containerRulesOf(share)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringContaining('flex:1 1 auto;') }]);
   });
 });

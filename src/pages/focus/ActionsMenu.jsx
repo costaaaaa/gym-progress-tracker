@@ -40,7 +40,8 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
     { mode: 'add', label: t('focus.add_exercise'), icon: <AddIcon /> },
   ];
   // Dal tablet in su MUI riporta le voci ad altezza libera: i 44 px valgono a ogni larghezza
-  const itemSx = { minHeight: { xs: 44 }, gap: 1.5, color: colors.text };
+  // Con il testo al 200% le voci vanno a capo (MUI di base non lo fa: nowrap) invece di uscire dal menu
+  const itemSx = { minHeight: { xs: 44 }, gap: 1.5, color: colors.text, whiteSpace: 'normal', overflowWrap: 'anywhere' };
 
   return (
     <>
@@ -65,8 +66,8 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
         {pickers.map(({ mode, label, icon, faded }) => (
           <MenuItem key={mode} onClick={() => choose(() => onOpenPicker(mode), true)} aria-label={canEditSession ? undefined : t('focus.plus_aria', { label })}
             aria-disabled={canEditSession && faded ? 'true' : undefined} sx={itemSx}>
-            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, ...(faded && { opacity: 0.45 }) }}>{icon}{label}</Box>
-            {!canEditSession && <PlusTag sx={{ ml: 'auto', bgcolor: 'transparent' }} />}
+            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, ...(faded && { opacity: 0.45 }) }}>{icon}{label}</Box>
+            {!canEditSession && <PlusTag sx={{ ml: 'auto', bgcolor: 'transparent', flexShrink: 0 }} />}
           </MenuItem>
         ))}
       </Menu>

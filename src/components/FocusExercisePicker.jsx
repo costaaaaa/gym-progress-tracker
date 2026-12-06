@@ -26,9 +26,13 @@ import { muscleLabel, equipmentName } from '../i18n/labels';
 import { compactForm, plannedOf, targetLabel } from '../utils/plannedSets';
 import { addedPlannedSets } from '../utils/focusSession';
 import { radius } from '../theme/radius';
+import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
+import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
+import { fieldInRow } from '../theme/fieldInRow';
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
+const FIELD_IN_ROW = fieldInRow(3.75);
 
 // Valori di partenza dell'aggiunta: la forma compatta dell'esercizio corrente, se ha un target fisso (non a cedimento)
 const startValues = (exercise) => {
@@ -109,10 +113,10 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
   const canAdd = selected && plannedSets !== null;
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: radius.xxl } }}>
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: radius.xxl, ...FULL_WIDTH_DIALOG_WRAP.paperSx } }}>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
         {mode === 'swap' ? t('picker.swap_title') : t('picker.add_title')}
-        <IconButton onClick={onClose} aria-label={t('common.close')} size="small"><CloseIcon /></IconButton>
+        <IconButton onClick={onClose} aria-label={t('common.close')} size="small" sx={{ flexShrink: 0 }}><CloseIcon /></IconButton>
       </DialogTitle>
       <DialogContent dividers>
         {mode === 'swap' && currentExercise && (
@@ -127,12 +131,13 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {[muscleLabel(selected.muscle_group), equipmentName(selected.equipment)].filter(Boolean).join(' · ')}
             </Typography>
-            <Box sx={{ display: 'flex', gap: 1.5, mt: 2 }}>
+            {/* I tre campi stanno in fila finché c'è posto (3,75 rem l'uno: a 320 px a dimensione normale ci stanno), poi vanno a capo */}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
               <TextField label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)}
-                inputProps={{ inputMode: 'numeric' }} size="small" />
-              <TextField label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} size="small" />
+                inputProps={{ inputMode: 'numeric' }} size="small" sx={FIELD_IN_ROW} />
+              <TextField label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} size="small" sx={FIELD_IN_ROW} />
               <TextField label={t('picker.rest')} value={rest} onChange={(e) => setRest(e.target.value)}
-                inputProps={{ inputMode: 'numeric' }} size="small" />
+                inputProps={{ inputMode: 'numeric' }} size="small" sx={FIELD_IN_ROW} />
             </Box>
             <ToggleButtonGroup exclusive fullWidth size="small" value={position}
               onChange={(_, v) => v && setPosition(v)} sx={{ mt: 2 }}>
@@ -144,9 +149,14 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
           <>
             <TextField
               fullWidth size="small" placeholder={t('picker.search')} inputProps={{ 'aria-label': t('picker.search') }} value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} /> }}
-              sx={{ mb: 1.5 }}
+              // Un a capo incollato non è parte del nome: «panca\npiana» cerca come «panca piana»
+              onChange={(e) => setQuery(e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
+              // Un campo di più righe, perché il suggerimento («Cerca un esercizio») col testo ingrandito va a capo invece di tagliarsi;
+              // Invio non va a capo: la ricerca è una riga sola. A 100% l'altezza non cambia: il padding verticale è quello dei campi
+              // del tema (il multiline lo mette sulla radice) e l'icona (24px, più alta della riga di testo di 23px) ha margini negativi
+              multiline onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+              InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, my: '-0.5px', color: 'text.secondary' }} /> }}
+              sx={{ mb: 1.5, '& .MuiOutlinedInput-root': { paddingTop: FIELD_INPUT_PADDING_Y, paddingBottom: FIELD_INPUT_PADDING_Y } }}
             />
             {!query.trim() && (
               <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mb: 1.5 }}>
@@ -183,7 +193,7 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
         )}
       </DialogContent>
       {selected && (
-        <DialogActions>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
           <Button onClick={() => setSelected(null)}>{t('picker.back')}</Button>
           <Button variant="contained" disabled={!canAdd}
             onClick={() => onPick(selected, {
