@@ -5,7 +5,8 @@ import i18n from '../i18n';
 import FocusExercisePicker from './FocusExercisePicker';
 import { json } from '../test/dom';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
-import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../test/dialogWrap';
+import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
+import { isInlineContainer } from '../test/containerCss';
 
 const CATALOG = [
   { id: 20, name: 'Plank', muscle_group: 'addome', equipment: 'corpo_libero' },
@@ -82,16 +83,21 @@ describe('FocusExercisePicker · testo al 200%', () => {
     expect(getComputedStyle(icon).marginBottom).toBe('-0.5px');
   });
 
-  it('un testo incollato con un a capo diventa una riga sola: «panca\\npiana» trova «Panca piana»', async () => {
+  it.each([
+    ['panca\r\npiana'],
+    ['panca \npiana'],
+    ['panca\n   piana'],
+    ['panca \r\n piana'],
+  ])('un testo incollato con un a capo diventa una riga sola: %j trova «Panca piana»', async (pasted) => {
     await i18n.changeLanguage('it');
     await apri();
     const search = screen.getByRole('textbox', { name: 'Cerca un esercizio' });
-    fireEvent.change(search, { target: { value: 'panca\r\npiana' } });
+    fireEvent.change(search, { target: { value: pasted } });
     expect(search.value).toBe('panca piana');
     expect(screen.getByText('Panca piana')).toBeTruthy();
   });
 
-  it('la tastiera non offre il tasto «Cerca»: Invio non fa nulla', async () => {
+  it('la ricerca non ha enterkeyhint: la tastiera del telefono non mostra il tasto «Cerca»', async () => {
     await i18n.changeLanguage('it');
     await apri();
     expect(screen.getByRole('textbox', { name: 'Cerca un esercizio' }).getAttribute('enterkeyhint')).toBeNull();

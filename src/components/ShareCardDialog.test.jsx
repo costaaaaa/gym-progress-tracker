@@ -4,7 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import i18n from '../i18n';
 import ShareCardDialog from './ShareCardDialog';
-import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../test/dialogWrap';
+import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
+import { isInlineContainer, containerRulesOf } from '../test/containerCss';
 import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
 import { buildShareStats } from '../utils/shareCard';
 import { setBrowserTimeZone } from '../test/timeZone';
@@ -149,5 +150,14 @@ describe('testo al 200%', () => {
     expect(isInlineContainer(paper())).toBe(true);
     expect(isInlineContainer(paper().closest('.MuiDialog-root'))).toBe(false);
     expect(getComputedStyle(paper()).overflowWrap).toBe('anywhere');
+  });
+
+  it('nella finestra stretta «Condividi» va a capo intero: la base del pulsante non è più 0, quindi la parola non si spezza', async () => {
+    render(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
+    await act(async () => {});
+    const share = screen.getByRole('button', { name: 'Condividi' });
+    // A 100% e nella finestra larga resta flex: 1 (base 0); nella query stretta (19rem, sul Paper) la base è quella del contenuto
+    expect(getComputedStyle(share).flexBasis).toBe('0%');
+    expect(containerRulesOf(share)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringContaining('flex:1 1 auto;') }]);
   });
 });

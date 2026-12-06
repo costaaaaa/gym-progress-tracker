@@ -108,13 +108,11 @@ describe('testo al 200%', () => {
     render(<ThemeModeProvider><WorkoutPhase {...props} exerciseTransition techniqueOn {...extra} /></ThemeModeProvider>);
   };
 
-  it('il nome dell\'esercizio si spezza anche dentro una parola lunga, con il trattino solo a testo molto ingrandito (17rem)', async () => {
+  it('il nome dell\'esercizio si spezza anche dentro una parola lunga', async () => {
     await renderPhase200();
     const title = screen.getByRole('heading', { name: 'Trazioni' });
     expect(getComputedStyle(title).overflowWrap).toBe('anywhere');
-    expect(getComputedStyle(title).hyphens).not.toBe('auto');
-    expect(isInlineContainer(title.parentElement)).toBe(true);
-    expect(containerRulesOf(title)).toEqual([{ query: '(max-width: 17rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
+    expect(isInlineContainer(title.parentElement)).toBe(false);
   });
 
   it('peso e ripetizioni vanno uno sotto l\'altro quando non stanno affiancati: riga che va a capo, campi con base in rem', async () => {
@@ -152,23 +150,25 @@ describe('testo al 200%', () => {
     ]);
   });
 
-  it('«a cedimento (min. 6)» nel campo delle ripetizioni: il padding laterale resta 14 px a 100% e si riduce quando il testo cresce', async () => {
-    await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 6, reps_max: null, to_failure: true }] } });
+  it('«a cedimento (min. 12)» nel campo delle ripetizioni: il padding laterale resta 14 px a 100% e si riduce a 2 px quando il testo cresce', async () => {
+    await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 12, reps_max: null, to_failure: true }] } });
     const input = screen.getByLabelText('Ripetizioni');
-    expect(input.getAttribute('placeholder')).toBe('a cedimento (min. 6)');
+    expect(input.getAttribute('placeholder')).toBe('a cedimento (min. 12)');
     // jsdom scarta i valori con max() dallo stile calcolato: si legge la regola che emotion ha scritto per il campo delle ripetizioni
     // (non per un altro elemento della pagina)
     const field = input.closest('.MuiTextField-root');
-    expect(inputRulesOf(field)).toContain('padding-left:max(8px, calc(30px - 1rem))');
-    expect(inputRulesOf(field)).toContain('padding-right:max(8px, calc(30px - 1rem))');
-    expect(inputRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).not.toContain('max(8px');
+    expect(inputRulesOf(field)).toContain('padding-left:max(2px, calc(30px - 1rem))');
+    expect(inputRulesOf(field)).toContain('padding-right:max(2px, calc(30px - 1rem))');
+    expect(inputRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).not.toContain('max(2px');
   });
 
-  it('«a cedimento (min. 6)»: il campo delle ripetizioni parte più largo solo quando il testo cresce, così a 200% va a capo sotto il peso e il segnaposto non si taglia', async () => {
-    await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 6, reps_max: null, to_failure: true }] } });
+  it('«a cedimento (min. 12)»: il campo delle ripetizioni non scende sotto i 288 px a 200% (base che cresce con il testo), così il segnaposto con un minimo a due cifre non si taglia', async () => {
+    await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 12, reps_max: null, to_failure: true }] } });
     const reps = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root');
-    // (1rem - 16px) vale 0 a 100% e 16px a 200%: a 100% la base resta 7,5 rem
-    expect(ownRulesOf(reps)).toContain('flex-basis:max(7.5rem, calc((1rem - 16px) * 18))');
-    expect(ownRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).not.toContain('calc((1rem');
+    // (1rem - 16px) vale 0 a 100% e 16px a 200%: a 100% la base resta 7,5 rem. La base sta dentro lo shorthand `flex`: un altro
+    // `flex` (quello di FIELD_IN_ROW, se l'ordine dello spread si invertisse) la annullerebbe e il test lo vedrebbe
+    expect(ownRulesOf(reps)).toContain('flex:1 1 max(7.5rem, calc((1rem - 16px) * 18))');
+    expect(ownRulesOf(reps)).not.toContain('flex:1 1 7.5rem');
+    expect(ownRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).toContain('flex:1 1 7.5rem');
   });
 });

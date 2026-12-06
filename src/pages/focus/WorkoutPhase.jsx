@@ -24,8 +24,7 @@ import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
 import { fieldInRow } from '../../theme/fieldInRow';
-import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
-import { TITLE_BLOCK_SX, TITLE_TEXT_SX } from '../../theme/narrowTitle';
+import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
 import { SUGGESTION } from '../../utils/weightSuggestion';
 
 // Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
@@ -43,14 +42,16 @@ const SUGGESTION_KEYS = {
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
 const FIELD_IN_ROW = fieldInRow(7.5);
-// «a cedimento (min. 6)»: placeholder più piccolo. Il padding laterale è i 14 px di MUI a 100% e scende fino a 8 px quando il
-// testo cresce (1 rem = 16 px → 14 px; 2 rem → 8 px), così il testo ingrandito sta nel campo senza rimpicciolirlo
-// La base del campo cresce con (1rem - 16px), che vale 0 a 100%: lì resta i 7,5 rem di prima. A 200% diventa 288 px e il campo,
-// che con due colonne sarebbe largo 268 px, va a capo sotto il peso e trova lo spazio per il testo
+// «a cedimento (min. 12)»: placeholder più piccolo (0,85 rem, a 200% il testo con due cifre è largo 276 px). Due misure usano
+// (1rem - 16px), che vale 0 a 100% (lì il campo resta quello di prima) e 16 px a 200%:
+//   - il padding laterale è i 14 px di MUI a 100% e scende fino a 2 px quando il testo cresce (1 rem = 16 px → 14 px; 2 rem → 2 px);
+//   - la base del campo, nello shorthand `flex`, passa da 7,5 rem a 288 px a 200%: il campo non scende sotto quella larghezza,
+//     da solo sulla riga o accanto al peso se ci stanno entrambi. Con 288 px meno bordo e padding restano 282 px per i 276 del testo.
+// Un minimo a tre cifre non ci sta più su una finestra da 320 px.
 const FAILURE_PLACEHOLDER_SX = {
-  flexBasis: 'max(7.5rem, calc((1rem - 16px) * 18))',
+  flex: '1 1 max(7.5rem, calc((1rem - 16px) * 18))',
   '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 },
-  '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: 'max(8px, calc(30px - 1rem))', paddingRight: 'max(8px, calc(30px - 1rem))' },
+  '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: 'max(2px, calc(30px - 1rem))', paddingRight: 'max(2px, calc(30px - 1rem))' },
 };
 
 // Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
@@ -128,9 +129,9 @@ export default function WorkoutPhase({
 
       <Fade in={exerciseTransition} timeout={300}>
         <Container maxWidth="sm" sx={{ py: 3, flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{ textAlign: 'center', mb: 3, ...TITLE_BLOCK_SX }}>
+          <Box sx={{ textAlign: 'center', mb: 3 }}>
             <Chip label={muscleLabel(currentExercise.muscle_group)} size="small" sx={{ bgcolor: colors.bgElevated, color: colors.textSecondary, mb: 1, fontWeight: 500 }} />
-            <Typography variant="h4" component="h1" tabIndex={-1} sx={{ fontWeight: 700, color: colors.text, lineHeight: 1.2, ...TITLE_TEXT_SX }}>{currentExercise.exercise_name}</Typography>
+            <Typography variant="h4" component="h1" tabIndex={-1} sx={{ fontWeight: 700, color: colors.text, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{currentExercise.exercise_name}</Typography>
             {currentExercise.notes && (
               <Alert severity="info" icon={<InfoIcon />}
                 sx={{ mt: 2, bgcolor: colors.bgElevated, color: colors.textSecondary, '& .MuiAlert-icon': { color: colors.textSecondary }, border: `1px solid ${colors.border}`, borderRadius: radius.sm }}>
@@ -261,7 +262,7 @@ export default function WorkoutPhase({
         stayLabel={t('focus.quit_continue')} exitLabel={t('focus.quit_exit')} destructive />
 
       {/* Spiegazione del peso suggerito. Se «Non suggerire più» ha tolto il bottone, il fuoco va al campo del peso */}
-      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title" sx={SHRINK_DIALOG_WRAP.rootSx}
+      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title"
         TransitionProps={{ onExited: () => {
           if (!suggestion) weightRef.current?.focus();
           if (announceOff.current) {
@@ -269,7 +270,7 @@ export default function WorkoutPhase({
             onSuggestedOff();
           }
         } }}
-        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
+        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>

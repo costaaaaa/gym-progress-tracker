@@ -54,9 +54,10 @@ const CHECKERBOARD = {
  * Anteprima e condivisione della card di un allenamento come immagine.
  * stats = buildShareStats(...) da utils/shareCard.js. La foto scelta resta nel
  * browser: si disegna sul canvas e non viene mai inviata al server.
- * `rootSx`, `paperSx` e `actionsSx`: stile in più per la radice del dialogo, per la finestra e per la riga dei bottoni (il Focus li usa per il testo ingrandito).
+ * `paperSx` e `actionsSx`: stile in più per la finestra e per la riga dei bottoni. Il Focus passa FULL_WIDTH_DIALOG_WRAP (theme/dialogActionsWrap.js)
+ * per il testo ingrandito.
  */
-const ShareCardDialog = ({ open, onClose, stats, weightUnit, rootSx, paperSx, actionsSx }) => {
+const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx }) => {
   const { t, i18n } = useTranslation();
   const bgLabel = (bg) => t(`share.bg.${bg.id}`, { defaultValue: bg.label });
   const theme = useTheme();
@@ -317,7 +318,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, rootSx, paperSx, ac
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="xs" fullWidth aria-labelledby="share-dialog-title" sx={rootSx}
+    <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="xs" fullWidth aria-labelledby="share-dialog-title"
       PaperProps={{ sx: { borderRadius: fullScreen ? 0 : radius.xxl, ...paperSx } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pt: 1.5 }}>
         <Typography id="share-dialog-title" variant="h6" component="h2" sx={{ flex: 1, fontWeight: 700 }}>{t('share.title')}</Typography>
@@ -436,7 +437,9 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, rootSx, paperSx, ac
             {copied ? t('share.copied') : t('share.copy')}
           </Button>
         )}
-        <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready} sx={{ flex: 1 }}>
+        {/* Con `flex: 1` la base è 0 e la riga non va mai a capo: dove il Focus rende la finestra un contenitore stretto la base torna quella del testo */}
+        <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
+          sx={{ flex: 1, '@container (max-width: 19rem)': { flex: '1 1 auto' } }}>
           {t('share.share')}
         </Button>
       </DialogActions>

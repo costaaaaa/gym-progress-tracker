@@ -28,7 +28,7 @@ import RestTimerPhase from './focus/RestTimerPhase';
 import WorkoutPhase from './focus/WorkoutPhase';
 import SummaryPhase from './focus/SummaryPhase';
 import { radius } from '../theme/radius';
-import { SHRINK_DIALOG_WRAP } from '../theme/dialogActionsWrap';
+import { DIALOG_TEXT_SX } from '../theme/dialogActionsWrap';
 import { plansPath } from '../i18n/paths';
 import { levelReachedText, newAchievementsText } from './focus/rewardTexts';
 
@@ -135,8 +135,8 @@ const FocusWorkout = () => {
     </Box>
     <Box role="status" aria-live="polite" sx={visuallyHidden}>{restOver ? t('focus.rest_over') : restLeft || savedAnnouncement}</Box>
       <FocusExercisePicker {...picker} />
-      <Dialog open={lockedDialog.open} onClose={lockedDialog.onClose} sx={SHRINK_DIALOG_WRAP.rootSx}
-        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
+      <Dialog open={lockedDialog.open} onClose={lockedDialog.onClose}
+        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
         <DialogTitle sx={{ color: colors.text, display: 'flex', alignItems: 'center', gap: 1 }}>
           <LockIcon sx={{ color: colors.warningText }} /> {t('focus.plus_title')}
         </DialogTitle>

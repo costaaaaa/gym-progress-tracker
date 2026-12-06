@@ -1,11 +1,11 @@
 // Riepilogo di Focus: barra in alto e, con il testo al 200%, un layout che va a capo invece di uscire dallo schermo
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import SummaryPhase from './SummaryPhase';
-import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../../test/dialogWrap';
-import { containerRulesOf } from '../../test/containerCss';
+import { wrapsOnlyInNarrowContainer } from '../../test/dialogWrap';
+import { isInlineContainer } from '../../test/containerCss';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
 import { buildShareStats } from '../../utils/shareCard';
 
@@ -53,25 +53,28 @@ describe('testo al 200%', () => {
     expect(style.justifyContent).toBe('center');
   });
 
-  it('le note crescono con il testo (minRows, non rows fissi): 5 righe scritte, 5 righe di altezza', async () => {
-    // jsdom non misura: scrollHeight = 20px per riga, così si vede se l'altezza è limitata a 3 righe (rows) o libera (minRows)
-    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
-    Object.defineProperty(HTMLTextAreaElement.prototype, 'scrollHeight', {
-      configurable: true,
-      get() { return 20 * Math.max(1, String(this.value).split('\n').length); },
+  // jsdom non misura: scrollHeight = 20 px per riga di testo (il segnaposto conta come testo quando il campo è vuoto)
+  describe('altezza delle note (minRows: almeno tre righe e cresce con il testo)', () => {
+    let scrollHeight;
+    beforeEach(() => {
+      scrollHeight = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function () {
+        return 20 * Math.max(1, String(this.value).split('\n').length);
+      });
     });
-    try {
-      await renderSummary({ workoutNotes: 'a\nb\nc\nd\ne' });
+    afterEach(() => scrollHeight.mockRestore());
+
+    it.each([
+      ['vuote: tre righe, il segnaposto non si taglia', '', '60px'],
+      ['cinque righe scritte: cinque righe di altezza', 'a\nb\nc\nd\ne', '100px'],
+    ])('note %s', async (_nome, workoutNotes, height) => {
+      await renderSummary({ workoutNotes });
       const notes = screen.getByLabelText(/Note sull'allenamento/);
       expect(notes.tagName).toBe('TEXTAREA');
-      await waitFor(() => expect(notes.style.height).toBe('100px'));
-    } finally {
-      delete HTMLTextAreaElement.prototype.scrollHeight;
-      if (desc) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', desc);
-    }
+      await waitFor(() => expect(notes.style.height).toBe(height));
+    });
   });
 
-  it('«Allenamento completato!» e i nomi degli esercizi possono spezzarsi anche dentro una parola lunga, col trattino solo a testo molto ingrandito (17rem)', async () => {
+  it('«Allenamento completato!» e i nomi degli esercizi possono spezzarsi anche dentro una parola lunga', async () => {
     await renderSummary({
       selectedDay: { name: 'Push', exercises: [{ id: 1, exercise_id: 1, exercise_name: 'Distensioni', muscle_group: 'petto', planned_sets: [] }] },
       completedSets: { 1: [{ setNumber: 1, weight: 50, reps: 8 }] },
@@ -80,9 +83,7 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(screen.getByRole('heading', { name: 'Distensioni' })).overflowWrap).toBe('anywhere');
     for (const name of ['Allenamento completato!', 'Distensioni']) {
       const title = screen.getByRole('heading', { name });
-      expect(getComputedStyle(title).hyphens).not.toBe('auto');
-      expect(containerRulesOf(title)).toEqual([{ query: '(max-width: 17rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
-      expect(isInlineContainer(title.parentElement)).toBe(true);
+      expect(isInlineContainer(title.parentElement)).toBe(false);
     }
   });
 

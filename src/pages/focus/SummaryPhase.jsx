@@ -19,7 +19,6 @@ import { techniqueLabel } from '../../i18n/labels';
 import { formatSetText } from '../../i18n/format';
 import { radius } from '../../theme/radius';
 import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
-import { TITLE_BLOCK_SX, TITLE_TEXT_SX } from '../../theme/narrowTitle';
 import SetsDoneDialog from './SetsDoneDialog';
 import { slotLabel } from './slotLabel';
 import { setSlot } from '../../utils/focusSession';
@@ -143,8 +142,8 @@ export default function SummaryPhase({
       </Box>
 
       <Container maxWidth="sm" sx={{ py: 3 }}>
-        <Box sx={{ textAlign: 'center', mb: 4, ...TITLE_BLOCK_SX }}>
-          <Typography variant="h5" component="h2" sx={{ fontWeight: 700, mb: 1, ...TITLE_TEXT_SX }}>{t('focus.completed')}</Typography>
+        <Box sx={{ textAlign: 'center', mb: 4 }}>
+          <Typography variant="h5" component="h2" sx={{ fontWeight: 700, mb: 1, overflowWrap: 'anywhere' }}>{t('focus.completed')}</Typography>
           {/* I tre numeri vanno a capo con il testo ingrandito (al 200% non stanno su una riga) */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 3, mt: 2 }}>
             <SummaryStat value={exercisesCompleted} label={t('focus.exercises')} />
@@ -177,8 +176,8 @@ export default function SummaryPhase({
             if (!sets || sets.length === 0) return null;
             return (
               <Box key={exercise.id} sx={{ px: 2, py: 2, borderBottom: `1px solid ${colors.border}` }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1, ...TITLE_BLOCK_SX }}>
-                  <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600, color: colors.text, ...TITLE_TEXT_SX }}>{exercise.exercise_name}</Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+                  <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 600, color: colors.text, overflowWrap: 'anywhere' }}>{exercise.exercise_name}</Typography>
                   {exercise.replaces && (
                     <Typography variant="caption" sx={{ color: colors.textSecondary }}>{t('focus.replaces', { name: exercise.replaces })}</Typography>
                   )}

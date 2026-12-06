@@ -25,9 +25,8 @@ describe('testo al 200%', () => {
     await renderDialog();
     const paper = screen.getByRole('dialog');
     expect(getComputedStyle(paper).overflowWrap).toBe('anywhere');
-    // Dialogo fullWidth: la finestra è il contenitore e il trattino scatta solo con il testo molto ingrandito (12rem)
-    expect(isInlineContainer(paper)).toBe(true);
-    expect(containerRulesOf(paper)).toEqual([{ query: '(max-width: 12rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
+    // Nessun contenitore: l'unico bottone in fondo non ha regole a contenitore
+    expect(isInlineContainer(paper)).toBe(false);
   });
 
   it('nome della serie e valori stanno in una riga che va a capo: i valori restano a destra', async () => {

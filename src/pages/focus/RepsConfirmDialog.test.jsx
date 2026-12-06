@@ -5,8 +5,8 @@ import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import RepsConfirmDialog from './RepsConfirmDialog';
-import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../../test/dialogWrap';
-import { containerRulesOf } from '../../test/containerCss';
+import { wrapsOnlyInNarrowContainer } from '../../test/dialogWrap';
+import { isInlineContainer, containerRulesOf } from '../../test/containerCss';
 
 const noop = () => {};
 
@@ -16,11 +16,11 @@ describe('testo al 200%', () => {
     render(<ThemeModeProvider><RepsConfirmDialog open reps="99" onClose={noop} onConfirm={noop} /></ThemeModeProvider>);
   };
 
-  it('il titolo si spezza anche dentro una parola lunga, col trattino solo con la finestra stretta (19rem)', async () => {
+  it('il titolo si spezza anche dentro una parola lunga', async () => {
     await renderDialog();
     const paper = screen.getByRole('dialog');
     expect(getComputedStyle(paper).overflowWrap).toBe('anywhere');
-    expect(containerRulesOf(paper)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
+    expect(containerRulesOf(paper)).toEqual([]);
   });
 
   it('i due bottoni vanno a capo con la finestra stretta in rem (a 100% la riga non cambia), misurata sulla radice del dialogo', async () => {

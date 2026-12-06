@@ -10,7 +10,7 @@ import { plannedSetAt, setSlot } from '../../utils/focusSession';
 import { formatSetText } from '../../i18n/format';
 import { techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
-import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
 
 // Le serie fatte dell'esercizio (le saltate non ci sono; dopo il salvataggio dell'allenamento mancano anche quelle senza id sul
 // server), nell'ordine in cui sono state fatte; una alla volta si apre in modifica. Dopo il salvataggio dell'allenamento «Salva»
@@ -80,7 +80,7 @@ function SetsDoneDialogSession({ open, onClose, onEditSet, startEditing, ...cont
   });
   return (
     <Dialog open={open} onClose={correction.saving ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby="sets-done-title"
-      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...FULL_WIDTH_DIALOG_WRAP.paperSx } }}>
+      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
       <SetsDoneContent {...content} correction={correction} onClose={onClose} />
     </Dialog>
   );

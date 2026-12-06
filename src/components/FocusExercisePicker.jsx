@@ -150,7 +150,7 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
             <TextField
               fullWidth size="small" placeholder={t('picker.search')} inputProps={{ 'aria-label': t('picker.search') }} value={query}
               // Un a capo incollato non è parte del nome: «panca\npiana» cerca come «panca piana»
-              onChange={(e) => setQuery(e.target.value.replace(/[\r\n]+/g, ' '))}
+              onChange={(e) => setQuery(e.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}
               // Un campo di più righe, perché il suggerimento («Cerca un esercizio») col testo ingrandito va a capo invece di tagliarsi;
               // Invio non va a capo: la ricerca è una riga sola. A 100% l'altezza non cambia: il padding verticale è quello dei campi
               // del tema (il multiline lo mette sulla radice) e l'icona (24px, più alta della riga di testo di 23px) ha margini negativi

@@ -9,7 +9,7 @@ import { setBrowserTimeZone } from '../test/timeZone';
 import { DROP, plannedSets, times } from '../test/plannedSets';
 import { unnamedControls } from '../test/accessibleNames';
 import i18n from '../i18n';
-import { isInlineContainer, containerRulesOf } from '../test/containerCss';
+import { isInlineContainer } from '../test/containerCss';
 import { hapticFeedback } from '../utils/vibration';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
@@ -702,9 +702,8 @@ describe('errori e funzioni bloccate', () => {
     await chooseAction('Cambia esercizio (Plus)');
     const dialog = screen.getByRole('dialog');
     expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
-    // Il titolo «Funzione Plus» si sillaba solo con la finestra stretta in rem (19rem); la radice del dialogo è il contenitore
-    expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(true);
-    expect(containerRulesOf(dialog)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
+    // Nessun contenitore: l'unico bottone «Ho capito» non ha regole a contenitore
+    expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(false);
   });
 });
 
@@ -1876,8 +1875,9 @@ describe('strumenti della serie', () => {
       haveLastTime();
       await startDay('Pressa');
       const dialog = await openExplanation();
-      // I bottoni restano in riga come a 100% (il testo di «Non suggerire più» va a capo dentro il bottone)
+      // I bottoni restano in riga come a 100% (il testo di «Non suggerire più» va a capo dentro il bottone): nessun contenitore
       expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
+      expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(false);
     });
 
     it('obiettivo raggiunto: «Sali a 62,5 kg» nel riquadro «Ultima volta», col campo già precompilato', async () => {

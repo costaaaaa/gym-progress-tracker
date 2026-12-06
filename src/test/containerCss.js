@@ -6,8 +6,13 @@ const classesOf = (el) => [...el.classList];
 // L'elemento è un contenitore sulla larghezza (container-type: inline-size)
 export const isInlineContainer = (el) => classesOf(el).some((c) => new RegExp(`\\.${c}\\{[^}]*container-type:inline-size`).test(css()));
 
-// Le regole a contenitore dell'elemento: [{ query: '(max-width: 19rem)', body: 'flex-wrap:wrap;...' }]
+// Le regole a contenitore dell'elemento: [{ query: '(max-width: 19rem)', body: 'flex-wrap:wrap;...' }].
+// Una query a contenitore interroga l'antenato più vicino che è un contenitore, mai l'elemento stesso: se nessun antenato lo è,
+// la regola non si applica mai e qui non conta
 export const containerRulesOf = (el) => {
+  let ancestor = el.parentElement;
+  while (ancestor && !isInlineContainer(ancestor)) ancestor = ancestor.parentElement;
+  if (!ancestor) return [];
   const text = css();
   return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@container (\\([^{]*\\))\\{\\.${c}\\{([^}]*)\\}\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
 };
