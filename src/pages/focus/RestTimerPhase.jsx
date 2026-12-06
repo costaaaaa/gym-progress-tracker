@@ -5,12 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import { TABULAR } from '../../utils/fonts';
 import { slotLabel } from './slotLabel';
+import { doneSetText } from './doneSetText';
 import SetsDoneDialog from './SetsDoneDialog';
 import { radius } from '../../theme/radius';
 import { formatWeightInUnit } from '../../utils/weightUnit';
-import { clockText, setSlot } from '../../utils/focusSession';
-import { intlLocale, formatSetText } from '../../i18n/format';
-import { techniqueLabel } from '../../i18n/labels';
+import { clockText, restIsOver } from '../../utils/focusSession';
+import { intlLocale } from '../../i18n/format';
 
 export default function RestTimerPhase({
   timerDuration, timerRemaining, currentExerciseName, currentExercise, currentExerciseSets, justDoneSet, techniqueOn, onEditSet,
@@ -21,16 +21,7 @@ export default function RestTimerPhase({
   // La finestra sta qui e non in WorkoutPhase: a recupero finito la schermata resta (si ferma a 00:00), quindi la finestra aperta
   // e i valori scritti non si toccano; l'unico modo di uscire dalla fase è «Salta timer», che con la finestra aperta non si raggiunge
   const [doneOpen, setDoneOpen] = useState(false);
-  let justDone = null;
-  if (justDoneSet) {
-    const setText = formatSetText(justDoneSet.weight, justDoneSet.reps, weightUnit);
-    const technique = justDoneSet.intensity_technique ? techniqueLabel(justDoneSet.intensity_technique) : '';
-    justDone = {
-      name: slotLabel(t, setSlot(currentExercise, justDoneSet.setNumber - 1), 'name'),
-      text: technique ? `${setText} · ${technique}` : setText,
-      aria: technique ? `${setText}, ${technique}` : setText,
-    };
-  }
+  const justDone = justDoneSet ? doneSetText(t, currentExercise, justDoneSet, weightUnit) : null;
   const [minutes, seconds] = clockText(timerRemaining).split(':');
   const progress = timerDuration > 0 ? ((timerDuration - timerRemaining) / timerDuration) * 100 : 0;
   const nextWeight = nextWeightKg === null ? '' : formatWeightInUnit(nextWeightKg, weightUnit, intlLocale());
@@ -71,7 +62,7 @@ export default function RestTimerPhase({
         // Un bottone solo con la serie appena fatta: apre «Serie fatte» con quella serie già in modifica. Il fuoco va sul bottone
         // prima di aprire (alcuni browser non lo danno al tocco) e la finestra lo riporta lì alla chiusura
         <ButtonBase onClick={(e) => { e.currentTarget.focus(); setDoneOpen(true); }} aria-haspopup="dialog"
-          aria-label={t('focus.edit_set.open_aria', { exercise: currentExerciseName, name: justDone.name, text: justDone.aria })}
+          aria-label={t('focus.edit_set.open_aria', { exercise: currentExerciseName, name: justDone.name, text: justDone.ariaText })}
           sx={{ minHeight: 44, mb: 0.5, px: 1.5, py: 0.5, borderRadius: radius.md, textAlign: 'center', maxWidth: '100%' }}>
           {/* Un solo elemento dentro il bottone: gli spazi fra i pezzi in un bottone flex sparirebbero */}
           <Typography component="span" variant="body2" sx={{ overflowWrap: 'anywhere' }}>
@@ -88,7 +79,8 @@ export default function RestTimerPhase({
       </Button>
       {justDone && (
         <SetsDoneDialog open={doneOpen} onClose={() => setDoneOpen(false)} exercise={currentExercise} sets={currentExerciseSets}
-          weightUnit={weightUnit} techniqueOn={techniqueOn} onEditSet={onEditSet} startEditing={justDoneSet.setNumber} />
+          weightUnit={weightUnit} techniqueOn={techniqueOn} onEditSet={onEditSet} startEditing={justDoneSet.setNumber}
+          announcement={restIsOver(timerDuration, timerRemaining) ? t('focus.rest_over') : ''} />
       )}
     </Box>
   );

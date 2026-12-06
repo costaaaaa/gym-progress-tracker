@@ -18,7 +18,7 @@ import { visuallyHidden } from '@mui/utils';
 import FocusExercisePicker from '../components/FocusExercisePicker';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { focusedElement } from '../utils/focus';
-import { clockText } from '../utils/focusSession';
+import { clockText, restIsOver } from '../utils/focusSession';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './focus/useFocusColors';
 import useFocusSession from './focus/useFocusSession';
@@ -56,7 +56,7 @@ const FocusWorkout = () => {
     lastScreen.current = { phase, saved };
   }, [loading, phase, saved]);
   // Fine del recupero: l'unico annuncio, niente conto alla rovescia a voce
-  const restOver = phase === 'rest_timer' && restTimer.timerDuration > 0 && restTimer.timerRemaining === 0;
+  const restOver = phase === 'rest_timer' && restIsOver(restTimer.timerDuration, restTimer.timerRemaining);
   // Dopo un tocco di ±15 s: quanto resta in quel momento, fermo (non cambia a ogni secondo). Ai tocchi dispari in coda uno spazio a
   // larghezza zero: due tocchi che lasciano lo stesso tempo cambiano comunque il testo e il lettore di schermo riannuncia.
   const tap = restTimer.restLeftAtTap;
