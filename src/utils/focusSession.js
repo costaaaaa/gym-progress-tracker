@@ -100,11 +100,11 @@ export const slotWeight = (exercise, slotIndex, { suggestion = null, sameBlockWe
   return workingIndex === 0 ? initialWeight(exercise) : nextSetWeight(exercise, current);
 };
 
-// Secondi come mm:ss (il conto del recupero)
 // Recupero finito: il timer è partito (durata > 0) ed è arrivato a 00:00. Lo leggono la pagina e la finestra «Serie fatte»
 // per il loro annuncio.
 export const restIsOver = (timerDuration, timerRemaining) => timerDuration > 0 && timerRemaining === 0;
 
+// Secondi come mm:ss (il conto del recupero)
 export const clockText = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
 // Peso (kg, numero) della serie successiva da mostrare nel recupero, null se non c'è: quello con cui parte il campo; se il
