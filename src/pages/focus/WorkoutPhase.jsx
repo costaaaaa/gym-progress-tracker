@@ -48,7 +48,7 @@ const FIELD_IN_ROW = fieldInRow(7.5);
 //   - il padding laterale è i 14 px di MUI a 100% e scende fino a 2 px a 200%;
 //   - la base del campo, nello shorthand `flex`, passa da 7,5 rem a 288 px a 200%: il campo non scende sotto quella larghezza,
 //     da solo sulla riga o accanto al peso se ci stanno entrambi. Il bordo è il fieldset in posizione assoluta e non toglie
-//     spazio: di 288 px ne restano 284 meno il padding, per i 276 del testo.
+//     spazio: tolti i 2 px di padding per lato, dei 288 px ne restano 284 per i 276 del testo.
 // Un minimo a tre cifre non ci sta più su una finestra da 320 px.
 const FAILURE_SIDE_PADDING = `max(2px, calc(14px - ${TEXT_GROWTH}))`;
 const FAILURE_PLACEHOLDER_SX = {
