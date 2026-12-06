@@ -25,6 +25,7 @@ import { track } from '../utils/analytics';
 import { shareCardStrings } from '../i18n/shareCardStrings';
 import { CHIP_FONT } from '../utils/fonts';
 import { radius } from '../theme/radius';
+import { NARROW } from '../theme/dialogActionsWrap';
 import BackgroundSwatch from './BackgroundSwatch';
 
 const SWIPE_MIN_PX = 50;
@@ -439,7 +440,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
         )}
         {/* Con `flex: 1` la base è 0 e la riga non va mai a capo: dove il Focus rende la finestra un contenitore stretto la base torna quella del testo */}
         <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
-          sx={{ flex: 1, '@container (max-width: 19rem)': { flex: '1 1 auto' } }}>
+          sx={{ flex: 1, [NARROW]: { flex: '1 1 auto' } }}>
           {t('share.share')}
         </Button>
       </DialogActions>

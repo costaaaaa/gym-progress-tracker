@@ -1,6 +1,5 @@
 import { containerRulesOf } from './containerCss';
 
-
 // I pulsanti vanno a capo (flex-wrap: wrap) e le parole si spezzano solo dentro la query a contenitore stretto (19rem):
 // a 100% la riga non cambia
 export const wrapsOnlyInNarrowContainer = (actions) => {

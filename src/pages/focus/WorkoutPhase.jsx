@@ -25,6 +25,7 @@ import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
 import { fieldInRow } from '../../theme/fieldInRow';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { SUGGESTION } from '../../utils/weightSuggestion';
 
 // Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
@@ -42,16 +43,18 @@ const SUGGESTION_KEYS = {
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
 const FIELD_IN_ROW = fieldInRow(7.5);
-// «a cedimento (min. 12)»: placeholder più piccolo (0,85 rem, a 200% il testo con due cifre è largo 276 px). Due misure usano
-// (1rem - 16px), che vale 0 a 100% (lì il campo resta quello di prima) e 16 px a 200%:
-//   - il padding laterale è i 14 px di MUI a 100% e scende fino a 2 px quando il testo cresce (1 rem = 16 px → 14 px; 2 rem → 2 px);
+// «a cedimento (min. 12)»: placeholder più piccolo (0,85 rem, a 200% il testo con due cifre è largo 276 px). Due misure seguono
+// TEXT_GROWTH, quindi a 100% il campo resta quello di prima:
+//   - il padding laterale è i 14 px di MUI a 100% e scende fino a 2 px a 200%;
 //   - la base del campo, nello shorthand `flex`, passa da 7,5 rem a 288 px a 200%: il campo non scende sotto quella larghezza,
-//     da solo sulla riga o accanto al peso se ci stanno entrambi. Con 288 px meno bordo e padding restano 282 px per i 276 del testo.
+//     da solo sulla riga o accanto al peso se ci stanno entrambi. Il bordo è il fieldset in posizione assoluta e non toglie
+//     spazio: di 288 px ne restano 284 meno il padding, per i 276 del testo.
 // Un minimo a tre cifre non ci sta più su una finestra da 320 px.
+const FAILURE_SIDE_PADDING = `max(2px, calc(14px - ${TEXT_GROWTH}))`;
 const FAILURE_PLACEHOLDER_SX = {
-  flex: '1 1 max(7.5rem, calc((1rem - 16px) * 18))',
+  flex: `1 1 max(7.5rem, calc(${TEXT_GROWTH} * 18))`,
   '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 },
-  '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: 'max(2px, calc(30px - 1rem))', paddingRight: 'max(2px, calc(30px - 1rem))' },
+  '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING },
 };
 
 // Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante

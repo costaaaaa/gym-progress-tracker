@@ -3,6 +3,7 @@ import { History as HistoryIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import { FOCUS_FIELD_PADDING } from './focusField';
+import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { intlLocale } from '../../i18n/format';
 import { clockDay, shiftDay } from '../../utils/calendarDay';
 import { zoneClock } from '../../utils/workoutTime';
@@ -32,8 +33,9 @@ export default function ResumePromptPhase({ draftToResume, timeZone, retroDateIn
     }}>
       <Paper sx={{
         bgcolor: colors.bgCard, p: 4, maxWidth: 400, minWidth: 0, textAlign: 'center', overflowWrap: 'anywhere',
-        // 32 px a 100%, 16 a 200%: 1rem - 16px vale 0 e 16 px. Così «Riprendi allenamento» sta intero nel pulsante a 320 px
-        px: 'calc(32px - (1rem - 16px))',
+        // Il rientro è quello di `p: 4` a 100% (32 px) e scende di TEXT_GROWTH: 16 px a 200%. Così «Riprendi allenamento» sta intero
+        // nel pulsante a 320 px
+        px: (theme) => `calc(${theme.spacing(4)} - ${TEXT_GROWTH})`,
         border: `1px solid ${colors.border}`,
         boxShadow: '0 10px 40px rgba(0,0,0,0.5)'
       }}>

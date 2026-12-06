@@ -157,8 +157,8 @@ describe('testo al 200%', () => {
     // jsdom scarta i valori con max() dallo stile calcolato: si legge la regola che emotion ha scritto per il campo delle ripetizioni
     // (non per un altro elemento della pagina)
     const field = input.closest('.MuiTextField-root');
-    expect(inputRulesOf(field)).toContain('padding-left:max(2px, calc(30px - 1rem))');
-    expect(inputRulesOf(field)).toContain('padding-right:max(2px, calc(30px - 1rem))');
+    expect(inputRulesOf(field)).toContain('padding-left:max(2px, calc(14px - (1rem - 16px)))');
+    expect(inputRulesOf(field)).toContain('padding-right:max(2px, calc(14px - (1rem - 16px)))');
     expect(inputRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).not.toContain('max(2px');
   });
 
