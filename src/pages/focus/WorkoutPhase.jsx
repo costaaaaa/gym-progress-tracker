@@ -9,7 +9,7 @@ import {
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
-import { focusFieldSx } from './focusField';
+import { focusFieldSx, FOCUS_FIELD_PADDING } from './focusField';
 import { TABULAR, CHIP_FONT } from '../../utils/fonts';
 import ElapsedClock from './ElapsedClock';
 import QuitDialog from './QuitDialog';
@@ -23,6 +23,9 @@ import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
+import { fieldInRow } from '../../theme/fieldInRow';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { SUGGESTION } from '../../utils/weightSuggestion';
 
 // Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
@@ -36,6 +39,22 @@ const SUGGESTION_KEYS = {
   [SUGGESTION.DELOAD]: { button: 'focus.suggested.deload', aria: 'focus.suggested.aria_deload', text: 'focus.suggested.text_deload' },
   [SUGGESTION.DELOAD_STEP]: { button: 'focus.suggested.deload_step', aria: 'focus.suggested.aria_deload_step', text: 'focus.suggested.text_deload_step' },
   [SUGGESTION.BACK]: { button: 'focus.suggested.back', aria: 'focus.suggested.aria_back', text: 'focus.suggested.text_back' },
+};
+
+// Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
+const FIELD_IN_ROW = fieldInRow(7.5);
+// «a cedimento (min. 12)»: placeholder più piccolo (0,85 rem, a 200% il testo con due cifre è largo 276 px). Due misure seguono
+// TEXT_GROWTH, quindi a 100% il campo resta quello di prima:
+//   - il padding laterale è i 14 px di MUI a 100% e scende fino a 2 px a 200%;
+//   - la base del campo, nello shorthand `flex`, passa da 7,5 rem a 288 px a 200%: il campo non scende sotto quella larghezza,
+//     da solo sulla riga o accanto al peso se ci stanno entrambi. Il bordo è il fieldset in posizione assoluta e non toglie
+//     spazio: tolti i 2 px di padding per lato, dei 288 px ne restano 284 per i 276 del testo.
+// Un minimo a tre cifre non ci sta più su una finestra da 320 px.
+const FAILURE_SIDE_PADDING = `max(2px, calc(14px - ${TEXT_GROWTH}))`;
+const FAILURE_PLACEHOLDER_SX = {
+  flex: `1 1 max(7.5rem, calc(${TEXT_GROWTH} * 18))`,
+  '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 },
+  '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING },
 };
 
 // Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
@@ -115,7 +134,7 @@ export default function WorkoutPhase({
         <Container maxWidth="sm" sx={{ py: 3, flex: 1, display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ textAlign: 'center', mb: 3 }}>
             <Chip label={muscleLabel(currentExercise.muscle_group)} size="small" sx={{ bgcolor: colors.bgElevated, color: colors.textSecondary, mb: 1, fontWeight: 500 }} />
-            <Typography variant="h4" component="h1" tabIndex={-1} sx={{ fontWeight: 700, color: colors.text, lineHeight: 1.2 }}>{currentExercise.exercise_name}</Typography>
+            <Typography variant="h4" component="h1" tabIndex={-1} sx={{ fontWeight: 700, color: colors.text, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{currentExercise.exercise_name}</Typography>
             {currentExercise.notes && (
               <Alert severity="info" icon={<InfoIcon />}
                 sx={{ mt: 2, bgcolor: colors.bgElevated, color: colors.textSecondary, '& .MuiAlert-icon': { color: colors.textSecondary }, border: `1px solid ${colors.border}`, borderRadius: radius.sm }}>
@@ -212,16 +231,17 @@ export default function WorkoutPhase({
             );
           })()}
 
-          <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
+          {/* Due campi affiancati; con il testo ingrandito (la base è in rem) vanno uno sotto l'altro, a tutta larghezza */}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
             <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weightInput} onChange={(e) => onWeightChange(e.target.value)}
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
-              sx={focusFieldSx(colors, '1.2rem')} />
+              sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
             {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
             <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
               placeholder={target}
               onFocus={(e) => e.target.select()}
               fullWidth inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
-              sx={focusFieldSx(colors, '1.2rem', failureTarget && { '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 } })} />
+              sx={focusFieldSx(colors, '1.2rem', { ...FIELD_IN_ROW, ...(failureTarget && FAILURE_PLACEHOLDER_SX) })} />
           </Box>
 
           {/* Il riscaldamento non ha tecnica di intensità; con lo strumento spento la riga non c'è */}
@@ -245,7 +265,7 @@ export default function WorkoutPhase({
         stayLabel={t('focus.quit_continue')} exitLabel={t('focus.quit_exit')} destructive />
 
       {/* Spiegazione del peso suggerito. Se «Non suggerire più» ha tolto il bottone, il fuoco va al campo del peso */}
-      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title"
+      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title" sx={SHRINK_DIALOG_WRAP.rootSx}
         TransitionProps={{ onExited: () => {
           if (!suggestion) weightRef.current?.focus();
           if (announceOff.current) {
@@ -253,7 +273,7 @@ export default function WorkoutPhase({
             onSuggestedOff();
           }
         } }}
-        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl } }}>
+        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>
@@ -264,7 +284,7 @@ export default function WorkoutPhase({
           </DialogContentText>
           <Typography role="alert" sx={{ color: 'error.main', mt: disableError ? 1 : 0 }}>{disableError ? t('focus.tools.save_error') : ''}</Typography>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
           {/* Occupato ma non disabilitato: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
           <Button onClick={disableSuggested} aria-disabled={disabling} aria-busy={disabling} sx={{ color: colors.textSecondary, minHeight: 44, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
           <Button onClick={closeSuggested} disabled={disabling} sx={{ color: colors.text, minHeight: 44 }}>{t('focus.suggested.ok')}</Button>

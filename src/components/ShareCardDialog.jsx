@@ -25,6 +25,7 @@ import { track } from '../utils/analytics';
 import { shareCardStrings } from '../i18n/shareCardStrings';
 import { CHIP_FONT } from '../utils/fonts';
 import { radius } from '../theme/radius';
+import { NARROW } from '../theme/dialogActionsWrap';
 import BackgroundSwatch from './BackgroundSwatch';
 
 const SWIPE_MIN_PX = 50;
@@ -54,8 +55,10 @@ const CHECKERBOARD = {
  * Anteprima e condivisione della card di un allenamento come immagine.
  * stats = buildShareStats(...) da utils/shareCard.js. La foto scelta resta nel
  * browser: si disegna sul canvas e non viene mai inviata al server.
+ * `paperSx` e `actionsSx`: stile in più per la finestra e per la riga dei bottoni. Il Focus passa FULL_WIDTH_DIALOG_WRAP (theme/dialogActionsWrap.js)
+ * per il testo ingrandito.
  */
-const ShareCardDialog = ({ open, onClose, stats, weightUnit }) => {
+const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx }) => {
   const { t, i18n } = useTranslation();
   const bgLabel = (bg) => t(`share.bg.${bg.id}`, { defaultValue: bg.label });
   const theme = useTheme();
@@ -317,7 +320,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit }) => {
 
   return (
     <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="xs" fullWidth aria-labelledby="share-dialog-title"
-      PaperProps={{ sx: { borderRadius: fullScreen ? 0 : radius.xxl } }}>
+      PaperProps={{ sx: { borderRadius: fullScreen ? 0 : radius.xxl, ...paperSx } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pt: 1.5 }}>
         <Typography id="share-dialog-title" variant="h6" component="h2" sx={{ flex: 1, fontWeight: 700 }}>{t('share.title')}</Typography>
         <IconButton onClick={onClose} aria-label={t('share.close')}><CloseIcon /></IconButton>
@@ -426,7 +429,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit }) => {
 
         {error && <Typography variant="body2" color="error">{error}</Typography>}
       </DialogContent>
-      <DialogActions sx={{ gap: 1 }}>
+      <DialogActions sx={{ gap: 1, ...actionsSx }}>
         <Button variant="outlined" startIcon={<DownloadIcon />} onClick={handleDownload} disabled={!ready}>
           {t('share.download')}
         </Button>
@@ -435,7 +438,9 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit }) => {
             {copied ? t('share.copied') : t('share.copy')}
           </Button>
         )}
-        <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready} sx={{ flex: 1 }}>
+        {/* Con `flex: 1` la base è 0 e la riga non va mai a capo: dove il Focus rende la finestra un contenitore stretto la base torna quella del testo */}
+        <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
+          sx={{ flex: 1, [NARROW]: { flex: '1 1 auto' } }}>
           {t('share.share')}
         </Button>
       </DialogActions>

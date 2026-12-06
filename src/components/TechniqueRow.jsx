@@ -8,11 +8,26 @@ import { radius } from '../theme/radius';
 // metà), una sola scelta; un altro tocco sulla scelta la toglie.
 // Il testo è corto per stare su una riga a 320 px; il nome per i lettori di schermo è quello intero.
 // `cellSx(selected)`: colori, carattere e dimensione del testo di una cella, scelti da chi la usa (Focus o resto dell'app).
-export default function TechniqueRow({ value, onChange, columns = 4, cellSx }) {
+// `minCellRem`: larghezza minima di una cella, in rem (es. 4.2); con lei, quando il testo ingrandito non sta più in `columns`
+// colonne, le celle passano a metà delle colonne e poi a una sola (4 → 2 → 1). A dimensione normale le colonne sono `columns`, come
+// senza `minCellRem`. Si decide con una container query: rem vale come il testo della pagina, quindi la larghezza della riga in rem
+// si restringe quando il testo cresce. A 320 px e dimensione normale quattro celle da 4,2 rem stanno (286,8 px su 288).
+const GAP_PX = 6;
+
+const columnSteps = (columns, min) => {
+  const rules = {};
+  for (let k = columns; k > 1; k = Math.ceil(k / 2)) {
+    // Sotto la larghezza che serve a `k` colonne (celle da `min` rem e spazi da `GAP_PX`) si passa alla metà delle colonne
+    rules[`@container (max-width: calc(${k * min}rem + ${(k - 1) * GAP_PX}px - 0.01px))`] = { gridTemplateColumns: `repeat(${Math.ceil(k / 2)}, minmax(0, 1fr))` };
+  }
+  return rules;
+};
+
+export default function TechniqueRow({ value, onChange, columns = 4, cellSx, minCellRem }) {
   const { t } = useTranslation();
-  return (
-    <Box role="group" aria-label={t('focus.technique')}
-      sx={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 0.75, mb: 3 }}>
+  const grid = { display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: `${GAP_PX}px`, mb: 3 };
+  const cells = (
+    <Box role="group" aria-label={t('focus.technique')} sx={minCellRem ? { ...grid, mb: 0, ...columnSteps(columns, minCellRem) } : grid}>
       {SELECTABLE_TECHNIQUES.map((tech) => {
         const selected = value === tech;
         return (
@@ -27,4 +42,5 @@ export default function TechniqueRow({ value, onChange, columns = 4, cellSx }) {
       })}
     </Box>
   );
+  return minCellRem ? <Box sx={{ containerType: 'inline-size', mb: 3 }}>{cells}</Box> : cells;
 }

@@ -14,6 +14,7 @@ export default function RestTimerPhase({
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
+  const [minutes, seconds] = clockText(timerRemaining).split(':');
   const progress = timerDuration > 0 ? ((timerDuration - timerRemaining) / timerDuration) * 100 : 0;
   const nextWeight = nextWeightKg === null ? '' : formatWeightInUnit(nextWeightKg, weightUnit, intlLocale());
   let nextLine = '';
@@ -31,13 +32,15 @@ export default function RestTimerPhase({
       minHeight: '100vh', bgcolor: colors.bg, color: colors.text,
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', px: 3
     }}>
-      <Box sx={{ position: 'relative', display: 'inline-flex', mb: 4 }}>
+      {/* Anello e cifre nella stessa cella: l'anello è sempre 220 px, la cella cresce con le cifre (al 200% vanno a capo dopo i due
+          punti e superano l'anello, senza uscire dallo schermo né coprire i bottoni) */}
+      <Box sx={{ display: 'inline-grid', placeItems: 'center', mb: 4, '& > *': { gridArea: '1 / 1' } }}>
         <CircularProgress variant="determinate" value={progress} size={220} thickness={4} aria-label={t('focus.rest_progress_aria')}
           sx={{ color: colors.text, position: 'relative', zIndex: 1, '& .MuiCircularProgress-circle': { strokeLinecap: 'round', transition: 'stroke-dashoffset 1s linear' } }} />
         <CircularProgress variant="determinate" value={100} size={220} thickness={4} aria-hidden
-          sx={{ color: colors.border, position: 'absolute', left: 0, zIndex: 0 }} />
-        <Box sx={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 1 }}>
-          <Typography variant="h2" component="div" sx={{ ...TABULAR, fontWeight: 700, color: colors.text }}>{clockText(timerRemaining)}</Typography>
+          sx={{ color: colors.border, zIndex: 0 }} />
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 1 }}>
+          <Typography variant="h2" component="div" sx={{ ...TABULAR, fontWeight: 700, color: colors.text, textAlign: 'center' }}>{minutes}:<wbr />{seconds}</Typography>
           <Typography variant="caption" component="h1" tabIndex={-1} sx={{ color: colors.textSecondary, mt: 0.5 }}>{t('focus.rest')}</Typography>
         </Box>
       </Box>

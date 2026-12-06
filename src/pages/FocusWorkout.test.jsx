@@ -9,6 +9,8 @@ import { setBrowserTimeZone } from '../test/timeZone';
 import { DROP, plannedSets, times } from '../test/plannedSets';
 import { unnamedControls } from '../test/accessibleNames';
 import i18n from '../i18n';
+import { isInlineContainer } from '../test/containerCss';
+import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
 import { hapticFeedback } from '../utils/vibration';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
@@ -694,6 +696,15 @@ describe('errori e funzioni bloccate', () => {
     expect(screen.queryByText(/dalla sezione schede/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Confronta i piani' }).getAttribute('href')).toBe('/piani');
     expect(fetchMock.mock.calls.some(([url]) => url.includes('exercise/read_all.php'))).toBe(false);
+  });
+
+  it('testo al 200%: la finestra Plus spezza le parole lunghe', async () => {
+    await startDay('Push');
+    await chooseAction('Cambia esercizio (Plus)');
+    const dialog = screen.getByRole('dialog');
+    expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
+    // Nessun contenitore: l'unico bottone «Ho capito» non ha regole a contenitore
+    expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(false);
   });
 });
 
@@ -1860,6 +1871,23 @@ describe('strumenti della serie', () => {
       await advance(300);
       return screen.getByRole('dialog', { name: 'Peso suggerito' });
     };
+
+    it('testo al 200%: la finestra spezza le parole lunghe', async () => {
+      haveLastTime();
+      await startDay('Pressa');
+      const dialog = await openExplanation();
+      expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
+    });
+
+    it('testo al 200%: «Non suggerire più» e «Ok» vanno a capo interi con la finestra stretta, a 100% restano in riga', async () => {
+      haveLastTime();
+      await startDay('Pressa');
+      const dialog = await openExplanation();
+      const actions = screen.getByRole('button', { name: 'Ok' }).parentElement;
+      expect(actions.contains(screen.getByRole('button', { name: 'Non suggerire più' }))).toBe(true);
+      expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(true);
+      expect(wrapsOnlyInNarrowContainer(actions)).toBe(true);
+    });
 
     it('obiettivo raggiunto: «Sali a 62,5 kg» nel riquadro «Ultima volta», col campo già precompilato', async () => {
       haveLastTime();
@@ -3263,6 +3291,7 @@ describe('pallini e «Serie fatte» (F3)', () => {
 
     it('nella finestra le tecniche stanno su due colonne (a 320 px quattro non ci stanno), nella serie su quattro', async () => {
       await resume({ ...savedDraft });
+      // Quattro colonne nella serie e due nella finestra (poi meno, con il testo ingrandito: container query)
       const columns = (root) => getComputedStyle(root.getByRole('group', { name: 'Tecnica di intensità' })).gridTemplateColumns;
       expect(columns(screen)).toContain('repeat(4');
       const dialog = await openDone();
