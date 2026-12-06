@@ -5,6 +5,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import SetsDoneDialog from './SetsDoneDialog';
+import { isInlineContainer, containerRulesOf } from '../../test/containerCss';
 
 const noop = () => {};
 const exercise = { id: 1, exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 8, reps_max: 8, to_failure: false, intensity_technique: null }] };
@@ -22,7 +23,11 @@ describe('testo al 200%', () => {
 
   it('titolo, testo e valori si spezzano anche dentro una parola lunga', async () => {
     await renderDialog();
-    expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
+    const paper = screen.getByRole('dialog');
+    expect(getComputedStyle(paper).overflowWrap).toBe('anywhere');
+    // Dialogo fullWidth: la finestra è il contenitore e il trattino scatta solo con il testo molto ingrandito (12rem)
+    expect(isInlineContainer(paper)).toBe(true);
+    expect(containerRulesOf(paper)).toEqual([{ query: '(max-width: 12rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
   });
 
   it('nome della serie e valori stanno in una riga che va a capo: i valori restano a destra', async () => {
@@ -31,12 +36,6 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
     const values = screen.getByText(/62,5/).parentElement;
     expect(getComputedStyle(values).marginLeft).toBe('auto');
-  });
-
-  it('i bottoni in fondo vanno a capo', async () => {
-    await renderDialog();
-    const close = screen.getByRole('button', { name: 'Chiudi' });
-    expect(getComputedStyle(close.parentElement).flexWrap).toBe('wrap');
   });
 
   it('il modulo di correzione: i campi e i bottoni vanno a capo, le tecniche scendono a una colonna con il testo ingrandito', async () => {
@@ -50,10 +49,12 @@ describe('testo al 200%', () => {
     const actions = screen.getByRole('button', { name: 'Salva' }).parentElement;
     expect(getComputedStyle(actions).flexWrap).toBe('wrap');
     const techniques = within(form).getByRole('group', { name: 'Tecnica di intensità' });
-    // due colonne al massimo (la metà dello spazio), una sola quando il testo ingrandito non lascia posto
-    // Due colonne a 100% (nella finestra a 320 px quattro non ci stanno), una sola quando il testo ingrandito non lascia posto a due
+    // Due colonne a 100% (nella finestra a 320 px quattro non ci stanno), una sola quando il testo ingrandito non lascia posto a due:
+    // la regola sta sulla riga delle tecniche e il suo contenitore è l'elemento che la avvolge
     expect(getComputedStyle(techniques).gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
-    const css = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
-    expect(css).toContain('@container (max-width: calc(12rem + 6px - 0.01px)){');
+    expect(isInlineContainer(techniques.parentElement)).toBe(true);
+    expect(containerRulesOf(techniques)).toEqual([
+      { query: '(max-width: calc(12rem + 6px - 0.01px))', body: 'grid-template-columns:repeat(1, minmax(0, 1fr));' },
+    ]);
   });
 });

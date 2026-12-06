@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import QuitDialog from './QuitDialog';
 import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../../test/dialogWrap';
+import { containerRulesOf } from '../../test/containerCss';
 
 const noop = () => {};
 const renderDialog = () => render(
@@ -14,9 +15,12 @@ const renderDialog = () => render(
 );
 
 describe('testo al 200%', () => {
-  it('titolo e testo si spezzano anche dentro una parola lunga', () => {
+  it('titolo e testo si spezzano anche dentro una parola lunga, col trattino solo con la finestra stretta (19rem)', () => {
     renderDialog();
-    expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
+    const paper = screen.getByRole('dialog');
+    expect(getComputedStyle(paper).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(paper).hyphens).not.toBe('auto');
+    expect(containerRulesOf(paper)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
   });
 
   it('i due bottoni vanno a capo con la finestra stretta in rem (a 100% la riga non cambia), misurata sulla radice del dialogo', () => {

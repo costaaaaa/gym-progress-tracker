@@ -20,10 +20,10 @@ import { fieldToKg, maxWeightInUnit, weightStepInUnit, weightToField, weightUnit
 // solito l'etichetta della riga). `explainReps`: sotto le ripetizioni non valide compare il motivo.
 //
 // `appearance` (tutto facoltativo; senza, i campi e i bottoni sono quelli del tema): rootSx (il contenitore), fieldSx (i due campi),
-// cancelSx e saveSx (i bottoni), rowSx e actionsSx (la riga dei campi e quella dei bottoni), techniqueMinCell (larghezza minima
-// di una cella della tecnica, vedi TechniqueRow), techniqueCellSx(selected) (le celle della tecnica: senza, restano senza bordo né segno della
-// scelta, quindi chi mostra la tecnica la passa sempre), confirm = { paperSx, titleSx, cancelSx, confirmSx } (la conferma delle
-// ripetizioni).
+// cancelSx e saveSx (i bottoni), rowSx e actionsSx (la riga dei campi e quella dei bottoni), techniqueMinCellRem (larghezza minima
+// in rem di una cella della tecnica, vedi TechniqueRow), techniqueCellSx(selected) (le celle della tecnica: senza, restano senza bordo né segno della
+// scelta, quindi chi mostra la tecnica la passa sempre), confirm = { rootSx, paperSx, titleSx, actionsSx, cancelSx, confirmSx } (la conferma
+// delle ripetizioni: le props di components/RepsConfirmDialog).
 export default function SetCorrectionForm({
   groupName, set, weightUnit, showTechnique, plannedSet = null, appearance = {}, heading = null, explainReps = false,
   onSave, onCancel, saving = false, error = '', keyboard = false,
@@ -78,7 +78,7 @@ export default function SetCorrectionForm({
           inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', 'aria-describedby': repsHint ? repsHintId : undefined }} />
       </Box>
       {repsHint && <Box id={repsHintId} sx={{ color: 'error.main', fontSize: 16, mb: 2 }}>{t('history.set_edit.reps_invalid')}</Box>}
-      {showTechnique && <TechniqueRow value={technique} onChange={setTechnique} columns={2} cellSx={appearance.techniqueCellSx} minCell={appearance.techniqueMinCell} />}
+      {showTechnique && <TechniqueRow value={technique} onChange={setTechnique} columns={2} cellSx={appearance.techniqueCellSx} minCellRem={appearance.techniqueMinCellRem} />}
       {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', ...appearance.actionsSx }}>
         <Button onClick={onCancel} disabled={saving} sx={appearance.cancelSx}>{t('common.cancel')}</Button>

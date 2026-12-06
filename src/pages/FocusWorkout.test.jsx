@@ -9,6 +9,7 @@ import { setBrowserTimeZone } from '../test/timeZone';
 import { DROP, plannedSets, times } from '../test/plannedSets';
 import { unnamedControls } from '../test/accessibleNames';
 import i18n from '../i18n';
+import { isInlineContainer, containerRulesOf } from '../test/containerCss';
 import { hapticFeedback } from '../utils/vibration';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
@@ -696,12 +697,14 @@ describe('errori e funzioni bloccate', () => {
     expect(fetchMock.mock.calls.some(([url]) => url.includes('exercise/read_all.php'))).toBe(false);
   });
 
-  it('testo al 200%: la finestra Plus spezza le parole lunghe e i suoi bottoni vanno a capo', async () => {
+  it('testo al 200%: la finestra Plus spezza le parole lunghe', async () => {
     await startDay('Push');
     await chooseAction('Cambia esercizio (Plus)');
     const dialog = screen.getByRole('dialog');
     expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
-    expect(getComputedStyle(within(dialog).getByRole('button', { name: 'Ho capito' }).parentElement).flexWrap).toBe('wrap');
+    // Il titolo «Funzione Plus» si sillaba solo con la finestra stretta in rem (19rem); la radice del dialogo è il contenitore
+    expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(true);
+    expect(containerRulesOf(dialog)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
   });
 });
 

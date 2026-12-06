@@ -5,6 +5,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
+import { isInlineContainer, containerRulesOf, inputRulesOf } from '../../test/containerCss';
 
 const noop = () => {};
 const props = {
@@ -107,9 +108,13 @@ describe('testo al 200%', () => {
     render(<ThemeModeProvider><WorkoutPhase {...props} exerciseTransition techniqueOn {...extra} /></ThemeModeProvider>);
   };
 
-  it('il nome dell\'esercizio si spezza anche dentro una parola lunga', async () => {
+  it('il nome dell\'esercizio si spezza anche dentro una parola lunga, con il trattino solo a testo molto ingrandito (17rem)', async () => {
     await renderPhase200();
-    expect(getComputedStyle(screen.getByRole('heading', { name: 'Trazioni' })).overflowWrap).toBe('anywhere');
+    const title = screen.getByRole('heading', { name: 'Trazioni' });
+    expect(getComputedStyle(title).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(title).hyphens).not.toBe('auto');
+    expect(isInlineContainer(title.parentElement)).toBe(true);
+    expect(containerRulesOf(title)).toEqual([{ query: '(max-width: 17rem)', body: expect.stringMatching(/(^|;)hyphens:auto;$/) }]);
   });
 
   it('peso e ripetizioni vanno uno sotto l\'altro quando non stanno affiancati: riga che va a capo, campi con base in rem', async () => {
@@ -138,20 +143,24 @@ describe('testo al 200%', () => {
     const row = screen.getByRole('group', { name: 'Tecnica di intensità' });
     expect(getComputedStyle(row).display).toBe('grid');
     expect(getComputedStyle(row).gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
-    // jsdom non valuta le container query: si legge la regola che emotion ha messo nella pagina. Sotto la larghezza di quattro celle da
-    // 4,2 rem (e tre spazi da 6 px) la riga passa a due colonne, sotto quella di due celle a una
-    const css = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
-    expect(css).toContain('@container (max-width: calc(16.8rem + 18px - 0.01px)){');
-    expect(css).toContain('@container (max-width: calc(8.4rem + 6px - 0.01px)){');
-    expect(css).toContain('container-type:inline-size');
+    // jsdom non valuta le container query: si leggono le regole di emotion della riga e il contenitore che la avvolge. Sotto la larghezza
+    // di quattro celle da 4,2 rem (e tre spazi da 6 px) la riga passa a due colonne, sotto quella di due celle a una
+    expect(isInlineContainer(row.parentElement)).toBe(true);
+    expect(containerRulesOf(row)).toEqual([
+      { query: '(max-width: calc(16.8rem + 18px - 0.01px))', body: 'grid-template-columns:repeat(2, minmax(0, 1fr));' },
+      { query: '(max-width: calc(8.4rem + 6px - 0.01px))', body: 'grid-template-columns:repeat(1, minmax(0, 1fr));' },
+    ]);
   });
 
   it('«a cedimento (min. 6)» nel campo delle ripetizioni: il padding laterale resta 14 px a 100% e si riduce quando il testo cresce', async () => {
     await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 6, reps_max: null, to_failure: true }] } });
     const input = screen.getByLabelText('Ripetizioni');
     expect(input.getAttribute('placeholder')).toBe('a cedimento (min. 6)');
-    // jsdom scarta i valori con max() dallo stile calcolato: si legge la regola che emotion ha messo nella pagina
-    const css = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
-    for (const side of ['padding-left', 'padding-right']) expect(css).toContain(`${side}:max(8px, calc(30px - 1rem))`);
+    // jsdom scarta i valori con max() dallo stile calcolato: si legge la regola che emotion ha scritto per il campo delle ripetizioni
+    // (non per un altro elemento della pagina)
+    const field = input.closest('.MuiTextField-root');
+    expect(inputRulesOf(field)).toContain('padding-left:max(8px, calc(30px - 1rem))');
+    expect(inputRulesOf(field)).toContain('padding-right:max(8px, calc(30px - 1rem))');
+    expect(inputRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).not.toContain('max(8px');
   });
 });

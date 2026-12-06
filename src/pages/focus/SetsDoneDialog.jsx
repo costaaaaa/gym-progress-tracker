@@ -10,6 +10,7 @@ import { plannedSetAt, setSlot } from '../../utils/focusSession';
 import { formatSetText } from '../../i18n/format';
 import { techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Le serie fatte dell'esercizio (le saltate non ci sono; dopo il salvataggio dell'allenamento mancano anche quelle senza id sul
 // server), nell'ordine in cui sono state fatte; una alla volta si apre in modifica. Dopo il salvataggio dell'allenamento «Salva»
@@ -60,7 +61,7 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, 
         {/* Sempre nel DOM, ma vuota non occupa spazio */}
         <Typography role="status" variant="body2" sx={{ color: colors.text, mt: message ? 1 : 0 }}>{message}</Typography>
       </DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap' }}>
+      <DialogActions>
         {/* Occupato ma non spento, come «Salva» nel modulo: il fuoco resta sul bottone */}
         <Button onClick={saving ? undefined : onClose} aria-disabled={saving || undefined}
           sx={{ color: colors.text, minHeight: 44, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('common.close')}</Button>
@@ -79,7 +80,7 @@ function SetsDoneDialogSession({ open, onClose, onEditSet, startEditing, ...cont
   });
   return (
     <Dialog open={open} onClose={correction.saving ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby="sets-done-title"
-      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, overflowWrap: 'anywhere' } }}>
+      PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...FULL_WIDTH_DIALOG_WRAP.paperSx } }}>
       <SetsDoneContent {...content} correction={correction} onClose={onClose} />
     </Dialog>
   );

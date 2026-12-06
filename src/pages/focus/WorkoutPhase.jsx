@@ -23,6 +23,9 @@ import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
+import { fieldInRow } from '../../theme/fieldInRow';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { TITLE_BLOCK_SX, TITLE_TEXT_SX } from '../../theme/narrowTitle';
 import { SUGGESTION } from '../../utils/weightSuggestion';
 
 // Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
@@ -38,9 +41,8 @@ const SUGGESTION_KEYS = {
   [SUGGESTION.BACK]: { button: 'focus.suggested.back', aria: 'focus.suggested.aria_back', text: 'focus.suggested.text_back' },
 };
 
-// Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
-const FIELD_IN_ROW = { flex: '1 1 7.5rem', minWidth: 0 };
+const FIELD_IN_ROW = fieldInRow(7.5);
 // «a cedimento (min. 6)»: placeholder più piccolo. Il padding laterale è i 14 px di MUI a 100% e scende fino a 8 px quando il
 // testo cresce (1 rem = 16 px → 14 px; 2 rem → 8 px), così il testo ingrandito sta nel campo senza rimpicciolirlo
 const FAILURE_PLACEHOLDER_SX = {
@@ -48,6 +50,7 @@ const FAILURE_PLACEHOLDER_SX = {
   '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: 'max(8px, calc(30px - 1rem))', paddingRight: 'max(8px, calc(30px - 1rem))' },
 };
 
+// Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
 const DOT_SIZE = 40;
 const WARMUP_DOT_SIZE = 32;
 
@@ -122,9 +125,9 @@ export default function WorkoutPhase({
 
       <Fade in={exerciseTransition} timeout={300}>
         <Container maxWidth="sm" sx={{ py: 3, flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{ textAlign: 'center', mb: 3 }}>
+          <Box sx={{ textAlign: 'center', mb: 3, ...TITLE_BLOCK_SX }}>
             <Chip label={muscleLabel(currentExercise.muscle_group)} size="small" sx={{ bgcolor: colors.bgElevated, color: colors.textSecondary, mb: 1, fontWeight: 500 }} />
-            <Typography variant="h4" component="h1" tabIndex={-1} sx={{ fontWeight: 700, color: colors.text, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{currentExercise.exercise_name}</Typography>
+            <Typography variant="h4" component="h1" tabIndex={-1} sx={{ fontWeight: 700, color: colors.text, lineHeight: 1.2, ...TITLE_TEXT_SX }}>{currentExercise.exercise_name}</Typography>
             {currentExercise.notes && (
               <Alert severity="info" icon={<InfoIcon />}
                 sx={{ mt: 2, bgcolor: colors.bgElevated, color: colors.textSecondary, '& .MuiAlert-icon': { color: colors.textSecondary }, border: `1px solid ${colors.border}`, borderRadius: radius.sm }}>
@@ -255,7 +258,7 @@ export default function WorkoutPhase({
         stayLabel={t('focus.quit_continue')} exitLabel={t('focus.quit_exit')} destructive />
 
       {/* Spiegazione del peso suggerito. Se «Non suggerire più» ha tolto il bottone, il fuoco va al campo del peso */}
-      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title"
+      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title" sx={SHRINK_DIALOG_WRAP.rootSx}
         TransitionProps={{ onExited: () => {
           if (!suggestion) weightRef.current?.focus();
           if (announceOff.current) {
@@ -263,7 +266,7 @@ export default function WorkoutPhase({
             onSuggestedOff();
           }
         } }}
-        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, overflowWrap: 'anywhere' } }}>
+        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>

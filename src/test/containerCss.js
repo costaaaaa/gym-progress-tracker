@@ -1,0 +1,19 @@
+// jsdom non valuta le query a contenitore e scarta container-type: si legge il testo delle regole che emotion ha scritto
+// nel documento e si cercano quelle dell'elemento, in base alle sue classi (non quelle di un altro elemento della pagina)
+const css = () => [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+const classesOf = (el) => [...el.classList];
+
+// L'elemento è un contenitore sulla larghezza (container-type: inline-size)
+export const isInlineContainer = (el) => classesOf(el).some((c) => new RegExp(`\\.${c}\\{[^}]*container-type:inline-size`).test(css()));
+
+// Le regole a contenitore dell'elemento: [{ query: '(max-width: 19rem)', body: 'flex-wrap:wrap;...' }]
+export const containerRulesOf = (el) => {
+  const text = css();
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@container (\\([^{]*\\))\\{\\.${c}\\{([^}]*)\\}\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
+};
+
+// Le dichiarazioni che la regola di un campo (`.classe .MuiOutlinedInput-input{...}`) dà al suo input
+export const inputRulesOf = (field) => {
+  const text = css();
+  return classesOf(field).flatMap((c) => [...text.matchAll(new RegExp(`\\.${c} \\.MuiOutlinedInput-input\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
+};

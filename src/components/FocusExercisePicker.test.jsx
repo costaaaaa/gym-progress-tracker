@@ -7,7 +7,10 @@ import { json } from '../test/dom';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { wrapsOnlyInNarrowContainer, isInlineContainer } from '../test/dialogWrap';
 
-const CATALOG = [{ id: 20, name: 'Plank', muscle_group: 'addome', equipment: 'corpo_libero' }];
+const CATALOG = [
+  { id: 20, name: 'Plank', muscle_group: 'addome', equipment: 'corpo_libero' },
+  { id: 21, name: 'Panca piana', muscle_group: 'petto', equipment: 'bilanciere' },
+];
 
 beforeEach(() => { vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ records: CATALOG })))); });
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -55,7 +58,9 @@ describe('FocusExercisePicker · testo al 200%', () => {
       expect(getComputedStyle(screen.getByLabelText(label).closest('.MuiFormControl-root')).minWidth).toBe('0px');
     }
     expect(wrapsOnlyInNarrowContainer(screen.getByRole('button', { name: 'Indietro' }).parentElement)).toBe(true);
-    expect(isInlineContainer(screen.getByRole('dialog').closest('.MuiDialog-root'))).toBe(true);
+    // Dialogo fullWidth: il contenitore è la finestra (Paper), non la radice a tutto schermo (a 768 px la radice è larga 24rem a 200%)
+    expect(isInlineContainer(screen.getByRole('dialog'))).toBe(true);
+    expect(isInlineContainer(screen.getByRole('dialog').closest('.MuiDialog-root'))).toBe(false);
   });
 
   it('la ricerca è un campo che può andare a capo («Cerca un esercizio» non sta in una riga): Invio non aggiunge una riga', async () => {
@@ -66,11 +71,29 @@ describe('FocusExercisePicker · testo al 200%', () => {
     expect(fireEvent.keyDown(search, { key: 'Enter' })).toBe(false);
   });
 
-  it('a 100% la ricerca resta alta come un campo del tema (44px): il padding verticale va sulla radice del campo di più righe', async () => {
+  it('a 100% la ricerca resta alta come un campo del tema (44px): il padding verticale va sulla radice del campo di più righe e l\'icona (24px) ha margini di -0,5px', async () => {
     await i18n.changeLanguage('it');
     await apri();
     const root = screen.getByRole('textbox', { name: 'Cerca un esercizio' }).closest('.MuiOutlinedInput-root');
     expect(getComputedStyle(root).paddingTop).toBe(FIELD_INPUT_PADDING_Y);
     expect(getComputedStyle(root).paddingBottom).toBe(FIELD_INPUT_PADDING_Y);
+    const icon = root.querySelector('svg[data-testid="SearchIcon"]');
+    expect(getComputedStyle(icon).marginTop).toBe('-0.5px');
+    expect(getComputedStyle(icon).marginBottom).toBe('-0.5px');
+  });
+
+  it('un testo incollato con un a capo diventa una riga sola: «panca\\npiana» trova «Panca piana»', async () => {
+    await i18n.changeLanguage('it');
+    await apri();
+    const search = screen.getByRole('textbox', { name: 'Cerca un esercizio' });
+    fireEvent.change(search, { target: { value: 'panca\r\npiana' } });
+    expect(search.value).toBe('panca piana');
+    expect(screen.getByText('Panca piana')).toBeTruthy();
+  });
+
+  it('la tastiera non offre il tasto «Cerca»: Invio non fa nulla', async () => {
+    await i18n.changeLanguage('it');
+    await apri();
+    expect(screen.getByRole('textbox', { name: 'Cerca un esercizio' }).getAttribute('enterkeyhint')).toBeNull();
   });
 });
