@@ -123,8 +123,8 @@ export default function WorkoutPhase({
           {' ·\u00a0'}
           <Box component="span" sx={{ whiteSpace: 'nowrap' }}><ElapsedClock startTime={clockStart} /></Box>
         </Typography>
-        <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap}
-          onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onOpenPicker={onOpenPicker} />
+        <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap} canCorrect={currentExerciseSets.length > 0}
+          onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onCorrectSet={() => setDoneOpen(true)} onOpenPicker={onOpenPicker} />
       </Box>
 
       <LinearProgress variant="determinate" value={((currentExerciseIndex) / totalExercises) * 100} aria-label={t('focus.progress_aria')}

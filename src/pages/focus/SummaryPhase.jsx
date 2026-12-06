@@ -15,13 +15,11 @@ import { buildShareStats, sessionRecords } from '../../utils/shareCard';
 import ShareCardDialog from '../../components/ShareCardDialog';
 import WarmupBadge from '../../components/WarmupBadge';
 import { track } from '../../utils/analytics';
-import { techniqueLabel } from '../../i18n/labels';
 import { formatSetText } from '../../i18n/format';
 import { radius } from '../../theme/radius';
 import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import SetsDoneDialog from './SetsDoneDialog';
-import { slotLabel } from './slotLabel';
-import { setSlot } from '../../utils/focusSession';
+import { doneSetText } from './doneSetText';
 import ButtonSpinner from '../../components/ButtonSpinner';
 import { levelReachedText, newAchievementsText } from './rewardTexts';
 
@@ -184,9 +182,7 @@ export default function SummaryPhase({
                 </Box>
                 <Box role="list" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                   {sets.map((set) => {
-                    const setText = formatSetText(set.weight, set.reps, weightUnit);
-                    const technique = set.intensity_technique ? techniqueLabel(set.intensity_technique) : '';
-                    const text = technique ? `${setText} · ${technique}` : setText;
+                    const { name, text, ariaText } = doneSetText(t, exercise, set, weightUnit);
                     const chipSx = {
                       bgcolor: colors.bgElevated, borderRadius: '6px', px: 1.125, py: 0.625,
                       fontSize: 12, fontWeight: 600, color: colors.textSecondary, fontVariantNumeric: 'tabular-nums',
@@ -198,10 +194,7 @@ export default function SummaryPhase({
                     ) : (
                       <Box key={set.setNumber} role="listitem" sx={{ display: 'flex' }}>
                         <ButtonBase sx={{ ...chipSx, minHeight: 44, minWidth: 44, justifyContent: 'center' }}
-                          aria-label={t('focus.edit_set.open_aria', {
-                            exercise: exercise.exercise_name, name: slotLabel(t, setSlot(exercise, set.setNumber - 1), 'name'),
-                            text: technique ? `${setText}, ${technique}` : setText
-                          })}
+                          aria-label={t('focus.edit_set.open_aria', { exercise: exercise.exercise_name, name, text: ariaText })}
                           onClick={(e) => { e.currentTarget.focus(); setCorrection({ open: true, exercise, setNumber: set.setNumber }); }}>
                           {content}
                         </ButtonBase>

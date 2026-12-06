@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { visuallyHidden } from '@mui/utils';
 import { Box, ButtonBase, Dialog, DialogTitle, DialogContent, DialogActions, Button, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
@@ -16,7 +17,9 @@ import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
 // server), nell'ordine in cui sono state fatte; una alla volta si apre in modifica. Dopo il salvataggio dell'allenamento «Salva»
 // aspetta il server (bottone occupato, errore nel modulo) e la finestra non si chiude finché non risponde.
 // L'esito si legge qui dentro: la pagina dietro la finestra è nascosta ai lettori di schermo.
-function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, onClose }) {
+// `announcement` (facoltativo): testo letto dal lettore di schermo in una regione live dentro la finestra, perché la regione della
+// pagina dietro è nascosta. La regione c'è anche vuota: una regione che nasce già piena non viene letta.
+function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, onClose, announcement }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
   const { editing, saving, error, message, open, close, save, rowRef } = correction;
@@ -60,6 +63,7 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, 
         )}
         {/* Sempre nel DOM, ma vuota non occupa spazio */}
         <Typography role="status" variant="body2" sx={{ color: colors.text, mt: message ? 1 : 0 }}>{message}</Typography>
+        {announcement !== undefined && <Box role="status" sx={visuallyHidden}>{announcement}</Box>}
       </DialogContent>
       <DialogActions>
         {/* Occupato ma non spento, come «Salva» nel modulo: il fuoco resta sul bottone */}

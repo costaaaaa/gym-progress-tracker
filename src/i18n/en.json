@@ -946,6 +946,8 @@
   "focus.edit_set.group": "Correct {{name}}",
   "focus.edit_set.done": "Set corrected.",
   "focus.edit_set.open_aria": "Correct {{exercise}}, {{name}}: {{text}}",
+  "focus.edit_set.rest_action": "Correct",
+  "focus.edit_set.menu_item": "Correct a set",
   "focus.set_n": "Set {{n}}",
   "focus.set_of": "Set {{n}} of {{total}}",
   "focus.warmup_of": "Warm-up {{n}} of {{total}}",

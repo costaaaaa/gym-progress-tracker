@@ -946,6 +946,8 @@
   "focus.edit_set.group": "Correggi {{name}}",
   "focus.edit_set.done": "Serie corretta.",
   "focus.edit_set.open_aria": "Correggi {{exercise}}, {{name}}: {{text}}",
+  "focus.edit_set.rest_action": "Correggi",
+  "focus.edit_set.menu_item": "Correggi una serie",
   "focus.set_n": "Serie {{n}}",
   "focus.set_of": "Serie {{n}} di {{total}}",
   "focus.warmup_of": "Riscaldamento {{n}} di {{total}}",
