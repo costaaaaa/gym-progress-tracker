@@ -4,8 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import SummaryPhase from './SummaryPhase';
-import { wrapsOnlyInNarrowContainer } from '../../test/dialogWrap';
-import { isInlineContainer } from '../../test/containerCss';
+import { isInlineContainer, containerRulesOf } from '../../test/containerCss';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
 import { buildShareStats } from '../../utils/shareCard';
 
@@ -95,7 +94,10 @@ describe('testo al 200%', () => {
     await renderSummary({ shareStats, savedResult: { success: true } });
     const dialog = await screen.findByRole('dialog', { name: 'Condividi' });
     expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
-    expect(wrapsOnlyInNarrowContainer(screen.getByRole('button', { name: 'Scarica' }).parentElement)).toBe(true);
+    // La riga dei pulsanti va a capo sempre (la base di «Condividi» è il suo testo); nella query stretta (19rem) anche le parole si spezzano
+    const actions = screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    expect(getComputedStyle(actions).flexWrap).toBe('wrap');
+    expect(containerRulesOf(actions)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringContaining('overflow-wrap:anywhere') }]);
     // Dialogo fullWidth: il contenitore è la finestra (Paper), non la radice a tutto schermo
     expect(isInlineContainer(dialog)).toBe(true);
     expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(false);
