@@ -6,7 +6,7 @@ import FocusExercisePicker from './FocusExercisePicker';
 import { json } from '../test/dom';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
-import { isInlineContainer } from '../test/containerCss';
+import { isInlineContainer, ownRulesOf } from '../test/containerCss';
 
 const CATALOG = [
   { id: 20, name: 'Plank', muscle_group: 'addome', equipment: 'corpo_libero' },
@@ -62,6 +62,21 @@ describe('FocusExercisePicker · testo al 200%', () => {
     // Dialogo fullWidth: il contenitore è la finestra (Paper), non la radice a tutto schermo (a 768 px la radice è larga 24rem a 200%)
     expect(isInlineContainer(screen.getByRole('dialog'))).toBe(true);
     expect(isInlineContainer(screen.getByRole('dialog').closest('.MuiDialog-root'))).toBe(false);
+  });
+
+  it('a 100% i tre campi hanno una base di 76 px: l\'etichetta «Ripetizioni» (73 px) sta intera dove stanno in fila (da 364 px) e a 320 px vanno a capo; a 200% la base resta 3,75 rem', async () => {
+    await i18n.changeLanguage('it');
+    await apri();
+    fireEvent.click(screen.getByText('Plank'));
+    // L'etichetta di un campo è larga al più quanto il campo, poi si taglia con l'ellissi. «Ripetizioni» è larga 73 px: con la base di
+    // 3,75 rem (60 px) a 320 px i tre campi stavano in fila a 61 px e l'etichetta si tagliava. Con 76 px tre campi e i due spazi da 12 px
+    // chiedono 252 px: a 320 px (208 px utili) vanno a capo, a 390 px (278 px) restano in fila e uguali a prima. A 200% vale 3,75 rem
+    // (120 px, il massimo dei due)
+    for (const label of ['Serie', 'Ripetizioni', 'Recupero (s)']) {
+      const field = screen.getByLabelText(label).closest('.MuiFormControl-root');
+      expect(ownRulesOf(field)).toContain('flex:1 1 max(3.75rem, 76px)');
+      expect(ownRulesOf(field)).not.toContain('flex:1 1 3.75rem');
+    }
   });
 
   it('la ricerca è un campo che può andare a capo («Cerca un esercizio» non sta in una riga): Invio non aggiunge una riga', async () => {

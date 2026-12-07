@@ -32,7 +32,11 @@ import { fieldInRow } from '../theme/fieldInRow';
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
-const FIELD_IN_ROW = fieldInRow(3.75);
+// Base dei campi serie, ripetizioni e recupero: 3,75 rem (60 px a dimensione normale), ma mai meno di 76 px. L'etichetta di un campo si taglia
+// con l'ellissi se è più larga del campo, e «Ripetizioni» è larga 73 px: con 60 px a 320 px i tre campi stavano in fila a 61 px e
+// l'etichetta si tagliava. Con 76 px tre campi e due spazi da 12 px chiedono 252 px: a 320 px (208 px utili) il terzo va a capo; a 390 px
+// (278 px) restano in fila e uguali a prima. A 200% vale 3,75 rem (120 px), come prima.
+const FIELD_IN_ROW = { ...fieldInRow(3.75), flex: '1 1 max(3.75rem, 76px)' };
 
 // Valori di partenza dell'aggiunta: la forma compatta dell'esercizio corrente, se ha un target fisso (non a cedimento)
 const startValues = (exercise) => {
