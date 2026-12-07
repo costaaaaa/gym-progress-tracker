@@ -25,7 +25,6 @@ import { track } from '../utils/analytics';
 import { shareCardStrings } from '../i18n/shareCardStrings';
 import { CHIP_FONT } from '../utils/fonts';
 import { radius } from '../theme/radius';
-import { NARROW, SHARE_ROW_WRAPS } from '../theme/dialogActionsWrap';
 import BackgroundSwatch from './BackgroundSwatch';
 
 const SWIPE_MIN_PX = 50;
@@ -320,7 +319,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
 
   return (
     <Dialog open={open} onClose={onClose} fullScreen={fullScreen} maxWidth="xs" fullWidth aria-labelledby="share-dialog-title"
-      PaperProps={{ sx: { borderRadius: fullScreen ? 0 : radius.xxl, containerType: 'inline-size', ...paperSx } }}>
+      PaperProps={{ sx: { borderRadius: fullScreen ? 0 : radius.xxl, ...paperSx } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pt: 1.5 }}>
         <Typography id="share-dialog-title" variant="h6" component="h2" sx={{ flex: 1, fontWeight: 700 }}>{t('share.title')}</Typography>
         <IconButton onClick={onClose} aria-label={t('share.close')}><CloseIcon /></IconButton>
@@ -429,7 +428,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
 
         {error && <Typography variant="body2" color="error">{error}</Typography>}
       </DialogContent>
-      <DialogActions sx={{ gap: 1, [SHARE_ROW_WRAPS]: { flexWrap: 'wrap' }, ...actionsSx }}>
+      <DialogActions sx={{ gap: 1, flexWrap: 'wrap', ...actionsSx }}>
         <Button variant="outlined" startIcon={<DownloadIcon />} onClick={handleDownload} disabled={!ready}>
           {t('share.download')}
         </Button>
@@ -438,9 +437,10 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
             {copied ? t('share.copied') : t('share.copy')}
           </Button>
         )}
-        {/* Con `flex: 1` la base è 0 e la riga non va mai a capo: dove il Focus rende la finestra un contenitore stretto la base torna quella del testo */}
+        {/* Base `auto` (il testo) e non `flex: 1` (base 0): la riga va a capo e «Condividi» scende con la propria larghezza invece di restringersi
+            e far uscire la parola; quando i tre pulsanti stanno in fila prende lo spazio che resta, come prima */}
         <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
-          sx={{ flex: 1, [NARROW]: { flex: '1 1 auto' }, [SHARE_ROW_WRAPS]: { flex: '1 1 auto' } }}>
+          sx={{ flex: '1 1 auto' }}>
           {t('share.share')}
         </Button>
       </DialogActions>

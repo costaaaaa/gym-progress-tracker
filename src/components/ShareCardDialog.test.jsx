@@ -140,45 +140,31 @@ describe('testo al 200%', () => {
     await act(async () => {});
     const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
     const paper = () => screen.getByRole('dialog');
-    expect(getComputedStyle(actions()).flexWrap).toBe('nowrap');
     expect(wrapsOnlyInNarrowContainer(actions())).toBe(false);
-    // La finestra è sempre un contenitore (serve alla riga che va a capo sotto i 24 rem, anche nello Storico che non passa props)
-    expect(isInlineContainer(paper())).toBe(true);
+    expect(isInlineContainer(paper())).toBe(false);
     expect(getComputedStyle(paper()).overflowWrap).toBe('normal');
     rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
-    expect(wrapsOnlyInNarrowContainer(actions())).toBe(true);
+    // La riga va a capo comunque (vedi sotto): con le props si aggiunge solo la parola che si spezza nella query stretta
+    expect(containerRulesOf(actions())).toEqual([{ query: '(max-width: 19rem)', body: expect.stringContaining('overflow-wrap:anywhere') }]);
     // Il contenitore è la finestra (Paper), larga al massimo 600 px: la radice è larga quanto lo schermo (a 768 px e testo al 200%, 24rem)
     expect(isInlineContainer(paper())).toBe(true);
     expect(isInlineContainer(paper().closest('.MuiDialog-root'))).toBe(false);
     expect(getComputedStyle(paper()).overflowWrap).toBe('anywhere');
   });
 
-  it('anche senza props (Storico) sotto i 24 rem (384 px) la riga dei pulsanti va a capo e «Condividi» prende la propria larghezza: la parola non esce dal pulsante a 320-375 px', async () => {
-    await mount();
-    const actions = screen.getByRole('button', { name: 'Scarica' }).parentElement;
-    const share = screen.getByRole('button', { name: 'Condividi' });
-    // A 100% e a 390 px (sopra i 24 rem) la riga resta com'era: nessuna regola cambia la base di 0 né il nowrap
-    expect(getComputedStyle(actions).flexWrap).toBe('nowrap');
-    expect(getComputedStyle(share).flexBasis).toBe('0%');
-    // jsdom non valuta le query a contenitore: si leggono le regole che emotion ha scritto per la riga e per il pulsante
-    expect(containerRulesOf(actions)).toEqual([{ query: '(max-width: 24rem)', body: expect.stringContaining('flex-wrap:wrap;') }]);
-    // Il pulsante ha anche la regola dei 19 rem (200% nel Focus): la finestra è sempre un contenitore, quindi valgono entrambe e la più
-    // larga (24 rem) comprende l'altra
-    expect(containerRulesOf(share)).toEqual([
-      { query: '(max-width: 19rem)', body: expect.stringContaining('flex:1 1 auto;') },
-      { query: '(max-width: 24rem)', body: expect.stringContaining('flex:1 1 auto;') },
-    ]);
-  });
-
-  it('nella finestra stretta «Condividi» va a capo intero: la base del pulsante non è più 0, quindi la parola non si spezza', async () => {
-    render(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
+  it('«Condividi» ha la base del suo testo e la riga dei pulsanti va a capo: a ogni larghezza la parola sta intera nel pulsante, senza props (Storico) come con (Riepilogo)', async () => {
+    const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
-    const share = screen.getByRole('button', { name: 'Condividi' });
-    // A 100% e nella finestra larga resta flex: 1 (base 0); nella query stretta (19rem, sul Paper) la base è quella del contenuto
-    expect(getComputedStyle(share).flexBasis).toBe('0%');
-    expect(containerRulesOf(share)).toEqual([
-      { query: '(max-width: 19rem)', body: expect.stringContaining('flex:1 1 auto;') },
-      { query: '(max-width: 24rem)', body: expect.stringContaining('flex:1 1 auto;') },
-    ]);
+    const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    const share = () => screen.getByRole('button', { name: 'Condividi' });
+    // Con `flex: 1` la base era 0 e la riga non andava mai a capo: tra 320 e 428 px il pulsante si restringeva a 28-54 px e la parola usciva.
+    // Con base `auto` il pulsante cresce come prima quando c'è posto (Scarica e Copia non crescono, prende tutto lo spazio che resta) e,
+    // quando non c'è, va a capo con la propria larghezza: non serve una soglia, vale in ogni lingua e anche senza «Copia»
+    for (const props of [{}, FULL_WIDTH_DIALOG_WRAP]) {
+      rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...props} />);
+      expect(getComputedStyle(actions()).flexWrap).toBe('wrap');
+      expect(getComputedStyle(share()).flexBasis).toBe('auto');
+      expect(getComputedStyle(share()).flexGrow).toBe('1');
+    }
   });
 });
