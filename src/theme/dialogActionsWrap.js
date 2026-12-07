@@ -18,6 +18,11 @@
 // `DIALOG_TEXT_SX` nella sua finestra.
 export const NARROW = '@container (max-width: 19rem)';
 
+// Il dialogo Condividi, a tutto schermo sotto i 600 px, a 100%: i tre pulsanti (Scarica, Copia, Condividi) non stanno in fila con la
+// parola «Condividi» intera sotto i 27 rem circa (429 px). Sotto i 24 rem (384 px: 320, 360 e 375 px) la riga va a capo e «Condividi»
+// prende la propria larghezza; da 390 px la riga resta com'era. A 200% (1 rem = 32 px) il dialogo, al massimo 600 px, è sempre sotto.
+export const SHARE_ROW_WRAPS = '@container (max-width: 24rem)';
+
 export const DIALOG_TEXT_SX = { overflowWrap: 'anywhere' };
 
 const ACTIONS_SX = { overflowWrap: 'normal', [NARROW]: { flexWrap: 'wrap', overflowWrap: 'anywhere' } };

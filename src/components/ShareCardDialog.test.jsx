@@ -142,7 +142,8 @@ describe('testo al 200%', () => {
     const paper = () => screen.getByRole('dialog');
     expect(getComputedStyle(actions()).flexWrap).toBe('nowrap');
     expect(wrapsOnlyInNarrowContainer(actions())).toBe(false);
-    expect(isInlineContainer(paper())).toBe(false);
+    // La finestra è sempre un contenitore (serve alla riga che va a capo sotto i 24 rem, anche nello Storico che non passa props)
+    expect(isInlineContainer(paper())).toBe(true);
     expect(getComputedStyle(paper()).overflowWrap).toBe('normal');
     rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
     expect(wrapsOnlyInNarrowContainer(actions())).toBe(true);
@@ -152,12 +153,32 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(paper()).overflowWrap).toBe('anywhere');
   });
 
+  it('anche senza props (Storico) sotto i 24 rem (384 px) la riga dei pulsanti va a capo e «Condividi» prende la propria larghezza: la parola non esce dal pulsante a 320-375 px', async () => {
+    await mount();
+    const actions = screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    const share = screen.getByRole('button', { name: 'Condividi' });
+    // A 100% e a 390 px (sopra i 24 rem) la riga resta com'era: nessuna regola cambia la base di 0 né il nowrap
+    expect(getComputedStyle(actions).flexWrap).toBe('nowrap');
+    expect(getComputedStyle(share).flexBasis).toBe('0%');
+    // jsdom non valuta le query a contenitore: si leggono le regole che emotion ha scritto per la riga e per il pulsante
+    expect(containerRulesOf(actions)).toEqual([{ query: '(max-width: 24rem)', body: expect.stringContaining('flex-wrap:wrap;') }]);
+    // Il pulsante ha anche la regola dei 19 rem (200% nel Focus): la finestra è sempre un contenitore, quindi valgono entrambe e la più
+    // larga (24 rem) comprende l'altra
+    expect(containerRulesOf(share)).toEqual([
+      { query: '(max-width: 19rem)', body: expect.stringContaining('flex:1 1 auto;') },
+      { query: '(max-width: 24rem)', body: expect.stringContaining('flex:1 1 auto;') },
+    ]);
+  });
+
   it('nella finestra stretta «Condividi» va a capo intero: la base del pulsante non è più 0, quindi la parola non si spezza', async () => {
     render(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
     await act(async () => {});
     const share = screen.getByRole('button', { name: 'Condividi' });
     // A 100% e nella finestra larga resta flex: 1 (base 0); nella query stretta (19rem, sul Paper) la base è quella del contenuto
     expect(getComputedStyle(share).flexBasis).toBe('0%');
-    expect(containerRulesOf(share)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringContaining('flex:1 1 auto;') }]);
+    expect(containerRulesOf(share)).toEqual([
+      { query: '(max-width: 19rem)', body: expect.stringContaining('flex:1 1 auto;') },
+      { query: '(max-width: 24rem)', body: expect.stringContaining('flex:1 1 auto;') },
+    ]);
   });
 });
