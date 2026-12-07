@@ -50,12 +50,18 @@ const FIELD_IN_ROW = fieldInRow(7.5);
 //     da solo sulla riga o accanto al peso se ci stanno entrambi. Il bordo è il fieldset in posizione assoluta e non toglie
 //     spazio: tolti i 2 px di padding per lato, dei 288 px ne restano 284 per i 276 del testo.
 // Un minimo a tre cifre non ci sta più su una finestra da 320 px.
+// A 100% il segnaposto con due cifre è largo 139 px e con i 14 px di padding per lato servono 167 px: la base di 170 px (terzo termine
+// del max, che a 200% non conta) fa stare i due campi affiancati dove il segnaposto sta intero (a 390 px la riga è larga 358 px: due campi
+// da 170 px e 16 px di spazio sono 356) e li manda uno sotto l'altro sotto i 390 px. Anche il peso ha quella base quando la serie è a
+// cedimento: con 120 px, accanto ai 170 delle ripetizioni, a 390 px si dividerebbero lo spazio in modo diverso da prima.
+const FAILURE_MIN_BASIS = '170px';
 const FAILURE_SIDE_PADDING = `max(2px, calc(14px - ${TEXT_GROWTH}))`;
 const FAILURE_PLACEHOLDER_SX = {
-  flex: `1 1 max(7.5rem, calc(${TEXT_GROWTH} * 18))`,
+  flex: `1 1 max(7.5rem, calc(${TEXT_GROWTH} * 18), ${FAILURE_MIN_BASIS})`,
   '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 },
   '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING },
 };
+const FAILURE_WEIGHT_SX = { flex: `1 1 max(7.5rem, ${FAILURE_MIN_BASIS})` };
 
 // Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
 const DOT_SIZE = 40;
@@ -235,7 +241,7 @@ export default function WorkoutPhase({
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
             <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weightInput} onChange={(e) => onWeightChange(e.target.value)}
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
-              sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
+              sx={focusFieldSx(colors, '1.2rem', { ...FIELD_IN_ROW, ...(failureTarget && FAILURE_WEIGHT_SX) })} />
             {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
             <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
               placeholder={target}

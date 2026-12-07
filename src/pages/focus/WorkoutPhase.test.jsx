@@ -165,10 +165,20 @@ describe('testo al 200%', () => {
   it('«a cedimento (min. 12)»: il campo delle ripetizioni non scende sotto i 288 px a 200% (base che cresce con il testo), così il segnaposto con un minimo a due cifre non si taglia', async () => {
     await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 12, reps_max: null, to_failure: true }] } });
     const reps = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root');
-    // (1rem - 16px) vale 0 a 100% e 16px a 200%: a 100% la base resta 7,5 rem. La base sta dentro lo shorthand `flex`: un altro
-    // `flex` (quello di FIELD_IN_ROW, se l'ordine dello spread si invertisse) la annullerebbe e il test lo vedrebbe
-    expect(ownRulesOf(reps)).toContain('flex:1 1 max(7.5rem, calc((1rem - 16px) * 18))');
+    // (1rem - 16px) vale 0 a 100% e 16px a 200%. La base sta dentro lo shorthand `flex`: un altro `flex` (quello di FIELD_IN_ROW,
+    // se l'ordine dello spread si invertisse) la annullerebbe e il test lo vedrebbe. A 100% vale il secondo termine, 170 px (vedi sotto)
+    expect(ownRulesOf(reps)).toContain('flex:1 1 max(7.5rem, calc((1rem - 16px) * 18), 170px)');
     expect(ownRulesOf(reps)).not.toContain('flex:1 1 7.5rem');
-    expect(ownRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).toContain('flex:1 1 7.5rem');
+  });
+
+  it('«a cedimento (min. 12)»: a 100% peso e ripetizioni hanno la stessa base di 170 px, quindi stanno affiancati solo dove il segnaposto sta intero (da 390 px in su) e sotto vanno uno sotto l\'altro; a 200% il peso resta a 7,5 rem', async () => {
+    await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 12, reps_max: null, to_failure: true }] } });
+    // Il segnaposto «a cedimento (min. 12)» è largo 139 px e il campo ha 14 px di padding per lato: servono 167 px. A 390 px la riga è larga
+    // 358 px (390 meno 32 di margini) e due campi con 16 px di spazio stanno solo se la base è al massimo 171 px: 170 li lascia affiancati
+    // e uguali a prima (171 px l'uno), a 375 px (343 px di riga) li manda uno sotto l'altro. Le due basi uguali evitano che il peso, con
+    // la sua base di 120 px, si prenda meno spazio del campo delle ripetizioni e cambi la larghezza a 390 px
+    const weight = screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root');
+    expect(ownRulesOf(weight)).toContain('flex:1 1 max(7.5rem, 170px)');
+    expect(ownRulesOf(weight)).not.toContain('flex:1 1 7.5rem');
   });
 });
