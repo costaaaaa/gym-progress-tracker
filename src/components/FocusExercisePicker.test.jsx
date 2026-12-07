@@ -70,7 +70,7 @@ describe('FocusExercisePicker · testo al 200%', () => {
     const field = (label) => screen.getByLabelText(label).closest('.MuiFormControl-root');
     // L'etichetta di un campo si taglia con l'ellissi se è più larga del campo. I tre campi hanno la stessa base (3,75 rem, 60 px) e si
     // dividono lo spazio in parti uguali finché ci stanno; il minimo (3 px sopra l'etichetta di Ripetizioni, 4 sopra quella di Recupero) conta
-    // solo dove le parti uguali sarebbero più strette: a 390 px (278 px utili) escono 81, 81 e 92 px invece di 84, 84 e 84. Con i minimi i
+    // solo dove le parti uguali sarebbero più strette: a 390 px (278 px utili) escono circa 80, 80 e 92 px invece di 84, 84 e 84. Con i minimi i
     // tre campi chiedono 252 px con i due spazi da 12: a 360 px (248 px) il terzo va a capo, a 375 px restano in fila. A 200% la base (120 px)
     // è già sopra i minimi. `min()` con 100%: nella finestra più stretta dei minimi il campo non esce comunque
     for (const label of ['Serie', 'Ripetizioni', 'Recupero (s)']) {

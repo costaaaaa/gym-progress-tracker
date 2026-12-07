@@ -35,7 +35,7 @@ const ALL = '__all__';
 const FIELD_IN_ROW = fieldInRow(3.75);
 // L'etichetta di un campo si taglia con l'ellissi se è più larga del campo: «Ripetizioni» è larga 73 px, «Recupero (s)» 88. I tre campi
 // hanno la stessa base (60 px) e si dividono lo spazio in parti uguali finché ci stanno; questi minimi (3 e 4 px sopra l'etichetta) contano
-// solo dove le parti uguali sarebbero più strette. A 390 px (278 px utili) escono 81, 81 e 92 px invece di 84, 84 e 84; a 360 px
+// solo dove le parti uguali sarebbero più strette. A 390 px (278 px utili) escono circa 80, 80 e 92 px invece di 84, 84 e 84; a 360 px
 // (248 px) i tre campi con i minimi chiedono 252 px e il terzo va a capo, a 375 px restano in fila. A 200% la base (120 px) è già sopra
 // i minimi. `min()` con 100%: in una finestra più stretta del minimo il campo non esce comunque.
 const REPS_FIELD_SX = { ...FIELD_IN_ROW, minWidth: 'min(76px, 100%)' };
