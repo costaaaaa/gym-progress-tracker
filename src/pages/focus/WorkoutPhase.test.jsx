@@ -115,10 +115,11 @@ describe('testo al 200%', () => {
     expect(isInlineContainer(title.parentElement)).toBe(false);
   });
 
-  it('peso e ripetizioni vanno uno sotto l\'altro quando non stanno affiancati: riga che va a capo, campi con base in rem', async () => {
+  it('peso e ripetizioni vanno uno sotto l\'altro quando non stanno affiancati: riga che va a capo, elementi con base in rem', async () => {
     await renderPhase200();
     const weight = screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root');
-    const reps = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root');
+    // Il campo delle ripetizioni sta in una cella: l'elemento della riga è la cella
+    const reps = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root').parentElement;
     const row = weight.parentElement;
     expect(reps.parentElement).toBe(row);
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
@@ -162,23 +163,87 @@ describe('testo al 200%', () => {
     expect(inputRulesOf(screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root'))).not.toContain('max(2px');
   });
 
-  it('«a cedimento (min. 12)»: il campo delle ripetizioni non scende sotto i 288 px a 200% (base che cresce con il testo), così il segnaposto con un minimo a due cifre non si taglia', async () => {
+  it('«a cedimento (min. 12)»: la cella delle ripetizioni non scende sotto i 288 px a 200% (base che cresce con il testo), così il segnaposto con un minimo a due cifre non si taglia', async () => {
     await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 12, reps_max: null, to_failure: true }] } });
-    const reps = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root');
+    const cell = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root').parentElement;
     // (1rem - 16px) vale 0 a 100% e 16px a 200%. La base sta dentro lo shorthand `flex`: un altro `flex` (quello di FIELD_IN_ROW,
-    // se l'ordine dello spread si invertisse) la annullerebbe e il test lo vedrebbe. A 100% vale il secondo termine, 170 px (vedi sotto)
-    expect(ownRulesOf(reps)).toContain('flex:1 1 max(7.5rem, calc((1rem - 16px) * 18), 170px)');
-    expect(ownRulesOf(reps)).not.toContain('flex:1 1 7.5rem');
+    // se l'ordine dello spread si invertisse) la annullerebbe e il test lo vedrebbe. A 100% la base è quella di prima, 7,5 rem
+    expect(ownRulesOf(cell)).toContain('flex:1 1 max(7.5rem, calc((1rem - 16px) * 18))');
+    expect(ownRulesOf(cell)).not.toContain('flex:1 1 7.5rem');
+  });
+});
+
+// La base del campo delle ripetizioni segue il segnaposto vero (testo, lingua, dimensione del carattere): jsdom non fa il layout, si
+// controlla la struttura che lo produce, la prova vera è la misura in browser
+describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', () => {
+  const failure = (min) => ({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: min, reps_max: null, to_failure: true }] } });
+  const renderFailure = async (min, lang = 'it') => {
+    await i18n.changeLanguage(lang);
+    render(<ThemeModeProvider><WorkoutPhase {...props} {...failure(min)} /></ThemeModeProvider>);
+    const field = screen.getByLabelText(lang === 'en' ? 'Reps' : 'Ripetizioni').closest('.MuiTextField-root');
+    return { field, cell: field.parentElement, weight: screen.getByLabelText(lang === 'en' ? 'Weight (kg)' : 'Peso (kg)').closest('.MuiTextField-root') };
+  };
+  const ruler = (cell) => cell.querySelector(':scope > [aria-hidden="true"]');
+
+  it.each([
+    [12, 'it', 'a cedimento (min. 12)'],
+    [6, 'it', 'a cedimento (min. 6)'],
+    [null, 'it', 'a cedimento'],
+    [12, 'en', 'to failure (min 12)'],
+  ])('minimo %s in %s: nella stessa cella del campo c\'è un elemento nascosto con lo stesso testo del segnaposto (%s), che ne fissa la larghezza minima', async (min, lang, text) => {
+    const { field, cell } = await renderFailure(min, lang);
+    expect(field.querySelector('input').getAttribute('placeholder')).toBe(text);
+    expect(getComputedStyle(cell).display).toBe('grid');
+    const hidden = ruler(cell);
+    expect(hidden.textContent).toBe(text);
+    expect(getComputedStyle(hidden).visibility).toBe('hidden');
+    expect(getComputedStyle(hidden).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(hidden).gridArea.replace(/\s/g, '')).toBe('1/1');
+    // La cella non scende sotto la larghezza di quel testo; il campo vi sta dentro senza contribuire alla misura (`width: 0` e minimo 100%)
+    expect(ownRulesOf(cell)).toContain('min-width:min-content');
+    // e nella stessa area dell'elemento nascosto: senza, la griglia lo metterebbe sulla riga sotto e la cella sarebbe più alta di 29 px
+    expect(getComputedStyle(field).gridArea.replace(/\s/g, '')).toBe('1/1');
+    expect(ownRulesOf(field)).toContain('width:0');
+    expect(ownRulesOf(field)).toContain('min-width:100%');
   });
 
-  it('«a cedimento (min. 12)»: a 100% peso e ripetizioni hanno la stessa base di 170 px, quindi stanno affiancati solo dove il segnaposto sta intero (da 390 px in su) e sotto vanno uno sotto l\'altro; a 200% il peso resta a 7,5 rem', async () => {
-    await renderPhase200({ currentExercise: { exercise_name: 'Trazioni', planned_sets: [{ kind: 'working', reps_min: 12, reps_max: null, to_failure: true }] } });
-    // Il segnaposto «a cedimento (min. 12)» è largo 139 px e il campo ha 14 px di padding per lato: servono 167 px. A 390 px la riga è larga
-    // 358 px (390 meno 32 di margini) e due campi con 16 px di spazio stanno solo se la base è al massimo 171 px: 170 li lascia affiancati
-    // e uguali a prima (171 px l'uno), a 375 px (343 px di riga) li manda uno sotto l'altro. Le due basi uguali evitano che il peso, con
-    // la sua base di 120 px, si prenda meno spazio del campo delle ripetizioni e cambi la larghezza a 390 px
-    const weight = screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root');
-    expect(ownRulesOf(weight)).toContain('flex:1 1 max(7.5rem, 170px)');
-    expect(ownRulesOf(weight)).not.toContain('flex:1 1 7.5rem');
+  it('l\'elemento nascosto ha il carattere del segnaposto (0,85 rem, peso 500, quello del campo per il resto) e lo stesso padding laterale, che a 200% si riduce', async () => {
+    const { field, cell } = await renderFailure(12);
+    const hidden = ruler(cell);
+    expect(ownRulesOf(hidden)).toContain('padding-left:max(2px, calc(14px - (1rem - 16px)))');
+    expect(ownRulesOf(hidden)).toContain('padding-right:max(2px, calc(14px - (1rem - 16px)))');
+    expect(ownRulesOf(hidden)).toContain('font-size:1.2rem');
+    const text = hidden.firstElementChild;
+    expect(text.textContent).toBe('a cedimento (min. 12)');
+    expect(ownRulesOf(text)).toContain('font-size:0.85rem');
+    expect(ownRulesOf(text)).toContain('font-weight:500');
+    expect(inputRulesOf(field)).toContain('padding-left:max(2px, calc(14px - (1rem - 16px)))');
+  });
+
+  it('la base della cella a 100% è quella di prima (7,5 rem) e il peso non cambia: quando il segnaposto ha bisogno di più spazio, il peso prende quello che resta', async () => {
+    const { cell, weight } = await renderFailure(12);
+    expect(ownRulesOf(cell)).toContain('flex:1 1 max(7.5rem, calc((1rem - 16px) * 18))');
+    expect(ownRulesOf(weight)).toContain('flex:1 1 7.5rem');
+    expect(ownRulesOf(weight)).toContain('min-width:0');
+    expect(cell.parentElement).toBe(weight.parentElement);
+  });
+
+  it('con un obiettivo normale la cella è come il campo di prima: base 7,5 rem, minimo 0, nessun elemento nascosto', async () => {
+    await i18n.changeLanguage('it');
+    render(<ThemeModeProvider><WorkoutPhase {...props} /></ThemeModeProvider>);
+    const field = screen.getByLabelText('Ripetizioni').closest('.MuiTextField-root');
+    const cell = field.parentElement;
+    expect(ruler(cell)).toBeNull();
+    expect(ownRulesOf(cell)).toContain('flex:1 1 7.5rem');
+    expect(ownRulesOf(cell)).toContain('min-width:0');
+    expect(ownRulesOf(cell)).not.toContain('min-content');
+  });
+
+  it('il campo non si smonta passando da una serie normale a una a cedimento (il fuoco e il testo scritto restano)', async () => {
+    await i18n.changeLanguage('it');
+    const { rerender } = render(<ThemeModeProvider><WorkoutPhase {...props} /></ThemeModeProvider>);
+    const input = screen.getByLabelText('Ripetizioni');
+    rerender(<ThemeModeProvider><WorkoutPhase {...props} {...failure(12)} /></ThemeModeProvider>);
+    expect(screen.getByLabelText('Ripetizioni')).toBe(input);
   });
 });
