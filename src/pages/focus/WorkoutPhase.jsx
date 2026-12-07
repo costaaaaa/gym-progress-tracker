@@ -23,7 +23,7 @@ import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
-import { fieldInRow } from '../../theme/fieldInRow';
+import { fieldInRow, fieldCellInRow, CELL_WITH_RULER, FIELD_IN_CELL, RULER_SX } from '../../theme/fieldInRow';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { SUGGESTION } from '../../utils/weightSuggestion';
@@ -55,22 +55,19 @@ const FAILURE_PLACEHOLDER_SX = {
   '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING },
 };
 
-// Il campo delle ripetizioni sta in una cella (griglia a una cella) che è l'elemento della riga: `flex` e minimo sono della cella. Il campo
-// riempie la cella (`grid-area: 1 / 1`, come l'elemento nascosto: senza, andrebbe sulla riga sotto) ma non ne misura il contenuto
-// (`width: 0` e minimo 100%): la larghezza intrinseca della cella la decide solo l'elemento nascosto, quando c'è.
-const REPS_CELL_SX = { display: 'grid', ...FIELD_IN_ROW };
-const REPS_FIELD_SX = { gridArea: '1 / 1', width: 0, minWidth: '100%' };
+// Il campo delle ripetizioni sta in una cella (theme/fieldInRow.js): l'elemento della riga è la cella, `flex` e minimo sono suoi.
+const REPS_CELL_SX = fieldCellInRow(7.5);
 
-// Serie a cedimento: nella stessa cella del campo c'è un elemento nascosto (`visibility: hidden`, `aria-hidden`) con il testo del segnaposto,
-// sulla stessa riga (`nowrap`), con il suo carattere e lo stesso padding laterale. La cella non scende sotto la sua larghezza
-// (`min-width: min-content`): il segnaposto sta intero qualunque siano il testo (min. 6, min. 12, nessun minimo), la lingua e la dimensione
-// del carattere della radice. Il resto è quello di prima: dove c'è posto il campo prende la sua parte come sempre; dove non basta, il peso,
-// che non ha un minimo, prende quello che resta; se non ci stanno insieme vanno uno sotto l'altro.
-// Il carattere: il campo (1,2 rem) dà fontFamily e letterSpacing (in em, quindi calcolato su 1,2 rem) che il segnaposto eredita come lunghezza;
-// l'elemento interno ha poi il corpo e il peso del segnaposto.
-const FAILURE_CELL_SX = { ...REPS_CELL_SX, flex: `1 1 max(7.5rem, calc(${TEXT_GROWTH} * 18))`, minWidth: 'min-content' };
+// Serie a cedimento: nella stessa cella del campo c'è un elemento nascosto con il testo del segnaposto, sulla stessa riga, con il suo
+// carattere e lo stesso padding laterale. La cella non scende sotto la sua larghezza: il segnaposto sta intero qualunque siano il testo
+// (min. 6, min. 12, nessun minimo), la lingua e la dimensione del carattere della radice. Il resto è quello di prima: dove c'è posto il
+// campo prende la sua parte come sempre; dove non basta, il peso, che non ha un minimo, prende quello che resta; se non ci stanno insieme
+// vanno uno sotto l'altro.
+// Il carattere: il campo (1,2 rem) dà fontFamily e letterSpacing (in em, quindi calcolato su 1,2 rem) che il segnaposto eredita come
+// lunghezza; l'elemento interno ha poi il corpo e il peso del segnaposto.
+const FAILURE_CELL_SX = { ...REPS_CELL_SX, ...CELL_WITH_RULER, flex: `1 1 max(7.5rem, calc(${TEXT_GROWTH} * 18))` };
 const FAILURE_RULER_SX = (theme) => ({
-  gridArea: '1 / 1', visibility: 'hidden', whiteSpace: 'nowrap', pointerEvents: 'none',
+  ...RULER_SX,
   fontSize: '1.2rem', fontFamily: theme.typography.fontFamily, letterSpacing: theme.typography.body1.letterSpacing,
   paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING,
 });
@@ -262,7 +259,7 @@ export default function WorkoutPhase({
                 placeholder={target}
                 onFocus={(e) => e.target.select()}
                 fullWidth inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
-                sx={focusFieldSx(colors, '1.2rem', { ...REPS_FIELD_SX, ...(failureTarget && FAILURE_PLACEHOLDER_SX) })} />
+                sx={focusFieldSx(colors, '1.2rem', { ...FIELD_IN_CELL, ...(failureTarget && FAILURE_PLACEHOLDER_SX) })} />
               {failureTarget && (
                 <Box component="span" aria-hidden="true" sx={FAILURE_RULER_SX}>
                   <Box component="span" sx={FAILURE_RULER_TEXT_SX}>{target}</Box>

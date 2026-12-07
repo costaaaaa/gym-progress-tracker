@@ -53,32 +53,13 @@ describe('FocusExercisePicker · testo al 200%', () => {
     await i18n.changeLanguage('it');
     await apri();
     fireEvent.click(screen.getByText('Plank'));
-    const row = screen.getByLabelText('Serie').closest('.MuiFormControl-root').parentElement;
+    // Ogni campo sta in una cella, che è l'elemento della riga
+    const row = screen.getByLabelText('Serie').closest('.MuiFormControl-root').parentElement.parentElement;
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
-    // Serie può restringersi fino a zero; gli altri due hanno un minimo che non supera la finestra (`min(…px, 100%)`, vedi sotto)
-    expect(getComputedStyle(screen.getByLabelText('Serie').closest('.MuiFormControl-root')).minWidth).toBe('0px');
     expect(wrapsOnlyInNarrowContainer(screen.getByRole('button', { name: 'Indietro' }).parentElement)).toBe(true);
     // Dialogo fullWidth: il contenitore è la finestra (Paper), non la radice a tutto schermo (a 768 px la radice è larga 24rem a 200%)
     expect(isInlineContainer(screen.getByRole('dialog'))).toBe(true);
     expect(isInlineContainer(screen.getByRole('dialog').closest('.MuiDialog-root'))).toBe(false);
-  });
-
-  it('le etichette «Ripetizioni» (73 px) e «Recupero (s)» (88 px) non si tagliano: i due campi non scendono sotto i 76 e i 92 px, la base resta 3,75 rem', async () => {
-    await i18n.changeLanguage('it');
-    await apri();
-    fireEvent.click(screen.getByText('Plank'));
-    const field = (label) => screen.getByLabelText(label).closest('.MuiFormControl-root');
-    // L'etichetta di un campo si taglia con l'ellissi se è più larga del campo. I tre campi hanno la stessa base (3,75 rem, 60 px) e si
-    // dividono lo spazio in parti uguali finché ci stanno; il minimo (3 px sopra l'etichetta di Ripetizioni, 4 sopra quella di Recupero) conta
-    // solo dove le parti uguali sarebbero più strette: a 390 px (278 px utili) escono circa 80, 80 e 92 px invece di 84, 84 e 84. Con i minimi i
-    // tre campi chiedono 252 px con i due spazi da 12: a 360 px (248 px) il terzo va a capo, a 375 px restano in fila. A 200% la base (120 px)
-    // è già sopra i minimi. `min()` con 100%: nella finestra più stretta dei minimi il campo non esce comunque
-    for (const label of ['Serie', 'Ripetizioni', 'Recupero (s)']) {
-      expect(ownRulesOf(field(label))).toContain('flex:1 1 3.75rem');
-    }
-    expect(getComputedStyle(field('Serie')).minWidth).toBe('0px');
-    expect(ownRulesOf(field('Ripetizioni'))).toContain('min-width:min(76px, 100%)');
-    expect(ownRulesOf(field('Recupero (s)'))).toContain('min-width:min(92px, 100%)');
   });
 
   it('la ricerca è un campo che può andare a capo («Cerca un esercizio» non sta in una riga): Invio non aggiunge una riga', async () => {
@@ -118,5 +99,51 @@ describe('FocusExercisePicker · testo al 200%', () => {
     await i18n.changeLanguage('it');
     await apri();
     expect(screen.getByRole('textbox', { name: 'Cerca un esercizio' }).getAttribute('enterkeyhint')).toBeNull();
+  });
+});
+
+// La larghezza minima di ogni campo segue la sua etichetta (testo, lingua): jsdom non fa il layout, si controlla la struttura che la
+// produce, la prova vera è la misura in browser
+describe('FocusExercisePicker · etichette dei campi', () => {
+  const apriScelto = async (lang) => {
+    await i18n.changeLanguage(lang);
+    await apri();
+    fireEvent.click(screen.getByText('Plank'));
+  };
+  const cells = (labels) => labels.map((label) => {
+    const field = screen.getByLabelText(label).closest('.MuiFormControl-root');
+    return { field, cell: field.parentElement, ruler: field.parentElement.querySelector(':scope > [aria-hidden="true"]') };
+  });
+
+  it.each([
+    ['it', ['Serie', 'Ripetizioni', 'Recupero (s)']],
+    ['en', ['Sets', 'Reps', 'Rest (s)']],
+  ])('in %s ogni campo sta in una cella con un elemento nascosto con il testo della sua etichetta, che ne fissa la larghezza minima', async (lang, labels) => {
+    await apriScelto(lang);
+    for (const { cell, field, ruler } of cells(labels)) {
+      const label = field.querySelector('label').textContent;
+      expect(ruler.textContent).toBe(label);
+      expect(getComputedStyle(ruler).visibility).toBe('hidden');
+      expect(getComputedStyle(ruler).whiteSpace).toBe('nowrap');
+      expect(getComputedStyle(ruler).gridArea.replace(/\s/g, '')).toBe('1/1');
+      // L'etichetta del tema è alta 14 px, peso 600 (ThemeModeContext, MuiInputLabel): l'elemento nascosto ha lo stesso carattere
+      expect(ownRulesOf(ruler)).toContain('font-size:14px');
+      expect(ownRulesOf(ruler)).toContain('font-weight:600');
+      // La cella è l'elemento della riga: base 3,75 rem come prima, non scende sotto il testo; il campo la riempie senza misurarla
+      expect(getComputedStyle(cell).display).toBe('grid');
+      expect(ownRulesOf(cell)).toContain('flex:1 1 3.75rem');
+      expect(ownRulesOf(cell)).toContain('min-width:min-content');
+      expect(getComputedStyle(field).gridArea.replace(/\s/g, '')).toBe('1/1');
+      expect(ownRulesOf(field)).toContain('width:0');
+      expect(ownRulesOf(field)).toContain('min-width:100%');
+    }
+  });
+
+  it('i tre campi hanno la stessa base e nessun minimo in px: dove le etichette stanno, il layout è quello di prima', async () => {
+    await apriScelto('it');
+    for (const { cell } of cells(['Serie', 'Ripetizioni', 'Recupero (s)'])) {
+      expect(ownRulesOf(cell)).not.toMatch(/min-width:min\(/);
+      expect(ownRulesOf(cell)).not.toMatch(/\d+px/);
+    }
   });
 });
