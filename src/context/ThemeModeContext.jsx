@@ -358,7 +358,9 @@ export const ThemeModeProvider = ({ children }) => {
             },
           },
           // Nei contenitori che tagliano (scorrimento delle schede, menu): il contorno resta dentro la voce
-          MuiTab: { styleOverrides: { root: FOCUS_INSIDE } },
+          // La parola di un pulsante resta intera anche dentro un testo che spezza le parole lunghe (`overflow-wrap: anywhere` della pagina)
+          MuiTab: { styleOverrides: { root: { ...FOCUS_INSIDE, overflowWrap: 'normal' } } },
+          MuiToggleButton: { styleOverrides: { root: { overflowWrap: 'normal' } } },
           MuiMenuItem: { styleOverrides: { root: FOCUS_INSIDE } },
           MuiListItemButton: { styleOverrides: { root: FOCUS_INSIDE } },
           // Il cursore dello slider è un <span> con l'input dentro: il contorno va sul cursore
@@ -380,6 +382,7 @@ export const ThemeModeProvider = ({ children }) => {
           MuiButton: {
             styleOverrides: {
               root: {
+                overflowWrap: 'normal',
                 borderRadius: radius.md,
                 padding: `10px ${BUTTON_PADDING_X}px`,
                 transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',

@@ -10,6 +10,8 @@ const SKIPPED_FILES = [
   'utils/shareCard.js',
   'utils/renderShareCard.js',
   'utils/celebrate.js',
+  // Illustrazioni aria-hidden della landing: disegni a misura fissa, il corpo è scritto qui (pages/landing/illustration.js)
+  'pages/landing/illustration.js',
 ];
 
 const ICON_ELEMENT_RE = /(Icon|Outlined)$/;

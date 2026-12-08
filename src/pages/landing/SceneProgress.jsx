@@ -2,6 +2,7 @@ import { Box, Chip, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../../i18n/format';
 import { sceneSx, stageSx, useScrollScene } from './useScrollScene';
+import { ILLUSTRATION_TEXT } from './illustration';
 
 // Panca piana, una seduta a settimana: [peso, ripetizioni]. 1RM = peso × (1 + rip / 30), come workoutMetrics.js.
 const SESSIONS = [[65, 6], [67.5, 6], [67.5, 8], [70, 8], [70, 9], [72.5, 8]];
@@ -75,7 +76,7 @@ const SceneProgress = () => {
             </Box>
           </Box>
 
-          <Box aria-hidden="true" data-ui sx={{ position: 'relative', width: '100%', aspectRatio: '5 / 4' }}>
+          <Box aria-hidden="true" data-ui sx={{ position: 'relative', width: '100%', aspectRatio: '5 / 4', ...ILLUSTRATION_TEXT }}>
             <Box component="svg" viewBox="0 0 100 80" sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
               <Box component="path" d={LINE} fill="none" strokeLinecap="round" strokeLinejoin="round" sx={{ stroke: (theme) => theme.palette.action.disabled, strokeWidth: 0.8 }} />
               <Box
@@ -100,7 +101,7 @@ const SceneProgress = () => {
                 <Box sx={{ position: 'absolute', width: 16, height: 16, ml: '-8px', mt: '-8px', borderRadius: '50%', bgcolor: 'background.default', border: '3px solid', borderColor: 'text.primary' }} />
                 {LABELLED.includes(i) && (
                   <Typography
-                    sx={{ ...TABULAR, position: 'absolute', whiteSpace: 'nowrap', fontWeight: 700, fontSize: '1rem', mt: '14px', transform: i === LABELLED[0] ? 'none' : 'translateX(-50%)', ml: i === LABELLED[0] ? '-8px' : 0 }}
+                    sx={{ ...TABULAR, position: 'absolute', whiteSpace: 'nowrap', fontWeight: 700, fontSize: '1em', mt: '14px', transform: i === LABELLED[0] ? 'none' : 'translateX(-50%)', ml: i === LABELLED[0] ? '-8px' : 0 }}
                   >
                     {`${formatNumber(w)}×${r}`}
                   </Typography>

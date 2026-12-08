@@ -100,7 +100,11 @@ const HeroRecovery = () => {
                   aria-pressed={selected}
                   color={selected ? 'secondary' : 'default'}
                   variant={selected ? 'filled' : 'outlined'}
-                  sx={{ ...CHIP_FONT, fontSize: '1rem', height: 40, borderRadius: '20px', px: 0.5 }}
+                  sx={{
+                    ...CHIP_FONT, fontSize: '1rem', height: 'auto', minHeight: 40, maxWidth: '100%', borderRadius: '20px', px: 0.5,
+                    // Con il testo ingrandito l'etichetta non sta in una riga: va a capo e il pulsante cresce (a 100% è alto 40 px, come prima)
+                    '& .MuiChip-label': { whiteSpace: 'normal', textOverflow: 'clip', overflowWrap: 'anywhere', py: 0.5 },
+                  }}
                 />
               );
             })}

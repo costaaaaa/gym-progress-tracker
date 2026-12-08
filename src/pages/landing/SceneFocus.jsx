@@ -4,6 +4,7 @@ import { formatNumber } from '../../i18n/format';
 import { TABULAR, TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { sceneSx, stageSx, useScrollScene } from './useScrollScene';
 import { radius } from '../../theme/radius';
+import { ILLUSTRATION_TEXT } from './illustration';
 
 const TOTAL_SETS = 4;
 const REST_SECONDS = 90;
@@ -62,8 +63,8 @@ const Dot = ({ index, filled }) => (
 
 const Value = ({ label, value }) => (
   <Box sx={{ flex: 1, textAlign: 'center', py: 1.5, borderRadius: radius.lg, bgcolor: 'action.hover' }}>
-    <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{label}</Typography>
-    <Typography sx={{ ...TABULAR, fontWeight: 800, fontSize: '2rem', lineHeight: 1.2 }}>{value}</Typography>
+    <Typography sx={{ fontSize: '1em', color: 'text.secondary' }}>{label}</Typography>
+    <Typography sx={{ ...TABULAR, fontWeight: 800, fontSize: '2em', lineHeight: 1.2 }}>{value}</Typography>
   </Box>
 );
 
@@ -82,6 +83,7 @@ const Phone = ({ children, sx }) => (
       position: 'relative',
       overflow: 'hidden',
       flexShrink: 0,
+      ...ILLUSTRATION_TEXT,
       ...sx,
     }}
   >
@@ -92,10 +94,10 @@ const Phone = ({ children, sx }) => (
 const WorkScreen = ({ t }) => (
   <Box data-screen="work" sx={{ position: 'absolute', inset: 0, p: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
     <Box>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.375rem' }}>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.375em' }}>
         {t('home.landing.focus.exercise')}
       </Typography>
-      <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
+      <Typography sx={{ fontSize: '1em', color: 'text.secondary' }}>
         {t('home.landing.focus.set_of', { n: 3, total: TOTAL_SETS })}
       </Typography>
     </Box>
@@ -111,11 +113,11 @@ const WorkScreen = ({ t }) => (
     {/* Parte elastica: su un telefono basso mostra meno righe, il bottone resta in fondo.
         Colonna che va a capo: le righe che non ci stanno intere passano in una colonna nascosta a destra. */}
     <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', flexWrap: 'wrap', alignContent: 'flex-start', '& > *': { width: '100%' } }}>
-      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 0.5 }}>{t('home.landing.focus.sets_done')}</Typography>
+      <Typography sx={{ fontSize: '1em', color: 'text.secondary', mb: 0.5 }}>{t('home.landing.focus.sets_done')}</Typography>
       {[1, 2, 3].map((n) => (
         <Box key={n} data-new-set={n === 3 ? '' : undefined} sx={{ display: 'flex', justifyContent: 'space-between', py: 0.75 }}>
-          <Typography sx={{ fontSize: '1rem' }}>{t('focus.set_n', { n })}</Typography>
-          <Typography sx={{ ...TABULAR, fontSize: '1rem', fontWeight: 700 }}>{`${formatNumber(72.5)} kg × 8`}</Typography>
+          <Typography sx={{ fontSize: '1em' }}>{t('focus.set_n', { n })}</Typography>
+          <Typography sx={{ ...TABULAR, fontSize: '1em', fontWeight: 700 }}>{`${formatNumber(72.5)} kg × 8`}</Typography>
         </Box>
       ))}
     </Box>
@@ -128,7 +130,7 @@ const WorkScreen = ({ t }) => (
         py: 1.75,
         textAlign: 'center',
         fontWeight: 700,
-        fontSize: '1.0625rem',
+        fontSize: '1.0625em',
       }}
     >
       {t('focus.confirm_set')}
@@ -143,7 +145,7 @@ const RestScreen = ({ t, live }) => {
       data-screen="rest"
       sx={{ position: 'absolute', inset: 0, p: 2.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}
     >
-      <Typography sx={{ fontWeight: 700, fontSize: '1rem', alignSelf: 'flex-start' }}>
+      <Typography sx={{ fontWeight: 700, fontSize: '1em', alignSelf: 'flex-start' }}>
         {t('focus.rest')}
       </Typography>
       {/* Parte elastica: se il telefono è basso l'anello si rimpicciolisce, "Prossima" gli resta sotto
@@ -183,12 +185,12 @@ const RestScreen = ({ t, live }) => {
             {live ? clock(REST_SECONDS) : clock(58)}
           </Typography>
         </Box>
-        <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
+        <Typography sx={{ fontSize: '1em', color: 'text.secondary' }}>
           {t('focus.next_set', { n: 4, total: TOTAL_SETS })}
         </Typography>
       </Box>
       {live && (
-        <Typography data-done sx={{ fontWeight: 700, fontSize: '1.0625rem', mt: 'auto' }}>
+        <Typography data-done sx={{ fontWeight: 700, fontSize: '1.0625em', mt: 'auto' }}>
           {t('home.landing.focus.done')}
         </Typography>
       )}
@@ -202,7 +204,7 @@ const RestScreen = ({ t, live }) => {
           py: 1.5,
           textAlign: 'center',
           fontWeight: 700,
-          fontSize: '1.0625rem',
+          fontSize: '1.0625em',
         }}
       >
         {t('focus.skip_timer')}

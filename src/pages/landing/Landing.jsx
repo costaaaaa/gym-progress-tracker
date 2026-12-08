@@ -9,20 +9,21 @@ import SceneFocus from './SceneFocus';
 import SceneProgress from './SceneProgress';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { radius } from '../../theme/radius';
+import { ILLUSTRATION_TEXT } from './illustration';
 
 const FEATURES = ['plans', 'measures', 'charts'];
 const PLAN_ROWS = [['ex1', '4 × 8'], ['ex2', '3 × 10'], ['ex3', '3 × 12']];
 
 const PlanFragment = ({ t }) => (
-  <Card data-ui aria-hidden="true" sx={{ p: { xs: 2.5, md: 3 }, mt: { xs: 3, md: 5 }, maxWidth: 440 }}>
-    <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.375rem', mb: 2 }}>
+  <Card data-ui aria-hidden="true" sx={{ p: { xs: 2.5, md: 3 }, mt: { xs: 3, md: 5 }, maxWidth: 440, ...ILLUSTRATION_TEXT }}>
+    <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.375em', mb: 2 }}>
       {t('home.landing.inside.plan.day')}
     </Typography>
     {PLAN_ROWS.map(([key, sets], i) => (
       <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1.5 }}>
-        <Typography sx={{ flex: 1, fontSize: '1.0625rem', fontWeight: 600 }}>{t(`home.landing.inside.plan.${key}`)}</Typography>
-        {i === 2 && <Chip label={t('home.landing.inside.plan.tech')} size="small" sx={{ fontSize: '1rem', height: 32, borderRadius: radius.xxl }} />}
-        <Typography sx={{ fontSize: '1.0625rem', fontVariantNumeric: 'tabular-nums', fontFamily: 'Inter, sans-serif', color: 'text.secondary' }}>{sets}</Typography>
+        <Typography sx={{ flex: 1, fontSize: '1.0625em', fontWeight: 600 }}>{t(`home.landing.inside.plan.${key}`)}</Typography>
+        {i === 2 && <Chip label={t('home.landing.inside.plan.tech')} size="small" sx={{ fontSize: '1em', height: 32, borderRadius: radius.xxl }} />}
+        <Typography sx={{ fontSize: '1.0625em', fontVariantNumeric: 'tabular-nums', fontFamily: 'Inter, sans-serif', color: 'text.secondary' }}>{sets}</Typography>
       </Box>
     ))}
   </Card>
