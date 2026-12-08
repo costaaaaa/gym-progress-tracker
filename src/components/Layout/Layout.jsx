@@ -83,6 +83,9 @@ const Layout = () => {
             maxWidth: { xs: '100%', md: '1180px' },
             px: { xs: red ? 0 : 2, md: '32px' },
             '&:focus': { outline: 'none' },
+            // Testo al 200%: una parola più larga dello schermo si spezza; le tabelle di dati tengono la loro larghezza
+            overflowWrap: 'anywhere',
+            '& table': { overflowWrap: 'normal' },
           }}
         >
           {blocked ? <EmailBlockedScreen /> : <Outlet context={{ setBarRed }} />}

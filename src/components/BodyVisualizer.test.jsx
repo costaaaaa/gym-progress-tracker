@@ -7,6 +7,7 @@ import BodyVisualizer from './BodyVisualizer';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { textBelow } from '../test/minText';
 import { setBrowserTimeZone } from '../test/timeZone';
+import { isInlineContainer, containerRulesOf, ownRulesOf } from '../test/containerCss';
 
 const GREEN = 'rgb(21, 128, 61)';
 const AMBER = 'rgb(180, 83, 9)';
@@ -110,6 +111,29 @@ describe('card Stato muscolare', () => {
 });
 
 // Piano Gratis (detail "basic"): il server manda solo PRONTO / IN RECUPERO e last_trained, senza percent né ready_at.
+// Testo al 200% (WCAG 1.4.4, 1.4.10): le colonne del nome e della scritta seguono il testo (rem), il nome va a capo invece dei puntini
+// e, quando l'elenco è stretto (14 rem: a 100% un telefono da 320 px ne ha 15,5), nome e scritta stanno su una riga e la barra sotto
+describe('card Stato muscolare: testo ingrandito', () => {
+  it('il nome non ha i puntini e la sua colonna è in rem', () => {
+    mount(data);
+    const name = within(row('Puoi allenare', 'Petto')).getByText('Petto');
+    expect(getComputedStyle(name).textOverflow).not.toBe('ellipsis');
+    expect(ownRulesOf(name)).toContain('width:6.5rem');
+  });
+
+  it('con l\'elenco stretto la riga manda a capo la barra sotto il nome e la scritta', () => {
+    mount(data);
+    const list = block('Puoi allenare');
+    expect(isInlineContainer(list)).toBe(true);
+    const li = row('Puoi allenare', 'Petto');
+    const narrow = containerRulesOf(li).find((r) => r.query === '(max-width: 14rem)');
+    expect(narrow?.body).toContain('flex-wrap:wrap');
+    expect(getComputedStyle(li).flexWrap).not.toBe('wrap');
+    const bar = within(li).getByRole('progressbar');
+    expect(containerRulesOf(bar).find((r) => r.query === '(max-width: 14rem)')?.body).toContain('flex-basis:100%');
+  });
+});
+
 describe('card Stato muscolare con detail "basic"', () => {
   const basic = {
     petto: { status: 'PRONTO', last_trained: '2026-10-18 10:00:00' },

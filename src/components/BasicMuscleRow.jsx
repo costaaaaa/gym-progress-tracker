@@ -9,7 +9,7 @@ import { radius } from '../theme/radius';
 const BasicMuscleRow = ({ muscle, status, label }) => (
   <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
     {label && <Box sx={{ width: 10, height: 10, borderRadius: radius.pill, flexShrink: 0, bgcolor: status ? STATUS_COLOR[status] : 'divider' }} />}
-    <Typography noWrap sx={{ fontSize: '1rem', flex: 1, color: 'text.primary' }}>{muscleLabel(muscle)}</Typography>
+    <Typography sx={{ fontSize: '1rem', flex: 1, minWidth: 0, color: 'text.primary' }}>{muscleLabel(muscle)}</Typography>
     {label && (
       <Typography sx={{ fontSize: '1rem', fontWeight: status === 'PRONTO' ? 600 : 400, color: status === 'PRONTO' ? 'recovery.ready' : 'text.secondary' }}>
         {label}

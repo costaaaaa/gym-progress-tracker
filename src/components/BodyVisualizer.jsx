@@ -8,12 +8,15 @@ import LockedRow from './LockedRow';
 import BasicMuscleRow from './BasicMuscleRow';
 
 // Una riga: nome, barra di avanzamento del recupero, scritta a destra.
-// Larghezze fisse: 104 px per "Quadricipiti", 112 px per "Pronto tra N giorni" / "Ready in N days".
+// Larghezze fisse in rem (a 100% sono 104 e 112 px, e seguono il testo ingrandito): 6,5 rem per "Quadricipiti", 7 rem per
+// "Pronto tra N giorni" / "Ready in N days".
 // `stacked`: sul telefono, dove le due colonne fisse non lasciano posto alla barra, nome e scritta stanno su una riga
-// e la barra sotto, larga quanto la riga.
+// e la barra sotto, larga quanto la riga. Con il testo ingrandito succede anche quando l'elenco è stretto (NARROW_LIST,
+// in rem: un telefono da 320 px a 100% ha un elenco di 15,5 rem, quindi lì la riga resta com'è).
+const NARROW_LIST = '@container (max-width: 14rem)';
 const MuscleRow = ({ group, status, percent, stacked = false, children }) => (
-  <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, ...(stacked && { flexWrap: { xs: 'wrap', sm: 'nowrap' }, rowGap: 0.75 }) }}>
-    <Typography noWrap sx={{ fontSize: '0.9375rem', color: 'text.primary', ...(stacked ? { width: { xs: 'auto', sm: 104 }, flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: 0 } : { width: 104, flexShrink: 0 }) }}>
+  <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, [NARROW_LIST]: { flexWrap: 'wrap', rowGap: 0.75 }, ...(stacked && { flexWrap: { xs: 'wrap', sm: 'nowrap' }, rowGap: 0.75 }) }}>
+    <Typography sx={{ fontSize: '0.9375rem', color: 'text.primary', ...(stacked ? { width: { xs: 'auto', sm: '6.5rem' }, flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: 0 } : { width: '6.5rem', flexShrink: 0 }), [NARROW_LIST]: { width: 'auto', flex: '1 1 0', minWidth: 0 } }}>
       {muscleLabel(group)}
     </Typography>
     <Box
@@ -22,11 +25,11 @@ const MuscleRow = ({ group, status, percent, stacked = false, children }) => (
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent ?? 0}
-      sx={{ flex: 1, minWidth: 0, height: 6, borderRadius: '3px', bgcolor: 'divider', overflow: 'hidden', ...(stacked && { order: { xs: 1, sm: 0 }, flexBasis: { xs: '100%', sm: 0 } }) }}
+      sx={{ flex: 1, minWidth: 0, height: 6, borderRadius: '3px', bgcolor: 'divider', overflow: 'hidden', [NARROW_LIST]: { order: 1, flexBasis: '100%' }, ...(stacked && { order: { xs: 1, sm: 0 }, flexBasis: { xs: '100%', sm: 0 } }) }}
     >
       <Box data-recovery-bar sx={{ height: '100%', width: `${percent ?? 0}%`, bgcolor: STATUS_COLOR[status], borderRadius: '3px' }} />
     </Box>
-    <Box sx={{ width: stacked ? { xs: 'auto', sm: 112 } : 112, flexShrink: 0, textAlign: 'right' }}>{children}</Box>
+    <Box sx={{ width: stacked ? { xs: 'auto', sm: '7rem' } : '7rem', flexShrink: 0, textAlign: 'right', [NARROW_LIST]: { width: 'auto' } }}>{children}</Box>
   </Box>
 );
 
@@ -37,7 +40,7 @@ const Block = ({ title, children }) => {
       <Typography id={titleId} sx={{ fontSize: '0.9375rem', fontWeight: 600, color: 'text.primary', mb: 1.25 }}>
         {title}
       </Typography>
-      <Box component="ul" aria-labelledby={titleId} sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
+      <Box component="ul" aria-labelledby={titleId} sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1.75, containerType: 'inline-size' }}>
         {children}
       </Box>
     </Box>

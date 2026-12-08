@@ -21,6 +21,11 @@ describe('riga Gratis', () => {
     expect(getComputedStyle(label).color).toBe('rgb(21, 128, 61)');
   });
 
+  it('il nome va a capo con il testo ingrandito, senza i puntini (1.4.4)', () => {
+    mount({ status: 'PRONTO', label: 'Puoi allenare' });
+    expect(getComputedStyle(screen.getByText('Petto')).textOverflow).not.toBe('ellipsis');
+  });
+
   it('il pallino è tondo dal tema (pill)', () => {
     mount({ status: 'PRONTO', label: 'Puoi allenare' });
     const dot = screen.getByRole('listitem').firstElementChild;
