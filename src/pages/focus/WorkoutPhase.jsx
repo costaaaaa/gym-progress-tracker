@@ -85,7 +85,6 @@ export default function WorkoutPhase({
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
-  // Il Container della pagina ha 16 px di margine per lato: la riga non è più larga di 100vw meno quelli (tetto del segnaposto, FieldFitToText)
   const theme = useTheme();
   const [suggestedOpen, setSuggestedOpen] = useState(false);
   // Il suggerimento che la finestra sta spiegando: resta lo stesso mentre si chiude, anche se «Non suggerire più» l'ha tolto
@@ -254,8 +253,10 @@ export default function WorkoutPhase({
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
               sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
             <FieldFitToText text={failureTarget ? target : null} basis={failureTarget ? FAILURE_BASIS : FIELD_BASIS_REM}
-              maxTextWidth={`calc(100vw - ${theme.spacing(4)})`} rulerSx={FAILURE_RULER_SX} textSx={FAILURE_RULER_TEXT_SX}>
-              {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
+              maxTextWidth={`calc(100vw - 2 * ${theme.spacing(2)})`} rulerSx={FAILURE_RULER_SX} textSx={FAILURE_RULER_TEXT_SX}>
+              {/* Tetto del segnaposto nascosto: la riga non è più larga di 100vw meno i margini del Container, 16 px per lato sotto i 600 px.
+                  Sopra i 600 px il Container è largo al massimo 600 px e il testo non supera la riga (FieldFitToText: lì c'è il perché).
+                  Il campo è vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
               <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
                 placeholder={target}
                 onFocus={(e) => e.target.select()}

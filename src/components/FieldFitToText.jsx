@@ -6,7 +6,8 @@ import { fieldInRow } from '../theme/fieldInRow';
 // dimensione del carattere: niente minimi scritti a mano. Lo usano il segnaposto «a cedimento» del Focus e i campi del selettore.
 //
 // Contratto: `children` è un solo elemento, un campo MUI (TextField) che accetta `sx`: il componente ne aggiunge le regole al suo `sx`
-// con `cloneElement`. Con più figli, un testo o un componente che ignora `sx`, le regole non arrivano e il campo non riempie la cella.
+// con `cloneElement`. Con più figli o un testo il componente si rompe; con un componente che ignora `sx` le regole non arrivano e il
+// campo non riempie la cella.
 //
 // Come funziona. Il campo sta in una cella (una griglia a una cella) che è l'elemento della riga `flexWrap: 'wrap'`; nella stessa cella
 // c'è un elemento nascosto con quel testo (`aria-hidden`, `visibility: hidden`, `white-space: nowrap`), nella stessa area `1 / 1`, con il

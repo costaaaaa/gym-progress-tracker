@@ -170,14 +170,13 @@ describe('riga dei pulsanti', () => {
     }
   });
 
-  // Il perché: il commento di «Condividi» in ShareCardDialog.jsx
-  it('«Condividi» non ha padding laterale: la riga va a capo solo quando icona e testo non ci stanno più', async () => {
+  it('«Condividi» ha 4 px di padding laterale, quanti ne servono al margine di -4 px dell\'icona: icona e testo restano dentro il pulsante', async () => {
     render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
     const rules = ownRulesOf(screen.getByRole('button', { name: 'Condividi' }));
-    expect(rules).toContain('padding-left:0');
-    expect(rules).toContain('padding-right:0');
-    expect(ownRulesOf(screen.getByRole('button', { name: 'Scarica' }))).not.toContain('padding-left:0');
+    expect(rules).toContain('padding-left:4px');
+    expect(rules).toContain('padding-right:4px');
+    expect(ownRulesOf(screen.getByRole('button', { name: 'Scarica' }))).not.toContain('padding-left:4px');
   });
 
   it('lo spazio fra i pulsanti è del gap (16 px in fila, 8 fra le righe), non del margine di MUI: il primo pulsante di ogni riga è allineato', async () => {
@@ -259,7 +258,6 @@ describe('pulsante «Copia»', () => {
     expect(live.textContent).toBe('');
   });
 
-  // Un secondo clic con «Copiata» già nella regione non cambia il testo: senza un nodo nuovo lo screen reader non lo ripete
   it.each(['it', 'en'])('in %s un secondo clic dopo 1000 ms annuncia di nuovo «Copiata», e la regione si svuota due secondi dopo l\'ultimo clic', async (lang) => {
     await open(lang);
     const live = announcement();

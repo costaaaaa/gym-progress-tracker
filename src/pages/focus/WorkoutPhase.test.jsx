@@ -223,7 +223,7 @@ describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', (
   // Il tetto e il perché: FieldFitToText (a 200% un minimo a tre cifre, fino a 250, è più largo della riga)
   it.each([6, 12, 100, 250])('minimo %s: l\'elemento nascosto non è più largo della riga della pagina (100vw meno i due margini), così oltre quella larghezza il segnaposto si taglia ma la pagina non scorre', async (min) => {
     const { cell } = await renderFailure(min);
-    expect(ownRulesOf(ruler(cell))).toContain('max-width:calc(100vw - 32px)');
+    expect(ownRulesOf(ruler(cell))).toContain('max-width:calc(100vw - 2 * 16px)');
     expect(ownRulesOf(ruler(cell))).toContain('overflow:clip');
     expect(ownRulesOf(ruler(cell))).not.toContain('overflow:hidden');
   });

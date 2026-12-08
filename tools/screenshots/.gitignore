@@ -6,3 +6,4 @@ diff/
 *.log
 *.pid
 node_modules/
+t/
