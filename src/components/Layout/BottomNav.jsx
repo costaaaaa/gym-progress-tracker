@@ -38,7 +38,7 @@ const NavItem = ({ path, label, Icon, active }) => (
     <Icon sx={{ fontSize: 21, color: active ? 'primary.text' : 'text.secondary' }} />
     <Box
       component="span"
-      sx={{ fontSize: '10.5px', fontWeight: active ? 700 : 500, color: active ? 'primary.text' : 'text.secondary' }}
+      sx={{ fontSize: '0.65625rem', fontWeight: active ? 700 : 500, color: active ? 'primary.text' : 'text.secondary' }}
     >
       {label}
     </Box>

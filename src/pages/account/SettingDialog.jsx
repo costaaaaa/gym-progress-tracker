@@ -18,9 +18,9 @@ const SettingDialog = ({ open, title, onClose, onSave, saving = false, children 
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>{children}</DialogContent>
       <DialogActions>
-        <Button onClick={closeUnlessSaving} aria-disabled={saving || undefined} sx={{ minHeight: 44, fontSize: 16 }}>{onSave ? t('common.cancel') : t('common.close')}</Button>
+        <Button onClick={closeUnlessSaving} aria-disabled={saving || undefined} sx={{ minHeight: 44, fontSize: '1rem' }}>{onSave ? t('common.cancel') : t('common.close')}</Button>
         {onSave && (
-          <Button variant="contained" onClick={saveUnlessSaving} aria-disabled={saving || undefined} sx={{ minHeight: 44, fontSize: 16 }}>{t('common.save')}</Button>
+          <Button variant="contained" onClick={saveUnlessSaving} aria-disabled={saving || undefined} sx={{ minHeight: 44, fontSize: '1rem' }}>{t('common.save')}</Button>
         )}
       </DialogActions>
     </Dialog>

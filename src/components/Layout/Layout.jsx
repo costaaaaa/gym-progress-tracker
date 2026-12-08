@@ -91,7 +91,7 @@ const Layout = () => {
           component="footer"
           sx={{ textAlign: 'center', pb: { xs: isLoggedIn ? 10 : 2, md: 2 }, px: 2 }}
         >
-          <Typography variant="caption" color="text.secondary" sx={{ fontSize: 14 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.875rem' }}>
             <Link href={legalPaths(i18n.language).privacy} color="inherit" underline="hover">{t('footer.privacy')}</Link>
             {' · '}
             <Link href={legalPaths(i18n.language).terms} color="inherit" underline="hover">{t('footer.terms')}</Link>

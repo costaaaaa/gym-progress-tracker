@@ -36,13 +36,13 @@ const ModuleRow = ({ moduleKey, name, help, openPath, first = false, notify, bel
     <Box component="li" sx={{ py: 1.5, borderTop: first ? 'none' : '1px solid', borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontSize: 16, fontWeight: 700 }}>{name}</Typography>
-          <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.25 }}>{help}</Typography>
+          <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{name}</Typography>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.25 }}>{help}</Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', columnGap: 2, flexWrap: 'wrap', mt: 0.25 }}>
-            <Typography id={`module-state-${moduleKey}`} sx={{ fontSize: 16, fontWeight: 600 }}>{t(on ? 'modules.on' : 'modules.off')}</Typography>
+            <Typography id={`module-state-${moduleKey}`} sx={{ fontSize: '1rem', fontWeight: 600 }}>{t(on ? 'modules.on' : 'modules.off')}</Typography>
             {on && (
               <Link component={RouterLink} to={openPath} aria-label={t('modules.open_aria', { name })}
-                sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 16, fontWeight: 600, color: 'text.primary' }}>
+                sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: '1rem', fontWeight: 600, color: 'text.primary' }}>
                 {t('modules.open')}
               </Link>
             )}

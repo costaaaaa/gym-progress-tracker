@@ -70,7 +70,7 @@ const InterestsDialog = ({ waiting }) => {
     >
       <DialogTitle id={TITLE_ID} component="h2">{t('interests.title')}</DialogTitle>
       <DialogContent>
-        <Typography id={INTRO_ID} sx={{ fontSize: 16, color: 'text.secondary', mb: 2 }}>{t('interests.intro')}</Typography>
+        <Typography id={INTRO_ID} sx={{ fontSize: '1rem', color: 'text.secondary', mb: 2 }}>{t('interests.intro')}</Typography>
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1.5 }}>
           {CHOICES.map((key, index) => {
             const checked = Boolean(picked[key]);
@@ -95,8 +95,8 @@ const InterestsDialog = ({ waiting }) => {
                     sx={{ p: 0.5, mt: -0.25 }}
                   />
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 700 }}>{t(`interests.${key}.name`)}</Typography>
-                    <Typography id={`interests-help-${key}`} sx={{ fontSize: 16, color: 'text.secondary' }}>{t(`interests.${key}.help`)}</Typography>
+                    <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{t(`interests.${key}.name`)}</Typography>
+                    <Typography id={`interests-help-${key}`} sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t(`interests.${key}.help`)}</Typography>
                   </Box>
                 </Box>
               </Box>
@@ -104,14 +104,14 @@ const InterestsDialog = ({ waiting }) => {
           })}
         </Box>
         {failed && (
-          <Alert severity="error" sx={{ mt: 2 }} action={<Button type="button" color="inherit" onClick={later} sx={{ minHeight: 44, fontSize: 16 }}>{t('interests.later')}</Button>}>
+          <Alert severity="error" sx={{ mt: 2 }} action={<Button type="button" color="inherit" onClick={later} sx={{ minHeight: 44, fontSize: '1rem' }}>{t('interests.later')}</Button>}>
             {t('interests.error')}
           </Alert>
         )}
       </DialogContent>
       <DialogActions sx={{ gap: 1 }}>
-        <Button type="button" onClick={() => send({})} aria-busy={busy} sx={{ minHeight: 44, fontSize: 16 }}>{t('interests.skip')}</Button>
-        <Button type="button" variant="contained" onClick={() => send(pickedPatch())} aria-busy={busy} sx={{ minHeight: 44, fontSize: 16 }}>{t('interests.continue')}</Button>
+        <Button type="button" onClick={() => send({})} aria-busy={busy} sx={{ minHeight: 44, fontSize: '1rem' }}>{t('interests.skip')}</Button>
+        <Button type="button" variant="contained" onClick={() => send(pickedPatch())} aria-busy={busy} sx={{ minHeight: 44, fontSize: '1rem' }}>{t('interests.continue')}</Button>
       </DialogActions>
     </Dialog>
   );

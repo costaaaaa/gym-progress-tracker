@@ -308,7 +308,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
 
           {exercise.muscleGroup && !loadingExercises && (
             <Box>
-              <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>{t('exercise_dialog.not_found')}</Typography>
+              <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, mb: 1 }}>{t('exercise_dialog.not_found')}</Typography>
               <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                 <TextField
                   size="small"
@@ -346,7 +346,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
               )}
               {suggestions.length > 0 && (
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mt: 1 }}>
-                  <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t('exercise_dialog.maybe')}</Typography>
+                  <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600 }}>{t('exercise_dialog.maybe')}</Typography>
                   {suggestions.map(s => (
                     <Chip
                       key={s.id}
@@ -359,7 +359,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
                   ))}
                 </Box>
               )}
-              <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>
+              <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5 }}>
                 {t('exercise_dialog.private_note')}
               </Typography>
             </Box>

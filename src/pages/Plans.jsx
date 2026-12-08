@@ -48,7 +48,7 @@ const Plans = () => {
           startIcon={<AddIcon sx={{ color: 'white' }} fontSize="small" />}
           onClick={() => setOpenDialog(true)}
           disabled={!account.loaded || atPlanLimit}
-          sx={{ ...TITLE_ROW_BUTTON, fontSize: 16, fontWeight: 600 }}
+          sx={{ ...TITLE_ROW_BUTTON, fontSize: '1rem', fontWeight: 600 }}
         >
           {t('plans.new')}
         </Button>
@@ -76,10 +76,10 @@ const Plans = () => {
           sx={{ minHeight: 64, p: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
         >
           <Box>
-            <Typography id={`${allExercisesId}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 16 }}>
+            <Typography id={`${allExercisesId}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem' }}>
               {t('plans.exercises.title')}
             </Typography>
-            <Typography id={`${allExercisesId}-hint`} sx={{ mt: 0.5, fontSize: 16, color: 'text.secondary' }}>
+            <Typography id={`${allExercisesId}-hint`} sx={{ mt: 0.5, fontSize: '1rem', color: 'text.secondary' }}>
               {t('plans.exercises.hint')}
             </Typography>
           </Box>

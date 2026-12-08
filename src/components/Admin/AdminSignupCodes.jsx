@@ -6,8 +6,8 @@ import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { formatDay, tierName } from '../../utils/tiers';
 import SignupCodeForm from './SignupCodeForm';
 
-const TEXT = { fontSize: 16 };
-const BUTTON = { minHeight: 44, fontSize: 16 };
+const TEXT = { fontSize: '1rem' };
+const BUTTON = { minHeight: 44, fontSize: '1rem' };
 
 // Istante ISO → giorno nel fuso del browser
 const formatInstant = (iso) => new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -98,7 +98,7 @@ const CodeList = ({ notice, onOpen, onCreate }) => {
 // Gli iscritti con il codice, a pagine
 const Uses = ({ uses, page, pages, onPage }) => (
   <>
-    <Typography component="h3" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 18, mt: 3, mb: 1 }}>Iscritti</Typography>
+    <Typography component="h3" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mt: 3, mb: 1 }}>Iscritti</Typography>
     {uses.length === 0 ? (
       <Typography sx={{ ...TEXT, color: 'text.secondary' }}>Nessun iscritto.</Typography>
     ) : (
@@ -186,7 +186,7 @@ const CodeDetail = ({ id, onBack, onDeleted }) => {
     <>
       <Button onClick={onBack} sx={{ ...BUTTON, px: 0, mb: 1 }}>Torna all'elenco</Button>
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, rowGap: 0.5 }}>
-        <Typography component="h3" sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: 20, wordBreak: 'break-all' }}>{code.code}</Typography>
+        <Typography component="h3" sx={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '1.25rem', wordBreak: 'break-all' }}>{code.code}</Typography>
         <Typography component="span" sx={{ ...TEXT, fontWeight: 600 }}>{tierName(code.tier)}</Typography>
         <Duration code={code} />
       </Box>
@@ -247,7 +247,7 @@ const AdminSignupCodes = () => {
 
   return (
     <Card sx={{ p: '24px' }}>
-      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 18, mb: 2 }}>Codici di registrazione</Typography>
+      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2 }}>Codici di registrazione</Typography>
 
       {view.name === 'list' && (
         <CodeList notice={notice} onOpen={(id) => setView({ name: 'detail', id })} onCreate={() => { setNotice(''); setView({ name: 'create' }); }} />

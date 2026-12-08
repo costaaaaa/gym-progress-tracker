@@ -4,8 +4,8 @@ import { Typography } from '@mui/material';
 // spazio), come in FocusToolsOptions senza `notify`. Con una finestra aperta la notifica della pagina non viene letta.
 const SettingOutcome = ({ status = '', error = '' }) => (
   <>
-    <Typography role="status" sx={{ fontSize: 16, mt: status ? 1 : 0 }}>{status}</Typography>
-    <Typography role="alert" sx={{ fontSize: 16, color: 'error.main', mt: error ? 1 : 0 }}>{error}</Typography>
+    <Typography role="status" sx={{ fontSize: '1rem', mt: status ? 1 : 0 }}>{status}</Typography>
+    <Typography role="alert" sx={{ fontSize: '1rem', color: 'error.main', mt: error ? 1 : 0 }}>{error}</Typography>
   </>
 );
 

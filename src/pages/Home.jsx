@@ -112,7 +112,7 @@ const Home = () => {
           {greeting}
           <Card sx={{ mt: 2.5, p: '22px' }}>
             <Typography component="h2" variant="cardTitle" sx={{ mb: 1 }}>{t('home.start_here.title')}</Typography>
-            <Typography sx={{ color: 'text.secondary', fontSize: 14, lineHeight: 1.5, mb: 2 }}>
+            <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem', lineHeight: 1.5, mb: 2 }}>
               {t('home.start_here.text')}
             </Typography>
             <Button variant="contained" component={RouterLink} to="/schede" sx={{ borderRadius: radius.lg, fontWeight: 700 }}>

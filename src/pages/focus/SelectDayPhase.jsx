@@ -55,7 +55,7 @@ export default function SelectDayPhase({
         }}>
           <LogoMark width={15} color={colors.primaryContrast} />
         </Box>
-        <Typography component="h1" tabIndex={-1} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 14 }}>
+        <Typography component="h1" tabIndex={-1} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '0.875rem' }}>
           {t('focus.title')}
         </Typography>
       </Box>

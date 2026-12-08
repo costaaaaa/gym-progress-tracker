@@ -18,8 +18,8 @@ const AccountRow = ({ to, title, help }) => {
       sx={{ minHeight: 64, p: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
     >
       <Box sx={{ minWidth: 0 }}>
-        <Typography id={`${id}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 16 }}>{title}</Typography>
-        {help && <Typography id={`${id}-help`} sx={{ mt: 0.5, fontSize: 16, color: 'text.secondary' }}>{help}</Typography>}
+        <Typography id={`${id}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem' }}>{title}</Typography>
+        {help && <Typography id={`${id}-help`} sx={{ mt: 0.5, fontSize: '1rem', color: 'text.secondary' }}>{help}</Typography>}
       </Box>
       <ChevronRightIcon sx={{ color: 'text.secondary', flexShrink: 0 }} />
     </CardActionArea>

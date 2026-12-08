@@ -15,14 +15,14 @@ const PLAN_ROWS = [['ex1', '4 × 8'], ['ex2', '3 × 10'], ['ex3', '3 × 12']];
 
 const PlanFragment = ({ t }) => (
   <Card data-ui aria-hidden="true" sx={{ p: { xs: 2.5, md: 3 }, mt: { xs: 3, md: 5 }, maxWidth: 440 }}>
-    <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 22, mb: 2 }}>
+    <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.375rem', mb: 2 }}>
       {t('home.landing.inside.plan.day')}
     </Typography>
     {PLAN_ROWS.map(([key, sets], i) => (
       <Box key={key} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1.5 }}>
-        <Typography sx={{ flex: 1, fontSize: 17, fontWeight: 600 }}>{t(`home.landing.inside.plan.${key}`)}</Typography>
-        {i === 2 && <Chip label={t('home.landing.inside.plan.tech')} size="small" sx={{ fontSize: 16, height: 32, borderRadius: radius.xxl }} />}
-        <Typography sx={{ fontSize: 17, fontVariantNumeric: 'tabular-nums', fontFamily: 'Inter, sans-serif', color: 'text.secondary' }}>{sets}</Typography>
+        <Typography sx={{ flex: 1, fontSize: '1.0625rem', fontWeight: 600 }}>{t(`home.landing.inside.plan.${key}`)}</Typography>
+        {i === 2 && <Chip label={t('home.landing.inside.plan.tech')} size="small" sx={{ fontSize: '1rem', height: 32, borderRadius: radius.xxl }} />}
+        <Typography sx={{ fontSize: '1.0625rem', fontVariantNumeric: 'tabular-nums', fontFamily: 'Inter, sans-serif', color: 'text.secondary' }}>{sets}</Typography>
       </Box>
     ))}
   </Card>
@@ -78,10 +78,10 @@ const Inside = () => {
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 3.5, md: 5 } }}>
         {FEATURES.map((key) => (
           <Box key={key} data-reveal>
-            <Typography variant="h3" sx={{ fontSize: { xs: 22, md: 26 }, mb: 0.75 }}>
+            <Typography variant="h3" sx={{ fontSize: { xs: '1.375rem', md: '1.625rem' }, mb: 0.75 }}>
               {t(`home.feat.${key}.title`)}
             </Typography>
-            <Typography sx={{ fontSize: { xs: 17, md: 18 }, lineHeight: 1.55, maxWidth: 560 }}>
+            <Typography sx={{ fontSize: { xs: '1.0625rem', md: '1.125rem' }, lineHeight: 1.55, maxWidth: 560 }}>
               {t(`home.feat.${key}.text`)}
             </Typography>
           </Box>
@@ -105,7 +105,7 @@ const Closing = () => {
         component={RouterLink}
         to={localizedPath('/register')}
         onClick={() => track('landing_cta_click', { position: 'footer' })}
-        sx={{ px: 4, py: 1.5, fontSize: 17, fontWeight: 700, borderRadius: radius.lg }}
+        sx={{ px: 4, py: 1.5, fontSize: '1.0625rem', fontWeight: 700, borderRadius: radius.lg }}
       >
         {t('home.footer.cta')}
       </Button>

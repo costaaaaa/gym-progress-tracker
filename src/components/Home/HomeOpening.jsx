@@ -71,7 +71,7 @@ const focusState = (view) => (view.proposedDay ? { suggestedDayId: view.proposed
 const OpeningHead = ({ name, sentence, gap }) => (
   <>
     <Greeting name={name} sx={{ lineHeight: 1.2, mb: sentence ? 0 : gap }} />
-    {sentence && <Typography sx={{ fontSize: 15, mt: 0.5, mb: gap, lineHeight: 1.5 }}>{sentence}</Typography>}
+    {sentence && <Typography sx={{ fontSize: '0.9375rem', mt: 0.5, mb: gap, lineHeight: 1.5 }}>{sentence}</Typography>}
   </>
 );
 
@@ -163,7 +163,7 @@ const NeutralOpening = ({ view, name, nextDay, todayRecord, weightUnit, week }) 
               {t('home.today.see_workout')}
             </Button>
             {nextDay && (
-              <Typography sx={{ fontSize: 14, color: 'text.secondary', mt: 1.25, textAlign: 'center' }}>
+              <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', mt: 1.25, textAlign: 'center' }}>
                 {t('home.today.next', { day: nextDay.name })}
               </Typography>
             )}

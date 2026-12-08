@@ -29,15 +29,15 @@ const Metric = ({ row, board, weightUnit }) => {
     return (
       <Box sx={{ textAlign: 'right' }}>
         <Typography sx={{ fontWeight: 700 }}>{t('groups.board.level', { level: row.level })}</Typography>
-        {row.total_xp != null && <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{formatNumber(row.total_xp)} XP</Typography>}
+        {row.total_xp != null && <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{formatNumber(row.total_xp)} XP</Typography>}
       </Box>
     );
   }
   return (
     <Box sx={{ minWidth: 150 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-        {row.workouts != null && <Typography sx={{ fontSize: 16, fontWeight: 700 }}>{row.workouts}/{row.goal}</Typography>}
-        {row.volume_kg != null && <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{formatTotalInUnit(row.volume_kg, weightUnit, intlLocale())}</Typography>}
+        {row.workouts != null && <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{row.workouts}/{row.goal}</Typography>}
+        {row.volume_kg != null && <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{formatTotalInUnit(row.volume_kg, weightUnit, intlLocale())}</Typography>}
       </Box>
       {row.adherence != null && (
         <LinearProgress
@@ -85,7 +85,7 @@ const LeaderboardTable = ({ rows, board, weightUnit }) => {
               textAlign: 'center',
               fontFamily: TITLE_FONT_FAMILY,
               fontWeight: 800,
-              fontSize: 18,
+              fontSize: '1.125rem',
               color: MEDALS[row.rank] || 'text.secondary',
             }}
           >
@@ -95,7 +95,7 @@ const LeaderboardTable = ({ rows, board, weightUnit }) => {
             <Typography sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {row.username}
             </Typography>
-            {row.is_me && <Chip label={t('groups.board.me')} size="small" variant="outlined" sx={{ height: 24, fontSize: 14, color: 'text.primary', borderColor: 'text.secondary' }} />}
+            {row.is_me && <Chip label={t('groups.board.me')} size="small" variant="outlined" sx={{ height: 24, fontSize: '0.875rem', color: 'text.primary', borderColor: 'text.secondary' }} />}
           </Box>
           <Box sx={wide ? { width: { xs: '100%', sm: 'auto' }, pl: { xs: '44px', sm: 0 } } : undefined}>
             <Metric row={row} board={board} weightUnit={weightUnit} />

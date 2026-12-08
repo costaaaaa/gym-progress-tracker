@@ -48,17 +48,17 @@ const GroupsVisibilityCard = ({ notify }) => {
   return (
     <Card id="groups-visibility" tabIndex={-1} sx={(theme) => ({ p: '24px', ...FOCUS_RING(theme) })}>
       <Typography variant="cardTitle" component="h2">{t('groups.visibility.title')}</Typography>
-      <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5, mb: 1.5, maxWidth: 560 }}>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5, mb: 1.5, maxWidth: 560 }}>
         {t('groups.visibility.text')}
       </Typography>
       <Box id="groups-shown" role="group" aria-labelledby="groups-shown-title" tabIndex={-1} sx={(theme) => ({ mb: 1.5, ...FOCUS_RING(theme) })}>
-        <Typography id="groups-shown-title" component="h3" sx={{ fontSize: 16, fontWeight: 700 }}>{t('groups.shown.title')}</Typography>
+        <Typography id="groups-shown-title" component="h3" sx={{ fontSize: '1rem', fontWeight: 700 }}>{t('groups.shown.title')}</Typography>
         <GroupVisibilityOptions notify={notify} />
       </Box>
-      {error && <Typography sx={{ fontSize: 16, color: 'error.main', mb: 1 }}>{error}</Typography>}
+      {error && <Typography sx={{ fontSize: '1rem', color: 'error.main', mb: 1 }}>{error}</Typography>}
       <Box id="groups-list" role="group" aria-label={t('groups.visibility.list')} tabIndex={-1} sx={FOCUS_RING}>
         {groups?.length === 0 && (
-          <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
             {t('groups.visibility.none')}
             {/* A Gruppi non attivo il collegamento porterebbe alla pagina «non attivo» */}
             {groupsActive && <>{' '}<Link component={RouterLink} to="/gruppi">{t('groups.visibility.go')}</Link></>}
@@ -67,8 +67,8 @@ const GroupsVisibilityCard = ({ notify }) => {
         {groups?.map((g) => (
           <Box key={g.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, py: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>
             <Box sx={{ minWidth: 0 }}>
-              <Link component={RouterLink} to={`/gruppi/${g.id}`} underline="none" sx={{ fontSize: 16, fontWeight: 600, '&:hover': { textDecoration: 'underline' } }}>{g.name}</Link>
-              <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{roleLabel(g.my_role)}</Typography>
+              <Link component={RouterLink} to={`/gruppi/${g.id}`} underline="none" sx={{ fontSize: '1rem', fontWeight: 600, '&:hover': { textDecoration: 'underline' } }}>{g.name}</Link>
+              <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{roleLabel(g.my_role)}</Typography>
             </Box>
             {g.my_role === 'owner' ? (
               <Button component={RouterLink} to={`/gruppi/${g.id}`} sx={NEUTRAL_TEXT}>{t('groups.visibility.manage')}</Button>

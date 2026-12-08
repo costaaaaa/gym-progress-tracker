@@ -62,16 +62,16 @@ const SceneProgress = () => {
             <Typography id="scene-progress-title" variant="h2" sx={{ fontSize: { xs: '1.75rem', md: '2.75rem' }, lineHeight: 1.1, mb: 2 }}>
               {t('home.landing.progress.title')}
             </Typography>
-            <Typography sx={{ fontSize: { xs: 17, md: 19 }, lineHeight: 1.5, maxWidth: 460, mb: { xs: 2.5, md: 4 } }}>
+            <Typography sx={{ fontSize: { xs: '1.0625rem', md: '1.1875rem' }, lineHeight: 1.5, maxWidth: 460, mb: { xs: 2.5, md: 4 } }}>
               {t('home.landing.progress.text')}
             </Typography>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t('home.landing.progress.label')}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('home.landing.progress.label')}</Typography>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap' }}>
-              <Typography sx={{ ...TABULAR, fontWeight: 800, fontSize: { xs: 48, md: 72 }, lineHeight: 1.1 }}>
+              <Typography sx={{ ...TABULAR, fontWeight: 800, fontSize: { xs: '3rem', md: '4.5rem' }, lineHeight: 1.1 }}>
                 <span data-count>{fmt1(live ? FIRST : LAST)}</span>
-                <Box component="span" sx={{ fontSize: { xs: 20, md: 28 }, fontWeight: 700, ml: 1 }}>kg</Box>
+                <Box component="span" sx={{ fontSize: { xs: '1.25rem', md: '1.75rem' }, fontWeight: 700, ml: 1 }}>kg</Box>
               </Typography>
-              <Chip data-pr label={t('home.landing.progress.pr')} color="secondary" sx={{ fontSize: 16, fontWeight: 700, height: 36, borderRadius: '18px' }} />
+              <Chip data-pr label={t('home.landing.progress.pr')} color="secondary" sx={{ fontSize: '1rem', fontWeight: 700, height: 36, borderRadius: '18px' }} />
             </Box>
           </Box>
 
@@ -100,7 +100,7 @@ const SceneProgress = () => {
                 <Box sx={{ position: 'absolute', width: 16, height: 16, ml: '-8px', mt: '-8px', borderRadius: '50%', bgcolor: 'background.default', border: '3px solid', borderColor: 'text.primary' }} />
                 {LABELLED.includes(i) && (
                   <Typography
-                    sx={{ ...TABULAR, position: 'absolute', whiteSpace: 'nowrap', fontWeight: 700, fontSize: 16, mt: '14px', transform: i === LABELLED[0] ? 'none' : 'translateX(-50%)', ml: i === LABELLED[0] ? '-8px' : 0 }}
+                    sx={{ ...TABULAR, position: 'absolute', whiteSpace: 'nowrap', fontWeight: 700, fontSize: '1rem', mt: '14px', transform: i === LABELLED[0] ? 'none' : 'translateX(-50%)', ml: i === LABELLED[0] ? '-8px' : 0 }}
                   >
                     {`${formatNumber(w)}×${r}`}
                   </Typography>

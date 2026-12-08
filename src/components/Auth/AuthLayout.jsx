@@ -78,12 +78,12 @@ const AuthLayout = ({ title, side, children }) => {
           <Typography component="p" variant="h1" sx={{ fontSize: '3rem', lineHeight: 1.05, mb: 2, textWrap: 'balance' }}>
             {side.title}
           </Typography>
-          <Typography sx={{ fontSize: 19, lineHeight: 1.55, mb: 4, maxWidth: 520 }}>{side.text}</Typography>
+          <Typography sx={{ fontSize: '1.1875rem', lineHeight: 1.55, mb: 4, maxWidth: 520 }}>{side.text}</Typography>
         </Box>
         <Card data-ui aria-hidden sx={{ display: { xs: 'none', md: 'block' }, gridColumn: 1, gridRow: 2, alignSelf: 'start', p: 3 }}>
           <BodyVisualizer recoveryData={SAMPLE} />
         </Card>
-        <Typography sx={{ display: { xs: 'none', md: 'block' }, gridColumn: 1, gridRow: 3, alignSelf: 'start', fontSize: 16, color: 'text.secondary', mt: 1.5 }}>
+        <Typography sx={{ display: { xs: 'none', md: 'block' }, gridColumn: 1, gridRow: 3, alignSelf: 'start', fontSize: '1rem', color: 'text.secondary', mt: 1.5 }}>
           {t('home.showcase.subtitle')}
         </Typography>
         {form}

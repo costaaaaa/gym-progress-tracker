@@ -54,20 +54,20 @@ const WorkoutDetail = ({ workout, weightUnit, onCorrectSet, techniqueOn = false 
     <Box sx={{ px: 2.5, pb: 2.5, pt: 0.5 }}>
       {workout.notes && (
         <Box sx={{ mb: 2 }}>
-          <Typography sx={{ fontSize: 16, fontWeight: 700, letterSpacing: '0.05em', color: 'text.secondary', mb: 0.5 }}>
+          <Typography sx={{ fontSize: '1rem', fontWeight: 700, letterSpacing: '0.05em', color: 'text.secondary', mb: 0.5 }}>
             {t('history.notes_caps')}
           </Typography>
           <Box sx={{
             bgcolor: 'background.subtle',
             borderRadius: radius.md, p: 1.5,
           }}>
-            <Typography sx={{ fontSize: 16 }}>{workout.notes}</Typography>
+            <Typography sx={{ fontSize: '1rem' }}>{workout.notes}</Typography>
           </Box>
         </Box>
       )}
 
       {anyCorrectable && (
-        <Typography sx={{ fontSize: 16, color: 'text.secondary', mb: 1.5 }}>{t('focus.done_sets.help')}</Typography>
+        <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 1.5 }}>{t('focus.done_sets.help')}</Typography>
       )}
 
       {!hasExercises ? (
@@ -76,10 +76,10 @@ const WorkoutDetail = ({ workout, weightUnit, onCorrectSet, techniqueOn = false 
         exercises.map((exercise, index) => (
           <Box key={exercise.id + '-' + index} sx={{ mb: index < exercises.length - 1 ? 2 : 0 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1 }}>
-              <Typography sx={{ fontWeight: 700, fontSize: 16 }}>{exercise.name}</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: '1rem' }}>{exercise.name}</Typography>
               <Box sx={{
                 border: '1px solid', borderColor: 'divider', borderRadius: radius.sm,
-                px: 1.25, py: 0.4, fontSize: 16, fontWeight: 600, color: 'text.secondary', flexShrink: 0,
+                px: 1.25, py: 0.4, fontSize: '1rem', fontWeight: 600, color: 'text.secondary', flexShrink: 0,
               }}>
                 {t('history.sets_count', { count: exercise.sets.filter(isWorkingSet).length })}
               </Box>
@@ -95,17 +95,17 @@ const WorkoutDetail = ({ workout, weightUnit, onCorrectSet, techniqueOn = false 
                   };
                   const label = (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-                      <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t('focus.set_n', { n: idx + 1 })}</Typography>
-                      {set.is_warmup && <WarmupBadge sx={{ fontSize: 16 }} />}
+                      <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('focus.set_n', { n: idx + 1 })}</Typography>
+                      {set.is_warmup && <WarmupBadge sx={{ fontSize: '1rem' }} />}
                     </Box>
                   );
                   const content = (
                     <>
                       {label}
                       <Box sx={{ textAlign: 'right' }}>
-                        <Typography sx={{ fontSize: 16, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{formatSetText(set.weight, set.reps, weightUnit)}</Typography>
+                        <Typography sx={{ fontSize: '1rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{formatSetText(set.weight, set.reps, weightUnit)}</Typography>
                         {set.intensity_technique && (
-                          <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{techniqueLabel(set.intensity_technique)}</Typography>
+                          <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{techniqueLabel(set.intensity_technique)}</Typography>
                         )}
                       </Box>
                     </>
@@ -144,7 +144,7 @@ const WorkoutDetail = ({ workout, weightUnit, onCorrectSet, techniqueOn = false 
                   );
                 })}
                 {exercise.notes && (
-                  <Typography sx={{ fontSize: 16, color: 'text.secondary', fontStyle: 'italic' }}>{t('history.exercise_notes', { notes: exercise.notes })}</Typography>
+                  <Typography sx={{ fontSize: '1rem', color: 'text.secondary', fontStyle: 'italic' }}>{t('history.exercise_notes', { notes: exercise.notes })}</Typography>
                 )}
               </Box>
             ) : (
@@ -154,7 +154,7 @@ const WorkoutDetail = ({ workout, weightUnit, onCorrectSet, techniqueOn = false 
         ))
       )}
       {/* Sempre nel DOM, ma vuoto non occupa spazio */}
-      <Typography role="status" sx={{ fontSize: 16, color: 'text.secondary', mt: message ? 1.5 : 0 }}>{message}</Typography>
+      <Typography role="status" sx={{ fontSize: '1rem', color: 'text.secondary', mt: message ? 1.5 : 0 }}>{message}</Typography>
     </Box>
   );
 };

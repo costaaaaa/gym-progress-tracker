@@ -5,7 +5,7 @@ import { choiceColors, techniqueCellSxFor } from '../../theme/choiceSx';
 // La cella della tecnica è la scelta del tema, con il testo a 16 px.
 export const historySetCorrectionAppearance = ({ palette }) => ({
   rootSx: { maxWidth: 480 },
-  cancelSx: { minHeight: 44, fontSize: 16 },
-  saveSx: { minHeight: 44, fontSize: 16 },
+  cancelSx: { minHeight: 44, fontSize: '1rem' },
+  saveSx: { minHeight: 44, fontSize: '1rem' },
   techniqueCellSx: techniqueCellSxFor(choiceColors(palette), 16),
 });

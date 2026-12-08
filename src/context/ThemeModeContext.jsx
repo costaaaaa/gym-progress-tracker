@@ -8,7 +8,7 @@ import { CHIP_FONT, TITLE_FONT_FAMILY } from '../utils/fonts';
 import { radius } from '../theme/radius';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { BUTTON_PADDING_X } from '../theme/buttonPadding';
-import { PAGE_TITLE_FONT_SIZE, PAGE_TITLE_LINE_HEIGHT, PAGE_TITLE_PADDING_Y } from '../theme/pageTitle';
+import { PAGE_TITLE_FONT_SIZE_REM, PAGE_TITLE_LINE_HEIGHT, PAGE_TITLE_PADDING_Y } from '../theme/pageTitle';
 
 const BRAND = '#d50000';
 const BRAND_DARK = '#9b0000';
@@ -198,7 +198,7 @@ export const ThemeModeProvider = ({ children }) => {
           h6: { fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 },
           // Titolo di una card o di una sezione. Interlinea come body1 (1.5): è il Typography senza variante
           // che sostituisce, con un tag <p> (vedi variantMapping sotto).
-          cardTitle: { fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '17px', lineHeight: 1.5 },
+          cardTitle: { fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.0625rem', lineHeight: 1.5 },
           // Titolo di pagina: 28px a tutte le larghezze (nelle schermate di lavoro il titolo sta tra 24 e 32px). Interlinea come h1.
           // Lo spazio sopra e sotto porta una riga di titolo all'altezza di pulsanti e freccia: così il titolo parte alla
           // stessa altezza in ogni pagina, con o senza pulsante o freccia sulla riga, anche quando il pulsante va a capo.
@@ -209,14 +209,14 @@ export const ThemeModeProvider = ({ children }) => {
             fontFamily: TITLE_FONT_FAMILY,
             fontWeight: 800,
             letterSpacing: '-0.02em',
-            fontSize: `${PAGE_TITLE_FONT_SIZE}px`,
+            fontSize: PAGE_TITLE_FONT_SIZE_REM,
             lineHeight: PAGE_TITLE_LINE_HEIGHT,
           },
           // Numero grande (riepiloghi, 1RM, peso attuale, statistiche): cifre tabulari, così non ballano.
           statNumber: {
             fontFamily: TITLE_FONT_FAMILY,
             fontWeight: 700,
-            fontSize: '22px',
+            fontSize: '1.375rem',
             lineHeight: 1.2,
             fontVariantNumeric: 'tabular-nums',
           },
@@ -244,7 +244,7 @@ export const ThemeModeProvider = ({ children }) => {
                 // Senza la scala 0.75 l'etichetta è larga quanto il suo testo: non oltre il campo
                 maxWidth: '100%',
                 marginBottom: '6px',
-                fontSize: '14px',
+                fontSize: '0.875rem',
                 fontWeight: 600,
               },
             },

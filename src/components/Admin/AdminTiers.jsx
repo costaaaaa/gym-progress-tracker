@@ -50,7 +50,7 @@ const TierRow = ({ user, onSaved }) => {
   return (
     <Box sx={{ py: 1, borderBottom: 1, borderColor: 'divider' }}>
       <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{user.username}</Typography>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5, wordBreak: 'break-word' }}>
+      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5, wordBreak: 'break-word' }}>
         #{user.id} · {user.email} · {summary(user)}
       </Typography>
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mt: 1 }}>
@@ -107,7 +107,7 @@ const AdminTiers = () => {
 
   return (
     <Card sx={{ p: '24px' }}>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 18, mb: 2 }}>Livello utente</Typography>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2 }}>Livello utente</Typography>
 
       <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: 1, mb: 2 }}>
         <TextField size="small" placeholder="Nome o email" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth />
@@ -119,7 +119,7 @@ const AdminTiers = () => {
       {searching ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}><CircularProgress /></Box>
       ) : users && users.length === 0 ? (
-        <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>Nessun utente trovato.</Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>Nessun utente trovato.</Typography>
       ) : users && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {users.map((u) => <TierRow key={u.id} user={u} onSaved={replaceUser} />)}

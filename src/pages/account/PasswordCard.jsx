@@ -143,7 +143,7 @@ const PasswordCard = ({ account, notify }) => {
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
           <Box>
             <Typography variant="cardTitle">{t('account.password.title')}</Typography>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5 }}>{passwordChangedLabel}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5 }}>{passwordChangedLabel}</Typography>
           </Box>
           <Button variant="outlined" startIcon={<LockIcon />} onClick={handleOpenPasswordDialog} sx={NEUTRAL_OUTLINED}>
             {t('account.password.change')}
@@ -229,7 +229,7 @@ const PasswordCard = ({ account, notify }) => {
             onClick={handleClosePasswordDialog}
             startIcon={<CancelIcon />}
             disabled={changingPassword}
-            sx={{ fontSize: 16 }}
+            sx={{ fontSize: '1rem' }}
           >
             {t('common.cancel')}
           </Button>
@@ -238,7 +238,7 @@ const PasswordCard = ({ account, notify }) => {
             variant="contained"
             startIcon={<SaveIcon />}
             disabled={changingPassword}
-            sx={{ fontSize: 16 }}
+            sx={{ fontSize: '1rem' }}
           >
             {changingPassword ? t('focus.saving') : t('common.save')}
           </Button>

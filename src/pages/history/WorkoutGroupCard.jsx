@@ -14,7 +14,7 @@ const WorkoutGroupCard = ({ id, title, workouts, summaries, weightUnit, backTo, 
         ))}
       </Box>
     ) : (
-      <Typography sx={{ px: 2.5, pb: 2.5, fontSize: 16, color: 'text.secondary' }}>{emptyText}</Typography>
+      <Typography sx={{ px: 2.5, pb: 2.5, fontSize: '1rem', color: 'text.secondary' }}>{emptyText}</Typography>
     )}
   </Card>
 );

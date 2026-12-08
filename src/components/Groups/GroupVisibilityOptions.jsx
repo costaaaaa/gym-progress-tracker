@@ -45,7 +45,7 @@ const GroupVisibilityOptions = ({ notify, idPrefix = 'groups-shown' }) => {
 
   return (
     <Box>
-      <Typography id={`${idPrefix}-reciprocity`} sx={{ fontSize: 16, color: 'text.secondary', mb: 0.5, maxWidth: 560 }}>
+      <Typography id={`${idPrefix}-reciprocity`} sx={{ fontSize: '1rem', color: 'text.secondary', mb: 0.5, maxWidth: 560 }}>
         {t('groups.shown.reciprocity')}
       </Typography>
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
@@ -58,10 +58,10 @@ const GroupVisibilityOptions = ({ notify, idPrefix = 'groups-shown' }) => {
             <Box component="li" key={key} sx={{ py: 1.25, borderTop: index === 0 ? 'none' : '1px solid', borderColor: 'divider' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 16, fontWeight: 700 }}>{t(`groups.shown.${key}.name`)}</Typography>
-                  <Typography id={helpId} sx={{ fontSize: 16, color: 'text.secondary', mt: 0.25 }}>{t(`groups.shown.${key}.help`)}</Typography>
+                  <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{t(`groups.shown.${key}.name`)}</Typography>
+                  <Typography id={helpId} sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.25 }}>{t(`groups.shown.${key}.help`)}</Typography>
                   {lock === 'volume' && (
-                    <Typography id={reasonId} sx={{ fontSize: 16, mt: 0.25 }}>{t('groups.shown.volume_needs_workouts')}</Typography>
+                    <Typography id={reasonId} sx={{ fontSize: '1rem', mt: 0.25 }}>{t('groups.shown.volume_needs_workouts')}</Typography>
                   )}
                 </Box>
                 <Box component="label" sx={SWITCH_SLOT}>
@@ -78,7 +78,7 @@ const GroupVisibilityOptions = ({ notify, idPrefix = 'groups-shown' }) => {
         })}
       </Box>
       {!levelsActive && (
-        <Typography id={`${idPrefix}-levels-off`} sx={{ fontSize: 16, mt: 0.5 }}>{t('groups.shown.levels_off', { name: t('modules.levels.name') })}</Typography>
+        <Typography id={`${idPrefix}-levels-off`} sx={{ fontSize: '1rem', mt: 0.5 }}>{t('groups.shown.levels_off', { name: t('modules.levels.name') })}</Typography>
       )}
     </Box>
   );

@@ -23,12 +23,12 @@ const PlanListCard = ({ plan }) => {
         sx={{ minHeight: 64, height: '100%', p: 2.5, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', maxWidth: '100%' }}>
-          <Typography id={nameId} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 16, overflowWrap: 'anywhere' }}>
+          <Typography id={nameId} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem', overflowWrap: 'anywhere' }}>
             {plan.name}
           </Typography>
           {active && <ActiveBadge id={badgeId} />}
         </Box>
-        <Typography id={daysId} sx={{ mt: 0.5, fontSize: 16, color: 'text.secondary' }}>
+        <Typography id={daysId} sx={{ mt: 0.5, fontSize: '1rem', color: 'text.secondary' }}>
           {t('plans.days_count', { count: plan.days?.length ?? 0 })}
         </Typography>
       </CardActionArea>

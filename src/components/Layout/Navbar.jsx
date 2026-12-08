@@ -162,7 +162,7 @@ const Navbar = ({ redBar = false }) => {
             sx={{
               fontFamily: TITLE_FONT_FAMILY,
               fontWeight: 700,
-              fontSize: 16,
+              fontSize: '1rem',
               lineHeight: 1,
               ...(phoneApp ? {} : { [BELOW_360]: visuallyHidden }),
             }}
@@ -185,7 +185,7 @@ const Navbar = ({ redBar = false }) => {
                   minWidth: 0,
                   px: 0,
                   py: 1,
-                  fontSize: 14,
+                  fontSize: '0.875rem',
                   fontWeight: isActive(item.path) ? 600 : 500,
                   color: isActive(item.path) ? 'primary.text' : 'text.secondary',
                   borderRadius: 0,
@@ -209,7 +209,7 @@ const Navbar = ({ redBar = false }) => {
           {!isMobile && authVerified && showAppNav && (
             <>
               <ButtonGroup variant="contained" disableElevation>
-                <Button component={RouterLink} to={mainAction.to} startIcon={<mainAction.Icon />} sx={{ fontSize: 14 }}>
+                <Button component={RouterLink} to={mainAction.to} startIcon={<mainAction.Icon />} sx={{ fontSize: '0.875rem' }}>
                   {mainAction.label}
                 </Button>
                 <Button
@@ -266,7 +266,7 @@ const Navbar = ({ redBar = false }) => {
                     height: 34,
                     bgcolor: onRed ? 'common.white' : 'ink',
                     color: onRed ? 'primary.main' : 'onInk',
-                    fontSize: 14,
+                    fontSize: '0.875rem',
                     fontWeight: 700,
                     fontFamily: TITLE_FONT_FAMILY,
                   }}
@@ -288,7 +288,7 @@ const Navbar = ({ redBar = false }) => {
                 <Button
                   component={RouterLink}
                   to={withNext('/login')}
-                  sx={{ color: 'text.secondary', fontWeight: 500, fontSize: 14, px: SIGN_IN_PX }}
+                  sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.875rem', px: SIGN_IN_PX }}
                 >
                   {t('nav.login')}
                 </Button>
@@ -298,7 +298,7 @@ const Navbar = ({ redBar = false }) => {
                   variant={onAccessPage ? 'text' : 'contained'}
                   component={RouterLink}
                   to={withNext('/register')}
-                  sx={onAccessPage ? { color: 'text.secondary', fontWeight: 500, fontSize: 14, px: SIGN_IN_PX } : { fontSize: 14, px: SIGN_IN_PX }}
+                  sx={onAccessPage ? { color: 'text.secondary', fontWeight: 500, fontSize: '0.875rem', px: SIGN_IN_PX } : { fontSize: '0.875rem', px: SIGN_IN_PX }}
                 >
                   {t('nav.register')}
                 </Button>

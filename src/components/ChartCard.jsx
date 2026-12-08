@@ -103,7 +103,7 @@ const ChartCard = ({ title, points, domain, color = 'primary.main', valueLabel, 
           <Typography
             component="span"
             sx={{
-              fontSize: 16,
+              fontSize: '1rem',
               fontWeight: 600,
               color: TREND_STYLE[trend].color,
             }}

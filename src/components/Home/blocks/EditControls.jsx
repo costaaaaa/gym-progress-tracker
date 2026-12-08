@@ -26,7 +26,7 @@ const EditControls = ({ entry, title, canResize, first, last, onAction }) => {
     </IconButton>
   );
   const text = (action) => (
-    <Button {...controlMark(key, action)} aria-label={aria(action)} onClick={() => onAction(key, action)} sx={{ minHeight: TOUCH, minWidth: TOUCH, fontSize: 14 }}>
+    <Button {...controlMark(key, action)} aria-label={aria(action)} onClick={() => onAction(key, action)} sx={{ minHeight: TOUCH, minWidth: TOUCH, fontSize: '0.875rem' }}>
       {t(EDIT_ACTIONS[action].label(entry))}
     </Button>
   );

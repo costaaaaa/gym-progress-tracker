@@ -21,9 +21,9 @@ export const ChartTooltip = ({ active, payload, mode, t, weightUnit }) => {
   const position = positionLabel(t, p.position);
   return (
     <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: radius.md, p: 1.5, boxShadow: '0 8px 24px rgba(0,0,0,0.08)' }}>
-      <Typography sx={{ fontSize: 16, fontWeight: 700, mb: 0.5 }}>{p.dateLabel}</Typography>
-      {position && <Typography sx={{ fontSize: 16, color: 'text.secondary', mb: 0.5 }}>{position}</Typography>}
-      <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>
+      <Typography sx={{ fontSize: '1rem', fontWeight: 700, mb: 0.5 }}>{p.dateLabel}</Typography>
+      {position && <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 0.5 }}>{position}</Typography>}
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
         {t(`progress.kind.${mode}`)}: <strong>{formatValue(t, mode, p.value, weightUnit)}</strong>
         {p.isPR && ` · ${t('progress.pr')}`}
       </Typography>

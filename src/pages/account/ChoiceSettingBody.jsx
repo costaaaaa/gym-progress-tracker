@@ -15,8 +15,8 @@ const ChoiceSettingBody = ({ label, options, value, onChange, saving, help, exam
           <FormControlLabel key={option.value} value={option.value} control={<Radio />} label={option.label} sx={{ minHeight: 44 }} />
         ))}
       </RadioGroup>
-      {help && <Typography id={helpId} sx={{ fontSize: 16, color: 'text.secondary', mt: 1 }}>{help}</Typography>}
-      {example && <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 1 }}>{example}</Typography>}
+      {help && <Typography id={helpId} sx={{ fontSize: '1rem', color: 'text.secondary', mt: 1 }}>{help}</Typography>}
+      {example && <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 1 }}>{example}</Typography>}
       <SettingOutcome error={error} />
     </>
   );

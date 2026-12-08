@@ -6,7 +6,7 @@ export default function WarmupBadge({ sx }) {
   const { t } = useTranslation();
   return (
     <Box component="span" sx={{
-      fontSize: 10, fontWeight: 700, letterSpacing: '0.03em', textTransform: 'uppercase',
+      fontSize: '0.625rem', fontWeight: 700, letterSpacing: '0.03em', textTransform: 'uppercase',
       color: 'warning.text', border: '1px solid', borderColor: 'warning.text', borderRadius: '6px', px: 0.5, lineHeight: 1.6, ...sx,
     }}>
       {t('common.warmup_badge')}

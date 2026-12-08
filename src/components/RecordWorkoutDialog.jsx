@@ -246,7 +246,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
                   {index > 0 && <Divider sx={{ my: 2.5 }} />}
                   <ListItemText
                     primary={
-                      <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.25 }}>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.875rem', mb: 0.25 }}>
                         {exercise.exercise_name}
                       </Typography>
                     }

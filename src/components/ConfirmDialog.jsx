@@ -12,8 +12,8 @@ const ConfirmDialog = ({ open, title, text, cta, onConfirm, onClose }) => {
       <DialogTitle>{title}</DialogTitle>
       <DialogContent><DialogContentText sx={{ color: 'text.primary' }}>{text}</DialogContentText></DialogContent>
       <DialogActions>
-        <Button onClick={onClose} sx={{ fontSize: 16 }}>{t('common.cancel')}</Button>
-        <Button color="error" variant="contained" onClick={open ? onConfirm : undefined} sx={{ fontSize: 16 }}>{cta}</Button>
+        <Button onClick={onClose} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
+        <Button color="error" variant="contained" onClick={open ? onConfirm : undefined} sx={{ fontSize: '1rem' }}>{cta}</Button>
       </DialogActions>
     </Dialog>
   );

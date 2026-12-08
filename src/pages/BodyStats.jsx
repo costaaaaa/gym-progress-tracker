@@ -79,7 +79,7 @@ const BodyStats = ({ isEmbedded = false, openRequest = null }) => {
             {t('body.title')}
           </Typography>
         )}
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsDialogOpen(true)} sx={{ ...(!isEmbedded && TITLE_ROW_BUTTON), fontSize: 16 }}>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIsDialogOpen(true)} sx={{ ...(!isEmbedded && TITLE_ROW_BUTTON), fontSize: '1rem' }}>
           {t('body.new')}
         </Button>
       </Box>
@@ -101,8 +101,8 @@ const BodyStats = ({ isEmbedded = false, openRequest = null }) => {
             <Grid item xs={12}>
               <Card sx={{ p: '28px 22px', textAlign: 'center' }}>
                 <EventBusyIcon sx={{ fontSize: 36, color: 'text.secondary', mb: 1 }} />
-                <Typography sx={{ fontWeight: 700, fontSize: 16 }}>{t('body.period_empty')}</Typography>
-                <Typography sx={{ color: 'text.secondary', fontSize: 16, mt: 0.5 }}>
+                <Typography sx={{ fontWeight: 700, fontSize: '1rem' }}>{t('body.period_empty')}</Typography>
+                <Typography sx={{ color: 'text.secondary', fontSize: '1rem', mt: 0.5 }}>
                   {t('body.period_empty_last', {
                     date: formatDate(latestRow.date),
                     weight: formatWeightInUnit(latestRow.weight, weightUnit, intlLocale(), { lbDivisions: BODY_LB_DIVISIONS }),

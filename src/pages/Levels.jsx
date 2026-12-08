@@ -59,17 +59,17 @@ const AchievementCard = ({ achievement, isNext, progress, weightUnit }) => {
     }}>
       {!locked && <CheckIcon sx={{ fontSize: 22, color: 'success.main', mb: 0.75 }} />}
       {locked && !isNext && <LockOutlinedIcon sx={{ fontSize: 22, color: 'text.disabled', mb: 0.75 }} />}
-      {isNext && <Typography sx={{ fontSize: 16, color: 'text.secondary', mb: 0.5 }}>{t('profile.achievements.next')}</Typography>}
-      <Typography sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3, color: locked && !isNext ? 'text.secondary' : 'text.primary' }}>{label}</Typography>
+      {isNext && <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 0.5 }}>{t('profile.achievements.next')}</Typography>}
+      <Typography sx={{ fontSize: '1rem', fontWeight: 600, lineHeight: 1.3, color: locked && !isNext ? 'text.secondary' : 'text.primary' }}>{label}</Typography>
       {!locked && unlocked_at && (
-        <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5 }}>
+        <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5 }}>
           {formatDate(unlocked_at, { day: 'numeric', month: 'short', year: 'numeric' })}
         </Typography>
       )}
       {isNext && (
         <Box sx={{ width: '100%', mt: 'auto', pt: 1 }}>
           <LinearProgress variant="determinate" value={progress.pct} aria-label={t('profile.achievement_progress_aria', { label })} sx={{ ...solidBar(6), mb: 0.75 }} />
-          <Typography sx={{ fontSize: 16, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{progress.label}</Typography>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{progress.label}</Typography>
         </Box>
       )}
     </Card>
@@ -133,18 +133,18 @@ const LevelsBody = () => {
       {/* Card livello */}
       <Card sx={{ ...BORDERED, p: { xs: 2.5, sm: '26px' }, mb: 3 }}>
         <Box sx={{ mb: 2.5 }}>
-          <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 800, fontSize: 26, lineHeight: 1 }}>
+          <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 800, fontSize: '1.625rem', lineHeight: 1 }}>
             {t('profile.level', { level })}
           </Typography>
-          <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5 }}>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5 }}>
             {t('level.total_xp', { xp: formatNumber(total_xp) })}
           </Typography>
         </Box>
 
         <Box sx={{ mb: 2.5 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.75 }}>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t('profile.xp_current', { xp: formatNumber(xp_into_level) })}</Typography>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('profile.xp_current', { xp: formatNumber(xp_into_level) })}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
               {t('profile.xp_to_next', { xp: formatNumber(xp_for_next_level), level: level + 1 })}
             </Typography>
           </Box>
@@ -155,7 +155,7 @@ const LevelsBody = () => {
           {statTiles.map((stat) => (
             <Box key={stat.label} sx={{ minWidth: 0 }}>
               <Typography variant="statNumber">{stat.value}</Typography>
-              <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5, overflowWrap: 'anywhere' }}>{stat.label}</Typography>
+              <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5, overflowWrap: 'anywhere' }}>{stat.label}</Typography>
             </Box>
           ))}
         </Box>
@@ -172,13 +172,13 @@ const LevelsBody = () => {
               <Grid item xs={12} sm={6} key={ex.exercise_id}>
                 <Card sx={{ ...BORDERED, borderRadius: radius.xl, p: '18px' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.25 }}>
-                    <Typography sx={{ fontSize: 16, fontWeight: 600, minWidth: 0, ...ELLIPSIS_FROM_390 }}>
+                    <Typography sx={{ fontSize: '1rem', fontWeight: 600, minWidth: 0, ...ELLIPSIS_FROM_390 }}>
                       {ex.name}
                     </Typography>
                     <Box data-level-chip sx={{
                       bgcolor: 'action.selected',
                       color: 'text.primary',
-                      fontSize: 13,
+                      fontSize: '0.8125rem',
                       fontWeight: 700,
                       borderRadius: radius.pill,
                       px: 1.25,
@@ -190,7 +190,7 @@ const LevelsBody = () => {
                     </Box>
                   </Box>
                   <LinearProgress variant="determinate" value={exProgressPct(ex.xp)} aria-label={t('profile.exercise_xp_aria', { name: ex.name })} sx={{ ...solidBar(6), mb: 0.75 }} />
-                  <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t('profile.xp_current', { xp: formatNumber(ex.xp) })}</Typography>
+                  <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('profile.xp_current', { xp: formatNumber(ex.xp) })}</Typography>
                 </Card>
               </Grid>
             ))}
@@ -208,8 +208,8 @@ const LevelsBody = () => {
         return (
           <Box key={cat} sx={{ mb: 3 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 1.25 }}>
-              <Typography variant="cardTitle" sx={{ fontSize: 16 }}>{t(`profile.achievements.category.${cat}`)}</Typography>
-              <Typography sx={{ fontSize: 16, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+              <Typography variant="cardTitle" sx={{ fontSize: '1rem' }}>{t(`profile.achievements.category.${cat}`)}</Typography>
+              <Typography sx={{ fontSize: '1rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
                 {t('profile.achievements.count', { earned: items.filter((a) => !a.locked).length, total: items.length })}
               </Typography>
             </Box>

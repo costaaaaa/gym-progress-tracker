@@ -28,13 +28,13 @@ const AccountTier = ({ tier, lastDay, signupCode }) => {
 
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, mt: 0.5 }}>
-      <Typography data-testid="account-tier" sx={{ fontSize: 16, color: 'text.secondary' }}>
+      <Typography data-testid="account-tier" sx={{ fontSize: '1rem', color: 'text.secondary' }}>
         {t('account.tier.row', { value })}
       </Typography>
       <Link
         href={plansPath(i18n.language)}
         color="text.primary"
-        sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 16, fontWeight: 600 }}
+        sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: '1rem', fontWeight: 600 }}
       >
         {t('account.tier.plans')}
       </Link>

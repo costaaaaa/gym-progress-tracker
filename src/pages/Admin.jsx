@@ -43,7 +43,7 @@ const Admin = () => {
   usePageMeta(t('admin.meta.title'), t('admin.meta.description'));
   return (
     <Container maxWidth="md" sx={{ py: 3 }}>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 22, mb: 3 }}>Admin</Typography>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.375rem', mb: 3 }}>Admin</Typography>
       <RequireLogin>
         <AdminContent />
       </RequireLogin>

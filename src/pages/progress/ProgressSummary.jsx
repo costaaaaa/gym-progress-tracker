@@ -6,7 +6,7 @@ import { RECENT_DAYS, MAX_PR_CHIPS } from '../../utils/progressOverview';
 const SummaryStat = ({ label, value, color }) => (
   <Box sx={{ flex: '0 0 auto' }}>
     <Typography variant="statNumber" sx={{ color: value === 0 ? 'text.secondary' : color }}>{value}</Typography>
-    <Typography sx={{ fontSize: 16, color: 'text.secondary', whiteSpace: 'nowrap' }}>{label}</Typography>
+    <Typography sx={{ fontSize: '1rem', color: 'text.secondary', whiteSpace: 'nowrap' }}>{label}</Typography>
   </Box>
 );
 
@@ -25,7 +25,7 @@ const ProgressSummary = ({ summary }) => {
       </Box>
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center', mt: 2 }}>
         {summary.prs.length === 0 ? (
-          <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t(summary.allNew ? 'progress.summary.prs_need_second' : 'progress.summary.prs_none')}</Typography>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t(summary.allNew ? 'progress.summary.prs_need_second' : 'progress.summary.prs_none')}</Typography>
         ) : (
           <>
             {summary.prs.slice(0, MAX_PR_CHIPS).map((a) => (
@@ -36,11 +36,11 @@ const ProgressSummary = ({ summary }) => {
                 clickable
                 variant="outlined"
                 label={`${t('progress.pr')} · ${a.name}`}
-                sx={{ height: 44, minHeight: 44, fontSize: 16, color: 'text.primary', borderColor: 'text.secondary', maxWidth: '100%' }}
+                sx={{ height: 44, minHeight: 44, fontSize: '1rem', color: 'text.primary', borderColor: 'text.secondary', maxWidth: '100%' }}
               />
             ))}
             {summary.prs.length > MAX_PR_CHIPS && (
-              <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>+{summary.prs.length - MAX_PR_CHIPS}</Typography>
+              <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>+{summary.prs.length - MAX_PR_CHIPS}</Typography>
             )}
           </>
         )}

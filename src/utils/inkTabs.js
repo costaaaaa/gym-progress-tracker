@@ -7,7 +7,7 @@ export const INK_TABS = {
     minHeight: 0,
     '& .MuiTab-root': {
       textTransform: 'none',
-      fontSize: 16,
+      fontSize: '1rem',
       fontWeight: 500,
       minHeight: 44,
       minWidth: 0,

@@ -13,7 +13,7 @@ import BasicMuscleRow from './BasicMuscleRow';
 // e la barra sotto, larga quanto la riga.
 const MuscleRow = ({ group, status, percent, stacked = false, children }) => (
   <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, ...(stacked && { flexWrap: { xs: 'wrap', sm: 'nowrap' }, rowGap: 0.75 }) }}>
-    <Typography noWrap sx={{ fontSize: 15, color: 'text.primary', ...(stacked ? { width: { xs: 'auto', sm: 104 }, flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: 0 } : { width: 104, flexShrink: 0 }) }}>
+    <Typography noWrap sx={{ fontSize: '0.9375rem', color: 'text.primary', ...(stacked ? { width: { xs: 'auto', sm: 104 }, flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: 0 } : { width: 104, flexShrink: 0 }) }}>
       {muscleLabel(group)}
     </Typography>
     <Box
@@ -34,7 +34,7 @@ const Block = ({ title, children }) => {
   const titleId = useId();
   return (
     <Box>
-      <Typography id={titleId} sx={{ fontSize: 15, fontWeight: 600, color: 'text.primary', mb: 1.25 }}>
+      <Typography id={titleId} sx={{ fontSize: '0.9375rem', fontWeight: 600, color: 'text.primary', mb: 1.25 }}>
         {title}
       </Typography>
       <Box component="ul" aria-labelledby={titleId} sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
@@ -65,7 +65,7 @@ const BodyVisualizer = ({ recoveryData, detail = 'full', embedded = false }) => 
           <Block title={t('recovery.can_train')}>
             {canTrain.map((group) => basic ? <BasicMuscleRow key={group} muscle={group} /> : (
               <MuscleRow key={group} group={group} status="PRONTO" percent={100} stacked={embedded}>
-                <Typography sx={{ fontSize: 15, fontWeight: 600, color: 'recovery.ready' }}>{t('recovery.ready')}</Typography>
+                <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600, color: 'recovery.ready' }}>{t('recovery.ready')}</Typography>
               </MuscleRow>
             ))}
           </Block>
@@ -74,13 +74,13 @@ const BodyVisualizer = ({ recoveryData, detail = 'full', embedded = false }) => 
           <Block title={t(basic ? 'recovery.basic_resting' : 'recovery.resting')}>
             {resting.map(({ group, status, percent, days }) => basic ? <BasicMuscleRow key={group} muscle={group} /> : (
               <MuscleRow key={group} group={group} status={status} percent={percent} stacked={embedded}>
-                {days !== null && <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{readyLabel(t, days)}</Typography>}
+                {days !== null && <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>{readyLabel(t, days)}</Typography>}
               </MuscleRow>
             ))}
           </Block>
         )}
         {noData.length > 0 && (
-          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+          <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
             {t('recovery.no_data_list', { list: noData.map(muscleLabel).join(', ') })}
           </Typography>
         )}

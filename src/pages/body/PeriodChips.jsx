@@ -17,7 +17,7 @@ const PeriodChips = ({ value, onChange }) => {
             label={t(PERIOD_UI[period].label)}
             selected={selected}
             onClick={() => onChange(period)}
-            sx={{ fontSize: 13, height: 32, borderRadius: radius.pill, px: 0.5 }}
+            sx={{ fontSize: '0.8125rem', height: 32, borderRadius: radius.pill, px: 0.5 }}
           />
         );
       })}

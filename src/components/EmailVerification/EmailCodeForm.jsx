@@ -160,25 +160,25 @@ const EmailCodeForm = ({ onConfirmed, actions, autoFocus = false }) => {
           'aria-invalid': codeErrorText ? 'true' : undefined,
         }}
       />
-      <FormHelperText id={hintId} sx={{ mx: 0, fontSize: 16 }}>{t('emailconfirm.code_help')}</FormHelperText>
+      <FormHelperText id={hintId} sx={{ mx: 0, fontSize: '1rem' }}>{t('emailconfirm.code_help')}</FormHelperText>
       {codeErrorText && (
-        <FormHelperText id={codeErrorId} error role="alert" sx={{ mx: 0, fontSize: 16 }}>{codeErrorText}</FormHelperText>
+        <FormHelperText id={codeErrorId} error role="alert" sx={{ mx: 0, fontSize: '1rem' }}>{codeErrorText}</FormHelperText>
       )}
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
-        <Button type="submit" variant="contained" disabled={confirming} sx={{ minHeight: 44, fontSize: 16 }}
+        <Button type="submit" variant="contained" disabled={confirming} sx={{ minHeight: 44, fontSize: '1rem' }}
           startIcon={confirming ? <ButtonSpinner size={16} /> : undefined}>
           {confirming ? t('emailconfirm.confirming') : t('emailconfirm.confirm')}
         </Button>
-        <Button type="button" variant="outlined" onClick={handleResend} disabled={resending || waitLeft > 0} sx={{ minHeight: 44, fontSize: 16 }}>
+        <Button type="button" variant="outlined" onClick={handleResend} disabled={resending || waitLeft > 0} sx={{ minHeight: 44, fontSize: '1rem' }}>
           {waitLeft > 0 ? t('emailconfirm.resend_wait', { time: formatWait(waitLeft) }) : t('emailconfirm.resend')}
         </Button>
         {actions}
       </Box>
       {resendErrorText && (
-        <FormHelperText error role="alert" sx={{ mx: 0, mt: 1, fontSize: 16 }}>{resendErrorText}</FormHelperText>
+        <FormHelperText error role="alert" sx={{ mx: 0, mt: 1, fontSize: '1rem' }}>{resendErrorText}</FormHelperText>
       )}
-      <Box role="status" aria-live="polite" sx={announce ? { mt: 1, fontSize: 16, color: 'text.secondary' } : visuallyHidden}>
+      <Box role="status" aria-live="polite" sx={announce ? { mt: 1, fontSize: '1rem', color: 'text.secondary' } : visuallyHidden}>
         {announce}
       </Box>
     </Box>

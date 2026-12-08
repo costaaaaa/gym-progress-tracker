@@ -62,7 +62,7 @@ const Progress = ({ isEmbedded = false }) => {
       return (
         <Grid item xs={12}>
           <Card sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t('progress.error.no_history')}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('progress.error.no_history')}</Typography>
           </Card>
         </Grid>
       );
@@ -86,14 +86,14 @@ const Progress = ({ isEmbedded = false }) => {
               label={t('progress.favorites')}
               selected={favoritesOn}
               onClick={() => setOnlyFavorites(!favoritesOn)}
-              sx={{ mt: 1.5, height: 44, minHeight: 44, fontSize: 16 }}
+              sx={{ mt: 1.5, height: 44, minHeight: 44, fontSize: '1rem' }}
             />
           )}
         </Grid>
 
         {filtered.length === 0 && (
           <Grid item xs={12}>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary', textAlign: 'center', py: 3 }}>{t('progress.search_empty')}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary', textAlign: 'center', py: 3 }}>{t('progress.search_empty')}</Typography>
           </Grid>
         )}
 

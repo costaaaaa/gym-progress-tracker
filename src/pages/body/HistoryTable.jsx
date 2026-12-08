@@ -6,8 +6,8 @@ import { lengthUnitLabel } from '../../utils/lengthUnit';
 import { weightUnitLabel } from '../../utils/weightUnit';
 import StatValue from './StatValue';
 
-const headCellSx = { fontWeight: 600, fontSize: 16, color: 'text.secondary' };
-const bodyCellSx = { fontSize: 16, fontVariantNumeric: 'tabular-nums' };
+const headCellSx = { fontWeight: 600, fontSize: '1rem', color: 'text.secondary' };
+const bodyCellSx = { fontSize: '1rem', fontVariantNumeric: 'tabular-nums' };
 
 // Storico da tablet in su: una riga per misurazione
 const HistoryTable = ({ rows, empty, onDelete, weightUnit }) => {
@@ -47,7 +47,7 @@ const HistoryTable = ({ rows, empty, onDelete, weightUnit }) => {
         ))}
         {empty && (
           <TableRow>
-            <TableCell colSpan={9} align="center" sx={{ color: 'text.secondary', py: 3, fontSize: 16 }}>{t('body.empty')}</TableCell>
+            <TableCell colSpan={9} align="center" sx={{ color: 'text.secondary', py: 3, fontSize: '1rem' }}>{t('body.empty')}</TableCell>
           </TableRow>
         )}
       </TableBody>

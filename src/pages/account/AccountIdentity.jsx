@@ -10,10 +10,10 @@ const AccountIdentity = ({ account }) => {
 
   return (
     <>
-      <Typography sx={{ fontSize: 18, fontWeight: 700, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
+      <Typography sx={{ fontSize: '1.125rem', fontWeight: 700, lineHeight: 1.3, overflowWrap: 'anywhere' }}>
         {account?.username || t('account.user_fallback')}
       </Typography>
-      <Typography sx={{ fontSize: 16, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', overflowWrap: 'anywhere' }}>
         {emailState?.email || account?.email || t('account.email_unavailable')}
       </Typography>
     </>

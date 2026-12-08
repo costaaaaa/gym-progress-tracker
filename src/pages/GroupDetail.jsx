@@ -67,7 +67,7 @@ const InvitePanel = ({ group, onChange, notify }) => {
           </span>
         </Tooltip>
       </Box>
-      <Typography sx={{ fontSize: 16, color: 'text.secondary', mb: 1 }}>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 1 }}>
         <Trans
           i18nKey="groups.detail.invite.code_line"
           values={{ code: group.invite_code, count: group.members_count, max: group.max_members }}
@@ -122,7 +122,7 @@ const GroupDetailContent = () => {
     return (
       <Box sx={{ pb: 3 }}>
         <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>
-        <Button component={RouterLink} to="/gruppi" startIcon={<ArrowBackIcon />} sx={{ fontSize: 16 }}>{t('groups.join.your_groups')}</Button>
+        <Button component={RouterLink} to="/gruppi" startIcon={<ArrowBackIcon />} sx={{ fontSize: '1rem' }}>{t('groups.join.your_groups')}</Button>
       </Box>
     );
   }
@@ -173,7 +173,7 @@ const GroupDetailContent = () => {
           <Typography variant="pageTitle" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{group.name}</Typography>
         </Box>
         <Chip size="small" label={groupTypeLabel(group.type)} />
-        <Typography sx={{ color: 'text.secondary', fontSize: 16 }}>
+        <Typography sx={{ color: 'text.secondary', fontSize: '1rem' }}>
           {t('groups_card.members', { count: Number(group.members_count) })}
         </Typography>
       </Box>
@@ -183,7 +183,7 @@ const GroupDetailContent = () => {
           <Card sx={{ p: '22px' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 1, mb: 1 }}>
               <Typography variant="cardTitle">{t('groups.detail.leaderboard')}</Typography>
-              <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>
+              <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
                 {t('groups.detail.week_range', { from: formatDay(week.from), to: formatDay(week.to) })}
               </Typography>
             </Box>
@@ -201,7 +201,7 @@ const GroupDetailContent = () => {
               </Box>
             ) : (
               <>
-                <Typography sx={{ fontSize: 16, color: 'text.secondary', mb: 1 }}>{t(`groups.detail.board.${board}_hint`)}</Typography>
+                <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 1 }}>{t(`groups.detail.board.${board}_hint`)}</Typography>
                 <LeaderboardTable rows={data.board} board={data.board_type} weightUnit={weightUnit} />
               </>
             )}
@@ -244,8 +244,8 @@ const GroupDetailContent = () => {
               <Typography variant="cardTitle" sx={{ mb: 1.5 }}>{t('groups.detail.settings')}</Typography>
               {canManage && group.name_locked && (
                 <>
-                  <Button disabled sx={{ fontSize: 16, mb: 0.5 }}>{t('groups.detail.rename')}</Button>
-                  <Typography sx={{ fontSize: 16, color: 'text.secondary', mb: 1.5 }}>
+                  <Button disabled sx={{ fontSize: '1rem', mb: 0.5 }}>{t('groups.detail.rename')}</Button>
+                  <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 1.5 }}>
                     {group.name_locked_until
                       ? t('groups.detail.name_locked_until', { date: formatLockDate(group.name_locked_until) })
                       : t('groups.detail.name_locked')}
@@ -257,7 +257,7 @@ const GroupDetailContent = () => {
               ) : (
                 <Box component="form" onSubmit={saveName} sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
                   <TextField size="small" value={renaming} onChange={(e) => setRenaming(e.target.value)} inputProps={{ maxLength: 60, 'aria-label': t('groups.new.name') }} fullWidth autoFocus />
-                  <Button type="submit" variant="contained" disabled={!renaming.trim()} sx={{ fontSize: 16 }}>{t('groups.detail.save')}</Button>
+                  <Button type="submit" variant="contained" disabled={!renaming.trim()} sx={{ fontSize: '1rem' }}>{t('groups.detail.save')}</Button>
                 </Box>
               ))}
               {isOwner ? (

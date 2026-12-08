@@ -46,8 +46,8 @@ const ExerciseProgressRow = ({ item, weightUnit, favorite, onToggleFavorite }) =
         sx={{ flex: 1, minWidth: 0, minHeight: 60, display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 3 }, py: 1.25, px: 1, borderRadius: radius.xxl, ...(laterInSession && { flexWrap: 'wrap', rowGap: 0 }) }}
       >
         <Box sx={{ flex: { xs: 1, md: '0 0 300px' }, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 600, fontSize: 16, lineHeight: 1.3, overflowWrap: 'anywhere' }}>{name}</Typography>
-          <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>
+          <Typography sx={{ fontWeight: 600, fontSize: '1rem', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{name}</Typography>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
             {t('progress.last_session', { when: formatDaysAgo(t, lastDays) })}
           </Typography>
         </Box>
@@ -55,10 +55,10 @@ const ExerciseProgressRow = ({ item, weightUnit, favorite, onToggleFavorite }) =
         <Sparkline sessions={sessions} color={TONE_COLOR[tone]} />
 
         <Box sx={{ textAlign: 'right', minWidth: { xs: 76, md: 120 }, ml: { md: 'auto' } }}>
-          <Typography variant="statNumber" sx={{ fontSize: 18 }}>{formatValue(t, mode, last.value, weightUnit)}</Typography>
+          <Typography variant="statNumber" sx={{ fontSize: '1.125rem' }}>{formatValue(t, mode, last.value, weightUnit)}</Typography>
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'baseline', gap: 0.75 }}>
-            {recentPR && <Typography component="span" sx={{ fontSize: 16, fontWeight: 700 }}>{t('progress.pr')}</Typography>}
-            <Typography component="span" sx={{ fontSize: 16, fontWeight: 600, color: TONE_COLOR[tone] }}>
+            {recentPR && <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 700 }}>{t('progress.pr')}</Typography>}
+            <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 600, color: TONE_COLOR[tone] }}>
               {showsDelta(item)
                 ? `${deltaPct >= 0 ? '▲' : '▼'} ${formatNumber(Math.abs(deltaPct), { maximumFractionDigits: 1 })}%`
                 : t(`progress.status.${status}`)}
@@ -68,7 +68,7 @@ const ExerciseProgressRow = ({ item, weightUnit, favorite, onToggleFavorite }) =
 
         {laterInSession && (
           // Riga a sé a tutta larghezza: concatenata al delta allargherebbe la colonna del valore sul telefono
-          <Typography sx={{ flexBasis: '100%', textAlign: 'right', fontSize: 16, fontWeight: 600, color: TONE_COLOR[tone] }}>{t('progress.later_in_session')}</Typography>
+          <Typography sx={{ flexBasis: '100%', textAlign: 'right', fontSize: '1rem', fontWeight: 600, color: TONE_COLOR[tone] }}>{t('progress.later_in_session')}</Typography>
         )}
       </CardActionArea>
 

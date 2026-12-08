@@ -21,11 +21,11 @@ const ValueRow = ({ title, value, detail, valueColor = 'text.secondary', onClick
       sx={{ minHeight: 56, p: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
     >
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography id={`${id}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 16 }}>{title}</Typography>
-        {detail && <Typography id={`${id}-detail`} sx={{ fontSize: 16, color: 'text.secondary', overflowWrap: 'anywhere' }}>{detail}</Typography>}
+        <Typography id={`${id}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem' }}>{title}</Typography>
+        {detail && <Typography id={`${id}-detail`} sx={{ fontSize: '1rem', color: 'text.secondary', overflowWrap: 'anywhere' }}>{detail}</Typography>}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-        {value && <Typography id={`${id}-value`} sx={{ fontSize: 16, color: valueColor, whiteSpace: 'nowrap' }}>{value}</Typography>}
+        {value && <Typography id={`${id}-value`} sx={{ fontSize: '1rem', color: valueColor, whiteSpace: 'nowrap' }}>{value}</Typography>}
         <ChevronRightIcon sx={{ color: 'text.secondary' }} />
       </Box>
     </CardActionArea>

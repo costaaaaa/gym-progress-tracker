@@ -163,7 +163,7 @@ const PlanPage = () => {
           </Box>
 
           {plan.description && (
-            <Typography sx={{ fontSize: 16, color: 'text.secondary', lineHeight: 1.5, mb: 2 }}>{plan.description}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary', lineHeight: 1.5, mb: 2 }}>{plan.description}</Typography>
           )}
           {noticeReason && <ReadOnlyNotice reason={noticeReason} limits={account.limits} isFree={isFree} />}
 

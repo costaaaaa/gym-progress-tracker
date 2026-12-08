@@ -91,7 +91,7 @@ const DeleteAccountDialog = ({ open, onClose, onDeleted }) => {
         </DialogContentText>
 
         <Alert severity="warning" sx={{ mb: 3 }}>
-          <Typography variant="subtitle2" fontWeight="bold" sx={{ fontSize: 16 }}>
+          <Typography variant="subtitle2" fontWeight="bold" sx={{ fontSize: '1rem' }}>
             {t('account.delete.warning_title')}
           </Typography>
           <Typography>
@@ -142,7 +142,7 @@ const DeleteAccountDialog = ({ open, onClose, onDeleted }) => {
           onClick={onClose}
           startIcon={<CancelIcon />}
           disabled={deleting}
-          sx={{ fontSize: 16 }}
+          sx={{ fontSize: '1rem' }}
         >
           {t('common.cancel')}
         </Button>
@@ -151,7 +151,7 @@ const DeleteAccountDialog = ({ open, onClose, onDeleted }) => {
           variant="contained"
           color="error"
           disabled={deleting || !confirmed}
-          sx={{ fontSize: 16 }}
+          sx={{ fontSize: '1rem' }}
         >
           {deleting ? t('account.delete.in_progress') : t('account.delete.title')}
         </Button>

@@ -2,14 +2,14 @@ import { BUTTON_PADDING_X } from '../theme/buttonPadding';
 import { PAGE_TITLE_BLOCK_HEIGHT } from '../theme/pageTitle';
 
 const TEXT_BUTTON = {
-  fontSize: 16,
+  fontSize: '1rem',
   '&:hover': { bgcolor: 'action.hover' },
 };
 
 // Bottone outlined neutro: inchiostro con bordo grigio visibile. Il rosso pieno resta all'azione principale e a quelle che non si annullano.
 export const NEUTRAL_OUTLINED = {
   color: 'text.primary',
-  fontSize: 16,
+  fontSize: '1rem',
   borderColor: 'text.secondary',
   '&:hover': { borderColor: 'text.primary', bgcolor: 'action.hover' },
 };
@@ -54,7 +54,7 @@ export const LINK_BUTTON = {
   minWidth: 44,
   px: 0,
   justifyContent: 'flex-start',
-  fontSize: 16,
+  fontSize: '1rem',
   fontWeight: 600,
   color: 'text.primary',
   textDecoration: 'underline',
@@ -70,5 +70,5 @@ export const DANGER_TEXT = {
 
 // Collegamento di testo con bersaglio da almeno 44 px, in inchiostro (es. «Cosa mostro»)
 export const INK_LINK = {
-  display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 16, fontWeight: 600, color: 'text.primary',
+  display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: '1rem', fontWeight: 600, color: 'text.primary',
 };

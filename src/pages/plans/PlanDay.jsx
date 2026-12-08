@@ -25,7 +25,7 @@ const PlanDay = ({
 
   return (
     <Card sx={{ height: '100%', p: 2.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 20 }}>
+      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.25rem' }}>
         {day.name}
       </Typography>
 
@@ -41,12 +41,12 @@ const PlanDay = ({
               }}
             >
               <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                <Typography sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}>{exercise.exercise_name}</Typography>
-                <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>
+                <Typography sx={{ fontSize: '1rem', fontWeight: 600, overflowWrap: 'anywhere' }}>{exercise.exercise_name}</Typography>
+                <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
                   {t('plans.plan_line', { summary: planSummary(exercise.planned_sets), rest: exercise.rest })}
                 </Typography>
                 {exercise.notes && (
-                  <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5, fontStyle: 'italic' }}>
+                  <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5, fontStyle: 'italic' }}>
                     {t('plans.notes', { notes: exercise.notes })}
                   </Typography>
                 )}
@@ -90,7 +90,7 @@ const PlanDay = ({
           ))}
         </Box>
       ) : (
-        <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t('plans.no_exercises')}</Typography>
+        <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('plans.no_exercises')}</Typography>
       )}
 
       {!editing && canStart && (
@@ -98,7 +98,7 @@ const PlanDay = ({
           variant="contained"
           onClick={() => onStart(day)}
           aria-label={t('plans.start_day_aria', { day: day.name })}
-          sx={{ alignSelf: 'flex-start', minHeight: 44, fontSize: 16, fontWeight: 600 }}
+          sx={{ alignSelf: 'flex-start', minHeight: 44, fontSize: '1rem', fontWeight: 600 }}
         >
           {t('plans.start_day')}
         </Button>

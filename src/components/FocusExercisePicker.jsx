@@ -37,7 +37,7 @@ const ALL = '__all__';
 // I tre campi hanno la stessa base (3,75 rem, 60 px) e si dividono lo spazio in parti uguali finché le etichette stanno; solo dove una
 // parte sarebbe più stretta del suo testo il campo prende il testo, e se i tre non ci stanno in fila l'ultimo va a capo (a 320 px, in
 // italiano, «Recupero (s)»).
-const LABEL_RULER_SX = (theme) => ({ ...theme.typography.body1, fontSize: '14px', fontWeight: 600 });
+const LABEL_RULER_SX = (theme) => ({ ...theme.typography.body1, fontSize: '0.875rem', fontWeight: 600 });
 
 const LabelFitField = ({ label, ...props }) => (
   <FieldFitToText text={label} basis={3.75} rulerSx={LABEL_RULER_SX}>

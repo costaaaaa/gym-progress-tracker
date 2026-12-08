@@ -127,7 +127,7 @@ describe('FocusExercisePicker · etichette dei campi', () => {
       expect(getComputedStyle(ruler).whiteSpace).toBe('nowrap');
       expect(getComputedStyle(ruler).gridArea.replace(/\s/g, '')).toBe('1/1');
       // L'etichetta del tema è alta 14 px, peso 600 (ThemeModeContext, MuiInputLabel): l'elemento nascosto ha lo stesso carattere
-      expect(ownRulesOf(ruler)).toContain('font-size:14px');
+      expect(ownRulesOf(ruler)).toContain('font-size:0.875rem');
       expect(ownRulesOf(ruler)).toContain('font-weight:600');
       // La cella è l'elemento della riga: base 3,75 rem come prima, non scende sotto il testo; il campo la riempie senza misurarla
       expect(getComputedStyle(cell).display).toBe('grid');

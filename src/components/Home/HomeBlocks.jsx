@@ -22,8 +22,8 @@ const HiddenBlock = ({ title, controls }) => {
   return (
     <Card data-testid="home-block-hidden" sx={DASHED_CARD}>
       <Box sx={{ px: 2.5, py: 1.75, minHeight: 44 }}>
-        <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 600, fontSize: 16, color: 'text.secondary' }}>{title}</Typography>
-        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{t('home.edit.hidden')}</Typography>
+        <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 600, fontSize: '1rem', color: 'text.secondary' }}>{title}</Typography>
+        <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{t('home.edit.hidden')}</Typography>
       </Box>
       {controls}
     </Card>

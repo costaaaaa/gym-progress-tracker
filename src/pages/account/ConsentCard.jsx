@@ -92,16 +92,16 @@ const ConsentCard = ({ username, notify }) => {
           </Box>
         </Box>
         <Box sx={{ maxWidth: 520 }}>
-          <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5 }}>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5 }}>
             {t('account.consent.help')}
           </Typography>
           {healthConsentOutdated && healthConsent !== true && (
-            <Typography sx={{ fontSize: 16, color: 'warning.text', mt: 0.5 }}>
+            <Typography sx={{ fontSize: '1rem', color: 'warning.text', mt: 0.5 }}>
               {t('account.consent.outdated')}
             </Typography>
           )}
         </Box>
-        <Typography sx={{ fontSize: 16, mt: 1.5 }}>
+        <Typography sx={{ fontSize: '1rem', mt: 1.5 }}>
           <Link href={legalPaths(i18n.language).privacy} target="_blank" rel="noopener noreferrer">{t('account.privacy')}</Link>
           {' · '}
           <Link href={legalPaths(i18n.language).terms} target="_blank" rel="noopener noreferrer">{t('account.terms')}</Link>
@@ -119,14 +119,14 @@ const ConsentCard = ({ username, notify }) => {
             startIcon={exportLoading ? <ButtonSpinner size={16} /> : <DownloadIcon />}
             onClick={handleDownloadData}
             disabled={exportLoading || consentBusy}
-            sx={{ fontSize: 16 }}
+            sx={{ fontSize: '1rem' }}
           >
             {t('account.revoke.export_first')}
           </Button>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setRevokeDialogOpen(false)} disabled={consentBusy} sx={{ fontSize: 16 }}>{t('common.cancel')}</Button>
-          <Button onClick={handleConfirmRevoke} color="error" variant="contained" disabled={consentBusy} sx={{ fontSize: 16 }}>
+          <Button onClick={() => setRevokeDialogOpen(false)} disabled={consentBusy} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
+          <Button onClick={handleConfirmRevoke} color="error" variant="contained" disabled={consentBusy} sx={{ fontSize: '1rem' }}>
             {t('account.revoke.confirm')}
           </Button>
         </DialogActions>

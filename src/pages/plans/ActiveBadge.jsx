@@ -9,7 +9,7 @@ const ActiveBadge = ({ id }) => {
     <Box
       id={id}
       component="span"
-      sx={{ display: 'inline-block', bgcolor: 'success.muted', color: 'success.title', fontSize: 13, fontWeight: 700, px: 1.25, py: 0.5, borderRadius: radius.pill }}
+      sx={{ display: 'inline-block', bgcolor: 'success.muted', color: 'success.title', fontSize: '0.8125rem', fontWeight: 700, px: 1.25, py: 0.5, borderRadius: radius.pill }}
     >
       {t('plans.active_badge')}
     </Box>

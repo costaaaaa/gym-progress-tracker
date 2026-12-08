@@ -20,17 +20,17 @@ const EmailSettingBody = ({ account, pendingCancel, onEnterCode, onChangeAddress
 
   return (
     <>
-      <Typography sx={{ fontSize: 16, overflowWrap: 'anywhere' }}>{emailState?.email || account?.email}</Typography>
+      <Typography sx={{ fontSize: '1rem', overflowWrap: 'anywhere' }}>{emailState?.email || account?.email}</Typography>
       {emailState && (
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 2, mt: 0.5 }}>
           {emailState.verified ? (
-            <Typography sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 16, fontWeight: 600, color: 'success.main' }}>
+            <Typography sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: '1rem', fontWeight: 600, color: 'success.main' }}>
               <CheckCircleOutlineIcon aria-hidden="true" fontSize="small" />
               {t('emailstatus.confirmed')}
             </Typography>
           ) : (
             <>
-              <Typography sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 16, fontWeight: 600, color: 'warning.text' }}>
+              <Typography sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: '1rem', fontWeight: 600, color: 'warning.text' }}>
                 <ErrorOutlineIcon aria-hidden="true" fontSize="small" />
                 {t('emailstatus.unconfirmed')}
               </Typography>
@@ -43,7 +43,7 @@ const EmailSettingBody = ({ account, pendingCancel, onEnterCode, onChangeAddress
       )}
       {emailState?.pendingEmail && (
         <Box sx={{ mt: 0.5 }}>
-          <Typography sx={{ fontSize: 16, overflowWrap: 'anywhere' }}>
+          <Typography sx={{ fontSize: '1rem', overflowWrap: 'anywhere' }}>
             {t('emailstatus.pending', { email: emailState.pendingEmail })}
           </Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 3 }}>
