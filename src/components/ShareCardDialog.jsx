@@ -455,7 +455,9 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
             dal pulsante fino a circa 400 px (a 320 px il pulsante era largo 28-54 px). Senza padding laterale: la base `auto` lo
             includerebbe, e la riga andrebbe a capo anche dove icona e testo stanno, un po' stretti, accanto agli altri (come prima). Così
             «Condividi» scende solo quando icona e testo non ci stanno più: senza una soglia in px o rem, che dipenderebbe dalla lingua.
-            A testo normale scende sotto circa 395 px in italiano e 384 in inglese (misurato), un po' più su con il testo più grande. */}
+            A testo normale scende sotto 393 px in italiano e 381 in inglese (misurato a passi di 1 px), con il testo al 112,5% sotto 411 e 398.
+            Appena sopra la soglia il riquadro dell'icona sporge dal bordo sinistro fino a 4 px (il margine di -4 px di MUI, che il padding
+            assorbiva), come su `main` alla stessa larghezza: zero da 402 px in italiano e da 390 in inglese. */}
         <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
           sx={{ flex: '1 1 auto', px: 0 }}>
           {t('share.share')}

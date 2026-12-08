@@ -1,0 +1,552 @@
+[
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "360_light",
+  "W": 360,
+  "docScrollWidth": 360,
+  "bodyScrollWidth": 360,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @102,734.1,123,43.4",
+   "Copy @241,734.1,94,43.4",
+   "Share @25,785.6,310,41.4"
+  ],
+  "content": [
+   "Download btn=[102.0,225.0] contenuto=[117.0,206.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[241.0,335.0] contenuto=[256.0,316.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[25.0,335.0] contenuto=[145.9,210.1] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "360_light",
+  "W": 360,
+  "docScrollWidth": 360,
+  "bodyScrollWidth": 360,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[180,227] antenato div.MuiBox-root[status] \"Copied\"=[180,181] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=72 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[236,340] antenato span.MuiTouchRipple-root \"\"=[242,334] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[236,340] antenato span.MuiTouchRipple-root \"\"=[242,334] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @102,734.1,123,43.4",
+   "Copy @241,734.1,94,43.4",
+   "Share @25,785.6,310,41.4"
+  ],
+  "content": [
+   "Download btn=[102.0,225.0] contenuto=[117.0,206.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[241.0,335.0] contenuto=[256.0,316.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[25.0,335.0] contenuto=[145.9,210.1] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "362_light",
+  "W": 362,
+  "docScrollWidth": 362,
+  "bodyScrollWidth": 362,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @104,734.1,123,43.4",
+   "Copy @243,734.1,94,43.4",
+   "Share @25,785.6,312,41.4"
+  ],
+  "content": [
+   "Download btn=[104.0,227.0] contenuto=[119.0,208.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[243.0,337.0] contenuto=[258.0,318.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[25.0,337.0] contenuto=[146.9,211.1] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "362_light",
+  "W": 362,
+  "docScrollWidth": 362,
+  "bodyScrollWidth": 362,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[181,228] antenato div.MuiBox-root[status] \"Copied\"=[181,182] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=72 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[238,342] antenato span.MuiTouchRipple-root \"\"=[244,336] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[238,342] antenato span.MuiTouchRipple-root \"\"=[244,336] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @104,734.1,123,43.4",
+   "Copy @243,734.1,94,43.4",
+   "Share @25,785.6,312,41.4"
+  ],
+  "content": [
+   "Download btn=[104.0,227.0] contenuto=[119.0,208.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[243.0,337.0] contenuto=[258.0,318.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[25.0,337.0] contenuto=[146.9,211.1] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "364_light",
+  "W": 364,
+  "docScrollWidth": 364,
+  "bodyScrollWidth": 364,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,65,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,339.0] contenuto=[272.4,336.6] esce-sx=1.6 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "364_light",
+  "W": 364,
+  "docScrollWidth": 364,
+  "bodyScrollWidth": 364,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[182,229] antenato div.MuiBox-root[status] \"Copied\"=[182,183] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,65,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,339.0] contenuto=[272.4,336.6] esce-sx=1.6 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "366_light",
+  "W": 366,
+  "docScrollWidth": 366,
+  "bodyScrollWidth": 366,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,67,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,341.0] contenuto=[273.4,337.6] esce-sx=0.6 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "366_light",
+  "W": 366,
+  "docScrollWidth": 366,
+  "bodyScrollWidth": 366,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[183,230] antenato div.MuiBox-root[status] \"Copied\"=[183,184] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,67,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,341.0] contenuto=[273.4,337.6] esce-sx=0.6 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "368_light",
+  "W": 368,
+  "docScrollWidth": 368,
+  "bodyScrollWidth": 368,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,69,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,343.0] contenuto=[274.4,338.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "368_light",
+  "W": 368,
+  "docScrollWidth": 368,
+  "bodyScrollWidth": 368,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[184,231] antenato div.MuiBox-root[status] \"Copied\"=[184,185] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,69,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,343.0] contenuto=[274.4,338.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "370_light",
+  "W": 370,
+  "docScrollWidth": 370,
+  "bodyScrollWidth": 370,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,71,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,345.0] contenuto=[275.4,339.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "370_light",
+  "W": 370,
+  "docScrollWidth": 370,
+  "bodyScrollWidth": 370,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[185,232] antenato div.MuiBox-root[status] \"Copied\"=[185,186] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,71,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,345.0] contenuto=[275.4,339.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "372_light",
+  "W": 372,
+  "docScrollWidth": 372,
+  "bodyScrollWidth": 372,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,73,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,347.0] contenuto=[276.4,340.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "372_light",
+  "W": 372,
+  "docScrollWidth": 372,
+  "bodyScrollWidth": 372,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[186,233] antenato div.MuiBox-root[status] \"Copied\"=[186,187] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,73,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,347.0] contenuto=[276.4,340.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "374_light",
+  "W": 374,
+  "docScrollWidth": 374,
+  "bodyScrollWidth": 374,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,75,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,349.0] contenuto=[277.4,341.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "374_light",
+  "W": 374,
+  "docScrollWidth": 374,
+  "bodyScrollWidth": 374,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[187,234] antenato div.MuiBox-root[status] \"Copied\"=[187,188] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,75,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,349.0] contenuto=[277.4,341.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "376_light",
+  "W": 376,
+  "docScrollWidth": 376,
+  "bodyScrollWidth": 376,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,77,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,351.0] contenuto=[278.4,342.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "376_light",
+  "W": 376,
+  "docScrollWidth": 376,
+  "bodyScrollWidth": 376,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[188,235] antenato div.MuiBox-root[status] \"Copied\"=[188,189] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,77,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,351.0] contenuto=[278.4,342.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "378_light",
+  "W": 378,
+  "docScrollWidth": 378,
+  "bodyScrollWidth": 378,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,79,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,353.0] contenuto=[279.4,343.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "378_light",
+  "W": 378,
+  "docScrollWidth": 378,
+  "bodyScrollWidth": 378,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[189,236] antenato div.MuiBox-root[status] \"Copied\"=[189,190] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,79,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,353.0] contenuto=[279.4,343.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo",
+  "tag": "380_light",
+  "W": 380,
+  "docScrollWidth": 380,
+  "bodyScrollWidth": 380,
+  "issues": [],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,81,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,355.0] contenuto=[280.4,344.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ },
+ {
+  "name": "m-condividi-riepilogo-copiata",
+  "tag": "380_light",
+  "W": 380,
+  "docScrollWidth": 380,
+  "bodyScrollWidth": 380,
+  "issues": [
+   "SPORGE-DA-ANTENATO: span \"Copied\" el=[190,237] antenato div.MuiBox-root[status] \"Copied\"=[190,191] ox=hidden",
+   "TAGLIATO-X: span.MuiTouchRipple-root \"\" scrollW=98 clientW=92",
+   "TAGLIATO-Y: span.MuiTouchRipple-root \"\" scrollH=73 clientH=41",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-ripple.MuiTouchRipple-rippleVisible \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden",
+   "SPORGE-DA-ANTENATO: span.MuiTouchRipple-child.MuiTouchRipple-childLeaving \"\" el=[157,263] antenato span.MuiTouchRipple-root \"\"=[165,257] ox=hidden"
+  ],
+  "raw": [],
+  "culprits": [],
+  "labels": [],
+  "inputs": [],
+  "buttons": [
+   "Download @25,783.6,123,43.4",
+   "Copy @164,783.6,94,43.4",
+   "Share @274,784.6,81,41.4"
+  ],
+  "content": [
+   "Download btn=[25.0,148.0] contenuto=[40.0,129.0] esce-sx=0.0 esce-dx=0.0",
+   "Copy btn=[164.0,258.0] contenuto=[179.0,239.0] esce-sx=0.0 esce-dx=0.0",
+   "Share btn=[274.0,355.0] contenuto=[280.4,344.6] esce-sx=0.0 esce-dx=0.0"
+  ]
+ }
+]
