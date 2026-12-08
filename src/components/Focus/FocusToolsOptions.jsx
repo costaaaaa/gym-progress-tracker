@@ -72,8 +72,8 @@ const FocusToolsOptions = ({ notify, idPrefix, onSavingChange }) => {
             <Box component="li" key={tool} sx={{ py: 1.25, borderTop: index === 0 ? 'none' : '1px solid', borderColor: 'divider' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{t(TEXTS[tool].name)}</Typography>
-                  <Typography id={helpId} sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.25 }}>{t(TEXTS[tool].help)}</Typography>
+                  <Typography sx={{ fontSize: '1rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{t(TEXTS[tool].name)}</Typography>
+                  <Typography id={helpId} sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.25, overflowWrap: 'anywhere' }}>{t(TEXTS[tool].help)}</Typography>
                 </Box>
                 <Box component="label" sx={SWITCH_SLOT}>
                   <Switch
