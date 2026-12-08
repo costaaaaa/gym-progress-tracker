@@ -92,7 +92,7 @@ const RedOpening = ({ view, name, week }) => {
       }}
     >
       <OpeningHead name={name} sentence={view.sentence} gap={2.5} />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 6, rowGap: 2.5, alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 6, rowGap: 2.5, alignItems: 'start' }}>
         <Box>
           {title && (
             <>

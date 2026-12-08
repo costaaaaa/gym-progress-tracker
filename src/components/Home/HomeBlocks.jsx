@@ -57,7 +57,7 @@ const HomeBlocks = ({ user, weightUnit, lastWorkout, stats, dashboardStatus, edi
   return (
     <>
       {editing && <Box role="status" aria-live="polite" sx={visuallyHidden}>{announcement}</Box>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, alignItems: 'start', gap: 3 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, alignItems: 'start', gap: 3 }}>
         {entries.map((entry) => {
           const { key, hidden, large } = entry;
           if (editing && !isListed(key)) return null;

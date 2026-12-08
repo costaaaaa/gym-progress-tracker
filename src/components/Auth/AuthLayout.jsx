@@ -68,7 +68,7 @@ const AuthLayout = ({ title, side, children }) => {
         sx={{
           display: 'grid',
           width: '100%',
-          gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.1fr) minmax(0, 1fr)' },
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1.1fr) minmax(0, 1fr)' },
           gridTemplateRows: { md: 'auto auto 1fr' },
           columnGap: { md: 8 },
           justifyItems: { xs: 'center', md: 'stretch' },

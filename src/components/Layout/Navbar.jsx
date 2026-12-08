@@ -118,7 +118,7 @@ const Navbar = ({ redBar = false }) => {
           display: { xs: 'flex', sm: 'grid' },
           flexWrap: 'wrap',
           rowGap: 0.5,
-          gridTemplateColumns: { sm: '1fr auto', md: '1fr auto 1fr' },
+          gridTemplateColumns: { sm: 'minmax(0, 1fr) auto', md: 'minmax(0, 1fr) auto minmax(0, 1fr)' },
           alignItems: 'center',
           minHeight: '64px !important',
           maxWidth: '1180px',
@@ -204,7 +204,7 @@ const Navbar = ({ redBar = false }) => {
         )}
 
         {/* Destra: toggle tema, avatar / auth — stessa struttura su mobile e desktop */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, justifySelf: 'end', ml: { xs: 'auto', sm: 0 } }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 1.5, justifySelf: 'end', ml: { xs: 'auto', sm: 0 } }}>
           {/* Desktop: pulsante diviso. «Inizia allenamento» («Riprendi» con uno a metà) e, a parte, il menu delle altre azioni */}
           {!isMobile && authVerified && showAppNav && (
             <>
@@ -283,7 +283,7 @@ const Navbar = ({ redBar = false }) => {
 
           {/* Sulla pagina di accesso o di registrazione non si ripete il bottone della pagina stessa */}
           {authVerified && !isLoggedIn && (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.5, sm: 1.5 } }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: { xs: 0.5, sm: 1.5 } }}>
               {barePath !== '/login' && (
                 <Button
                   component={RouterLink}

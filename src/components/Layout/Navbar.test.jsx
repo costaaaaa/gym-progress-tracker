@@ -97,10 +97,23 @@ describe('barra in alto: schermi stretti', () => {
     expect(mediaStyle(toolbar)['flex-wrap']).toBe('wrap');
     expect(mediaStyle(toolbar, 0).display).toBe('flex');
     expect(mediaStyle(toolbar, 600).display).toBe('grid');
-    expect(mediaStyle(toolbar, 600)['grid-template-columns']).toBe('1fr auto');
-    expect(mediaStyle(toolbar, 900)['grid-template-columns']).toBe('1fr auto 1fr');
+    expect(mediaStyle(toolbar, 600)['grid-template-columns']).toBe('minmax(0, 1fr) auto');
+    expect(mediaStyle(toolbar, 900)['grid-template-columns']).toBe('minmax(0, 1fr) auto minmax(0, 1fr)');
     expect(mediaStyle(group, 0)['margin-left']).toBe('auto');
     expect(mediaStyle(group, 600)['margin-left']).toBe('0px');
+  });
+});
+
+// Testo al 200% (WCAG 1.4.4): tema, Accedi e Registrati non stanno in una riga da 320 px, vanno a capo, allineati a destra
+describe('barra in alto: testo ingrandito', () => {
+  it('i controlli e i bottoni di accesso vanno a capo invece di uscire dalla barra', () => {
+    render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
+    const buttons = screen.getByRole('link', { name: 'Accedi' }).parentElement;
+    const group = buttons.parentElement;
+    for (const el of [buttons, group]) {
+      expect(mediaStyle(el)['flex-wrap']).toBe('wrap');
+      expect(mediaStyle(el)['justify-content']).toBe('flex-end');
+    }
   });
 });
 

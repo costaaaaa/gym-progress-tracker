@@ -65,7 +65,7 @@ const Inside = () => {
       sx={{
         py: { xs: 8, md: 14 },
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 0.9fr) minmax(0, 1.1fr)' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 0.9fr) minmax(0, 1.1fr)' },
         gap: { xs: 4, md: 8 },
       }}
     >

@@ -36,7 +36,7 @@ const WeekDays = ({ done, today, onColor = false }) => {
   const palette = onColor ? ON_COLOR : ON_NEUTRAL;
 
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 0.5 }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 0.5 }}>
       <Box component="span" sx={visuallyHidden}>{description}</Box>
       {DAYS.map((i) => {
         const isDone = Boolean(done[i]);

@@ -42,7 +42,7 @@ const HeroRecovery = () => {
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' },
         gap: { xs: 4, md: 8 },
         alignItems: 'center',
         // Su desktop il primo schermo è pieno: sotto la Navbar (64) e il margine del Layout (32).
