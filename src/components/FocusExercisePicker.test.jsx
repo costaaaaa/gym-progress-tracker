@@ -123,7 +123,7 @@ describe('FocusExercisePicker · etichette dei campi', () => {
     for (const { cell, field, ruler } of cells(labels)) {
       const label = field.querySelector('label').textContent;
       expect(ruler.textContent).toBe(label);
-      expect(getComputedStyle(ruler).visibility).toBe('hidden');
+      expect(ownRulesOf(ruler)).toContain('visibility:hidden');
       expect(getComputedStyle(ruler).whiteSpace).toBe('nowrap');
       expect(getComputedStyle(ruler).gridArea.replace(/\s/g, '')).toBe('1/1');
       // L'etichetta del tema è alta 14 px, peso 600 (ThemeModeContext, MuiInputLabel): l'elemento nascosto ha lo stesso carattere

@@ -196,7 +196,8 @@ describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', (
     expect(getComputedStyle(cell).display).toBe('grid');
     const hidden = ruler(cell);
     expect(hidden.textContent).toBe(text);
-    expect(getComputedStyle(hidden).visibility).toBe('hidden');
+    // Le regole proprie dell'elemento, non lo stile calcolato: `visibility` si eredita e il Fade del Focus la imposta da sé
+    expect(ownRulesOf(hidden)).toContain('visibility:hidden');
     expect(getComputedStyle(hidden).whiteSpace).toBe('nowrap');
     expect(getComputedStyle(hidden).gridArea.replace(/\s/g, '')).toBe('1/1');
     // Il perché di ogni regola: FieldFitToText
