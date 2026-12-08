@@ -13,7 +13,7 @@ import ModuleGate from '../components/ModuleGate';
 import { formatTotalInUnit, kgToTotal, usesTonnes, weightUnitLabel } from '../utils/weightUnit';
 import { achievementLabel } from '../i18n/labels';
 import { TITLE_FONT_FAMILY } from '../utils/fonts';
-import { ELLIPSIS_FROM_390 } from '../theme/narrowScreens';
+import { ELLIPSIS_IN_WIDE_BOX } from '../theme/narrowScreens';
 import { radius } from '../theme/radius';
 import BackArrow from '../components/BackArrow';
 
@@ -170,9 +170,9 @@ const LevelsBody = () => {
           <Grid container spacing={2}>
             {exercises.map(ex => (
               <Grid item xs={12} sm={6} key={ex.exercise_id}>
-                <Card sx={{ ...BORDERED, borderRadius: radius.xl, p: '18px' }}>
+                <Card sx={{ ...BORDERED, borderRadius: radius.xl, p: '18px', containerType: 'inline-size' }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.25 }}>
-                    <Typography sx={{ fontSize: '1rem', fontWeight: 600, minWidth: 0, ...ELLIPSIS_FROM_390 }}>
+                    <Typography sx={{ fontSize: '1rem', fontWeight: 600, minWidth: 0, ...ELLIPSIS_IN_WIDE_BOX }}>
                       {ex.name}
                     </Typography>
                     <Box data-level-chip sx={{

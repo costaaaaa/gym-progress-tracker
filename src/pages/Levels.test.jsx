@@ -9,6 +9,7 @@ import i18n from '../i18n';
 import { textBelow } from '../test/minText';
 import { unnamedControls } from '../test/accessibleNames';
 import { mediaStyle } from '../test/mediaStyle';
+import { containerRulesOf } from '../test/containerCss';
 import { expectPageTitleBlock, expectBackArrow } from '../test/dom';
 
 const account = vi.hoisted(() => ({ weightUnit: 'kg', modules: undefined, isLoggedIn: true }));
@@ -120,11 +121,13 @@ describe('testo che può andare a capo', () => {
     }
   });
 
-  it('da 390 px il nome dell\'esercizio resta su una riga con i puntini; sotto va a capo', async () => {
+  it('il nome dell\'esercizio va a capo; i puntini solo in un riquadro largo almeno 20 rem (390 px a 100%), dove una riga basta', async () => {
     await mount();
     const name = screen.getByText('Rematore con bilanciere');
-    expect(style(name)).toMatchObject({ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' });
-    expect(mediaStyle(name, 389.95, 'max')).toMatchObject({ 'white-space': 'normal', 'text-overflow': 'clip', overflow: 'visible' });
+    expect(style(name)).toMatchObject({ whiteSpace: 'normal', overflowWrap: 'anywhere' });
+    const wide = containerRulesOf(name).find((r) => /min-width:\s*20rem/.test(r.query));
+    expect(wide?.body).toMatch(/white-space:nowrap/);
+    expect(wide?.body).toMatch(/text-overflow:ellipsis/);
   });
 
   it('sui telefoni il gap tra le colonne delle statistiche è più piccolo, da 600 px come prima', async () => {

@@ -65,12 +65,12 @@ const ExercisePage = () => {
           </Box>
         </Box>
 
-        {/* Sotto sm le colonne seguono il contenuto, con riempimento e spazi stretti: il valore sta su una riga a 320 px */}
+        {/* Sotto sm le colonne seguono il contenuto, con riempimento e spazi stretti: il valore sta su una riga a 320 px; con il testo al 200% non ci sta e va a capo */}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, auto)', sm: 'repeat(3, minmax(0, 1fr))' }, gap: { xs: 1, sm: 1.5 }, mb: 2.5 }}>
           {tiles.map(([label, value]) => (
             <Card key={label} sx={{ p: { xs: 1, sm: 1.5 }, minWidth: 0 }}>
               <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{label}</Typography>
-              <Typography sx={{ fontSize: { xs: '1rem', sm: '1.25rem' }, fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{value}</Typography>
+              <Typography sx={{ fontSize: { xs: '1rem', sm: '1.25rem' }, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
             </Card>
           ))}
         </Box>

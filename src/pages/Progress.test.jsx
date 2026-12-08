@@ -9,6 +9,7 @@ import Progress from './Progress';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { textBelow } from '../test/minText';
 import { mediaStyle } from '../test/mediaStyle';
+import { ownRulesOf } from '../test/containerCss';
 import { json, expectNoNestedContainer, expectChipOn, expectChipOff } from '../test/dom';
 import { format } from 'date-fns';
 
@@ -259,7 +260,8 @@ describe('righe degli esercizi', () => {
     const name = screen.getByText('Panca piana', { selector: '[data-exercise-row] p' }).parentElement;
     expect(mediaStyle(name, 900)['flex']).toMatch(/^0 0 (2[89]\d|3[0-2]\d)px$/);
     const value = within(r).getByText(/kg$/).parentElement;
-    expect(mediaStyle(value, 900)['margin-left']).toBe('auto');
+    // `auto` a ogni larghezza: sul telefono, se la riga va a capo, il valore sta a destra nella sua riga
+    expect(ownRulesOf(value)).toMatch(/margin-left:auto/);
     expect(getComputedStyle(value).textAlign).toBe('right');
   });
 

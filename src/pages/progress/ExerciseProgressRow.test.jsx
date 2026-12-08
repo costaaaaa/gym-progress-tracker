@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ExerciseProgressRow from './ExerciseProgressRow';
 import { STATUS } from '../../utils/progressOverview';
 import { polylineX } from '../../test/polyline';
+import { ownRulesOf } from '../../test/containerCss';
 
 const session = (date, value) => ({ id: date, date, value });
 
@@ -100,5 +101,14 @@ describe('unità di peso', () => {
     render(<ExerciseProgressRow item={item(sessions)} weightUnit="lb" favorite={false} onToggleFavorite={() => {}} />, { wrapper });
     expect(screen.getByText('220,5 lb')).toBeTruthy();
     expect(screen.queryByText(/kg/)).toBeNull();
+  });
+});
+
+describe('testo al 200%', () => {
+  it('la riga va a capo: il valore scende sotto il nome invece di schiacciarlo, e il nome ha una base minima in rem', () => {
+    render(<ExerciseProgressRow item={item([session('2026-10-01 18:00:00', 80), session('2026-10-08 18:00:00', 90)])} favorite={false} onToggleFavorite={() => {}} />, { wrapper });
+    const link = screen.getByRole('link');
+    expect(ownRulesOf(link)).toMatch(/flex-wrap:wrap/);
+    expect(ownRulesOf(screen.getByText('Panca piana').parentElement)).toMatch(/flex:1 1 4rem/);
   });
 });

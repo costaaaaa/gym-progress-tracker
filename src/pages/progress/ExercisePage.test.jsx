@@ -91,13 +91,14 @@ describe('intestazione', () => {
 });
 
 describe('riquadri', () => {
-  it('Attuale, Migliore e Sessioni, con il valore su una riga', async () => {
+  it('Attuale, Migliore e Sessioni, con il valore su una riga finché ci sta (con il testo al 200% a 320 px va a capo)', async () => {
     await mount();
     expect(within(tile('Attuale')).getByText('75 kg')).toBeTruthy();
     expect(within(tile('Migliore')).getByText('90 kg')).toBeTruthy();
     expect(within(tile('Sessioni')).getByText('7')).toBeTruthy();
     const value = within(tile('Attuale')).getByText('75 kg');
-    expect(getComputedStyle(value).whiteSpace).toBe('nowrap');
+    // niente `nowrap`: a 100% le colonne seguono il contenuto e il valore sta su una riga; con il testo al 200% non ci starebbe e uscirebbe dal riquadro
+    expect(getComputedStyle(value).whiteSpace).not.toBe('nowrap');
     expect(parseFloat(getComputedStyle(value).fontSize)).toBeGreaterThanOrEqual(16);
     expect(getComputedStyle(tile('Attuale').parentElement).display).toBe('grid');
   });

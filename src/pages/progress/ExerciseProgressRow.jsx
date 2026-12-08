@@ -43,9 +43,11 @@ const ExerciseProgressRow = ({ item, weightUnit, favorite, onToggleFavorite }) =
       <CardActionArea
         component={RouterLink}
         to={`/progressi/esercizi/${item.id}`}
-        sx={{ flex: 1, minWidth: 0, minHeight: 60, display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 3 }, py: 1.25, px: 1, borderRadius: radius.xxl, ...(laterInSession && { flexWrap: 'wrap', rowGap: 0 }) }}
+        sx={{ flex: 1, minWidth: 0, minHeight: 60, display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 3 }, py: 1.25, px: 1, borderRadius: radius.xxl,
+          // Va a capo (nome e grafico su una riga, il valore sotto) quando il nome resterebbe sotto 4 rem: con il testo ingrandito, a 100% non succede
+          flexWrap: 'wrap', rowGap: 0 }}
       >
-        <Box sx={{ flex: { xs: 1, md: '0 0 300px' }, minWidth: 0 }}>
+        <Box sx={{ flex: { xs: '1 1 4rem', md: '0 0 300px' }, minWidth: 0 }}>
           <Typography sx={{ fontWeight: 600, fontSize: '1rem', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{name}</Typography>
           <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
             {t('progress.last_session', { when: formatDaysAgo(t, lastDays) })}
@@ -54,7 +56,7 @@ const ExerciseProgressRow = ({ item, weightUnit, favorite, onToggleFavorite }) =
 
         <Sparkline sessions={sessions} color={TONE_COLOR[tone]} />
 
-        <Box sx={{ textAlign: 'right', minWidth: { xs: 76, md: 120 }, ml: { md: 'auto' } }}>
+        <Box sx={{ textAlign: 'right', minWidth: { xs: 76, md: 120 }, ml: 'auto' }}>
           <Typography variant="statNumber" sx={{ fontSize: '1.125rem' }}>{formatValue(t, mode, last.value, weightUnit)}</Typography>
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'baseline', gap: 0.75 }}>
             {recentPR && <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 700 }}>{t('progress.pr')}</Typography>}
