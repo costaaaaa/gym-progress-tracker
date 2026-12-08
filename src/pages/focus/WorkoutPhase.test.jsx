@@ -223,8 +223,11 @@ describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', (
   it.each([6, 12, 100, 250])('minimo %s: l\'elemento nascosto non è più largo della riga della pagina (100vw meno i due margini), così oltre quella larghezza il segnaposto si taglia ma la pagina non scorre', async (min) => {
     const { cell } = await renderFailure(min);
     expect(ownRulesOf(ruler(cell))).toContain('max-width:calc(100vw - 32px)');
-    // Il testo che eccede il tetto non deve allargare l'area scorrevole della pagina (l'elemento è nascosto, ma il suo testo esce dal riquadro)
-    expect(ownRulesOf(ruler(cell))).toContain('overflow:hidden');
+    // Il testo che eccede il tetto non deve allargare l'area scorrevole della pagina (l'elemento è nascosto, ma il suo testo esce dal riquadro).
+    // `clip` e non `hidden`: `hidden` fa dell'elemento un contenitore scorrevole e la cella non misura più il suo testo (provato: i segnaposti
+    // tornano tagliati)
+    expect(ownRulesOf(ruler(cell))).toContain('overflow:clip');
+    expect(ownRulesOf(ruler(cell))).not.toContain('overflow:hidden');
   });
 
   it('la base della cella a 100% è quella di prima (7,5 rem) e il peso non cambia: quando il segnaposto ha bisogno di più spazio, il peso prende quello che resta', async () => {
