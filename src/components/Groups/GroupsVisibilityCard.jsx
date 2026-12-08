@@ -65,15 +65,15 @@ const GroupsVisibilityCard = ({ notify }) => {
           </Typography>
         )}
         {groups?.map((g) => (
-          <Box key={g.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, py: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>
-            <Box sx={{ minWidth: 0 }}>
+          <Box key={g.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, py: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>
+            <Box sx={{ flex: '1 1 4rem', minWidth: 0 }}>
               <Link component={RouterLink} to={`/gruppi/${g.id}`} underline="none" sx={{ fontSize: '1rem', fontWeight: 600, '&:hover': { textDecoration: 'underline' } }}>{g.name}</Link>
               <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{roleLabel(g.my_role)}</Typography>
             </Box>
             {g.my_role === 'owner' ? (
-              <Button component={RouterLink} to={`/gruppi/${g.id}`} sx={NEUTRAL_TEXT}>{t('groups.visibility.manage')}</Button>
+              <Button component={RouterLink} to={`/gruppi/${g.id}`} sx={{ ...NEUTRAL_TEXT, flexShrink: 0 }}>{t('groups.visibility.manage')}</Button>
             ) : (
-              <Button onClick={() => setGroupToLeave(g)} sx={NEUTRAL_TEXT}>{t('groups.visibility.leave')}</Button>
+              <Button onClick={() => setGroupToLeave(g)} sx={{ ...NEUTRAL_TEXT, flexShrink: 0 }}>{t('groups.visibility.leave')}</Button>
             )}
           </Box>
         ))}

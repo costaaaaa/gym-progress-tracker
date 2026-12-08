@@ -35,7 +35,7 @@ const Metric = ({ row, board, weightUnit }) => {
   }
   return (
     <Box sx={{ minWidth: 150 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 1, mb: 0.5 }}>
         {row.workouts != null && <Typography sx={{ fontSize: '1rem', fontWeight: 700 }}>{row.workouts}/{row.goal}</Typography>}
         {row.volume_kg != null && <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{formatTotalInUnit(row.volume_kg, weightUnit, intlLocale())}</Typography>}
       </Box>
@@ -91,7 +91,7 @@ const LeaderboardTable = ({ rows, board, weightUnit }) => {
           >
             {row.rank}
           </Typography>
-          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
             <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
               {row.username}
             </Typography>

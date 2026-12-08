@@ -216,8 +216,8 @@ const GroupDetailContent = () => {
             <Card sx={{ p: '22px' }}>
               <Typography variant="cardTitle" sx={{ mb: 1 }}>{t('groups.detail.members')}</Typography>
               {members.map((m) => (
-                <Box key={m.username} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.75 }}>
-                  <Typography sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400 }}>
+                <Box key={m.username} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, py: 0.75 }}>
+                  <Typography sx={{ flex: '1 1 4rem', minWidth: 0, overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400 }}>
                     {m.username}{m.is_me ? t('groups.detail.me_suffix') : ''}
                   </Typography>
                   {m.role !== 'member' && <Chip size="small" label={roleLabel(m.role)} />}

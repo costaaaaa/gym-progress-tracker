@@ -491,6 +491,21 @@ describe('Gruppi, testo al 200%', () => {
     expect(getComputedStyle(name).overflowWrap).toBe('anywhere');
   });
 
+  it('i membri: la riga va a capo e il nome ha una base minima in rem, così il pulsante «Rimuovi» e l\'etichetta scendono invece di ridurlo a una lettera per riga', async () => {
+    await mountDetail();
+    const name = screen.getAllByText('luca').find((el) => el.closest('.MuiCard-root')?.textContent.includes('Membri'));
+    expect(ownRulesOf(name.parentElement)).toMatch(/flex-wrap:wrap/);
+    expect(ownRulesOf(name)).toMatch(/flex:1 1 4rem/);
+  });
+
+  it('la classifica: nome e «tu» vanno a capo, e il numero di allenamenti e il volume scendono uno sotto l\'altro se non ci stanno', async () => {
+    await mountDetail();
+    const name = screen.getAllByText('luca').find((el) => el.closest('li'));
+    expect(ownRulesOf(name.parentElement)).toMatch(/flex-wrap:wrap/);
+    const done = screen.getAllByText('3/3')[0];
+    expect(ownRulesOf(done.parentElement)).toMatch(/flex-wrap:wrap/);
+  });
+
   it('la finestra «Crea gruppo» e quella di conferma vanno a capo', async () => {
     await mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Crea gruppo' }));
