@@ -1,21 +1,20 @@
 // Card da condividere: il dialogo ha un titolo che lo nomina e l'anteprima sul canvas ha un testo alternativo
 // che riporta ciò che la card mostra. Il disegno vero non gira in jsdom: si prova solo il testo.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
 import i18n from '../i18n';
 import ShareCardDialog from './ShareCardDialog';
-import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
-import { isInlineContainer, containerRulesOf } from '../test/containerCss';
+import { isInlineContainer, containerRulesOf, ownRulesOf } from '../test/containerCss';
 import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
 import { buildShareStats } from '../utils/shareCard';
 import { setBrowserTimeZone } from '../test/timeZone';
-import { renderCardToCanvas, loadPhoto } from '../utils/renderShareCard';
+import { renderCardToCanvas, loadPhoto, canvasToPngFile } from '../utils/renderShareCard';
 
 vi.mock('../utils/analytics', () => ({ track: vi.fn() }));
 vi.mock('../utils/renderShareCard', () => ({
   loadCardFonts: () => Promise.resolve(),
   renderCardToCanvas: vi.fn(),
-  canvasToPngFile: () => Promise.resolve(null),
+  canvasToPngFile: vi.fn(() => Promise.resolve(null)),
   loadPhoto: vi.fn(() => Promise.resolve(null)),
 }));
 
@@ -140,24 +139,144 @@ describe('testo al 200%', () => {
     await act(async () => {});
     const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
     const paper = () => screen.getByRole('dialog');
-    expect(getComputedStyle(actions()).flexWrap).toBe('nowrap');
-    expect(wrapsOnlyInNarrowContainer(actions())).toBe(false);
+    // Senza props la riga non ha regole a contenitore né `overflow-wrap` proprio. Il primo controllo da solo non vede un `actionsSx` di
+    // default con le regole della Focus: senza finestra-contenitore sopra, quelle regole non si applicano mai e `containerRulesOf` è vuoto
+    expect(containerRulesOf(actions())).toEqual([]);
+    expect(ownRulesOf(actions())).not.toContain('overflow-wrap');
     expect(isInlineContainer(paper())).toBe(false);
     expect(getComputedStyle(paper()).overflowWrap).toBe('normal');
     rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
-    expect(wrapsOnlyInNarrowContainer(actions())).toBe(true);
+    // La riga va a capo comunque (vedi sotto): con le props si aggiunge solo la parola che si spezza nella query stretta
+    expect(containerRulesOf(actions())).toEqual([{ query: '(max-width: 19rem)', body: expect.stringContaining('overflow-wrap:anywhere') }]);
     // Il contenitore è la finestra (Paper), larga al massimo 600 px: la radice è larga quanto lo schermo (a 768 px e testo al 200%, 24rem)
     expect(isInlineContainer(paper())).toBe(true);
     expect(isInlineContainer(paper().closest('.MuiDialog-root'))).toBe(false);
     expect(getComputedStyle(paper()).overflowWrap).toBe('anywhere');
   });
+});
 
-  it('nella finestra stretta «Condividi» va a capo intero: la base del pulsante non è più 0, quindi la parola non si spezza', async () => {
-    render(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
+// Il perché di base `auto`, gap e riga che va a capo sta nei commenti della riga dei pulsanti, nel componente
+describe('riga dei pulsanti', () => {
+  it('«Condividi» ha la base del suo testo e la riga dei pulsanti va a capo, senza props (Storico) come con (Riepilogo)', async () => {
+    const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
-    const share = screen.getByRole('button', { name: 'Condividi' });
-    // A 100% e nella finestra larga resta flex: 1 (base 0); nella query stretta (19rem, sul Paper) la base è quella del contenuto
-    expect(getComputedStyle(share).flexBasis).toBe('0%');
-    expect(containerRulesOf(share)).toEqual([{ query: '(max-width: 19rem)', body: expect.stringContaining('flex:1 1 auto;') }]);
+    const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    const share = () => screen.getByRole('button', { name: 'Condividi' });
+    for (const props of [{}, FULL_WIDTH_DIALOG_WRAP]) {
+      rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...props} />);
+      expect(getComputedStyle(actions()).flexWrap).toBe('wrap');
+      expect(getComputedStyle(share()).flexBasis).toBe('auto');
+      expect(getComputedStyle(share()).flexGrow).toBe('1');
+    }
+  });
+
+  it('«Condividi» ha 4 px di padding laterale, quanti ne servono al margine di -4 px dell\'icona: icona e testo restano dentro il pulsante', async () => {
+    render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
+    await act(async () => {});
+    const rules = ownRulesOf(screen.getByRole('button', { name: 'Condividi' }));
+    expect(rules).toContain('padding-left:4px');
+    expect(rules).toContain('padding-right:4px');
+    expect(ownRulesOf(screen.getByRole('button', { name: 'Scarica' }))).not.toContain('padding-left:4px');
+  });
+
+  it('lo spazio fra i pulsanti è del gap (16 px in fila, 8 fra le righe), non del margine di MUI: il primo pulsante di ogni riga è allineato', async () => {
+    const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
+    await act(async () => {});
+    const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    for (const props of [{}, FULL_WIDTH_DIALOG_WRAP]) {
+      rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...props} />);
+      expect(actions().classList.contains('MuiDialogActions-spacing')).toBe(false);
+      expect(ownRulesOf(actions())).toContain('column-gap:16px');
+      expect(ownRulesOf(actions())).toContain('row-gap:8px');
+    }
+  });
+});
+
+// Il perché dell'icona e della regione `aria-live`: i commenti di «Copia» in ShareCardDialog.jsx
+describe('pulsante «Copia»', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ClipboardItem', class { constructor(items) { this.items = items; } });
+    Object.defineProperty(navigator, 'clipboard', { value: { write: vi.fn(() => Promise.resolve()) }, configurable: true });
+    canvasToPngFile.mockResolvedValue(new File(['x'], 'a.png', { type: 'image/png' }));
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); delete navigator.clipboard; canvasToPngFile.mockResolvedValue(null); });
+
+  const NAMES = { it: ['Copia', 'Copiata'], en: ['Copy', 'Copied'] };
+  const open = async (lang) => {
+    await i18n.changeLanguage(lang);
+    render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
+    await screen.findByRole('button', { name: NAMES[lang][0] });
+    await waitFor(() => expect(screen.getByRole('button', { name: NAMES[lang][0] }).disabled).toBe(false));
+  };
+  // Il clic e i due secondi: i timer finti solo da qui, dopo che la finestra è pronta
+  const copy = async (lang) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('button', { name: NAMES[lang][0] }));
+    await act(async () => { await Promise.resolve(); });
+  };
+  const announcement = () => screen.getByRole('status');
+
+  it.each(['it', 'en'])('in %s il nome del pulsante resta quello di prima dopo il clic, e il testo è una parola sola', async (lang) => {
+    await open(lang);
+    const [idle, done] = NAMES[lang];
+    const button = screen.getByRole('button', { name: idle });
+    expect(button.textContent).toBe(idle);
+    await copy(lang);
+    expect(screen.getByRole('button', { name: idle })).toBe(button);
+    expect(screen.queryByRole('button', { name: done })).toBeNull();
+    expect(button.textContent).toBe(idle);
+  });
+
+  it.each(['it', 'en'])('in %s l\'icona diventa ✓ per due secondi e poi torna quella di copia', async (lang) => {
+    await open(lang);
+    const button = screen.getByRole('button', { name: NAMES[lang][0] });
+    expect(button.querySelector('[data-testid="ContentCopyIcon"]')).not.toBeNull();
+    expect(button.querySelector('[data-testid="CheckIcon"]')).toBeNull();
+    await copy(lang);
+    expect(button.querySelector('[data-testid="CheckIcon"]')).not.toBeNull();
+    expect(button.querySelector('[data-testid="ContentCopyIcon"]')).toBeNull();
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(button.querySelector('[data-testid="ContentCopyIcon"]')).not.toBeNull();
+    expect(button.querySelector('[data-testid="CheckIcon"]')).toBeNull();
+  });
+
+  it.each(['it', 'en'])('in %s una regione live nascosta alla vista annuncia «Copiata» per due secondi e poi si svuota', async (lang) => {
+    await open(lang);
+    const live = announcement();
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent).toBe('');
+    // Fuori dal pulsante (non ne cambia il nome) e nascosta alla vista: fuori dal flusso, ritagliata, nessuna riga in più
+    expect(live.closest('button')).toBeNull();
+    expect(getComputedStyle(live).position).toBe('absolute');
+    expect(ownRulesOf(live)).toContain('clip:rect(0 0 0 0)');
+    await copy(lang);
+    expect(announcement()).toBe(live);
+    expect(live.textContent).toBe(NAMES[lang][1]);
+    act(() => { vi.advanceTimersByTime(1999); });
+    expect(live.textContent).toBe(NAMES[lang][1]);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(live.textContent).toBe('');
+  });
+
+  it.each(['it', 'en'])('in %s un secondo clic dopo 1000 ms annuncia di nuovo «Copiata», e la regione si svuota due secondi dopo l\'ultimo clic', async (lang) => {
+    await open(lang);
+    const live = announcement();
+    const word = NAMES[lang][1];
+    const records = [];
+    const observer = new MutationObserver((rs) => records.push(...rs));
+    observer.observe(live, { childList: true, subtree: true, characterData: true });
+    const announced = () => records.splice(0).filter((r) => [...r.addedNodes].some((n) => n.textContent === word)).length;
+    await copy(lang);
+    expect(announced()).toBe(1);
+    act(() => { vi.advanceTimersByTime(1000); });
+    fireEvent.click(screen.getByRole('button', { name: NAMES[lang][0] }));
+    await act(async () => { await Promise.resolve(); });
+    expect(announced()).toBe(1);
+    expect(live.textContent).toBe(word);
+    act(() => { vi.advanceTimersByTime(1999); });
+    expect(live.textContent).toBe(word);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(live.textContent).toBe('');
+    observer.disconnect();
   });
 });

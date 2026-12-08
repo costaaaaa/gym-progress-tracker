@@ -28,11 +28,22 @@ import { addedPlannedSets } from '../utils/focusSession';
 import { radius } from '../theme/radius';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
-import { fieldInRow } from '../theme/fieldInRow';
+import FieldFitToText from './FieldFitToText';
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
-const FIELD_IN_ROW = fieldInRow(3.75);
+// L'etichetta di un campo si taglia con l'ellissi se è più larga del campo (è sopra il campo, a 14 px, peso 600: ThemeModeContext,
+// MuiInputLabel): ogni campo non scende sotto la larghezza della sua etichetta, nella lingua in uso (FieldFitToText: lì c'è il come).
+// I tre campi hanno la stessa base (3,75 rem, 60 px) e si dividono lo spazio in parti uguali finché le etichette stanno; solo dove una
+// parte sarebbe più stretta del suo testo il campo prende il testo, e se i tre non ci stanno in fila l'ultimo va a capo (a 320 px, in
+// italiano, «Recupero (s)»).
+const LABEL_RULER_SX = (theme) => ({ ...theme.typography.body1, fontSize: '14px', fontWeight: 600 });
+
+const LabelFitField = ({ label, ...props }) => (
+  <FieldFitToText text={label} basis={3.75} rulerSx={LABEL_RULER_SX}>
+    <TextField label={label} size="small" {...props} />
+  </FieldFitToText>
+);
 
 // Valori di partenza dell'aggiunta: la forma compatta dell'esercizio corrente, se ha un target fisso (non a cedimento)
 const startValues = (exercise) => {
@@ -131,13 +142,11 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {[muscleLabel(selected.muscle_group), equipmentName(selected.equipment)].filter(Boolean).join(' · ')}
             </Typography>
-            {/* I tre campi stanno in fila finché c'è posto (3,75 rem l'uno: a 320 px a dimensione normale ci stanno), poi vanno a capo */}
+            {/* I tre campi stanno in fila finché c'è posto per le loro etichette (almeno 3,75 rem l'uno), poi l'ultimo va a capo */}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
-              <TextField label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)}
-                inputProps={{ inputMode: 'numeric' }} size="small" sx={FIELD_IN_ROW} />
-              <TextField label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} size="small" sx={FIELD_IN_ROW} />
-              <TextField label={t('picker.rest')} value={rest} onChange={(e) => setRest(e.target.value)}
-                inputProps={{ inputMode: 'numeric' }} size="small" sx={FIELD_IN_ROW} />
+              <LabelFitField label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
+              <LabelFitField label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} />
+              <LabelFitField label={t('picker.rest')} value={rest} onChange={(e) => setRest(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
             </Box>
             <ToggleButtonGroup exclusive fullWidth size="small" value={position}
               onChange={(_, v) => v && setPosition(v)} sx={{ mt: 2 }}>

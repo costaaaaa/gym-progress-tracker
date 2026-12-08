@@ -6,7 +6,7 @@ import FocusExercisePicker from './FocusExercisePicker';
 import { json } from '../test/dom';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
-import { isInlineContainer } from '../test/containerCss';
+import { isInlineContainer, ownRulesOf } from '../test/containerCss';
 
 const CATALOG = [
   { id: 20, name: 'Plank', muscle_group: 'addome', equipment: 'corpo_libero' },
@@ -53,11 +53,9 @@ describe('FocusExercisePicker · testo al 200%', () => {
     await i18n.changeLanguage('it');
     await apri();
     fireEvent.click(screen.getByText('Plank'));
-    const row = screen.getByLabelText('Serie').closest('.MuiFormControl-root').parentElement;
+    // Ogni campo sta in una cella, che è l'elemento della riga
+    const row = screen.getByLabelText('Serie').closest('.MuiFormControl-root').parentElement.parentElement;
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
-    for (const label of ['Serie', 'Ripetizioni', 'Recupero (s)']) {
-      expect(getComputedStyle(screen.getByLabelText(label).closest('.MuiFormControl-root')).minWidth).toBe('0px');
-    }
     expect(wrapsOnlyInNarrowContainer(screen.getByRole('button', { name: 'Indietro' }).parentElement)).toBe(true);
     // Dialogo fullWidth: il contenitore è la finestra (Paper), non la radice a tutto schermo (a 768 px la radice è larga 24rem a 200%)
     expect(isInlineContainer(screen.getByRole('dialog'))).toBe(true);
@@ -101,5 +99,60 @@ describe('FocusExercisePicker · testo al 200%', () => {
     await i18n.changeLanguage('it');
     await apri();
     expect(screen.getByRole('textbox', { name: 'Cerca un esercizio' }).getAttribute('enterkeyhint')).toBeNull();
+  });
+});
+
+// La larghezza minima di ogni campo segue la sua etichetta (testo, lingua): jsdom non fa il layout, si controlla la struttura che la
+// produce, la prova vera è la misura in browser
+describe('FocusExercisePicker · etichette dei campi', () => {
+  const apriScelto = async (lang) => {
+    await i18n.changeLanguage(lang);
+    await apri();
+    fireEvent.click(screen.getByText('Plank'));
+  };
+  const cells = (labels) => labels.map((label) => {
+    const field = screen.getByLabelText(label).closest('.MuiFormControl-root');
+    return { field, cell: field.parentElement, ruler: field.parentElement.querySelector(':scope > [aria-hidden="true"]') };
+  });
+
+  it.each([
+    ['it', ['Serie', 'Ripetizioni', 'Recupero (s)']],
+    ['en', ['Sets', 'Reps', 'Rest (s)']],
+  ])('in %s ogni campo sta in una cella con un elemento nascosto con il testo della sua etichetta, che ne fissa la larghezza minima', async (lang, labels) => {
+    await apriScelto(lang);
+    for (const { cell, field, ruler } of cells(labels)) {
+      const label = field.querySelector('label').textContent;
+      expect(ruler.textContent).toBe(label);
+      expect(ownRulesOf(ruler)).toContain('visibility:hidden');
+      expect(getComputedStyle(ruler).whiteSpace).toBe('nowrap');
+      expect(getComputedStyle(ruler).gridArea.replace(/\s/g, '')).toBe('1/1');
+      // L'etichetta del tema è alta 14 px, peso 600 (ThemeModeContext, MuiInputLabel): l'elemento nascosto ha lo stesso carattere
+      expect(ownRulesOf(ruler)).toContain('font-size:14px');
+      expect(ownRulesOf(ruler)).toContain('font-weight:600');
+      // La cella è l'elemento della riga: base 3,75 rem come prima, non scende sotto il testo; il campo la riempie senza misurarla
+      expect(getComputedStyle(cell).display).toBe('grid');
+      expect(ownRulesOf(cell)).toContain('flex:1 1 3.75rem');
+      expect(ownRulesOf(cell)).toContain('min-width:min-content');
+      expect(getComputedStyle(field).gridArea.replace(/\s/g, '')).toBe('1/1');
+      expect(ownRulesOf(field)).toContain('width:0');
+      expect(ownRulesOf(field)).toContain('min-width:100%');
+    }
+  });
+
+  it('i tre campi hanno la stessa base e nessun minimo in px: dove le etichette stanno, il layout è quello di prima', async () => {
+    await apriScelto('it');
+    for (const { cell } of cells(['Serie', 'Ripetizioni', 'Recupero (s)'])) {
+      expect(ownRulesOf(cell)).not.toMatch(/min-width:min\(/);
+      expect(ownRulesOf(cell)).not.toMatch(/\d+px/);
+    }
+  });
+
+  // Le etichette sono corte: nessun tetto alla larghezza dell'elemento nascosto (quello dei segnaposti lunghi è di WorkoutPhase)
+  it.each(['it', 'en'])('in %s l\'elemento nascosto non ha tetto alla larghezza', async (lang) => {
+    await apriScelto(lang);
+    for (const { ruler } of cells(lang === 'en' ? ['Sets', 'Reps', 'Rest (s)'] : ['Serie', 'Ripetizioni', 'Recupero (s)'])) {
+      expect(ownRulesOf(ruler)).not.toContain('max-width');
+      expect(ownRulesOf(ruler)).not.toContain('overflow');
+    }
   });
 });

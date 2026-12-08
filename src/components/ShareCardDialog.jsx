@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { visuallyHidden } from '@mui/utils';
 import {
   Dialog, DialogContent, DialogActions, Box, Button, Chip, Collapse, FormControlLabel, IconButton, Slider, Switch, Typography,
   CircularProgress, useMediaQuery, useTheme,
@@ -25,7 +26,6 @@ import { track } from '../utils/analytics';
 import { shareCardStrings } from '../i18n/shareCardStrings';
 import { CHIP_FONT } from '../utils/fonts';
 import { radius } from '../theme/radius';
-import { NARROW } from '../theme/dialogActionsWrap';
 import BackgroundSwatch from './BackgroundSwatch';
 
 const SWIPE_MIN_PX = 50;
@@ -84,7 +84,9 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
   const [fontsReady, setFontsReady] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
+  // Quante volte si è copiato nei due secondi in corso (0 = niente da annunciare): `copied` è l'icona ✓, il numero fa un nodo nuovo a ogni copia
+  const [copyCount, setCopyCount] = useState(0);
+  const copied = copyCount > 0;
   const copiedTimer = useRef(null);
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
   // Dita (o mouse) appoggiate sull'anteprima, in px della card
@@ -304,9 +306,9 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
       trackCard('copy');
-      setCopied(true);
+      setCopyCount((n) => n + 1);
       clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+      copiedTimer.current = setTimeout(() => setCopyCount(0), 2000);
     } catch {
       setError(t('share.error_copy'));
     }
@@ -428,19 +430,37 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
         )}
 
         {error && <Typography variant="body2" color="error">{error}</Typography>}
+        {/* «Copia» non cambia parola (resterebbe una larghezza diversa a riposo e dopo il tocco): per due secondi cambia l'icona, e gli
+            screen reader sentono «Copiata» da qui. Nascosta alla vista e fuori dal flusso: non occupa spazio né cambia il nome del pulsante.
+            La `key` cambia a ogni copia: un secondo clic entro i due secondi mette un nodo nuovo, e lo screen reader lo annuncia di nuovo */}
+        {canCopyImage && (
+          <Box role="status" aria-live="polite" sx={visuallyHidden}>
+            {copied && <span key={copyCount}>{t('share.copied')}</span>}
+          </Box>
+        )}
       </DialogContent>
-      <DialogActions sx={{ gap: 1, ...actionsSx }}>
+      {/* Senza i margini di MUI (a ogni pulsante dopo il primo, anche al primo di una seconda riga: non sarebbero allineati) lo spazio è del
+          gap: 16 px in fila, come prima (8 di gap e 8 di margine), e 8 fra le righe */}
+      <DialogActions disableSpacing sx={{ columnGap: 2, rowGap: 1, flexWrap: 'wrap', ...actionsSx }}>
         <Button variant="outlined" startIcon={<DownloadIcon />} onClick={handleDownload} disabled={!ready}>
           {t('share.download')}
         </Button>
         {canCopyImage && (
           <Button variant="outlined" startIcon={copied ? <CheckIcon /> : <CopyIcon />} onClick={handleCopy} disabled={!ready}>
-            {copied ? t('share.copied') : t('share.copy')}
+            {t('share.copy')}
           </Button>
         )}
-        {/* Con `flex: 1` la base è 0 e la riga non va mai a capo: dove il Focus rende la finestra un contenitore stretto la base torna quella del testo */}
+        {/* Base `auto` (il testo) e non `flex: 1` (base 0): la riga va a capo e «Condividi» scende con la propria larghezza invece di restringersi
+            e far uscire la parola. Quando i tre pulsanti stanno in fila prende lo spazio che resta, come prima. Con `flex: 1` icona e parola
+            uscivano dal pulsante fino a circa 400 px (10,5 px a 380 px; a 320 px il pulsante era largo 28-54 px). Padding laterale di 4 px
+            e non i 16 di MUI: la base `auto` lo include, e con 16 px la riga andrebbe a capo anche dove icona e testo stanno accanto agli
+            altri (come prima); i 4 px
+            sono il margine di -4 px dell'icona, che il padding di MUI assorbiva (con 0 l'icona sporgeva dal bordo fino a 4 px). Così
+            «Condividi» scende solo quando icona e testo non ci stanno più: senza una soglia in px o rem, che dipenderebbe dalla lingua.
+            A testo normale scende sotto 401 px in italiano e 389 in inglese (misurato a passi di 1 px), con il testo al 112,5% sotto 419
+            e 406, all'87,5% sotto 378 e 368. */}
         <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
-          sx={{ flex: 1, [NARROW]: { flex: '1 1 auto' } }}>
+          sx={{ flex: '1 1 auto', px: '4px' }}>
           {t('share.share')}
         </Button>
       </DialogActions>

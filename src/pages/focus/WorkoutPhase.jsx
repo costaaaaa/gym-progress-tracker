@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import {
   Container, Box, Typography, Button, ButtonBase, TextField, LinearProgress,
-  IconButton, Chip, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Fade
+  IconButton, Chip, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Fade, useTheme
 } from '@mui/material';
 import {
   Check as CheckIcon, Close as CloseIcon, Info as InfoIcon,
@@ -24,6 +24,7 @@ import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
 import { fieldInRow } from '../../theme/fieldInRow';
+import FieldFitToText from '../../components/FieldFitToText';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { SUGGESTION } from '../../utils/weightSuggestion';
@@ -42,20 +43,33 @@ const SUGGESTION_KEYS = {
 };
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
-const FIELD_IN_ROW = fieldInRow(7.5);
-// «a cedimento (min. 12)»: placeholder più piccolo (0,85 rem, a 200% il testo con due cifre è largo 276 px). Due misure seguono
-// TEXT_GROWTH, quindi a 100% il campo resta quello di prima:
+const FIELD_BASIS_REM = 7.5;
+const FIELD_IN_ROW = fieldInRow(FIELD_BASIS_REM);
+
+// Segnaposto «a cedimento (min. 12)»: più piccolo (0,85 rem, a 200% il testo con due cifre è largo 276 px) e con meno padding ai lati.
+// Due misure seguono TEXT_GROWTH, quindi a 100% il campo resta quello di prima:
 //   - il padding laterale è i 14 px di MUI a 100% e scende fino a 2 px a 200%;
-//   - la base del campo, nello shorthand `flex`, passa da 7,5 rem a 288 px a 200%: il campo non scende sotto quella larghezza,
-//     da solo sulla riga o accanto al peso se ci stanno entrambi. Il bordo è il fieldset in posizione assoluta e non toglie
-//     spazio: tolti i 2 px di padding per lato, dei 288 px ne restano 284 per i 276 del testo.
-// Un minimo a tre cifre non ci sta più su una finestra da 320 px.
+//   - la base della cella, nello shorthand `flex`, passa da 7,5 rem a 288 px a 200%: la cella non scende sotto quella larghezza,
+//     da sola sulla riga o accanto al peso se ci stanno entrambi.
 const FAILURE_SIDE_PADDING = `max(2px, calc(14px - ${TEXT_GROWTH}))`;
 const FAILURE_PLACEHOLDER_SX = {
-  flex: `1 1 max(7.5rem, calc(${TEXT_GROWTH} * 18))`,
   '& input::placeholder': { fontSize: '0.85rem', fontWeight: 500 },
   '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING },
 };
+
+// Serie a cedimento: il campo delle ripetizioni non scende sotto la larghezza del segnaposto, qualunque siano il testo (min. 6, min. 12,
+// nessun minimo), la lingua e la dimensione del carattere (FieldFitToText: lì c'è il come). Il resto è quello di prima: dove c'è posto
+// il campo prende la sua parte come sempre; dove non basta, il peso, che non ha un minimo, prende quello che resta; se non ci stanno
+// insieme vanno uno sotto l'altro. Oltre la larghezza utile della riga, per esempio un minimo a tre cifre a 200%, il segnaposto si
+// taglia ma la pagina non scorre.
+// Il carattere dell'elemento nascosto: il campo (1,2 rem) dà fontFamily e letterSpacing (in em, quindi calcolato su 1,2 rem) che il
+// segnaposto eredita come lunghezza; l'elemento interno ha poi il corpo e il peso del segnaposto.
+const FAILURE_BASIS = `max(${FIELD_BASIS_REM}rem, calc(${TEXT_GROWTH} * 18))`;
+const FAILURE_RULER_SX = (theme) => ({
+  fontSize: '1.2rem', fontFamily: theme.typography.fontFamily, letterSpacing: theme.typography.body1.letterSpacing,
+  paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING,
+});
+const FAILURE_RULER_TEXT_SX = { fontSize: '0.85rem', fontWeight: 500 };
 
 // Diametro dei pallini delle serie (px): quelli del riscaldamento sono più piccoli; la colonna di un valore è larga almeno quanto il pallino allenante
 const DOT_SIZE = 40;
@@ -71,6 +85,7 @@ export default function WorkoutPhase({
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
+  const theme = useTheme();
   const [suggestedOpen, setSuggestedOpen] = useState(false);
   // Il suggerimento che la finestra sta spiegando: resta lo stesso mentre si chiude, anche se «Non suggerire più» l'ha tolto
   const [explained, setExplained] = useState(null);
@@ -108,7 +123,7 @@ export default function WorkoutPhase({
     : t('focus.done_sets.aria', { done: doneCount, total: dotStatuses.length });
   const doneValues = dotSets.filter(Boolean).map((set) => formatSetText(set.weight, set.reps, weightUnit));
   const doneSetsLabel = doneValues.length > 0 ? t('focus.done_sets.aria_values', { summary: doneSummary, values: doneValues.join(', ') }) : doneSummary;
-  // "a cedimento (min. 6)" non entra nel campo a dimensione piena: placeholder più piccolo
+  // «a cedimento (min. 6)» non entra nel campo a dimensione piena: segnaposto più piccolo e cella con la larghezza del suo testo
   const failureTarget = plannedSetAt(currentExercise, currentSetIndex)?.to_failure === true;
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: colors.bg, color: colors.text, display: 'flex', flexDirection: 'column' }}>
@@ -231,17 +246,23 @@ export default function WorkoutPhase({
             );
           })()}
 
-          {/* Due campi affiancati; con il testo ingrandito (la base è in rem) vanno uno sotto l'altro, a tutta larghezza */}
+          {/* Peso e ripetizioni stanno affiancati finché c'è posto per entrambi (base 7,5 rem: con il testo ingrandito non ci stanno più) e poi
+              vanno uno sotto l'altro, a tutta larghezza */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
             <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weightInput} onChange={(e) => onWeightChange(e.target.value)}
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
               sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
-            {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
-            <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
-              placeholder={target}
-              onFocus={(e) => e.target.select()}
-              fullWidth inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
-              sx={focusFieldSx(colors, '1.2rem', { ...FIELD_IN_ROW, ...(failureTarget && FAILURE_PLACEHOLDER_SX) })} />
+            <FieldFitToText text={failureTarget ? target : null} basis={failureTarget ? FAILURE_BASIS : FIELD_BASIS_REM}
+              // Tetto del segnaposto nascosto: la riga non è più larga di 100vw meno i margini del Container, 16 px per lato sotto i
+              // 600 px; sopra il Container è largo al massimo 600 px e il testo non supera la riga (il perché del tetto: FieldFitToText)
+              maxTextWidth={`calc(100vw - 2 * ${theme.spacing(2)})`} rulerSx={FAILURE_RULER_SX} textSx={FAILURE_RULER_TEXT_SX}>
+              {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
+              <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
+                placeholder={target}
+                onFocus={(e) => e.target.select()}
+                fullWidth inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
+                sx={focusFieldSx(colors, '1.2rem', failureTarget && FAILURE_PLACEHOLDER_SX)} />
+            </FieldFitToText>
           </Box>
 
           {/* Il riscaldamento non ha tecnica di intensità; con lo strumento spento la riga non c'è */}
