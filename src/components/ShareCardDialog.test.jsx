@@ -153,7 +153,6 @@ describe('testo al 200%', () => {
     expect(isInlineContainer(paper().closest('.MuiDialog-root'))).toBe(false);
     expect(getComputedStyle(paper()).overflowWrap).toBe('anywhere');
   });
-
 });
 
 // Il perché di base `auto`, gap e riga che va a capo sta nei commenti della riga dei pulsanti, nel componente
@@ -171,7 +170,7 @@ describe('riga dei pulsanti', () => {
     }
   });
 
-  // La base `auto` include il padding: senza, la riga andrebbe a capo anche dove «Condividi» sta, un po' stretto, accanto agli altri
+  // Il perché: il commento di «Condividi» in ShareCardDialog.jsx
   it('«Condividi» non ha padding laterale: la riga va a capo solo quando icona e testo non ci stanno più', async () => {
     render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
@@ -194,8 +193,7 @@ describe('riga dei pulsanti', () => {
   });
 });
 
-// «Copia» non cambia parola: per due secondi cambia solo l'icona (✓), e una regione `aria-live` nascosta alla vista annuncia «Copiata»
-// agli screen reader. Così il pulsante ha sempre la stessa larghezza e la riga dei pulsanti non cambia a capo al tocco
+// Il perché dell'icona e della regione `aria-live`: i commenti di «Copia» in ShareCardDialog.jsx
 describe('pulsante «Copia»', () => {
   beforeEach(() => {
     vi.stubGlobal('ClipboardItem', class { constructor(items) { this.items = items; } });
@@ -259,5 +257,28 @@ describe('pulsante «Copia»', () => {
     expect(live.textContent).toBe(NAMES[lang][1]);
     act(() => { vi.advanceTimersByTime(1); });
     expect(live.textContent).toBe('');
+  });
+
+  // Un secondo clic con «Copiata» già nella regione non cambia il testo: senza un nodo nuovo lo screen reader non lo ripete
+  it.each(['it', 'en'])('in %s un secondo clic dopo 1000 ms annuncia di nuovo «Copiata», e la regione si svuota due secondi dopo l\'ultimo clic', async (lang) => {
+    await open(lang);
+    const live = announcement();
+    const word = NAMES[lang][1];
+    const records = [];
+    const observer = new MutationObserver((rs) => records.push(...rs));
+    observer.observe(live, { childList: true, subtree: true, characterData: true });
+    const announced = () => records.splice(0).filter((r) => [...r.addedNodes].some((n) => n.textContent === word)).length;
+    await copy(lang);
+    expect(announced()).toBe(1);
+    act(() => { vi.advanceTimersByTime(1000); });
+    fireEvent.click(screen.getByRole('button', { name: NAMES[lang][0] }));
+    await act(async () => { await Promise.resolve(); });
+    expect(announced()).toBe(1);
+    expect(live.textContent).toBe(word);
+    act(() => { vi.advanceTimersByTime(1999); });
+    expect(live.textContent).toBe(word);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(live.textContent).toBe('');
+    observer.disconnect();
   });
 });

@@ -84,7 +84,9 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
   const [fontsReady, setFontsReady] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
+  // Quante volte si è copiato nei due secondi in corso (0 = niente da annunciare): `copied` è l'icona ✓, il numero fa un nodo nuovo a ogni copia
+  const [copyCount, setCopyCount] = useState(0);
+  const copied = copyCount > 0;
   const copiedTimer = useRef(null);
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
   // Dita (o mouse) appoggiate sull'anteprima, in px della card
@@ -304,9 +306,9 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': file })]);
       trackCard('copy');
-      setCopied(true);
+      setCopyCount((n) => n + 1);
       clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopied(false), 2000);
+      copiedTimer.current = setTimeout(() => setCopyCount(0), 2000);
     } catch {
       setError(t('share.error_copy'));
     }
@@ -430,7 +432,12 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
         {error && <Typography variant="body2" color="error">{error}</Typography>}
         {/* «Copia» non cambia parola (resterebbe una larghezza diversa a riposo e dopo il tocco): per due secondi cambia l'icona, e gli
             screen reader sentono «Copiata» da qui. Nascosta alla vista e fuori dal flusso: non occupa spazio né cambia il nome del pulsante */}
-        {canCopyImage && <Box role="status" aria-live="polite" sx={visuallyHidden}>{copied ? t('share.copied') : ''}</Box>}
+        {/* La `key` cambia a ogni copia: un secondo clic entro i due secondi mette un nodo nuovo, e lo screen reader lo annuncia di nuovo */}
+        {canCopyImage && (
+          <Box role="status" aria-live="polite" sx={visuallyHidden}>
+            {copied && <span key={copyCount}>{t('share.copied')}</span>}
+          </Box>
+        )}
       </DialogContent>
       {/* Senza i margini di MUI (a ogni pulsante dopo il primo, anche al primo di una seconda riga: non sarebbero allineati) lo spazio è del
           gap: 16 px in fila, come prima (8 di gap e 8 di margine), e 8 fra le righe */}
