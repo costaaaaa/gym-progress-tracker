@@ -23,7 +23,8 @@ import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
-import { fieldInRow, fieldCellInRow, CELL_WITH_RULER, FIELD_IN_CELL, RULER_SX } from '../../theme/fieldInRow';
+import { fieldInRow } from '../../theme/fieldInRow';
+import FieldFitToText from '../../components/FieldFitToText';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { SUGGESTION } from '../../utils/weightSuggestion';
@@ -55,19 +56,15 @@ const FAILURE_PLACEHOLDER_SX = {
   '& .MuiOutlinedInput-input': { ...FOCUS_FIELD_PADDING, paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING },
 };
 
-// Il campo delle ripetizioni sta in una cella (theme/fieldInRow.js): l'elemento della riga è la cella, `flex` e minimo sono suoi.
-const REPS_CELL_SX = fieldCellInRow(7.5);
-
-// Serie a cedimento: nella stessa cella del campo c'è un elemento nascosto con il testo del segnaposto, sulla stessa riga, con il suo
-// carattere e lo stesso padding laterale. La cella non scende sotto la sua larghezza: il segnaposto sta intero qualunque siano il testo
-// (min. 6, min. 12, nessun minimo), la lingua e la dimensione del carattere della radice. Il resto è quello di prima: dove c'è posto il
-// campo prende la sua parte come sempre; dove non basta, il peso, che non ha un minimo, prende quello che resta; se non ci stanno insieme
-// vanno uno sotto l'altro.
-// Il carattere: il campo (1,2 rem) dà fontFamily e letterSpacing (in em, quindi calcolato su 1,2 rem) che il segnaposto eredita come
-// lunghezza; l'elemento interno ha poi il corpo e il peso del segnaposto.
-const FAILURE_CELL_SX = { ...REPS_CELL_SX, ...CELL_WITH_RULER, flex: `1 1 max(7.5rem, calc(${TEXT_GROWTH} * 18))` };
+// Serie a cedimento: il campo delle ripetizioni non scende sotto la larghezza del segnaposto, qualunque siano il testo (min. 6, min. 12,
+// nessun minimo), la lingua e la dimensione del carattere (FieldFitToText: lì c'è il come). Il resto è quello di prima: dove c'è posto
+// il campo prende la sua parte come sempre; dove non basta, il peso, che non ha un minimo, prende quello che resta; se non ci stanno
+// insieme vanno uno sotto l'altro. Oltre la larghezza utile della riga, per esempio un minimo a tre cifre a 200%, il segnaposto si
+// taglia ma la pagina non scorre.
+// Il carattere dell'elemento nascosto: il campo (1,2 rem) dà fontFamily e letterSpacing (in em, quindi calcolato su 1,2 rem) che il
+// segnaposto eredita come lunghezza; l'elemento interno ha poi il corpo e il peso del segnaposto.
+const FAILURE_BASIS = `max(7.5rem, calc(${TEXT_GROWTH} * 18))`;
 const FAILURE_RULER_SX = (theme) => ({
-  ...RULER_SX,
   fontSize: '1.2rem', fontFamily: theme.typography.fontFamily, letterSpacing: theme.typography.body1.letterSpacing,
   paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING,
 });
@@ -253,19 +250,15 @@ export default function WorkoutPhase({
             <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weightInput} onChange={(e) => onWeightChange(e.target.value)}
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
               sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
-            <Box sx={failureTarget ? FAILURE_CELL_SX : REPS_CELL_SX}>
+            <FieldFitToText text={failureTarget ? target : null} basis={failureTarget ? FAILURE_BASIS : '7.5rem'}
+              rulerSx={FAILURE_RULER_SX} textSx={FAILURE_RULER_TEXT_SX}>
               {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
               <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
                 placeholder={target}
                 onFocus={(e) => e.target.select()}
                 fullWidth inputProps={{ inputMode: 'numeric', pattern: '[0-9]*' }}
-                sx={focusFieldSx(colors, '1.2rem', { ...FIELD_IN_CELL, ...(failureTarget && FAILURE_PLACEHOLDER_SX) })} />
-              {failureTarget && (
-                <Box component="span" aria-hidden="true" sx={FAILURE_RULER_SX}>
-                  <Box component="span" sx={FAILURE_RULER_TEXT_SX}>{target}</Box>
-                </Box>
-              )}
-            </Box>
+                sx={focusFieldSx(colors, '1.2rem', failureTarget && FAILURE_PLACEHOLDER_SX)} />
+            </FieldFitToText>
           </Box>
 
           {/* Il riscaldamento non ha tecnica di intensità; con lo strumento spento la riga non c'è */}

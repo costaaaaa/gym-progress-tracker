@@ -28,24 +28,21 @@ import { addedPlannedSets } from '../utils/focusSession';
 import { radius } from '../theme/radius';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
-import { fieldCellInRow, CELL_WITH_RULER, FIELD_IN_CELL, RULER_SX } from '../theme/fieldInRow';
+import FieldFitToText from './FieldFitToText';
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
 // L'etichetta di un campo si taglia con l'ellissi se è più larga del campo (è sopra il campo, a 14 px, peso 600: ThemeModeContext,
-// MuiInputLabel). Ogni campo sta in una cella con un elemento nascosto con il testo della sua etichetta, nella stessa lingua e con lo
-// stesso carattere: la cella non scende sotto quella larghezza. I tre campi hanno la stessa base (3,75 rem, 60 px) e si dividono lo
-// spazio in parti uguali finché le etichette stanno; solo dove una parte sarebbe più stretta del suo testo la cella prende il testo, e se
-// i tre non ci stanno in fila l'ultimo va a capo. (theme/fieldInRow.js)
-const FIELD_CELL_SX = { ...fieldCellInRow(3.75), ...CELL_WITH_RULER };
-const LABEL_RULER_SX = (theme) => ({ ...RULER_SX, ...theme.typography.body1, fontSize: '14px', fontWeight: 600 });
+// MuiInputLabel): ogni campo non scende sotto la larghezza della sua etichetta, nella lingua in uso (FieldFitToText: lì c'è il come).
+// I tre campi hanno la stessa base (3,75 rem, 60 px) e si dividono lo spazio in parti uguali finché le etichette stanno; solo dove una
+// parte sarebbe più stretta del suo testo il campo prende il testo, e se i tre non ci stanno in fila l'ultimo va a capo (a 320 px, in
+// italiano, «Recupero (s)»).
+const LABEL_RULER_SX = (theme) => ({ ...theme.typography.body1, fontSize: '14px', fontWeight: 600 });
 
-// Un campo con la sua cella e l'elemento nascosto con il testo dell'etichetta
-const FieldWithRuler = ({ label, ...props }) => (
-  <Box sx={FIELD_CELL_SX}>
-    <TextField label={label} size="small" sx={FIELD_IN_CELL} {...props} />
-    <Box component="span" aria-hidden="true" sx={LABEL_RULER_SX}>{label}</Box>
-  </Box>
+const Field = ({ label, ...props }) => (
+  <FieldFitToText text={label} basis="3.75rem" rulerSx={LABEL_RULER_SX}>
+    <TextField label={label} size="small" {...props} />
+  </FieldFitToText>
 );
 
 // Valori di partenza dell'aggiunta: la forma compatta dell'esercizio corrente, se ha un target fisso (non a cedimento)
@@ -145,11 +142,11 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {[muscleLabel(selected.muscle_group), equipmentName(selected.equipment)].filter(Boolean).join(' · ')}
             </Typography>
-            {/* I tre campi stanno in fila finché c'è posto (3,75 rem l'uno: a 320 px a dimensione normale ci stanno), poi vanno a capo */}
+            {/* I tre campi stanno in fila finché c'è posto per le loro etichette (almeno 3,75 rem l'uno), poi l'ultimo va a capo */}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
-              <FieldWithRuler label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
-              <FieldWithRuler label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} />
-              <FieldWithRuler label={t('picker.rest')} value={rest} onChange={(e) => setRest(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
+              <Field label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
+              <Field label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} />
+              <Field label={t('picker.rest')} value={rest} onChange={(e) => setRest(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
             </Box>
             <ToggleButtonGroup exclusive fullWidth size="small" value={position}
               onChange={(_, v) => v && setPosition(v)} sx={{ mt: 2 }}>

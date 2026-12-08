@@ -199,9 +199,8 @@ describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', (
     expect(getComputedStyle(hidden).visibility).toBe('hidden');
     expect(getComputedStyle(hidden).whiteSpace).toBe('nowrap');
     expect(getComputedStyle(hidden).gridArea.replace(/\s/g, '')).toBe('1/1');
-    // La cella non scende sotto la larghezza di quel testo; il campo vi sta dentro senza contribuire alla misura (`width: 0` e minimo 100%)
+    // Il perché di ogni regola: FieldFitToText
     expect(ownRulesOf(cell)).toContain('min-width:min-content');
-    // e nella stessa area dell'elemento nascosto: senza, la griglia lo metterebbe sulla riga sotto e la cella sarebbe più alta di 29 px
     expect(getComputedStyle(field).gridArea.replace(/\s/g, '')).toBe('1/1');
     expect(ownRulesOf(field)).toContain('width:0');
     expect(ownRulesOf(field)).toContain('min-width:100%');
@@ -218,6 +217,12 @@ describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', (
     expect(ownRulesOf(text)).toContain('font-size:0.85rem');
     expect(ownRulesOf(text)).toContain('font-weight:500');
     expect(inputRulesOf(field)).toContain('padding-left:max(2px, calc(14px - (1rem - 16px)))');
+  });
+
+  // Il tetto e il perché: FieldFitToText. Un minimo a tre cifre (fino a 250) a 200% è più largo della riga (303 px contro 288 a 320 px)
+  it.each([6, 12, 100, 250])('minimo %s: l\'elemento nascosto non è più largo della riga della pagina (100vw meno i due margini), così oltre quella larghezza il segnaposto si taglia ma la pagina non scorre', async (min) => {
+    const { cell } = await renderFailure(min);
+    expect(ownRulesOf(ruler(cell))).toContain('max-width:calc(100vw - 32px)');
   });
 
   it('la base della cella a 100% è quella di prima (7,5 rem) e il peso non cambia: quando il segnaposto ha bisogno di più spazio, il peso prende quello che resta', async () => {
