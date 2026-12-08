@@ -324,3 +324,10 @@ describe('errore di lettura', () => {
     expect((await screen.findByRole('alert')).textContent).not.toMatch(/undefined|null/);
   });
 });
+
+describe('ricerca, testo al 200%', () => {
+  it('il segnaposto della ricerca va a capo invece di essere tagliato (un campo che lo manda a capo)', async () => {
+    await mountLoaded();
+    expect(screen.getByRole('textbox', { name: 'Cerca un esercizio' }).tagName).toBe('TEXTAREA');
+  });
+});

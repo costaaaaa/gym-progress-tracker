@@ -6,6 +6,7 @@ import PlannedSetsEditor from './PlannedSetsEditor';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { buildPlannedSets, fromCompact } from '../utils/plannedSets';
 import { DROP, normal, failure } from '../test/plannedSets';
+import { ownRulesOf } from '../test/containerCss';
 
 const setup = (value = null) => {
   const onChange = vi.fn();
@@ -235,5 +236,31 @@ describe('PlannedSetsEditor · tecniche offerte', () => {
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Negative' }));
     fireEvent.mouseDown(rowOf(1).getByRole('combobox'));
     expect(within(screen.getByRole('listbox')).queryByRole('option', { name: 'Super set' })).toBeNull();
+  });
+});
+
+// Testo al 200% (WCAG 1.4.4): con le etichette e «A cedimento» ingranditi i campi non stanno più affiancati e vanno a capo.
+// jsdom non fa il layout: si controlla il CSS scritto (la base dei campi è in rem, quindi segue il testo della radice)
+describe('PlannedSetsEditor · testo al 200%', () => {
+  const rowOfField = (label) => screen.getByLabelText(label).closest('.MuiTextField-root').parentElement;
+
+  it('«Serie» e «Riscaldamento» stanno affiancati finché c\'è posto, poi vanno a capo con una base in rem', () => {
+    setup();
+    const row = rowOfField('Serie');
+    expect(getComputedStyle(row).flexWrap).toBe('wrap');
+    expect(row.contains(screen.getByLabelText('Riscaldamento'))).toBe(true);
+    const field = screen.getByLabelText('Serie').closest('.MuiTextField-root');
+    expect(ownRulesOf(field)).toContain('flex:1 1 5.5rem');
+    expect(ownRulesOf(field)).toContain('min-width:0');
+  });
+
+  it('nella forma per serie il campo e «A cedimento» vanno a capo, e l\'etichetta si spezza invece di uscire', () => {
+    setup();
+    fireEvent.click(switchDiverse());
+    const row = rowOf(1).getByRole('textbox').closest('.MuiTextField-root').parentElement;
+    expect(getComputedStyle(row).flexWrap).toBe('wrap');
+    expect(ownRulesOf(rowOf(1).getByRole('textbox').closest('.MuiTextField-root'))).toContain('flex:1 1 3rem');
+    const label = rowOf(1).getByLabelText('A cedimento').closest('label');
+    expect(getComputedStyle(label).whiteSpace).toBe('normal');
   });
 });

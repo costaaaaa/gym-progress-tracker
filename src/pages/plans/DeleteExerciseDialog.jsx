@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma di eliminazione di un esercizio da un giorno. `target` è `{ dayId, exercise }` e resta valorizzato
 // finché il dialog si chiude. `onClose` serve per annullare; alla conferma `onDelete(target)` elimina e chiude chi
@@ -26,6 +27,8 @@ const DeleteExerciseDialog = ({ open, target, onClose, onDelete }) => {
     <Dialog
       open={open}
       onClose={onClose}
+      sx={SHRINK_DIALOG_WRAP.rootSx}
+      PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}
       aria-labelledby="alert-dialog-title"
       aria-describedby="alert-dialog-description"
     >
@@ -40,7 +43,7 @@ const DeleteExerciseDialog = ({ open, target, onClose, onDelete }) => {
           )}
         </DialogContentText>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
         <Button
           onClick={onClose}
           color="primary"

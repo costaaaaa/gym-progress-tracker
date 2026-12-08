@@ -13,6 +13,7 @@ import { techniqueChoices } from '../utils/intensityTechniques';
 import { MAX_WORKING } from '../utils/plannedSets';
 import { radius } from '../theme/radius';
 import { FIELD_HEIGHT } from '../theme/fieldHeight';
+import { fieldInRow } from '../theme/fieldInRow';
 import {
   addRow, draftErrors, draftFromPlannedSets, draftToCompact, draftToList, plannedSetsFromDraft, removeRow,
 } from '../utils/plannedSetsDraft';
@@ -53,7 +54,8 @@ const PlannedSetsEditor = ({ value, onChange }) => {
     else if (compactDraft) setDraft(compactDraft);
   };
 
-  const warmupsField = (
+  // In una riga che va a capo il campo ha una base in rem (`fieldInRow`); da solo, in colonna, riempie la larghezza
+  const warmupsField = (rowSx) => (
     <TextField
       label={t('plan_editor.warmups')}
       value={draft.warmups}
@@ -61,7 +63,8 @@ const PlannedSetsEditor = ({ value, onChange }) => {
       error={Boolean(errors.warmups)}
       helperText={shown(draft.warmups, errors.warmups)}
       inputProps={numeric}
-      fullWidth
+      fullWidth={!rowSx}
+      sx={rowSx}
     />
   );
 
@@ -79,7 +82,8 @@ const PlannedSetsEditor = ({ value, onChange }) => {
 
       {!draft.list ? (
         <>
-          <Stack direction="row" spacing={2}>
+          {/* Con il testo al 200% i due campi non stanno più affiancati: il secondo va sotto */}
+          <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
             <TextField
               label={t('plan_editor.sets')}
               value={draft.sets}
@@ -87,9 +91,9 @@ const PlannedSetsEditor = ({ value, onChange }) => {
               error={Boolean(errors.sets)}
               helperText={shown(draft.sets, errors.sets)}
               inputProps={numeric}
-              fullWidth
+              sx={fieldInRow(5.5)}
             />
-            {warmupsField}
+            {warmupsField(fieldInRow(5.5))}
           </Stack>
           <TextField
             label={t(draft.row.to_failure ? 'plan_editor.min' : 'plan_editor.reps')}
@@ -114,7 +118,7 @@ const PlannedSetsEditor = ({ value, onChange }) => {
         </>
       ) : (
         <>
-          {warmupsField}
+          {warmupsField()}
           {draft.rows.map((row, index) => (
             <Box
               key={index}
@@ -134,7 +138,7 @@ const PlannedSetsEditor = ({ value, onChange }) => {
                 </IconButton>
               </Stack>
               <Stack spacing={1.5}>
-                <Stack direction="row" spacing={1} alignItems="flex-start">
+                <Stack direction="row" spacing={1} useFlexGap alignItems="flex-start" sx={{ flexWrap: 'wrap' }}>
                   <TextField
                     size="small"
                     label={t(row.to_failure ? 'plan_editor.min' : 'plan_editor.target')}
@@ -143,9 +147,9 @@ const PlannedSetsEditor = ({ value, onChange }) => {
                     error={Boolean(errors.rows[index])}
                     helperText={shown(row.target, errors.rows[index])}
                     inputProps={numeric}
-                    sx={{ flex: 1, minWidth: 0 }}
+                    sx={fieldInRow(3)}
                   />
-                  <Box sx={{ display: 'flex', flexDirection: 'column', flexShrink: 0 }}>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     {/* Etichetta invisibile, della stessa altezza di quella del campo accanto: allinea
                         la casella al campo (sotto la sua etichetta), non all'etichetta stessa. component="span"
                         e aria-hidden: non è l'etichetta di nessun controllo, solo uno spaziatore */}
@@ -153,7 +157,7 @@ const PlannedSetsEditor = ({ value, onChange }) => {
                     <FormControlLabel
                       control={<Checkbox size="small" checked={row.to_failure} onChange={(e) => patchRows(index, { to_failure: e.target.checked, target: '' })} />}
                       label={t('plan_editor.to_failure')}
-                      sx={{ mr: 0, height: FIELD_HEIGHT, whiteSpace: 'nowrap' }}
+                      sx={{ mr: 0, minHeight: FIELD_HEIGHT, whiteSpace: 'normal', overflowWrap: 'anywhere' }}
                     />
                   </Box>
                 </Stack>

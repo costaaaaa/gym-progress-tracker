@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma di eliminazione di una scheda. `plan` resta valorizzato finché il dialog si chiude; `onDelete(scheda)`
 // elimina e il dialog si chiude comunque. Per una scheda attiva, `readGoalAfterDelete()` dice a quale obiettivo
@@ -39,6 +40,8 @@ const DeletePlanDialog = ({ open, plan, onClose, onDelete, readGoalAfterDelete }
     <Dialog
       open={open}
       onClose={onClose}
+      sx={SHRINK_DIALOG_WRAP.rootSx}
+      PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}
       aria-labelledby="alert-dialog-title"
       aria-describedby="alert-dialog-description"
     >
@@ -57,7 +60,7 @@ const DeletePlanDialog = ({ open, plan, onClose, onDelete, readGoalAfterDelete }
           )}
         </DialogContentText>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
         <Button
           onClick={onClose}
           color="primary"

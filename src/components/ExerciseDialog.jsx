@@ -28,6 +28,9 @@ import { muscleLabel, equipmentName } from '../i18n/labels';
 import PlannedSetsEditor from './PlannedSetsEditor';
 import ButtonSpinner from './ButtonSpinner';
 import { plansPath } from '../i18n/paths';
+import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
+import { fieldInRow } from '../theme/fieldInRow';
+import WrapPlaceholderField from './WrapPlaceholderField';
 
 // Helper per rendere maiuscola la prima lettera
 const capitalize = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
@@ -225,7 +228,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <DialogTitle>{t('exercise_dialog.title')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
@@ -309,10 +312,11 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
           {exercise.muscleGroup && !loadingExercises && (
             <Box>
               <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, mb: 1 }}>{t('exercise_dialog.not_found')}</Typography>
-              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                <TextField
+              {/* Con il testo al 200% il pulsante «Crea» va sotto il campo, che ha tutta la larghezza per il segnaposto */}
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                <WrapPlaceholderField
                   size="small"
-                  fullWidth
+                  sx={fieldInRow(3)}
                   value={newName}
                   onChange={(e) => { setNewName(e.target.value); setCreateError(null); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) handleCreate(); }}
@@ -410,7 +414,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
           />
         </Box>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button 
           onClick={handleSubmit} 

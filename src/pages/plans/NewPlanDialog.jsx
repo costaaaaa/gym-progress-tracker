@@ -4,6 +4,8 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import LockedRow from '../../components/LockedRow';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import WrapPlaceholderField from '../../components/WrapPlaceholderField';
 
 const MAX_DAY_OPTIONS = 7; // giorni offerti al massimo nella nuova scheda
 
@@ -30,14 +32,13 @@ const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <DialogTitle>{t('plans.new')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-          <TextField
+          <WrapPlaceholderField
             autoFocus
             label={t('plans.new_dialog.name')}
-            type="text"
             fullWidth
             placeholder={t('plans.new_dialog.name_placeholder')}
             value={newPlan.name}
@@ -48,7 +49,7 @@ const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
             type="text"
             fullWidth
             multiline
-            rows={2}
+            minRows={2}
             placeholder={t('plans.new_dialog.description_placeholder')}
             value={newPlan.description}
             onChange={(e) => setNewPlan({ ...newPlan, description: e.target.value })}
@@ -73,7 +74,7 @@ const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
           )}
         </Box>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button onClick={handleCreate} variant="contained" disabled={!newPlan.name}>
           {t('common.create')}

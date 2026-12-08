@@ -5,6 +5,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import ExerciseDialog from './ExerciseDialog';
 import i18n from '../i18n';
 import { json } from '../test/dom';
+import { dialogReflows } from '../test/dialogWrap';
+import { ownRulesOf } from '../test/containerCss';
 
 const RECORDS = [
   { id: 1, name: 'Squat (Bilanciere)', muscle_group: 'gambe', equipment: 'bilanciere' },
@@ -231,5 +233,25 @@ describe('ExerciseDialog · esercizi personali al limite', () => {
     await provaACreare(false);
     expect(screen.getByText(MSG, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Confronta i piani' })).toBeNull();
+  });
+});
+
+// Testo al 200% (WCAG 1.4.4): la finestra si spezza, i pulsanti vanno a capo e il campo del nuovo esercizio va sopra il pulsante
+// (jsdom non fa il layout: si controlla il CSS scritto)
+describe('ExerciseDialog · testo al 200%', () => {
+  it('il testo si spezza e i pulsanti vanno a capo con la finestra stretta', async () => {
+    await apri();
+    expect(dialogReflows()).toBe(true);
+  });
+
+  it('«Nuovo esercizio» e «Crea» vanno a capo; il segnaposto è in un campo che lo manda a capo', async () => {
+    await apri();
+    await scegliGruppo('Petto');
+    const field = screen.getByPlaceholderText(/Nuovo esercizio/);
+    expect(field.tagName).toBe('TEXTAREA');
+    const cell = field.closest('.MuiTextField-root');
+    const row = cell.parentElement;
+    expect(getComputedStyle(row).flexWrap).toBe('wrap');
+    expect(ownRulesOf(cell)).toContain('flex:1 1 3rem');
   });
 });

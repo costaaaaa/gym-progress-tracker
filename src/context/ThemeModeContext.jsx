@@ -246,6 +246,9 @@ export const ThemeModeProvider = ({ children }) => {
                 marginBottom: '6px',
                 fontSize: '0.875rem',
                 fontWeight: 600,
+                // L'etichetta sta sopra il campo, non dentro: con il testo al 200% va a capo invece di finire in puntini
+                whiteSpace: 'normal',
+                overflowWrap: 'anywhere',
               },
             },
           },
@@ -295,6 +298,10 @@ export const ThemeModeProvider = ({ children }) => {
             },
             styleOverrides: {
               select: ({ theme }) => ({
+                // Il valore lungo va a capo (anche dentro una parola lunga) invece di finire in puntini: con il testo al 200%
+                // un valore come «Nessuna (normale)» non sta in una riga e non deve restare nascosto
+                whiteSpace: 'normal',
+                overflowWrap: 'anywhere',
                 '& em': {
                   color: theme.palette.text.secondary,
                 },

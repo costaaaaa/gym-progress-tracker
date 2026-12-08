@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 const valuesOf = (plan) => ({ name: plan?.name ?? '', description: plan?.description || '' });
 
@@ -31,7 +32,7 @@ const EditPlanDialog = ({ open, plan, onClose, onSave }) => {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <DialogTitle>{t('plans.edit_dialog.title')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
@@ -54,7 +55,7 @@ const EditPlanDialog = ({ open, plan, onClose, onSave }) => {
           />
         </Box>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
         <Button onClick={onClose} disabled={updatePlanLoading}>{t('common.cancel')}</Button>
         <Button
           onClick={handleSave}
