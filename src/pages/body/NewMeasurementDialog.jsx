@@ -10,6 +10,7 @@ import { fieldTextToCmText, lengthUnitLabel, maxLengthInUnit } from '../../utils
 import { BODY_LIMITS, isValueOutOfRange } from '../../utils/bodyStatsRules';
 import useFocusField from '../../hooks/useFocusField';
 import { LENGTH_FIELDS } from './series';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Campi del modulo nell'ordine in cui compaiono (il primo con un errore riceve il focus)
 const FORM_FIELDS = ['date', ...Object.keys(BODY_LIMITS)];
@@ -122,7 +123,7 @@ const NewMeasurementDialog = ({ open, onClose, save, onNotify, weightUnit }) => 
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <DialogTitle sx={{ fontWeight: 700 }}>{t('body.dialog_title')}</DialogTitle>
       <DialogContent dividers>
         <DateLocalization>
@@ -159,7 +160,7 @@ const NewMeasurementDialog = ({ open, onClose, save, onNotify, weightUnit }) => 
           </Grid>
         </Grid>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button variant="contained" onClick={handleSubmit}>
           {t('common.save')}

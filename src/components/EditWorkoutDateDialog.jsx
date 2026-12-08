@@ -17,6 +17,7 @@ import { achievementLabel } from '../i18n/labels';
 import { isClockString, clockDay } from '../utils/calendarDay';
 import { isoClock, differentZone, zoneCity } from '../utils/workoutTime';
 import ButtonSpinner from './ButtonSpinner';
+import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
 
 // Codici d'errore di update_date.php → testo tradotto (il message del server è solo in italiano)
 const ERROR_KEYS = {
@@ -134,7 +135,7 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
   if (!workout) return null;
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <DialogTitle>{t('history.date.title')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
@@ -179,7 +180,7 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
           )}
         </Box>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
         <Button onClick={onClose} disabled={loading}>
           {t('common.cancel')}
         </Button>
