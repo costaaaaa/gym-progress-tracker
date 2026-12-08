@@ -451,13 +451,14 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
           </Button>
         )}
         {/* Base `auto` (il testo) e non `flex: 1` (base 0): la riga va a capo e «Condividi» scende con la propria larghezza invece di restringersi
-            e far uscire la parola. Quando i tre pulsanti stanno in fila prende lo spazio che resta, come prima. Con `flex: 1` la parola usciva
-            dal pulsante fino a circa 400 px (a 320 px il pulsante era largo 28-54 px). Padding laterale di 4 px e non i 16 di MUI: la base
-            `auto` lo include, e con 16 px la riga andrebbe a capo anche dove icona e testo stanno accanto agli altri (come prima); i 4 px
+            e far uscire la parola. Quando i tre pulsanti stanno in fila prende lo spazio che resta, come prima. Con `flex: 1` icona e parola
+            uscivano dal pulsante fino a circa 400 px (10,5 px a 380 px; a 320 px il pulsante era largo 28-54 px). Padding laterale di 4 px
+            e non i 16 di MUI: la base `auto` lo include, e con 16 px la riga andrebbe a capo anche dove icona e testo stanno accanto agli
+            altri (come prima); i 4 px
             sono il margine di -4 px dell'icona, che il padding di MUI assorbiva (con 0 l'icona sporgeva dal bordo fino a 4 px). Così
             «Condividi» scende solo quando icona e testo non ci stanno più: senza una soglia in px o rem, che dipenderebbe dalla lingua.
             A testo normale scende sotto 401 px in italiano e 389 in inglese (misurato a passi di 1 px), con il testo al 112,5% sotto 419
-            e 406, all'87,5% sotto 378 e 368. Su `main` la fascia sotto quelle soglie aveva icona e parola fuori dal pulsante (10,5 px a 380 px). */}
+            e 406, all'87,5% sotto 378 e 368. */}
         <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
           sx={{ flex: '1 1 auto', px: '4px' }}>
           {t('share.share')}

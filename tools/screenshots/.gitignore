@@ -6,4 +6,5 @@ diff/
 *.log
 *.pid
 node_modules/
+# misure fatte a mano (script non committati)
 t/

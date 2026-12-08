@@ -253,10 +253,10 @@ export default function WorkoutPhase({
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
               sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
             <FieldFitToText text={failureTarget ? target : null} basis={failureTarget ? FAILURE_BASIS : FIELD_BASIS_REM}
+              // Tetto del segnaposto nascosto: la riga non è più larga di 100vw meno i margini del Container, 16 px per lato sotto i
+              // 600 px; sopra il Container è largo al massimo 600 px e il testo non supera la riga (il perché del tetto: FieldFitToText)
               maxTextWidth={`calc(100vw - 2 * ${theme.spacing(2)})`} rulerSx={FAILURE_RULER_SX} textSx={FAILURE_RULER_TEXT_SX}>
-              {/* Tetto del segnaposto nascosto: la riga non è più larga di 100vw meno i margini del Container, 16 px per lato sotto i 600 px.
-                  Sopra i 600 px il Container è largo al massimo 600 px e il testo non supera la riga (FieldFitToText: lì c'è il perché).
-                  Il campo è vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
+              {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
               <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
                 placeholder={target}
                 onFocus={(e) => e.target.select()}
