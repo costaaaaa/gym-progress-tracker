@@ -39,8 +39,8 @@ const ALL = '__all__';
 // italiano, «Recupero (s)»).
 const LABEL_RULER_SX = (theme) => ({ ...theme.typography.body1, fontSize: '14px', fontWeight: 600 });
 
-const Field = ({ label, ...props }) => (
-  <FieldFitToText text={label} basis="3.75rem" rulerSx={LABEL_RULER_SX}>
+const LabelFitField = ({ label, ...props }) => (
+  <FieldFitToText text={label} basis={3.75} rulerSx={LABEL_RULER_SX}>
     <TextField label={label} size="small" {...props} />
   </FieldFitToText>
 );
@@ -144,9 +144,9 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
             </Typography>
             {/* I tre campi stanno in fila finché c'è posto per le loro etichette (almeno 3,75 rem l'uno), poi l'ultimo va a capo */}
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
-              <Field label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
-              <Field label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} />
-              <Field label={t('picker.rest')} value={rest} onChange={(e) => setRest(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
+              <LabelFitField label={t('picker.sets')} value={sets} onChange={(e) => setSets(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
+              <LabelFitField label={t('picker.reps')} value={reps} onChange={(e) => setReps(e.target.value)} />
+              <LabelFitField label={t('picker.rest')} value={rest} onChange={(e) => setRest(e.target.value)} inputProps={{ inputMode: 'numeric' }} />
             </Box>
             <ToggleButtonGroup exclusive fullWidth size="small" value={position}
               onChange={(_, v) => v && setPosition(v)} sx={{ mt: 2 }}>

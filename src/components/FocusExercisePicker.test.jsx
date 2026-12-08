@@ -146,4 +146,13 @@ describe('FocusExercisePicker · etichette dei campi', () => {
       expect(ownRulesOf(cell)).not.toMatch(/\d+px/);
     }
   });
+
+  // Le etichette sono corte: nessun tetto alla larghezza dell'elemento nascosto (quello dei segnaposti lunghi è di WorkoutPhase)
+  it.each(['it', 'en'])('in %s l\'elemento nascosto non ha tetto alla larghezza', async (lang) => {
+    await apriScelto(lang);
+    for (const { ruler } of cells(lang === 'en' ? ['Sets', 'Reps', 'Rest (s)'] : ['Serie', 'Ripetizioni', 'Recupero (s)'])) {
+      expect(ownRulesOf(ruler)).not.toContain('max-width');
+      expect(ownRulesOf(ruler)).not.toContain('overflow');
+    }
+  });
 });

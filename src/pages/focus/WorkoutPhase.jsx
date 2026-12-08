@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import {
   Container, Box, Typography, Button, ButtonBase, TextField, LinearProgress,
-  IconButton, Chip, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Fade
+  IconButton, Chip, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Fade, useTheme
 } from '@mui/material';
 import {
   Check as CheckIcon, Close as CloseIcon, Info as InfoIcon,
@@ -43,7 +43,8 @@ const SUGGESTION_KEYS = {
 };
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
-const FIELD_IN_ROW = fieldInRow(7.5);
+const FIELD_BASIS_REM = 7.5;
+const FIELD_IN_ROW = fieldInRow(FIELD_BASIS_REM);
 
 // Segnaposto «a cedimento (min. 12)»: più piccolo (0,85 rem, a 200% il testo con due cifre è largo 276 px) e con meno padding ai lati.
 // Due misure seguono TEXT_GROWTH, quindi a 100% il campo resta quello di prima:
@@ -63,7 +64,7 @@ const FAILURE_PLACEHOLDER_SX = {
 // taglia ma la pagina non scorre.
 // Il carattere dell'elemento nascosto: il campo (1,2 rem) dà fontFamily e letterSpacing (in em, quindi calcolato su 1,2 rem) che il
 // segnaposto eredita come lunghezza; l'elemento interno ha poi il corpo e il peso del segnaposto.
-const FAILURE_BASIS = `max(7.5rem, calc(${TEXT_GROWTH} * 18))`;
+const FAILURE_BASIS = `max(${FIELD_BASIS_REM}rem, calc(${TEXT_GROWTH} * 18))`;
 const FAILURE_RULER_SX = (theme) => ({
   fontSize: '1.2rem', fontFamily: theme.typography.fontFamily, letterSpacing: theme.typography.body1.letterSpacing,
   paddingLeft: FAILURE_SIDE_PADDING, paddingRight: FAILURE_SIDE_PADDING,
@@ -84,6 +85,8 @@ export default function WorkoutPhase({
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
+  // Il Container della pagina ha 16 px di margine per lato: la riga non è più larga di 100vw meno quelli (tetto del segnaposto, FieldFitToText)
+  const theme = useTheme();
   const [suggestedOpen, setSuggestedOpen] = useState(false);
   // Il suggerimento che la finestra sta spiegando: resta lo stesso mentre si chiude, anche se «Non suggerire più» l'ha tolto
   const [explained, setExplained] = useState(null);
@@ -250,8 +253,8 @@ export default function WorkoutPhase({
             <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weightInput} onChange={(e) => onWeightChange(e.target.value)}
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
               sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
-            <FieldFitToText text={failureTarget ? target : null} basis={failureTarget ? FAILURE_BASIS : '7.5rem'}
-              rulerSx={FAILURE_RULER_SX} textSx={FAILURE_RULER_TEXT_SX}>
+            <FieldFitToText text={failureTarget ? target : null} basis={failureTarget ? FAILURE_BASIS : FIELD_BASIS_REM}
+              maxTextWidth={`calc(100vw - ${theme.spacing(4)})`} rulerSx={FAILURE_RULER_SX} textSx={FAILURE_RULER_TEXT_SX}>
               {/* Vuoto a ogni serie: la scheda in grigio è solo un suggerimento, va scritta */}
               <TextField label={t('record.reps')} value={repsInput} onChange={(e) => onRepsChange(e.target.value)}
                 placeholder={target}
