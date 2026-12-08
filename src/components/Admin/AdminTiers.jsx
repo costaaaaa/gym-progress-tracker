@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Alert, Box, Button, Card, CircularProgress, TextField, Typography } from '@mui/material';
 import { errorMessage } from '../../api/exercises';
 import { searchAdminTiers, setAdminTier } from '../../api/adminTiers';
+import WrapPlaceholderField from '../WrapPlaceholderField';
+import { fieldInRow } from '../../theme/fieldInRow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { formatDay } from '../../utils/tiers';
 
@@ -107,10 +109,10 @@ const AdminTiers = () => {
 
   return (
     <Card sx={{ p: '24px' }}>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2 }}>Livello utente</Typography>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Livello utente</Typography>
 
-      <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: 1, mb: 2 }}>
-        <TextField size="small" placeholder="Nome o email" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth />
+      <Box component="form" onSubmit={search} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+        <WrapPlaceholderField size="small" placeholder="Nome o email" value={query} onChange={(e) => setQuery(e.target.value)} sx={fieldInRow(8)} />
         <Button type="submit" variant="outlined" disabled={searching || query.trim().length < MIN_QUERY}>Cerca</Button>
       </Box>
 

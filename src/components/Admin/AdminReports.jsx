@@ -6,6 +6,7 @@ import {
 import { errorMessage } from '../../api/exercises';
 import { adminReportAction, listAdminReports } from '../../api/reports';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 const STATUS_LABELS = { open: 'Aperte', resolved: 'Accolte', dismissed: 'Respinte' };
 const TARGET_LABELS = { group_name: 'Nome del gruppo', member: 'Username' };
@@ -65,7 +66,7 @@ const ReportActionDialog = ({ pending, onClose, onDone }) => {
   };
 
   return (
-    <Dialog open={Boolean(pending)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth>
+    <Dialog open={Boolean(pending)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       {action && (
         <Box component="form" onSubmit={submit}>
           <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{action.title}</DialogTitle>
@@ -100,7 +101,7 @@ const ReportActionDialog = ({ pending, onClose, onDone }) => {
               margin="dense"
             />
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
             <Button onClick={onClose} disabled={saving}>Annulla</Button>
             <Button type="submit" variant="contained" disabled={saving || !note.trim() || (action.field && !value.trim())}>
               {action.cta}
@@ -140,9 +141,9 @@ const AdminReports = () => {
 
   return (
     <Card sx={{ p: '24px' }}>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2 }}>Segnalazioni</Typography>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Segnalazioni</Typography>
 
-      <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ mb: 2 }}>
+      <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ mb: 2, flexWrap: 'wrap' }}>
         {Object.entries(STATUS_LABELS).map(([value, label]) => (
           <ToggleButton key={value} value={value}>{label}</ToggleButton>
         ))}

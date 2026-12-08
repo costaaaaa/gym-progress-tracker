@@ -5,7 +5,10 @@ import {
 } from '@mui/material';
 import { errorMessage } from '../../api/exercises';
 import { renameAdminGroup, searchAdminGroups } from '../../api/adminGroups';
+import WrapPlaceholderField from '../WrapPlaceholderField';
+import { fieldInRow } from '../../theme/fieldInRow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 const formatDate = (value) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -41,7 +44,7 @@ const RenameDialog = ({ group, onClose, onDone }) => {
   };
 
   return (
-    <Dialog open={Boolean(group)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth>
+    <Dialog open={Boolean(group)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       {group && (
         <Box component="form" onSubmit={submit}>
           <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>Rinomina il gruppo</DialogTitle>
@@ -73,7 +76,7 @@ const RenameDialog = ({ group, onClose, onDone }) => {
               margin="dense"
             />
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
             <Button onClick={onClose} disabled={saving}>Annulla</Button>
             <Button type="submit" variant="contained" disabled={saving || !name.trim() || !note.trim()}>Rinomina</Button>
           </DialogActions>
@@ -112,10 +115,10 @@ const AdminGroups = () => {
 
   return (
     <Card sx={{ p: '24px' }}>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2 }}>Gruppi</Typography>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Gruppi</Typography>
 
-      <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: 1, mb: 2 }}>
-        <TextField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth />
+      <Box component="form" onSubmit={search} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
+        <WrapPlaceholderField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} sx={fieldInRow(8)} />
         <Button type="submit" variant="outlined" disabled={searching || !query.trim()}>Cerca</Button>
       </Box>
 

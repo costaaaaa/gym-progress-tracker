@@ -5,6 +5,7 @@ import { createSignupCode, deleteSignupCode, getSignupCode, listSignupCodes, upd
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { formatDay, tierName } from '../../utils/tiers';
 import SignupCodeForm from './SignupCodeForm';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 const TEXT = { fontSize: '1rem' };
 const BUTTON = { minHeight: 44, fontSize: '1rem' };
@@ -222,10 +223,10 @@ const CodeDetail = ({ id, onBack, onDeleted }) => {
       {usesPage && <Uses uses={usesPage.uses} page={usesPage.page} pages={usesPage.pages} onPage={setPageNumber} />}
 
       {askDelete && (
-        <Dialog open onClose={() => setAskDelete(false)} aria-labelledby="signup-delete-title">
+        <Dialog open onClose={() => setAskDelete(false)} aria-labelledby="signup-delete-title" sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
           <DialogTitle id="signup-delete-title">{`Eliminare il codice ${code.code}?`}</DialogTitle>
           <DialogContent><Typography>Il codice non è mai stato usato. L'eliminazione non si annulla.</Typography></DialogContent>
-          <DialogActions>
+          <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
             <Button onClick={() => setAskDelete(false)} sx={BUTTON}>Annulla</Button>
             <Button color="error" variant="contained" onClick={remove} sx={BUTTON}>Elimina</Button>
           </DialogActions>
@@ -247,7 +248,7 @@ const AdminSignupCodes = () => {
 
   return (
     <Card sx={{ p: '24px' }}>
-      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2 }}>Codici di registrazione</Typography>
+      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Codici di registrazione</Typography>
 
       {view.name === 'list' && (
         <CodeList notice={notice} onOpen={(id) => setView({ name: 'detail', id })} onCreate={() => { setNotice(''); setView({ name: 'create' }); }} />

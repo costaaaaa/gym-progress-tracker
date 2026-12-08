@@ -10,6 +10,7 @@ import { rankExerciseMatches } from '../../utils/exerciseCatalog';
 import { equipmentName } from '../../i18n/labels';
 import { primaryMuscleOptions } from '../../utils/muscleRules';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 const STATUS_LABELS = { pending: 'In attesa', approved: 'Approvati', rejected: 'Rifiutati' };
 
@@ -66,7 +67,7 @@ const ExerciseFormDialog = ({ open, exercise, muscleGroups, equipment, onClose, 
   const primaryMuscleChoices = primaryMuscleOptions(muscleGroup);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <Box component="form" onSubmit={submit}>
         <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>
           {exercise ? 'Modifica esercizio' : 'Nuovo esercizio ufficiale'}
@@ -112,7 +113,7 @@ const ExerciseFormDialog = ({ open, exercise, muscleGroups, equipment, onClose, 
             </Typography>
           )}
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
           <Button onClick={onClose} disabled={saving}>Annulla</Button>
           <Button type="submit" variant="contained"
             disabled={saving || !name.trim() || !muscleGroup || (muscleGroup === 'gambe' && !primaryMuscle)}>Salva</Button>
@@ -168,14 +169,14 @@ const AdminExercises = () => {
   return (
     <Card sx={{ p: '24px' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-        <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem' }}>Esercizi</Typography>
+        <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', overflowWrap: 'anywhere' }}>Esercizi</Typography>
         <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setForm({ open: true, exercise: null })}>
           Nuovo esercizio
         </Button>
       </Box>
 
       <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-        <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)}>
+        <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ flexWrap: 'wrap' }}>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
             <ToggleButton key={value} value={value}>{label}</ToggleButton>
           ))}

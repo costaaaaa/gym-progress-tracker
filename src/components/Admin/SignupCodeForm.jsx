@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, TextField, Typography } from '@mui/material';
 import { errorMessage } from '../../api/exercises';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 const FIELD_OF_ERROR = {
   code_taken: 'code',
@@ -164,12 +165,12 @@ const SignupCodeForm = ({ initial = null, locked = false, submitLabel, onSubmit,
       </Box>
 
       {confirm && (
-        <Dialog open onClose={() => setConfirm(null)} aria-labelledby="signup-forever-title">
+        <Dialog open onClose={() => setConfirm(null)} aria-labelledby="signup-forever-title" sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
           <DialogTitle id="signup-forever-title">Questo codice dà il livello per sempre</DialogTitle>
           <DialogContent>
             <Typography>Senza una durata chi si registra con il codice resta Plus o Pro senza scadenza. Va bene solo per amici stretti e tester.</Typography>
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
             <Button onClick={() => setConfirm(null)} sx={{ minHeight: 44, fontSize: '1rem' }}>Annulla</Button>
             <Button onClick={confirmForever} variant="contained" sx={{ minHeight: 44, fontSize: '1rem' }}>Sì, per sempre</Button>
           </DialogActions>
