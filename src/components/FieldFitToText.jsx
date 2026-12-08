@@ -15,12 +15,13 @@ import { Box } from '@mui/material';
 //     cella sarebbe più alta (di 29 px a 100%). Il campo è l'unico figlio: gli si aggiungono queste regole al suo `sx`.
 //   - L'elemento nascosto ha un tetto, 100vw meno i due margini della pagina (16 px l'uno): un testo più largo della riga, per esempio
 //     un minimo a tre cifre a 200%, farebbe uscire la cella dallo schermo e la pagina scorrerebbe in orizzontale. Oltre il tetto il
-//     campo si taglia (il segnaposto con i puntini) ma la pagina resta ferma. Non è in percentuale: quella è della cella, che dipende
+//     campo si taglia (il segnaposto con i puntini) ma la pagina resta ferma; `overflow: hidden` perché anche il testo nascosto che esce
+//     dal riquadro allargherebbe l'area scorrevole. Non è in percentuale: quella è della cella, che dipende
 //     proprio dall'elemento. Vale per le righe larghe quanto la pagina; in una finestra la riga è più stretta, ma le etichette sono
 //     molto più corte.
 const FIELD_IN_CELL = { gridArea: '1 / 1', width: 0, minWidth: '100%' };
 const RULER_SX = {
-  gridArea: '1 / 1', maxWidth: 'calc(100vw - 32px)', visibility: 'hidden', whiteSpace: 'nowrap', pointerEvents: 'none',
+  gridArea: '1 / 1', maxWidth: 'calc(100vw - 32px)', overflow: 'hidden', visibility: 'hidden', whiteSpace: 'nowrap', pointerEvents: 'none',
 };
 
 // `text`: il testo da misurare (vuoto: nessun elemento nascosto, la cella è un campo come gli altri). `basis`: la base del campo nella
