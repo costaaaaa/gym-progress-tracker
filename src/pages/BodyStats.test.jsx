@@ -6,6 +6,7 @@ import BodyStats from './BodyStats';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { formatDate } from '../i18n/format';
 import { polylineX } from '../test/polyline';
+import { ownRulesOf } from '../test/containerCss';
 import { setBrowserTimeZone } from '../test/timeZone';
 import { textBelow } from '../test/minText';
 import { describedBy } from '../test/accessibleNames';
@@ -1004,5 +1005,19 @@ describe('storico, testo al 200%', () => {
     });
     await mount(themed);
     expect(screen.queryByRole('region', { name: 'Storico delle misure' })).toBeNull();
+  });
+});
+
+// Con il testo al 200% in 320 px il nome della misura («Torace», «Gamba») restava schiacciato tra il grafichetto e il valore:
+// la riga va a capo e il nome tiene una base minima in rem. A 100% sta tutto in una riga
+describe('righe delle misure, testo al 200%', () => {
+  beforeEach(() => { localStorage.setItem('themeMode', 'light'); records = measured(); });
+
+  it('la riga va a capo, il nome ha una base minima in rem e il valore resta a destra', async () => {
+    await mount(themed);
+    const rowEl = measureRow('Torace');
+    expect(ownRulesOf(rowEl)).toMatch(/flex-wrap:wrap/);
+    expect(ownRulesOf(screen.getByText('Torace', { selector: 'p' }))).toMatch(/flex:1 1 4rem/);
+    expect(ownRulesOf(rowEl.lastElementChild)).toMatch(/margin-left:auto/);
   });
 });

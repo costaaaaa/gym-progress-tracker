@@ -5,7 +5,7 @@ import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 
 // Riga di un'impostazione: il titolo a sinistra, il valore di adesso e la freccia a destra. È un pulsante che apre la
 // finestra con il controllo (`onClick`). Il nome del pulsante è il titolo, il valore è la sua descrizione: il lettore di
-// schermo dice «Lingua, pulsante, Italiano». Se lo spazio non basta va a capo il titolo, mai il valore; se il titolo resterebbe sotto 4 rem (testo grande, finestra stretta) il valore scende sotto il titolo. Un dato lungo
+// schermo dice «Lingua, pulsante, Italiano». Se lo spazio non basta va a capo il titolo; se il titolo resterebbe sotto 4 rem (testo grande, finestra stretta) il valore scende sotto il titolo; se non sta nemmeno da solo (testo grande, 320 px) va a capo tra le parole. Un dato lungo
 // che non sta nel valore (un indirizzo) va in `detail`, sotto il titolo, e fa parte della descrizione prima del valore;
 // `valueColor` dà al valore un colore del tema al posto del grigio (uno stato da notare); senza `value` non c'è valore.
 const ValueRow = ({ title, value, detail, valueColor = 'text.secondary', onClick }) => {
@@ -24,8 +24,8 @@ const ValueRow = ({ title, value, detail, valueColor = 'text.secondary', onClick
         <Typography id={`${id}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem', overflowWrap: 'anywhere' }}>{title}</Typography>
         {detail && <Typography id={`${id}-detail`} sx={{ fontSize: '1rem', color: 'text.secondary', overflowWrap: 'anywhere' }}>{detail}</Typography>}
       </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0, ml: 'auto' }}>
-        {value && <Typography id={`${id}-value`} sx={{ fontSize: '1rem', color: valueColor, whiteSpace: 'nowrap' }}>{value}</Typography>}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, ml: 'auto' }}>
+        {value && <Typography id={`${id}-value`} sx={{ fontSize: '1rem', color: valueColor, overflowWrap: 'normal', textAlign: 'right' }}>{value}</Typography>}
         <ChevronRightIcon sx={{ color: 'text.secondary' }} />
       </Box>
     </CardActionArea>

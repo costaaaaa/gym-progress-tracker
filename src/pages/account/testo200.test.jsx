@@ -71,4 +71,13 @@ describe('righe di Account: il testo si spezza', () => {
     expect(ownRulesOf(titleBox)).toMatch(/flex:1 1 4rem/);
     expect(ownRulesOf(screen.getByText('3 accesi su 3').parentElement)).toMatch(/margin-left:auto/);
   });
+
+  it('un valore che non sta nemmeno da solo sotto il titolo (testo grande, 320 px) va a capo tra le parole invece di uscire', () => {
+    render(inTheme(<ValueRow title="Email" value="Da confermare" onClick={noop} />));
+    const value = screen.getByText('Da confermare');
+    expect(getComputedStyle(value).whiteSpace).not.toBe('nowrap');
+    expect(getComputedStyle(value).overflowWrap).toBe('normal');
+    expect(ownRulesOf(value.parentElement)).not.toMatch(/flex-shrink:0/);
+    expect(ownRulesOf(value.parentElement)).toMatch(/min-width:0/);
+  });
 });
