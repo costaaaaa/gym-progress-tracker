@@ -445,11 +445,12 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
         )}
         {/* Base `auto` (il testo) e non `flex: 1` (base 0): la riga va a capo e «Condividi» scende con la propria larghezza invece di restringersi
             e far uscire la parola. Quando i tre pulsanti stanno in fila prende lo spazio che resta, come prima. Con `flex: 1` la parola usciva
-            dal pulsante fino a circa 400 px (a 320 px il pulsante era largo 28-54 px). Senza una soglia in px o rem (che dipenderebbe dalla
-            lingua e dalla presenza di «Copia») la riga va a capo quando i tre pulsanti non stanno in fila, non solo quando «Condividi» uscirebbe
-            dal pulsante: «Condividi» scende un po' prima del necessario */}
+            dal pulsante fino a circa 400 px (a 320 px il pulsante era largo 28-54 px). Senza padding laterale: la base `auto` lo
+            includerebbe, e la riga andrebbe a capo anche dove icona e testo stanno, un po' stretti, accanto agli altri (come prima). Così
+            «Condividi» scende solo quando icona e testo non ci stanno più: senza una soglia in px o rem, che dipenderebbe dalla lingua.
+            A testo normale scende sotto circa 395 px in italiano e 384 in inglese (misurato), un po' più su con il testo più grande. */}
         <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
-          sx={{ flex: '1 1 auto' }}>
+          sx={{ flex: '1 1 auto', px: 0 }}>
           {t('share.share')}
         </Button>
       </DialogActions>

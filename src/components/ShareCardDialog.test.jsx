@@ -171,6 +171,16 @@ describe('riga dei pulsanti', () => {
     }
   });
 
+  // La base `auto` include il padding: senza, la riga andrebbe a capo anche dove «Condividi» sta, un po' stretto, accanto agli altri
+  it('«Condividi» non ha padding laterale: la riga va a capo solo quando icona e testo non ci stanno più', async () => {
+    render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
+    await act(async () => {});
+    const rules = ownRulesOf(screen.getByRole('button', { name: 'Condividi' }));
+    expect(rules).toContain('padding-left:0');
+    expect(rules).toContain('padding-right:0');
+    expect(ownRulesOf(screen.getByRole('button', { name: 'Scarica' }))).not.toContain('padding-left:0');
+  });
+
   it('lo spazio fra i pulsanti è del gap (16 px in fila, 8 fra le righe), non del margine di MUI: il primo pulsante di ogni riga è allineato', async () => {
     const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
