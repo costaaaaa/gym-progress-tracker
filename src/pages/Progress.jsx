@@ -5,7 +5,6 @@ import {
   CircularProgress,
   Grid,
   InputAdornment,
-  TextField,
   Typography,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
@@ -19,6 +18,7 @@ import useExerciseProgress from './progress/useExerciseProgress';
 import ProgressSummary from './progress/ProgressSummary';
 import MuscleGroupCard from './progress/MuscleGroupCard';
 import LoadError from './progress/LoadError';
+import WrapPlaceholderField from '../components/WrapPlaceholderField';
 
 // Tab «Esercizi» dei Progressi: il riepilogo, la ricerca, il filtro «Preferiti» e una card per gruppo muscolare; ogni riga
 // porta alla pagina dell'esercizio (/progressi/esercizi/<id>). La lettura dei dati è di useExerciseProgress.
@@ -72,7 +72,7 @@ const Progress = ({ isEmbedded = false }) => {
         <Grid item xs={12}><ProgressSummary summary={summary} /></Grid>
 
         <Grid item xs={12}>
-          <TextField
+          <WrapPlaceholderField
             fullWidth
             size="small"
             value={query}

@@ -114,22 +114,23 @@ describe('riepilogo', () => {
     expect(getComputedStyle(stat('Fermi').number).color).toBe(INK);
   });
 
-  it('le etichette sono in sentence case da 16px, non maiuscole, e non vanno a capo', async () => {
+  it('le etichette sono in sentence case da 16px, non maiuscole, e vanno a capo solo se non c\'è posto (testo al 200%)', async () => {
     await mount();
     for (const name of ['In crescita', 'Fermi', 'In calo', 'Nuovi PR']) {
       const style = getComputedStyle(stat(name).label);
       expect(style.textTransform).not.toBe('uppercase');
       expect(style.fontSize).toBe('16px');
-      expect(style.whiteSpace).toBe('nowrap');
+      expect(style.whiteSpace).not.toBe('nowrap');
+      expect(style.overflowWrap).toBe('anywhere');
     }
   });
 
-  it('le quattro voci stanno su una sola riga, senza ridursi sotto la propria larghezza', async () => {
+  it('le quattro voci stanno su una riga che va a capo, e si restringono solo quando una da sola non sta', async () => {
     await mount();
     const row = stat('In crescita').label.parentElement.parentElement;
     expect(getComputedStyle(row).display).toBe('flex');
-    expect(getComputedStyle(row).flexWrap).not.toBe('wrap');
-    expect(getComputedStyle(stat('In crescita').label.parentElement).flexShrink).toBe('0');
+    expect(getComputedStyle(row).flexWrap).toBe('wrap');
+    expect(getComputedStyle(stat('In crescita').label.parentElement).flexShrink).toBe('1');
   });
 
   it('da md in su le quattro voci stanno a sinistra con un vuoto fisso di 48px; sul telefono restano distribuite', async () => {
@@ -147,7 +148,9 @@ describe('riepilogo', () => {
     const style = getComputedStyle(link);
     expect(style.color).toBe(INK);
     expect(style.fontSize).toBe('16px');
-    expect(style.height).toBe('44px');
+    // Alto almeno 44px; con un nome lungo e il testo al 200% cresce invece di tagliarlo
+    expect(style.minHeight).toBe('44px');
+    expect(style.height).toBe('auto');
   });
 });
 
@@ -440,5 +443,12 @@ describe('unità di peso dell\'account', () => {
     await mount();
     expect(within(row('Panca piana')).getByText('231,5 lb')).toBeTruthy(); // 105 kg
     expect(within(row('Panca piana')).queryByText(/kg/)).toBeNull();
+  });
+});
+
+describe('ricerca, testo al 200%', () => {
+  it('il segnaposto della ricerca va a capo invece di essere tagliato (un campo che lo manda a capo)', async () => {
+    await mount();
+    expect(screen.getByRole('textbox', { name: 'Cerca esercizio' }).tagName).toBe('TEXTAREA');
   });
 });

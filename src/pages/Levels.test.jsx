@@ -140,8 +140,9 @@ describe('statistiche', () => {
   it('sessioni, kg sollevati e settimane record: tre colonne su una riga, in numero grande', async () => {
     await mount();
     const row = screen.getByText('sessioni').parentElement.parentElement;
-    expect(style(row).display).toBe('grid');
-    expect(style(row).gridTemplateColumns).toBe('repeat(3, auto)');
+    // Con il testo al 200% le tre colonne non stanno in una riga: vanno a capo (un numero come 184.250 non esce dalla card)
+    expect(style(row).display).toBe('flex');
+    expect(style(row).flexWrap).toBe('wrap');
     expect([...row.children].map((c) => c.textContent)).toEqual(['58sessioni', '184.250kg sollevati', '5settimane record']);
     const value = screen.getByText('184.250');
     expect(style(value).fontFamily).toBe('"Lexend", sans-serif');

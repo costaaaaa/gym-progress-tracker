@@ -151,7 +151,7 @@ const LevelsBody = () => {
           <LinearProgress variant="determinate" value={progress} aria-label={t('level.progress_aria', { level: level + 1 })} sx={solidBar(9)} />
         </Box>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${statTiles.length}, auto)`, justifyContent: 'start', columnGap: { xs: 2, sm: 3, md: 5 } }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: { xs: 2, sm: 3, md: 5 }, rowGap: 2 }}>
           {statTiles.map((stat) => (
             <Box key={stat.label} sx={{ minWidth: 0 }}>
               <Typography variant="statNumber">{stat.value}</Typography>

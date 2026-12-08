@@ -10,8 +10,6 @@ const SKIPPED_FILES = [
   'utils/shareCard.js',
   'utils/renderShareCard.js',
   'utils/celebrate.js',
-  // Assi del grafico dell'andamento: testo dentro l'SVG di Recharts, con l'asse Y largo 40 px (da rivedere con l'area Progressi)
-  'pages/progress/ExerciseChart.jsx',
 ];
 
 const ICON_ELEMENT_RE = /(Icon|Outlined)$/;
