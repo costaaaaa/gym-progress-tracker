@@ -981,3 +981,28 @@ describe('eliminare una misurazione', () => {
     expect(deleteCalls()).toHaveLength(0);
   });
 });
+
+// jsdom non fa il layout: con il testo al 200% (WCAG 1.4.10) le nove colonne dello storico non stanno a 600-844 px. Lo storico a tabella
+// scorre in orizzontale dentro il suo riquadro (non la pagina), raggiungibile da tastiera
+describe('storico, testo al 200%', () => {
+  const original = window.matchMedia;
+  beforeEach(() => { localStorage.setItem('themeMode', 'light'); records = measured(); });
+  afterEach(() => { window.matchMedia = original; });
+
+  it('la tabella sta in un riquadro con nome, raggiungibile da tastiera, che scorre in orizzontale', async () => {
+    await mount(themed);
+    const region = screen.getByRole('region', { name: 'Storico delle misure' });
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(getComputedStyle(region).overflowX).toBe('auto');
+    expect(region.contains(history())).toBe(true);
+  });
+
+  it('sul telefono lo storico è una lista che va a capo: nessun riquadro scorrevole', async () => {
+    window.matchMedia = (query) => ({
+      matches: true, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    });
+    await mount(themed);
+    expect(screen.queryByRole('region', { name: 'Storico delle misure' })).toBeNull();
+  });
+});
