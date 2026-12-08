@@ -16,7 +16,7 @@ const DAY_TITLE = { fontFamily: TITLE_FONT_FAMILY, fontSize: '1.5rem', fontWeigh
 export const Greeting = ({ name, sx }) => {
   const { t } = useTranslation();
   return (
-    <Typography variant="h1" sx={{ fontSize: { xs: '1.75rem', md: '2.25rem' }, ...sx }}>
+    <Typography variant="h1" sx={{ fontSize: { xs: '1.75rem', md: '2.25rem' }, overflowWrap: 'anywhere', ...sx }}>
       {t('home.greeting', { name })}
     </Typography>
   );
