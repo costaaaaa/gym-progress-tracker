@@ -21,7 +21,7 @@ const ValueRow = ({ title, value, detail, valueColor = 'text.secondary', onClick
       sx={{ minHeight: 56, p: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
     >
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography id={`${id}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem' }}>{title}</Typography>
+        <Typography id={`${id}-title`} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem', overflowWrap: 'anywhere' }}>{title}</Typography>
         {detail && <Typography id={`${id}-detail`} sx={{ fontSize: '1rem', color: 'text.secondary', overflowWrap: 'anywhere' }}>{detail}</Typography>}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>

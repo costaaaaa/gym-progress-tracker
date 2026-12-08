@@ -39,3 +39,29 @@ describe('LabeledDatePicker', () => {
     expect(screen.getByRole('button', { name: 'Scegli la data' })).toBeTruthy();
   });
 });
+
+// Testo al 200% (WCAG 1.4.4): in una finestra stretta la data non sta più accanto al pulsante del calendario; il pulsante scende
+// sotto il campo, con una larghezza minima della data in `ch` (segue il carattere). jsdom non fa il layout: si controlla il CSS scritto
+describe('LabeledDatePicker · testo al 200%', () => {
+  it('il pulsante del calendario va a capo sotto la data invece di restringerla', () => {
+    mockPointer(true);
+    mount();
+    const input = screen.getByRole('textbox');
+    const root = input.closest('.MuiOutlinedInput-root');
+    expect(getComputedStyle(root).flexWrap).toBe('wrap');
+    expect(getComputedStyle(input).flexGrow).toBe('1');
+    expect(getComputedStyle(input).flexBasis).not.toBe('');
+    expect(getComputedStyle(input).width).toBe('auto');
+  });
+
+  it('chi passa il suo sx al campo lo tiene: le regole si sommano', () => {
+    mockPointer(true);
+    render(
+      <DateLocalization>
+        <LabeledDatePicker label="Data" value={null} onChange={() => {}} slotProps={{ textField: { sx: { '& .MuiInputLabel-root': { color: 'red' } } } }} />
+      </DateLocalization>,
+    );
+    const input = screen.getByRole('textbox');
+    expect(getComputedStyle(input.closest('.MuiOutlinedInput-root')).flexWrap).toBe('wrap');
+  });
+});

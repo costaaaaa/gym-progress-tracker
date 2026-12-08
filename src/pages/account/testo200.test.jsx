@@ -1,0 +1,65 @@
+// Account, email e sicurezza con il testo al 200% (WCAG 1.4.4): il testo si spezza, i pulsanti vanno a capo con la finestra
+// stretta (a 100% la riga non cambia). jsdom non fa il layout: si controlla il CSS scritto; la prova vera è la misura in browser
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { ThemeModeProvider } from '../../context/ThemeModeContext';
+import { dialogReflows } from '../../test/dialogWrap';
+import { isInlineContainer } from '../../test/containerCss';
+import SettingDialog from './SettingDialog';
+import ValueRow from './ValueRow';
+import PasswordCard from './PasswordCard';
+import ConsentCard from './ConsentCard';
+import ChangeEmailDialog from '../../components/EmailVerification/ChangeEmailDialog';
+import EmailConfirmDialog from '../../components/EmailVerification/EmailConfirmDialog';
+import DeleteAccountDialog from '../../components/Account/DeleteAccountDialog';
+
+const auth = { emailState: { verified: false, email: 'mario@example.com', pendingEmail: null, blocked: false }, refreshEmailState: vi.fn() };
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('../../utils/consent', () => ({
+  getConsents: () => Promise.resolve({ health_data: { granted: true, version: '2026-11' } }),
+  setConsent: () => Promise.resolve({}),
+}));
+
+const noop = () => {};
+const inTheme = (element) => <ThemeModeProvider>{element}</ThemeModeProvider>;
+
+describe('finestre di Account: il testo si spezza e i pulsanti vanno a capo', () => {
+  it.each([
+    ['impostazione (Chiudi)', <SettingDialog open title="Unità di misura" onClose={noop}><p>Il controllo</p></SettingDialog>],
+    ['impostazione (Annulla e Salva)', <SettingDialog open title="Obiettivo" onClose={noop} onSave={noop}><p>Il controllo</p></SettingDialog>],
+    ['cambia indirizzo', <ChangeEmailDialog open onClose={noop} />],
+    ['elimina account', <DeleteAccountDialog open onClose={noop} onDeleted={noop} />],
+  ])('%s', (_name, element) => {
+    render(inTheme(element));
+    expect(dialogReflows()).toBe(true);
+  });
+
+  it('codice dell\'email: il testo si spezza (i pulsanti sono già in una riga che va a capo)', () => {
+    render(inTheme(<EmailConfirmDialog open onClose={noop} onConfirmed={noop} />));
+    const paper = screen.getByRole('dialog');
+    expect(getComputedStyle(paper).overflowWrap).toBe('anywhere');
+    expect(isInlineContainer(paper)).toBe(true);
+    expect(getComputedStyle(screen.getByRole('button', { name: 'Più tardi' }).parentElement).flexWrap).toBe('wrap');
+  });
+
+  it('cambia password', () => {
+    render(inTheme(<PasswordCard account={{ password_changed_at: null }} notify={noop} />));
+    fireEvent.click(screen.getByRole('button', { name: 'Cambia password' }));
+    expect(dialogReflows()).toBe(true);
+  });
+
+  it('revoca del consenso', async () => {
+    render(inTheme(<ConsentCard username="mario" notify={noop} />));
+    const toggle = screen.getByRole('checkbox');
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    fireEvent.click(toggle);
+    expect(dialogReflows()).toBe(true);
+  });
+});
+
+describe('righe di Account: il testo si spezza', () => {
+  it('il titolo di una riga con un titolo lungo va a capo invece di uscire', () => {
+    render(inTheme(<ValueRow title="Obiettivo settimanale di allenamenti" value="3" onClick={noop} />));
+    expect(getComputedStyle(screen.getByText('Obiettivo settimanale di allenamenti')).overflowWrap).toBe('anywhere');
+  });
+});

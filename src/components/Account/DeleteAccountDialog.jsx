@@ -7,6 +7,7 @@ import { Cancel as CancelIcon, DeleteForever as DeleteForeverIcon } from '@mui/i
 import { useTranslation } from 'react-i18next';
 import { API_BASE_URL } from '../../config';
 import PasswordToggle from '../Auth/PasswordToggle';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Finestra «Elimina account»: password e conferma, poi delete.php. Usata da Account e dalla schermata di
 // conferma dell'email (stesso flusso, stesse conferme). A eliminazione riuscita chiama onDeleted: chi la usa
@@ -81,7 +82,7 @@ const DeleteAccountDialog = ({ open, onClose, onDeleted }) => {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <DialogTitle sx={{ color: 'error.main', display: 'flex', alignItems: 'center' }}>
         <DeleteForeverIcon sx={{ mr: 1 }} /> {t('account.delete.title')}
       </DialogTitle>
@@ -137,7 +138,7 @@ const DeleteAccountDialog = ({ open, onClose, onDeleted }) => {
           sx={{ mt: 1 }}
         />
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
         <Button
           onClick={onClose}
           startIcon={<CancelIcon />}

@@ -9,13 +9,21 @@ const DESKTOP_QUERY = '@media (pointer: fine)';
 // che sostituisce l'etichetta visibile (2.5.3, 4.1.2). Qui il nome comincia con l'etichetta e continua con il
 // testo di MUI (che dice anche la data scelta). Su desktop quel testo è il nome del pulsante del calendario:
 // resta com'è. Da usare dentro DateLocalization.
-const LabeledDatePicker = ({ label, ...props }) => {
+// Con il testo ingrandito in una finestra stretta la data (10 caratteri) non sta più accanto al pulsante del calendario: il campo va a
+// capo e il pulsante scende sotto la data, che tiene una larghezza minima in `ch` (segue il carattere). A 100% sta tutto in una riga.
+const WRAP_SX = {
+  '& .MuiOutlinedInput-root': { flexWrap: 'wrap' },
+  '& .MuiOutlinedInput-input': { width: 'auto', flex: '1 1 calc(11ch + 28px)', boxSizing: 'border-box' },
+};
+
+const LabeledDatePicker = ({ label, slotProps, ...props }) => {
   const translations = usePickersTranslations();
   const isDesktop = useMediaQuery(DESKTOP_QUERY, { defaultMatches: true });
   const localeText = isDesktop ? undefined : {
     openDatePickerDialogue: (value, utils, formattedDate) => `${label}, ${translations.openDatePickerDialogue(value, utils, formattedDate)}`,
   };
-  return <DatePicker label={label} desktopModeMediaQuery={DESKTOP_QUERY} localeText={localeText} {...props} />;
+  const textField = { ...slotProps?.textField, sx: [WRAP_SX, slotProps?.textField?.sx] };
+  return <DatePicker label={label} desktopModeMediaQuery={DESKTOP_QUERY} localeText={localeText} slotProps={{ ...slotProps, textField }} {...props} />;
 };
 
 export default LabeledDatePicker;

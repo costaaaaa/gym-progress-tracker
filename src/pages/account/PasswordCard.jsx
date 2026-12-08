@@ -27,6 +27,7 @@ import useFocusField from '../../hooks/useFocusField';
 import useConfirmPassword from '../../hooks/useConfirmPassword';
 import ConfirmPasswordField from '../../components/Auth/ConfirmPasswordField';
 import PasswordToggle from '../../components/Auth/PasswordToggle';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Card della password: quando è stata cambiata l'ultima volta (da `account.password_changed_at`) e la finestra per
 // cambiarla, con i suoi campi, la validazione e la richiesta.
@@ -151,7 +152,7 @@ const PasswordCard = ({ account, notify }) => {
         </Box>
       </Card>
 
-      <Dialog open={openPasswordDialog} onClose={handleClosePasswordDialog} fullWidth maxWidth="sm">
+      <Dialog open={openPasswordDialog} onClose={handleClosePasswordDialog} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
         <DialogTitle>{t('account.password.change')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
@@ -224,7 +225,7 @@ const PasswordCard = ({ account, notify }) => {
             }}
           />
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
           <Button
             onClick={handleClosePasswordDialog}
             startIcon={<CancelIcon />}

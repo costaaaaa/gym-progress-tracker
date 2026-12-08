@@ -8,6 +8,7 @@ import useFocusField from '../../hooks/useFocusField';
 import PasswordToggle from '../Auth/PasswordToggle';
 import ButtonSpinner from '../ButtonSpinner';
 import { formatWait } from './EmailCodeForm';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TITLE_ID = 'email-change-title';
@@ -74,7 +75,7 @@ const ChangeEmailDialog = ({ open, onClose, onChanged }) => {
   const verified = emailState?.verified === true;
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby={TITLE_ID}>
+    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby={TITLE_ID} PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id={TITLE_ID} component="h2">{t('emailchange.title')}</DialogTitle>
         <DialogContent>
@@ -117,7 +118,7 @@ const ChangeEmailDialog = ({ open, onClose, onChanged }) => {
             }}
           />
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
           <Button type="button" onClick={onClose} startIcon={<CancelIcon />} disabled={busy} sx={{ minHeight: 44 }}>
             {t('common.cancel')}
           </Button>
