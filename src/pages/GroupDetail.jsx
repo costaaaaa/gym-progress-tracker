@@ -25,6 +25,7 @@ import { useSnackbarAboveBar } from '../hooks/useSnackbarAboveBar';
 import { intlLocale } from '../i18n/format';
 import { flushTextButton, NEUTRAL_TEXT, DANGER_TEXT, INK_LINK } from '../utils/buttonStyles';
 import { INK_TABS } from '../utils/inkTabs';
+import { fieldInRow } from '../theme/fieldInRow';
 
 const BOARDS = ['week', 'streak', 'level'];
 
@@ -216,7 +217,7 @@ const GroupDetailContent = () => {
               <Typography variant="cardTitle" sx={{ mb: 1 }}>{t('groups.detail.members')}</Typography>
               {members.map((m) => (
                 <Box key={m.username} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.75 }}>
-                  <Typography sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: m.is_me ? 700 : 400 }}>
+                  <Typography sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400 }}>
                     {m.username}{m.is_me ? t('groups.detail.me_suffix') : ''}
                   </Typography>
                   {m.role !== 'member' && <Chip size="small" label={roleLabel(m.role)} />}
@@ -255,8 +256,8 @@ const GroupDetailContent = () => {
               {canManage && !group.name_locked && (renaming === null ? (
                 <Button onClick={() => setRenaming(group.name)} sx={{ ...NEUTRAL_TEXT, ...flushTextButton('left'), display: 'block', mb: 1 }}>{t('groups.detail.rename')}</Button>
               ) : (
-                <Box component="form" onSubmit={saveName} sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
-                  <TextField size="small" value={renaming} onChange={(e) => setRenaming(e.target.value)} inputProps={{ maxLength: 60, 'aria-label': t('groups.new.name') }} fullWidth autoFocus />
+                <Box component="form" onSubmit={saveName} sx={{ display: 'flex', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+                  <TextField size="small" value={renaming} onChange={(e) => setRenaming(e.target.value)} inputProps={{ maxLength: 60, 'aria-label': t('groups.new.name') }} sx={fieldInRow(5)} autoFocus />
                   <Button type="submit" variant="contained" disabled={!renaming.trim()} sx={{ fontSize: '1rem' }}>{t('groups.detail.save')}</Button>
                 </Box>
               ))}

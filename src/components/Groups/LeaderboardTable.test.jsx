@@ -98,3 +98,13 @@ describe('campi nascosti (null)', () => {
     expect(screen.getByText('luca')).toBeTruthy();
   });
 });
+
+describe('testo al 200%', () => {
+  it('lo username va a capo invece dei puntini', () => {
+    render(<ThemeModeProvider><LeaderboardTable rows={rows} board="week" /></ThemeModeProvider>);
+    const name = getComputedStyle(screen.getByText('atleta_demo'));
+    expect(name.textOverflow).not.toBe('ellipsis');
+    expect(name.whiteSpace).toBe('normal');
+    expect(name.overflowWrap).toBe('anywhere');
+  });
+});

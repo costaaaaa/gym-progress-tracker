@@ -15,6 +15,9 @@ import { track } from '../utils/analytics';
 import { useTranslation } from 'react-i18next';
 import { TITLE_FONT_FAMILY } from '../utils/fonts';
 import { NEUTRAL_OUTLINED, TITLE_ROW_BUTTON } from '../utils/buttonStyles';
+import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
+import { fieldInRow } from '../theme/fieldInRow';
+import WrapPlaceholderField from '../components/WrapPlaceholderField';
 
 const CreateGroupDialog = ({ open, onClose, onCreated }) => {
   const { t } = useTranslation();
@@ -39,7 +42,7 @@ const CreateGroupDialog = ({ open, onClose, onCreated }) => {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <Box component="form" onSubmit={submit}>
         <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.new.title')}</DialogTitle>
         <DialogContent>
@@ -62,7 +65,7 @@ const CreateGroupDialog = ({ open, onClose, onCreated }) => {
             {t('groups.new.help')}
           </Typography>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
           <Button onClick={onClose} disabled={saving} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
           <Button type="submit" variant="contained" disabled={saving || !name.trim()} sx={{ fontSize: '1rem' }}>{t('common.create')}</Button>
         </DialogActions>
@@ -108,13 +111,13 @@ const GroupsContent = () => {
       <Card sx={{ p: '22px', mb: 3 }}>
         <Typography variant="cardTitle" sx={{ mb: 1.5 }}>{t('groups.code.title')}</Typography>
         <Box component="form" onSubmit={joinWithCode} sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-          <TextField
+          <WrapPlaceholderField
             size="small"
             placeholder={t('groups.code.placeholder')}
             value={code}
             onChange={(e) => setCode(e.target.value)}
             inputProps={{ maxLength: 14, 'aria-label': t('groups.code.label'), style: { textTransform: 'uppercase', letterSpacing: '.08em' } }}
-            sx={{ flex: '1 1 200px' }}
+            sx={fieldInRow(12.5)}
           />
           <Button type="submit" variant="outlined" disabled={!code.trim()} sx={NEUTRAL_OUTLINED}>{t('groups.code.join')}</Button>
         </Box>
@@ -138,9 +141,10 @@ const GroupsContent = () => {
           <Grid item xs={12} md={6} key={g.id}>
             <Card>
               <CardActionArea component={RouterLink} to={`/gruppi/${g.id}`} sx={{ p: '22px' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography variant="cardTitle" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {/* Con il testo al 200% il nome va a capo e il ruolo scende sotto, invece dei puntini */}
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+                  <Box sx={{ ...fieldInRow(8) }}>
+                    <Typography variant="cardTitle" sx={{ overflowWrap: 'anywhere' }}>
                       {g.name}
                     </Typography>
                     <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>

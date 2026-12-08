@@ -92,7 +92,7 @@ const LeaderboardTable = ({ rows, board, weightUnit }) => {
             {row.rank}
           </Typography>
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
               {row.username}
             </Typography>
             {row.is_me && <Chip label={t('groups.board.me')} size="small" variant="outlined" sx={{ height: 24, fontSize: '0.875rem', color: 'text.primary', borderColor: 'text.secondary' }} />}

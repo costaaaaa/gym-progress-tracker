@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import ShareConsentDialog from './ShareConsentDialog';
 import { json } from '../../test/dom';
+import { dialogReflows } from '../../test/dialogWrap';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -68,5 +69,12 @@ describe('consenso all\'ingresso in un gruppo', () => {
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Entra nel gruppo' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('testo al 200%', () => {
+  it('il testo si spezza e i pulsanti vanno a capo con la finestra stretta', () => {
+    mount();
+    expect(dialogReflows()).toBe(true);
   });
 });

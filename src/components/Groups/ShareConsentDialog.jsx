@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { legalPaths } from '../../i18n/paths';
 import GroupVisibilityOptions from './GroupVisibilityOptions';
+import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Consenso all'ingresso in un gruppo: cosa vedranno gli altri membri e cosa no. Lo username si vede sempre; il resto sono
 // le opzioni dell'account, che qui si cambiano e si salvano subito (valgono per tutti i gruppi).
@@ -23,7 +24,7 @@ const ShareConsentDialog = ({ open, groupName, username, loading, onClose, onCon
   };
 
   return (
-    <Dialog open={open} onClose={close} maxWidth="xs" fullWidth>
+    <Dialog open={open} onClose={close} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
       <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.consent.title', { name: groupName })}</DialogTitle>
       <DialogContent>
         <Typography sx={{ fontWeight: 600, mb: 0.5 }}>{t('groups.consent.sees')}</Typography>
@@ -51,7 +52,7 @@ const ShareConsentDialog = ({ open, groupName, username, loading, onClose, onCon
           label={t('groups.consent.accept')}
         />
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
         <Button onClick={close} disabled={loading}>{t('common.cancel')}</Button>
         <Button variant="contained" onClick={onConfirm} disabled={!accepted || loading}>
           {t('groups.join.cta')}

@@ -11,6 +11,8 @@ import GroupDetail from './GroupDetail';
 import JoinGroup from './JoinGroup';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { textBelow } from '../test/minText';
+import { dialogReflows } from '../test/dialogWrap';
+import { ownRulesOf } from '../test/containerCss';
 import { json, colorOf, expectNoNestedContainer, expectPageTitleBlock, expectTitleRowButton, expectBackArrow } from '../test/dom';
 
 const auth = vi.hoisted(() => ({ value: null }));
@@ -446,5 +448,52 @@ describe('visibilità nella classifica del gruppo', () => {
     const row = screen.getAllByText('luca')[0].closest('li');
     expect(row.textContent).toContain('3/3');
     expect(row.textContent).not.toMatch(/kg|undefined|null/);
+  });
+});
+
+// Testo al 200% (WCAG 1.4.4): niente puntini sui nomi, il resto scende; jsdom non fa il layout, si controlla il CSS scritto
+describe('Gruppi, testo al 200%', () => {
+  const mountList = async () => {
+    render(<MemoryRouter><ThemeModeProvider><Groups /></ThemeModeProvider></MemoryRouter>);
+    await screen.findByText('Palestra Rossi');
+  };
+  const mountDetail = async () => {
+    render(
+      <MemoryRouter initialEntries={['/gruppi/7']}>
+        <ThemeModeProvider><Routes><Route path="/gruppi/:id" element={<GroupDetail />} /></Routes></ThemeModeProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Classifica');
+  };
+
+  it('il nome del gruppo nell\'elenco va a capo invece dei puntini, e il ruolo scende sotto se non c\'è posto', async () => {
+    await mountList();
+    const title = screen.getByText('Palestra Rossi');
+    expect(getComputedStyle(title).textOverflow).not.toBe('ellipsis');
+    expect(getComputedStyle(title).whiteSpace).toBe('normal');
+    expect(getComputedStyle(title).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(title.parentElement.parentElement).flexWrap).toBe('wrap');
+    expect(ownRulesOf(title.parentElement)).toContain('flex:1 1 8rem');
+  });
+
+  it('il codice d\'invito ha una base in rem (non in px) e il segnaposto in un campo che lo manda a capo', async () => {
+    await mountList();
+    const field = screen.getByLabelText('Codice invito');
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(ownRulesOf(field.closest('.MuiTextField-root'))).toContain('flex:1 1 12.5rem');
+  });
+
+  it('i membri: il nome va a capo invece dei puntini', async () => {
+    await mountDetail();
+    const name = screen.getAllByText('luca').find((el) => el.closest('.MuiCard-root')?.textContent.includes('Membri'));
+    expect(getComputedStyle(name).textOverflow).not.toBe('ellipsis');
+    expect(getComputedStyle(name).whiteSpace).toBe('normal');
+    expect(getComputedStyle(name).overflowWrap).toBe('anywhere');
+  });
+
+  it('la finestra «Crea gruppo» e quella di conferma vanno a capo', async () => {
+    await mountList();
+    fireEvent.click(screen.getByRole('button', { name: 'Crea gruppo' }));
+    expect(dialogReflows()).toBe(true);
   });
 });
