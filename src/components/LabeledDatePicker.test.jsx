@@ -54,6 +54,13 @@ describe('LabeledDatePicker · testo al 200%', () => {
     expect(getComputedStyle(input).width).toBe('auto');
   });
 
+  it('la data ha 12 caratteri di spazio: con 11 il segnaposto «GG/MM/AAAA», con lettere larghe, usciva di 7 px a 320 px', () => {
+    mockPointer(true);
+    mount();
+    const rules = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+    expect(rules).toContain('calc(12ch + 28px)');
+  });
+
   it('chi passa il suo sx al campo lo tiene: le regole si sommano', () => {
     mockPointer(true);
     render(

@@ -169,7 +169,7 @@ const History = () => {
           value={view}
           onChange={(event, next) => next && replaceAddress(next === 'calendar' ? calendarParams() : listParams())}
           aria-label={t('history.view.label')}
-          sx={{ mb: 2.5 }}
+          sx={{ mb: 2.5, flexWrap: 'wrap' }}
         >
           {['list', 'calendar'].map((value) => (
             <ToggleButton key={value} value={value} sx={{ minHeight: 44, px: 2.5, fontSize: '1rem', ...CHIP_FONT }}>{t(`history.view.${value}`)}</ToggleButton>

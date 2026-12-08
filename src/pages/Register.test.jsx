@@ -503,3 +503,14 @@ describe('dopo la registrazione: conferma dell\'email', () => {
     expect(auth.openEmailDialog).not.toHaveBeenCalled();
   });
 });
+
+describe('testo al 200%', () => {
+  it('secondo passo: «Indietro» e «Registrati» vanno su due righe quando non stanno affiancati (la parola non si spezza)', async () => {
+    mockPointer(true);
+    renderRegister();
+    fillStep1();
+    fireEvent.click(screen.getByRole('button', { name: 'Avanti' }));
+    await screen.findByText('Il tuo profilo');
+    expect(getComputedStyle(screen.getByRole('button', { name: 'Registrati' }).parentElement).flexWrap).toBe('wrap');
+  });
+});

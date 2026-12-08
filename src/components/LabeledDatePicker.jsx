@@ -10,10 +10,10 @@ const DESKTOP_QUERY = '@media (pointer: fine)';
 // testo di MUI (che dice anche la data scelta). Su desktop quel testo è il nome del pulsante del calendario:
 // resta com'è. Da usare dentro DateLocalization.
 // Con il testo ingrandito in una finestra stretta la data (10 caratteri) non sta più accanto al pulsante del calendario: il campo va a
-// capo e il pulsante scende sotto la data, che tiene una larghezza minima in `ch` (segue il carattere). A 100% sta tutto in una riga.
+// capo e il pulsante scende sotto la data, che tiene una larghezza minima in `ch` (segue il carattere, 12 per «GG/MM/AAAA» con le lettere larghe). A 100% sta tutto in una riga.
 const WRAP_SX = {
   '& .MuiOutlinedInput-root': { flexWrap: 'wrap' },
-  '& .MuiOutlinedInput-input': { width: 'auto', flex: '1 1 calc(11ch + 28px)', boxSizing: 'border-box' },
+  '& .MuiOutlinedInput-input': { width: 'auto', flex: '1 1 calc(12ch + 28px)', boxSizing: 'border-box' },
 };
 
 const LabeledDatePicker = ({ label, slotProps, ...props }) => {
