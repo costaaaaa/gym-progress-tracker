@@ -1,21 +1,20 @@
 // Card da condividere: il dialogo ha un titolo che lo nomina e l'anteprima sul canvas ha un testo alternativo
 // che riporta ciò che la card mostra. Il disegno vero non gira in jsdom: si prova solo il testo.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
 import i18n from '../i18n';
 import ShareCardDialog from './ShareCardDialog';
-import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
-import { isInlineContainer, containerRulesOf } from '../test/containerCss';
+import { isInlineContainer, containerRulesOf, ownRulesOf } from '../test/containerCss';
 import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
 import { buildShareStats } from '../utils/shareCard';
 import { setBrowserTimeZone } from '../test/timeZone';
-import { renderCardToCanvas, loadPhoto } from '../utils/renderShareCard';
+import { renderCardToCanvas, loadPhoto, canvasToPngFile } from '../utils/renderShareCard';
 
 vi.mock('../utils/analytics', () => ({ track: vi.fn() }));
 vi.mock('../utils/renderShareCard', () => ({
   loadCardFonts: () => Promise.resolve(),
   renderCardToCanvas: vi.fn(),
-  canvasToPngFile: () => Promise.resolve(null),
+  canvasToPngFile: vi.fn(() => Promise.resolve(null)),
   loadPhoto: vi.fn(() => Promise.resolve(null)),
 }));
 
@@ -140,7 +139,10 @@ describe('testo al 200%', () => {
     await act(async () => {});
     const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
     const paper = () => screen.getByRole('dialog');
-    expect(wrapsOnlyInNarrowContainer(actions())).toBe(false);
+    // Senza props la riga non ha regole a contenitore né `overflow-wrap` proprio. Il primo controllo da solo non vede un `actionsSx` di
+    // default con le regole della Focus: senza finestra-contenitore sopra, quelle regole non si applicano mai e `containerRulesOf` è vuoto
+    expect(containerRulesOf(actions())).toEqual([]);
+    expect(ownRulesOf(actions())).not.toContain('overflow-wrap');
     expect(isInlineContainer(paper())).toBe(false);
     expect(getComputedStyle(paper()).overflowWrap).toBe('normal');
     rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...FULL_WIDTH_DIALOG_WRAP} />);
@@ -152,19 +154,71 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(paper()).overflowWrap).toBe('anywhere');
   });
 
-  it('«Condividi» ha la base del suo testo e la riga dei pulsanti va a capo: a ogni larghezza la parola sta intera nel pulsante, senza props (Storico) come con (Riepilogo)', async () => {
+  // Il perché della base `auto` e della riga che va a capo sta nel commento del pulsante, nel componente
+  it('«Condividi» ha la base del suo testo e la riga dei pulsanti va a capo, senza props (Storico) come con (Riepilogo)', async () => {
     const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
     const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
     const share = () => screen.getByRole('button', { name: 'Condividi' });
-    // Con `flex: 1` la base era 0 e la riga non andava mai a capo: tra 320 e 428 px il pulsante si restringeva a 28-54 px e la parola usciva.
-    // Con base `auto` il pulsante cresce come prima quando c'è posto (Scarica e Copia non crescono, prende tutto lo spazio che resta) e,
-    // quando non c'è, va a capo con la propria larghezza: non serve una soglia, vale in ogni lingua e anche senza «Copia»
     for (const props of [{}, FULL_WIDTH_DIALOG_WRAP]) {
       rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...props} />);
       expect(getComputedStyle(actions()).flexWrap).toBe('wrap');
       expect(getComputedStyle(share()).flexBasis).toBe('auto');
       expect(getComputedStyle(share()).flexGrow).toBe('1');
     }
+  });
+
+  // MUI mette 8 px di margine a ogni pulsante dopo il primo, anche al primo di una seconda riga: con la riga che va a capo i pulsanti
+  // non sarebbero allineati. Senza margini, lo spazio è quello del gap: 16 px in fila (8 di gap e 8 di margine, come prima) e 8 fra le righe
+  it('lo spazio fra i pulsanti è del gap (16 px in fila, 8 fra le righe), non del margine di MUI: il primo pulsante di ogni riga è allineato', async () => {
+    const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
+    await act(async () => {});
+    const actions = () => screen.getByRole('button', { name: 'Scarica' }).parentElement;
+    for (const props of [{}, FULL_WIDTH_DIALOG_WRAP]) {
+      rerender(<ShareCardDialog open onClose={() => {}} stats={stats()} {...props} />);
+      expect(actions().classList.contains('MuiDialogActions-spacing')).toBe(false);
+      expect(ownRulesOf(actions())).toContain('column-gap:16px');
+      expect(ownRulesOf(actions())).toContain('row-gap:8px');
+    }
+  });
+});
+
+// «Copia» diventa «Copiata» per due secondi: le due parole stanno sovrapposte nella stessa cella, quella inattiva nascosta, così il pulsante
+// ha sempre la larghezza della più lunga e la riga dei pulsanti non cambia a capo al tocco. jsdom non fa il layout: si controlla la struttura
+describe('pulsante «Copia»', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ClipboardItem', class { constructor(items) { this.items = items; } });
+    Object.defineProperty(navigator, 'clipboard', { value: { write: vi.fn(() => Promise.resolve()) }, configurable: true });
+    canvasToPngFile.mockResolvedValue(new File(['x'], 'a.png', { type: 'image/png' }));
+  });
+  afterEach(() => { vi.unstubAllGlobals(); delete navigator.clipboard; canvasToPngFile.mockResolvedValue(null); });
+
+  const open = async (lang) => {
+    await i18n.changeLanguage(lang);
+    render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
+    await screen.findByRole('button', { name: lang === 'en' ? 'Copy' : 'Copia' });
+    await waitFor(() => expect(screen.getByRole('button', { name: lang === 'en' ? 'Copy' : 'Copia' }).disabled).toBe(false));
+  };
+  // Le due parole sono gli unici span senza figli che contengono testo (l'icona è un svg, la scia del tocco è vuota)
+  const words = (button) => [...button.querySelectorAll('span')].filter((el) => el.children.length === 0 && el.textContent);
+
+  it.each([
+    ['it', 'Copia', 'Copiata'],
+    ['en', 'Copy', 'Copied'],
+  ])('in %s «%s» e «%s» stanno nella stessa cella: una visibile, l\'altra nascosta; il nome del pulsante è quello della visibile', async (lang, idle, done) => {
+    await open(lang);
+    const button = screen.getByRole('button', { name: idle });
+    const [first, second] = words(button);
+    expect([first.textContent, second.textContent]).toEqual([idle, done]);
+    expect(first.parentElement).toBe(second.parentElement);
+    expect(getComputedStyle(first.parentElement).display).toBe('inline-grid');
+    for (const word of [first, second]) expect(getComputedStyle(word).gridArea.replace(/\s/g, '')).toBe('1/1');
+    expect(getComputedStyle(first).visibility).toBe('visible');
+    expect(getComputedStyle(second).visibility).toBe('hidden');
+    fireEvent.click(button);
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    const copied = screen.getByRole('button', { name: done });
+    expect(words(copied).map((w) => getComputedStyle(w).visibility)).toEqual(['hidden', 'visible']);
+    expect(screen.queryByRole('button', { name: idle })).toBeNull();
   });
 });

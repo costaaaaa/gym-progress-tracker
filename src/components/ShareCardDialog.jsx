@@ -428,17 +428,27 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
 
         {error && <Typography variant="body2" color="error">{error}</Typography>}
       </DialogContent>
-      <DialogActions sx={{ gap: 1, flexWrap: 'wrap', ...actionsSx }}>
+      {/* Senza i margini di MUI (a ogni pulsante dopo il primo, anche al primo di una seconda riga: non sarebbero allineati) lo spazio è del
+          gap: 16 px in fila, come prima (8 di gap e 8 di margine), e 8 fra le righe */}
+      <DialogActions disableSpacing sx={{ columnGap: 2, rowGap: 1, flexWrap: 'wrap', ...actionsSx }}>
         <Button variant="outlined" startIcon={<DownloadIcon />} onClick={handleDownload} disabled={!ready}>
           {t('share.download')}
         </Button>
         {canCopyImage && (
           <Button variant="outlined" startIcon={copied ? <CheckIcon /> : <CopyIcon />} onClick={handleCopy} disabled={!ready}>
-            {copied ? t('share.copied') : t('share.copy')}
+            {/* «Copia» e «Copiata» sovrapposte nella stessa cella, quella inattiva nascosta: il pulsante ha sempre la larghezza della più
+                lunga e per due secondi, al tocco, la riga non cambia a capo. Il nome accessibile è quello della parola visibile */}
+            <Box component="span" sx={{ display: 'inline-grid', justifyItems: 'center' }}>
+              <Box component="span" sx={{ gridArea: '1 / 1', visibility: copied ? 'hidden' : 'visible' }}>{t('share.copy')}</Box>
+              <Box component="span" sx={{ gridArea: '1 / 1', visibility: copied ? 'visible' : 'hidden' }}>{t('share.copied')}</Box>
+            </Box>
           </Button>
         )}
         {/* Base `auto` (il testo) e non `flex: 1` (base 0): la riga va a capo e «Condividi» scende con la propria larghezza invece di restringersi
-            e far uscire la parola; quando i tre pulsanti stanno in fila prende lo spazio che resta, come prima */}
+            e far uscire la parola. Quando i tre pulsanti stanno in fila prende lo spazio che resta, come prima. Con `flex: 1` la parola usciva
+            dal pulsante fino a circa 400 px (a 320 px il pulsante era largo 28-54 px). Senza una soglia in px o rem (che dipenderebbe dalla
+            lingua e dalla presenza di «Copia») la riga va a capo un po' prima del necessario: quando i tre pulsanti, con «Copia» larga come
+            «Copiata», non stanno in fila, e non solo quando «Condividi» uscirebbe dal pulsante */}
         <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
           sx={{ flex: '1 1 auto' }}>
           {t('share.share')}
