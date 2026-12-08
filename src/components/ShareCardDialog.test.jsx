@@ -154,7 +154,10 @@ describe('testo al 200%', () => {
     expect(getComputedStyle(paper()).overflowWrap).toBe('anywhere');
   });
 
-  // Il perché della base `auto` e della riga che va a capo sta nel commento del pulsante, nel componente
+});
+
+// Il perché di base `auto`, gap e riga che va a capo sta nei commenti della riga dei pulsanti, nel componente
+describe('riga dei pulsanti', () => {
   it('«Condividi» ha la base del suo testo e la riga dei pulsanti va a capo, senza props (Storico) come con (Riepilogo)', async () => {
     const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
@@ -168,8 +171,6 @@ describe('testo al 200%', () => {
     }
   });
 
-  // MUI mette 8 px di margine a ogni pulsante dopo il primo, anche al primo di una seconda riga: con la riga che va a capo i pulsanti
-  // non sarebbero allineati. Senza margini, lo spazio è quello del gap: 16 px in fila (8 di gap e 8 di margine, come prima) e 8 fra le righe
   it('lo spazio fra i pulsanti è del gap (16 px in fila, 8 fra le righe), non del margine di MUI: il primo pulsante di ogni riga è allineato', async () => {
     const { rerender } = render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
     await act(async () => {});
@@ -183,42 +184,70 @@ describe('testo al 200%', () => {
   });
 });
 
-// «Copia» diventa «Copiata» per due secondi: le due parole stanno sovrapposte nella stessa cella, quella inattiva nascosta, così il pulsante
-// ha sempre la larghezza della più lunga e la riga dei pulsanti non cambia a capo al tocco. jsdom non fa il layout: si controlla la struttura
+// «Copia» non cambia parola: per due secondi cambia solo l'icona (✓), e una regione `aria-live` nascosta alla vista annuncia «Copiata»
+// agli screen reader. Così il pulsante ha sempre la stessa larghezza e la riga dei pulsanti non cambia a capo al tocco
 describe('pulsante «Copia»', () => {
   beforeEach(() => {
     vi.stubGlobal('ClipboardItem', class { constructor(items) { this.items = items; } });
     Object.defineProperty(navigator, 'clipboard', { value: { write: vi.fn(() => Promise.resolve()) }, configurable: true });
     canvasToPngFile.mockResolvedValue(new File(['x'], 'a.png', { type: 'image/png' }));
   });
-  afterEach(() => { vi.unstubAllGlobals(); delete navigator.clipboard; canvasToPngFile.mockResolvedValue(null); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); delete navigator.clipboard; canvasToPngFile.mockResolvedValue(null); });
 
+  const NAMES = { it: ['Copia', 'Copiata'], en: ['Copy', 'Copied'] };
   const open = async (lang) => {
     await i18n.changeLanguage(lang);
     render(<ShareCardDialog open onClose={() => {}} stats={stats()} />);
-    await screen.findByRole('button', { name: lang === 'en' ? 'Copy' : 'Copia' });
-    await waitFor(() => expect(screen.getByRole('button', { name: lang === 'en' ? 'Copy' : 'Copia' }).disabled).toBe(false));
+    await screen.findByRole('button', { name: NAMES[lang][0] });
+    await waitFor(() => expect(screen.getByRole('button', { name: NAMES[lang][0] }).disabled).toBe(false));
   };
-  // Le due parole sono gli unici span senza figli che contengono testo (l'icona è un svg, la scia del tocco è vuota)
-  const words = (button) => [...button.querySelectorAll('span')].filter((el) => el.children.length === 0 && el.textContent);
+  // Il clic e i due secondi: i timer finti solo da qui, dopo che la finestra è pronta
+  const copy = async (lang) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('button', { name: NAMES[lang][0] }));
+    await act(async () => { await Promise.resolve(); });
+  };
+  const announcement = () => screen.getByRole('status');
 
-  it.each([
-    ['it', 'Copia', 'Copiata'],
-    ['en', 'Copy', 'Copied'],
-  ])('in %s «%s» e «%s» stanno nella stessa cella: una visibile, l\'altra nascosta; il nome del pulsante è quello della visibile', async (lang, idle, done) => {
+  it.each(['it', 'en'])('in %s il nome del pulsante resta quello di prima dopo il clic, e il testo è una parola sola', async (lang) => {
     await open(lang);
+    const [idle, done] = NAMES[lang];
     const button = screen.getByRole('button', { name: idle });
-    const [first, second] = words(button);
-    expect([first.textContent, second.textContent]).toEqual([idle, done]);
-    expect(first.parentElement).toBe(second.parentElement);
-    expect(getComputedStyle(first.parentElement).display).toBe('inline-grid');
-    for (const word of [first, second]) expect(getComputedStyle(word).gridArea.replace(/\s/g, '')).toBe('1/1');
-    expect(getComputedStyle(first).visibility).toBe('visible');
-    expect(getComputedStyle(second).visibility).toBe('hidden');
-    fireEvent.click(button);
-    await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
-    const copied = screen.getByRole('button', { name: done });
-    expect(words(copied).map((w) => getComputedStyle(w).visibility)).toEqual(['hidden', 'visible']);
-    expect(screen.queryByRole('button', { name: idle })).toBeNull();
+    expect(button.textContent).toBe(idle);
+    await copy(lang);
+    expect(screen.getByRole('button', { name: idle })).toBe(button);
+    expect(screen.queryByRole('button', { name: done })).toBeNull();
+    expect(button.textContent).toBe(idle);
+  });
+
+  it.each(['it', 'en'])('in %s l\'icona diventa ✓ per due secondi e poi torna quella di copia', async (lang) => {
+    await open(lang);
+    const button = screen.getByRole('button', { name: NAMES[lang][0] });
+    expect(button.querySelector('[data-testid="ContentCopyIcon"]')).not.toBeNull();
+    expect(button.querySelector('[data-testid="CheckIcon"]')).toBeNull();
+    await copy(lang);
+    expect(button.querySelector('[data-testid="CheckIcon"]')).not.toBeNull();
+    expect(button.querySelector('[data-testid="ContentCopyIcon"]')).toBeNull();
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(button.querySelector('[data-testid="ContentCopyIcon"]')).not.toBeNull();
+    expect(button.querySelector('[data-testid="CheckIcon"]')).toBeNull();
+  });
+
+  it.each(['it', 'en'])('in %s una regione live nascosta alla vista annuncia «Copiata» per due secondi e poi si svuota', async (lang) => {
+    await open(lang);
+    const live = announcement();
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    expect(live.textContent).toBe('');
+    // Fuori dal pulsante (non ne cambia il nome) e nascosta alla vista: fuori dal flusso, ritagliata, nessuna riga in più
+    expect(live.closest('button')).toBeNull();
+    expect(getComputedStyle(live).position).toBe('absolute');
+    expect(ownRulesOf(live)).toContain('clip:rect(0 0 0 0)');
+    await copy(lang);
+    expect(announcement()).toBe(live);
+    expect(live.textContent).toBe(NAMES[lang][1]);
+    act(() => { vi.advanceTimersByTime(1999); });
+    expect(live.textContent).toBe(NAMES[lang][1]);
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(live.textContent).toBe('');
   });
 });

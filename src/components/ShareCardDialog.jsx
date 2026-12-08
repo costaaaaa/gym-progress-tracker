@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { visuallyHidden } from '@mui/utils';
 import {
   Dialog, DialogContent, DialogActions, Box, Button, Chip, Collapse, FormControlLabel, IconButton, Slider, Switch, Typography,
   CircularProgress, useMediaQuery, useTheme,
@@ -427,6 +428,9 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
         )}
 
         {error && <Typography variant="body2" color="error">{error}</Typography>}
+        {/* «Copia» non cambia parola (resterebbe una larghezza diversa a riposo e dopo il tocco): per due secondi cambia l'icona, e gli
+            screen reader sentono «Copiata» da qui. Nascosta alla vista e fuori dal flusso: non occupa spazio né cambia il nome del pulsante */}
+        {canCopyImage && <Box role="status" aria-live="polite" sx={visuallyHidden}>{copied ? t('share.copied') : ''}</Box>}
       </DialogContent>
       {/* Senza i margini di MUI (a ogni pulsante dopo il primo, anche al primo di una seconda riga: non sarebbero allineati) lo spazio è del
           gap: 16 px in fila, come prima (8 di gap e 8 di margine), e 8 fra le righe */}
@@ -436,19 +440,14 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
         </Button>
         {canCopyImage && (
           <Button variant="outlined" startIcon={copied ? <CheckIcon /> : <CopyIcon />} onClick={handleCopy} disabled={!ready}>
-            {/* «Copia» e «Copiata» sovrapposte nella stessa cella, quella inattiva nascosta: il pulsante ha sempre la larghezza della più
-                lunga e per due secondi, al tocco, la riga non cambia a capo. Il nome accessibile è quello della parola visibile */}
-            <Box component="span" sx={{ display: 'inline-grid', justifyItems: 'center' }}>
-              <Box component="span" sx={{ gridArea: '1 / 1', visibility: copied ? 'hidden' : 'visible' }}>{t('share.copy')}</Box>
-              <Box component="span" sx={{ gridArea: '1 / 1', visibility: copied ? 'visible' : 'hidden' }}>{t('share.copied')}</Box>
-            </Box>
+            {t('share.copy')}
           </Button>
         )}
         {/* Base `auto` (il testo) e non `flex: 1` (base 0): la riga va a capo e «Condividi» scende con la propria larghezza invece di restringersi
             e far uscire la parola. Quando i tre pulsanti stanno in fila prende lo spazio che resta, come prima. Con `flex: 1` la parola usciva
             dal pulsante fino a circa 400 px (a 320 px il pulsante era largo 28-54 px). Senza una soglia in px o rem (che dipenderebbe dalla
-            lingua e dalla presenza di «Copia») la riga va a capo un po' prima del necessario: quando i tre pulsanti, con «Copia» larga come
-            «Copiata», non stanno in fila, e non solo quando «Condividi» uscirebbe dal pulsante */}
+            lingua e dalla presenza di «Copia») la riga va a capo quando i tre pulsanti non stanno in fila, non solo quando «Condividi» uscirebbe
+            dal pulsante: «Condividi» scende un po' prima del necessario */}
         <Button variant="contained" startIcon={<ShareIcon />} onClick={handleShare} disabled={!ready}
           sx={{ flex: '1 1 auto' }}>
           {t('share.share')}
