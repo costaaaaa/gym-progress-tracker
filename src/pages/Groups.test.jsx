@@ -91,6 +91,26 @@ describe('elenco dei gruppi', () => {
     expect(style.borderColor).toBe(GREY);
   });
 
+  it('Invio nel campo del codice lo invia: si apre «Entra» con il codice (il campo è una textarea, che non invia da sola)', async () => {
+    render(
+      <MemoryRouter>
+        <ThemeModeProvider><Routes><Route path="/" element={<Groups />} /><Route path="/entra" element={<p>pagina di ingresso</p>} /></Routes></ThemeModeProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Palestra Rossi');
+    const field = screen.getByLabelText('Codice invito');
+    fireEvent.change(field, { target: { value: 'abc' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(await screen.findByText('pagina di ingresso')).toBeTruthy();
+  });
+
+  it('Invio con il campo vuoto non fa nulla: il pulsante «Entra» è spento, come con un campo di una riga', async () => {
+    await mount();
+    fireEvent.keyDown(screen.getByLabelText('Codice invito'), { key: 'Enter' });
+    expect(screen.queryByText('pagina di ingresso')).toBeNull();
+    expect(screen.getByText('Palestra Rossi')).toBeTruthy();
+  });
+
   it('«Crea gruppo» resta l\'azione principale: pieno rosso', async () => {
     await mount();
     expect(getComputedStyle(screen.getByRole('button', { name: 'Crea gruppo' })).backgroundColor).toBe(RED);

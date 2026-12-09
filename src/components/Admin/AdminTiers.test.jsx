@@ -31,6 +31,27 @@ const cerca = async (q = 'mar') => {
   await flush();
 };
 
+describe('Invio nel campo di ricerca', () => {
+  it('cerca una volta (il campo è una textarea, che non invia da sola)', async () => {
+    render(<AdminTiers />);
+    const field = screen.getByPlaceholderText('Nome o email');
+    fireEvent.change(field, { target: { value: 'mar' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('mario')).toBeTruthy();
+  });
+
+  it('con meno di 2 caratteri il pulsante è spento e Invio non cerca', async () => {
+    render(<AdminTiers />);
+    const field = screen.getByPlaceholderText('Nome o email');
+    fireEvent.change(field, { target: { value: 'm' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 const salva = async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
   await flush();
