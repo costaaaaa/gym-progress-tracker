@@ -28,3 +28,9 @@ export const ownRulesOf = (el) => {
   const text = css();
   return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
 };
+
+// Come ownRulesOf, ma solo le regole fuori da ogni `@container` e `@media` (quelle che valgono a ogni larghezza)
+export const baseRulesOf = (el) => {
+  const text = css();
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`(?<!\\{)\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
+};

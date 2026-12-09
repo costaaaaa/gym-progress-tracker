@@ -6,7 +6,7 @@ import BodyStats from './BodyStats';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { formatDate } from '../i18n/format';
 import { polylineX } from '../test/polyline';
-import { ownRulesOf } from '../test/containerCss';
+import { ownRulesOf, baseRulesOf, containerRulesOf } from '../test/containerCss';
 import { setBrowserTimeZone } from '../test/timeZone';
 import { textBelow } from '../test/minText';
 import { describedBy } from '../test/accessibleNames';
@@ -1008,16 +1008,26 @@ describe('storico, testo al 200%', () => {
   });
 });
 
-// Con il testo al 200% in 320 px il nome della misura («Torace», «Gamba») restava schiacciato tra il grafichetto e il valore:
-// la riga va a capo e il nome tiene una base minima in rem. A 100% sta tutto in una riga
+// Con il testo al 200% in 320 px il nome della misura («Torace», «Gamba») restava schiacciato tra il grafichetto e il valore: con la
+// card stretta (14 rem: a 100% la card più stretta, a 320 px, ne ha 15,25) la riga va a capo e il nome tiene una base minima in rem.
+// Sopra quella soglia la riga è quella di prima a ogni larghezza (a 100% tra 900 e 911 px la card a due colonne è larga 22 rem)
 describe('righe delle misure, testo al 200%', () => {
+  const NARROW = '(max-width: 14rem)';
   beforeEach(() => { localStorage.setItem('themeMode', 'light'); records = measured(); });
 
-  it('la riga va a capo, il nome ha una base minima in rem e il valore resta a destra', async () => {
+  it('la riga va a capo solo con la card stretta: nome con base in rem e valore a destra', async () => {
     await mount(themed);
     const rowEl = measureRow('Torace');
-    expect(ownRulesOf(rowEl)).toMatch(/flex-wrap:wrap/);
-    expect(ownRulesOf(screen.getByText('Torace', { selector: 'p' }))).toMatch(/flex:1 1 4rem/);
-    expect(ownRulesOf(rowEl.lastElementChild)).toMatch(/margin-left:auto/);
+    const name = screen.getByText('Torace', { selector: 'p' });
+    const value = rowEl.lastElementChild;
+    // senza la query, quella di prima: niente a capo, il nome prende lo spazio che resta
+    expect(baseRulesOf(rowEl)).not.toMatch(/flex-wrap:wrap/);
+    expect(baseRulesOf(name)).toMatch(/flex:1;/);
+    expect(baseRulesOf(name)).not.toMatch(/4rem/);
+    expect(baseRulesOf(value)).not.toMatch(/margin-left:auto/);
+    // con la query
+    expect(containerRulesOf(rowEl).find((r) => r.query === NARROW)?.body).toContain('flex-wrap:wrap');
+    expect(containerRulesOf(name).find((r) => r.query === NARROW)?.body).toContain('flex:1 1 4rem');
+    expect(containerRulesOf(value).find((r) => r.query === NARROW)?.body).toContain('margin-left:auto');
   });
 });
