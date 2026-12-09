@@ -1,7 +1,7 @@
 // Area admin con il testo al 200% (WCAG 1.4.4): i titoli e i filtri vanno a capo, i campi di ricerca mandano a capo il
 // segnaposto e lasciano il pulsante sotto. A 100% la riga non cambia. jsdom non fa il layout: si controlla il CSS scritto;
 // la prova vera è la misura in browser
-import { ownRulesOf } from '../../test/containerCss';
+import { baseRulesOf, containerRulesOf, ownRulesOf } from '../../test/containerCss';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
@@ -41,9 +41,13 @@ describe('filtri di stato', () => {
   it.each([
     ['Esercizi', <AdminExercises />],
     ['Segnalazioni', <AdminReports />],
-  ])('«%s»: i pulsanti vanno a capo invece di uscire dalla scheda', async (_title, element) => {
+  ])('«%s»: i pulsanti vanno a capo solo con la scheda stretta, a 100% non cambia nulla', async (_title, element) => {
     await mount(element);
-    expect(getComputedStyle(document.querySelector('.MuiToggleButtonGroup-root')).flexWrap).toBe('wrap');
+    const group = document.querySelector('.MuiToggleButtonGroup-root');
+    expect(baseRulesOf(group)).not.toMatch(/flex-wrap/);
+    const rules = containerRulesOf(group);
+    expect(rules.map((r) => r.query)).toEqual(['(max-width: 12.8rem)']);
+    expect(rules[0].body).toMatch(/flex-wrap:wrap/);
   });
 });
 
@@ -51,13 +55,31 @@ describe('ricerca', () => {
   it.each([
     ['Id o nome del gruppo', <AdminGroups />],
     ['Nome o email', <AdminTiers />],
-  ])('«%s»: segnaposto che va a capo e pulsante che scende', async (placeholder, element) => {
+  ])('«%s»: a 100% la riga è quella di sempre, con la scheda stretta il segnaposto va a capo e il pulsante scende', async (placeholder, element) => {
     await mount(element);
     const field = screen.getByPlaceholderText(placeholder);
     expect(field.tagName).toBe('TEXTAREA');
     const row = screen.getByRole('button', { name: 'Cerca' }).parentElement;
-    expect(getComputedStyle(row).flexWrap).toBe('wrap');
-    // a 100% il pulsante è largo 68 px come con il campo a tutta larghezza (che lo stringeva): la base è in rem e non cresce
-    expect(ownRulesOf(screen.getByRole('button', { name: 'Cerca' }))).toMatch(/flex:0 1 4\.25rem/);
+    // la riga e il pulsante restano come prima: il campo a tutta larghezza lo restringe, la larghezza del pulsante segue la riga
+    expect(baseRulesOf(row)).not.toMatch(/flex-wrap/);
+    expect(baseRulesOf(field.closest('.MuiTextField-root'))).toMatch(/width:100%/);
+    expect(ownRulesOf(screen.getByRole('button', { name: 'Cerca' }))).not.toMatch(/flex:/);
+    const rowRules = containerRulesOf(row);
+    expect(rowRules.map((r) => r.query)).toEqual(['(max-width: 12rem)']);
+    expect(rowRules[0].body).toMatch(/flex-wrap:wrap/);
+    const fieldRules = containerRulesOf(field.closest('.MuiTextField-root'));
+    expect(fieldRules.map((r) => r.query)).toEqual(['(max-width: 12rem)']);
+    expect(fieldRules[0].body).toMatch(/flex:1 1 8rem/);
+  });
+});
+
+describe('motivo di una segnalazione', () => {
+  it('va a capo anche sugli spazi finali: `break-spaces`, non `pre-wrap` (che li lascia sporgere dalla scheda)', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({
+      success: true,
+      reports: [{ id: 1, group_id: 1, group_name: 'Palestra', target: 'member', target_label: 'atleta', reason: 'Offese   ripetute', status: 'open', created_at: '2026-12-01 10:00:00', reporter: 'x' }],
+    }))));
+    await mount(<AdminReports />);
+    expect(baseRulesOf(await screen.findByText('Offese ripetute', { normalizer: (t) => t.replace(/\s+/g, ' ') }))).toMatch(/white-space:break-spaces/);
   });
 });

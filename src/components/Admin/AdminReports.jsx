@@ -7,6 +7,7 @@ import { errorMessage } from '../../api/exercises';
 import { adminReportAction, listAdminReports } from '../../api/reports';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import { ADMIN_CARD_SX, NARROW_FILTER } from '../../theme/adminNarrow';
 
 const STATUS_LABELS = { open: 'Aperte', resolved: 'Accolte', dismissed: 'Respinte' };
 const TARGET_LABELS = { group_name: 'Nome del gruppo', member: 'Username' };
@@ -140,10 +141,10 @@ const AdminReports = () => {
   };
 
   return (
-    <Card sx={{ p: '24px' }}>
+    <Card sx={ADMIN_CARD_SX}>
       <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Segnalazioni</Typography>
 
-      <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ mb: 2, flexWrap: 'wrap' }}>
+      <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ mb: 2, [NARROW_FILTER]: { flexWrap: 'wrap' } }}>
         {Object.entries(STATUS_LABELS).map(([value, label]) => (
           <ToggleButton key={value} value={value}>{label}</ToggleButton>
         ))}
@@ -168,7 +169,7 @@ const AdminReports = () => {
               <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5 }}>
                 #{r.id} · {r.group_name ? `gruppo «${r.group_name}»` : 'gruppo eliminato'} · da {r.reporter || 'account eliminato'} · {formatDate(r.created_at)}
               </Typography>
-              <Typography sx={{ fontSize: '0.875rem', mt: 1, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{r.reason}</Typography>
+              <Typography sx={{ fontSize: '0.875rem', mt: 1, whiteSpace: 'break-spaces', wordBreak: 'break-word' }}>{r.reason}</Typography>
               {r.decision_note && (
                 <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 1, wordBreak: 'break-word' }}>
                   Motivazione ({formatDate(r.decided_at)}): {r.decision_note}

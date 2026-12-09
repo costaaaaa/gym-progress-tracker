@@ -7,11 +7,9 @@ import { errorMessage } from '../../api/exercises';
 import { renameAdminGroup, searchAdminGroups } from '../../api/adminGroups';
 import WrapPlaceholderField from '../WrapPlaceholderField';
 import { fieldInRow } from '../../theme/fieldInRow';
+import { ADMIN_CARD_SX, NARROW_SEARCH } from '../../theme/adminNarrow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
-
-// Il pulsante della ricerca è largo 68 px a 100% (come quando il campo, a tutta larghezza, lo stringeva): la base è in rem e non cresce
-const SEARCH_BUTTON = { flex: '0 1 4.25rem', minWidth: 0 };
 
 const formatDate = (value) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -117,12 +115,12 @@ const AdminGroups = () => {
   };
 
   return (
-    <Card sx={{ p: '24px' }}>
+    <Card sx={ADMIN_CARD_SX}>
       <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Gruppi</Typography>
 
-      <Box component="form" onSubmit={search} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
-        <WrapPlaceholderField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} sx={fieldInRow(8)} />
-        <Button type="submit" variant="outlined" sx={SEARCH_BUTTON} disabled={searching || !query.trim()}>Cerca</Button>
+      <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: 1, mb: 2, [NARROW_SEARCH]: { flexWrap: 'wrap' } }}>
+        <WrapPlaceholderField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth sx={{ [NARROW_SEARCH]: fieldInRow(8) }} />
+        <Button type="submit" variant="outlined" disabled={searching || !query.trim()}>Cerca</Button>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

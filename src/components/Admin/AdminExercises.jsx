@@ -11,6 +11,7 @@ import { equipmentName } from '../../i18n/labels';
 import { primaryMuscleOptions } from '../../utils/muscleRules';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import { ADMIN_CARD_SX, NARROW_FILTER } from '../../theme/adminNarrow';
 
 const STATUS_LABELS = { pending: 'In attesa', approved: 'Approvati', rejected: 'Rifiutati' };
 
@@ -167,7 +168,7 @@ const AdminExercises = () => {
   const visible = rankExerciseMatches(exercises || [], filter);
 
   return (
-    <Card sx={{ p: '24px' }}>
+    <Card sx={ADMIN_CARD_SX}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: 2 }}>
         <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', overflowWrap: 'anywhere' }}>Esercizi</Typography>
         <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setForm({ open: true, exercise: null })}>
@@ -176,7 +177,7 @@ const AdminExercises = () => {
       </Box>
 
       <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-        <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ flexWrap: 'wrap' }}>
+        <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ [NARROW_FILTER]: { flexWrap: 'wrap' } }}>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
             <ToggleButton key={value} value={value}>{label}</ToggleButton>
           ))}
