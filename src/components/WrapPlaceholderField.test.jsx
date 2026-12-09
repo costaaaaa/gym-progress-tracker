@@ -59,4 +59,33 @@ describe('WrapPlaceholderField', () => {
     fireEvent.change(screen.getByPlaceholderText('Nuovo esercizio (petto)'), { target: { value: 'Panca\npiana' } });
     expect(onChange.mock.results[0].value).toBe('Panca piana');
   });
+
+  // Invio invia il modulo (premendo il suo pulsante di invio); se chi usa il campo ha già gestito Invio (`preventDefault`: nel dialogo
+  // dell'esercizio lo usa per creare), il modulo non si invia una seconda volta
+  describe('Invio in un modulo', () => {
+    const renderInForm = (onKeyDown) => {
+      const onSubmit = vi.fn((e) => e.preventDefault());
+      render(
+        <ThemeModeProvider>
+          <form onSubmit={onSubmit}>
+            <WrapPlaceholderField placeholder="Nuovo esercizio (petto)" value="" onChange={() => {}} onKeyDown={onKeyDown} />
+            <button type="submit">Invia</button>
+          </form>
+        </ThemeModeProvider>,
+      );
+      return { onSubmit, field: screen.getByPlaceholderText('Nuovo esercizio (petto)') };
+    };
+
+    it('Invio invia il modulo', () => {
+      const { onSubmit, field } = renderInForm(undefined);
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    it('se il onKeyDown di chi lo usa ha già gestito Invio (preventDefault) il modulo non si invia', () => {
+      const { onSubmit, field } = renderInForm((e) => { if (e.key === 'Enter') e.preventDefault(); });
+      expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+  });
 });

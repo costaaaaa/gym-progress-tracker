@@ -29,8 +29,13 @@ import PlannedSetsEditor from './PlannedSetsEditor';
 import ButtonSpinner from './ButtonSpinner';
 import { plansPath } from '../i18n/paths';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
-import { fieldInRow } from '../theme/fieldInRow';
+import FieldFitToText from './FieldFitToText';
 import WrapPlaceholderField from './WrapPlaceholderField';
+
+// Il segnaposto del campo del nuovo esercizio: il carattere del campo (corpo del tema) e i 14 px di rientro per lato; al massimo largo
+// quanto il contenuto della finestra (il contenitore è la finestra, 100cqw; il contenuto ha 24 px di margine per lato)
+const PLACEHOLDER_RULER_SX = (theme) => ({ ...theme.typography.body1, boxSizing: 'border-box', px: '14px' });
+const PLACEHOLDER_MAX_WIDTH = 'calc(100cqw - 48px)';
 
 // Helper per rendere maiuscola la prima lettera
 const capitalize = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
@@ -314,18 +319,19 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
           {exercise.muscleGroup && !loadingExercises && (
             <Box>
               <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, mb: 1 }}>{t('exercise_dialog.not_found')}</Typography>
-              {/* La base del campo è la larghezza del segnaposto (un carattere ≈ 1ch) più il rientro di 14 px per lato: se non ci sta
-                  con «Crea» accanto, il campo va sopra a tutta larghezza e «Crea» sotto; il segnaposto va a capo solo tra le parole */}
+              {/* Il campo non scende sotto la larghezza del suo segnaposto (FieldFitToText): se non ci sta con «Crea» accanto, va sopra a tutta
+                  larghezza e «Crea» sotto; il segnaposto va a capo solo tra le parole */}
               <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-                <WrapPlaceholderField
-                  size="small"
-                  sx={fieldInRow(`calc(${newPlaceholder.length}ch + 28px)`)}
-                  value={newName}
-                  onChange={(e) => { setNewName(e.target.value); setCreateError(null); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) handleCreate(); }}
-                  placeholder={newPlaceholder}
-                  inputProps={{ maxLength: 60 }}
-                />
+                <FieldFitToText text={newPlaceholder} basis={0} rulerSx={PLACEHOLDER_RULER_SX} maxTextWidth={PLACEHOLDER_MAX_WIDTH}>
+                  <WrapPlaceholderField
+                    size="small"
+                    value={newName}
+                    onChange={(e) => { setNewName(e.target.value); setCreateError(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) handleCreate(); }}
+                    placeholder={newPlaceholder}
+                    inputProps={{ maxLength: 60 }}
+                  />
+                </FieldFitToText>
                 <Button
                   variant="outlined"
                   startIcon={creating ? <ButtonSpinner size={16} /> : <AddIcon />}

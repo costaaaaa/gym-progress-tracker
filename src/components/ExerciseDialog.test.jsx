@@ -244,16 +244,36 @@ describe('ExerciseDialog · testo al 200%', () => {
     expect(dialogReflows({ grown: true })).toBe(true);
   });
 
-  it('«Nuovo esercizio» e «Crea» vanno a capo; il segnaposto è in un campo che lo manda a capo', async () => {
+  // Il campo non scende sotto la larghezza del suo segnaposto (rientri compresi), nella lingua in uso: se non ci sta con «Crea» accanto,
+  // va sopra a tutta larghezza e «Crea» sotto. Come si misura: FieldFitToText (jsdom non fa il layout: si controlla la struttura)
+  it.each([
+    ['it', /Nuovo esercizio/],
+    ['en', /New exercise/],
+  ])('in %s «Nuovo esercizio» e «Crea» vanno a capo; il campo non scende sotto il suo segnaposto', async (lang, placeholder) => {
+    await i18n.changeLanguage(lang);
     await apri();
-    await scegliGruppo('Petto');
-    const field = screen.getByPlaceholderText(/Nuovo esercizio/);
+    await scegliGruppo(lang === 'en' ? 'Chest' : 'Petto');
+    const field = screen.getByPlaceholderText(placeholder);
     expect(field.tagName).toBe('TEXTAREA');
-    const cell = field.closest('.MuiTextField-root');
+    const cell = field.closest('.MuiFormControl-root').parentElement;
     const row = cell.parentElement;
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
-    // La base del campo è la larghezza del segnaposto («Nuovo esercizio (petto)», 23 caratteri) più il rientro: se non ci sta con
-    // «Crea» accanto, il campo va sopra a tutta larghezza e «Crea» sotto
-    expect(ownRulesOf(cell)).toContain('flex:1 1 calc(23ch + 28px)');
+    // Un elemento nascosto con lo stesso testo del segnaposto e lo stesso carattere del campo (corpo del tema), più i 14 px di rientro per lato
+    const ruler = cell.querySelector(':scope > [aria-hidden="true"]');
+    expect(ruler.textContent).toBe(field.getAttribute('placeholder'));
+    const rules = ownRulesOf(ruler);
+    expect(rules).toContain('visibility:hidden');
+    expect(rules).toContain('font-size:1rem');
+    expect(rules).toContain('padding-left:14px');
+    expect(rules).toContain('padding-right:14px');
+    expect(rules).toContain('box-sizing:border-box');
+    // A 200% il segnaposto può essere più largo della finestra: il tetto è la larghezza della finestra (il contenitore) meno i rientri
+    // del contenuto, così il campo non esce e il segnaposto va a capo tra le parole
+    expect(rules).toContain('max-width:calc(100cqw - 48px)');
+    expect(rules).toContain('overflow:clip');
+    // La cella non scende sotto l'elemento; dove ci sta, il campo prende lo spazio che resta accanto a «Crea», come prima
+    expect(ownRulesOf(cell)).toContain('flex:1 1 0rem');
+    expect(ownRulesOf(cell)).toContain('min-width:min-content');
+    expect(ownRulesOf(cell)).not.toContain('ch +');
   });
 });
