@@ -157,7 +157,7 @@ const LevelsBody = () => {
         <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${statTiles.length}, auto)`, justifyContent: 'start', columnGap: { xs: 2, sm: 3, md: 5 }, [STATS_NARROW]: { display: 'flex', flexWrap: 'wrap', rowGap: 2 } }}>
           {statTiles.map((stat) => (
             <Box key={stat.label} sx={{ minWidth: 0 }}>
-              <Typography variant="statNumber">{stat.value}</Typography>
+              <Typography variant="statNumber" sx={{ overflowWrap: 'normal', [STATS_NARROW]: { overflowWrap: 'anywhere' } }}>{stat.value}</Typography>
               <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5, overflowWrap: 'anywhere' }}>{stat.label}</Typography>
             </Box>
           ))}

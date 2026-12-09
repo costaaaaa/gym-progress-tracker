@@ -155,6 +155,13 @@ describe('statistiche', () => {
     expect(narrow[0].body).toMatch(/flex-wrap:wrap/);
     expect([...row.children].map((c) => c.textContent)).toEqual(['58sessioni', '184.250kg sollevati', '5settimane record']);
     const value = screen.getByText('184.250');
+    // a 100% il numero non si spezza (come su main: `main` ha overflow-wrap: anywhere, che ridurrebbe la larghezza minima della colonna);
+    // con la card stretta si spezza, invece di uscire
+    expect(style(value).overflowWrap).toBe('normal');
+    const breakIn = containerRulesOf(value);
+    expect(breakIn).toHaveLength(1);
+    expect(breakIn[0].query).toBe('(max-width: 15rem)');
+    expect(breakIn[0].body).toMatch(/overflow-wrap:anywhere/);
     expect(style(value).fontFamily).toBe('"Lexend", sans-serif');
     expect(style(value).fontWeight).toBe('700');
     expect(style(value).fontSize).toBe('22px');
