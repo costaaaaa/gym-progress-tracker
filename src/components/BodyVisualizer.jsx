@@ -6,6 +6,7 @@ import { groupRecovery } from '../utils/recoveryGroups';
 import { STATUS_COLOR, readyLabel } from '../utils/recoveryStatus';
 import LockedRow from './LockedRow';
 import BasicMuscleRow from './BasicMuscleRow';
+import { fieldInRow } from '../theme/fieldInRow';
 
 // Una riga: nome, barra di avanzamento del recupero, scritta a destra.
 // Larghezze fisse in rem (a 100% sono 104 e 112 px, e seguono il testo ingrandito): 6,5 rem per "Quadricipiti", 7 rem per
@@ -16,7 +17,7 @@ import BasicMuscleRow from './BasicMuscleRow';
 const NARROW_LIST = '@container (max-width: 14rem)';
 const MuscleRow = ({ group, status, percent, stacked = false, children }) => (
   <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, [NARROW_LIST]: { flexWrap: 'wrap', rowGap: 0.75 }, ...(stacked && { flexWrap: { xs: 'wrap', sm: 'nowrap' }, rowGap: 0.75 }) }}>
-    <Typography sx={{ fontSize: '0.9375rem', color: 'text.primary', ...(stacked ? { width: { xs: 'auto', sm: '6.5rem' }, flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: 0 } : { width: '6.5rem', flexShrink: 0 }), [NARROW_LIST]: { width: 'auto', flex: '1 1 4rem', minWidth: 0 } }}>
+    <Typography sx={{ fontSize: '0.9375rem', color: 'text.primary', ...(stacked ? { width: { xs: 'auto', sm: '6.5rem' }, flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: 0 } : { width: '6.5rem', flexShrink: 0 }), [NARROW_LIST]: { width: 'auto', ...fieldInRow(4) } }}>
       {muscleLabel(group)}
     </Typography>
     <Box

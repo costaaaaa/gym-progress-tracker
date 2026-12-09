@@ -43,6 +43,7 @@ export const ChartTooltip = ({ active, payload, mode, t, weightUnit }) => {
 const ExerciseChart = ({ item, weightUnit }) => {
   const { t } = useTranslation();
   const theme = useTheme();
+  // Si legge a ogni render: un cambio della dimensione del testo si vede al ridisegno successivo (non c'è un ascoltatore sulla radice)
   const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
   // x con l'ora: due sessioni nello stesso giorno restano punti distinti, ognuno col suo tooltip
   const chartData = item.sessions.map((s) => ({ ...s, x: dayTime(s.date), dateLabel: formatDate(s.date), shown: item.mode === 'oneRM' ? kgToDisplay(s.value, weightUnit) : s.value }));

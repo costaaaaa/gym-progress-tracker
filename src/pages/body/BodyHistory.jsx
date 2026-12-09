@@ -10,7 +10,7 @@ import HistoryPagination from './HistoryPagination';
 const BodyHistory = ({ history, empty, onDelete, onPageChange, weightUnit }) => {
   const { t } = useTranslation();
   const isPhone = useMediaQuery(useTheme().breakpoints.down('sm'));
-  const scrollRegion = isPhone ? {} : { role: 'region', tabIndex: 0, 'aria-label': t('body.history_aria') };
+  const scrollRegion = isPhone ? {} : { role: 'region', tabIndex: 0, 'aria-label': t('body.history_region_aria') };
   return (
     <TableContainer component={Card} sx={{ p: 0 }} {...scrollRegion}>
       {isPhone ? (

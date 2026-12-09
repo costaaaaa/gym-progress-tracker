@@ -6,7 +6,7 @@ import BodyStats from './BodyStats';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { formatDate } from '../i18n/format';
 import { polylineX } from '../test/polyline';
-import { ownRulesOf, baseRulesOf, containerRulesOf } from '../test/containerCss';
+import { baseRulesOf, containerRulesOf } from '../test/containerCss';
 import { setBrowserTimeZone } from '../test/timeZone';
 import { textBelow } from '../test/minText';
 import { describedBy } from '../test/accessibleNames';
@@ -992,7 +992,9 @@ describe('storico, testo al 200%', () => {
 
   it('la tabella sta in un riquadro con nome, raggiungibile da tastiera, che scorre in orizzontale', async () => {
     await mount(themed);
-    const region = screen.getByRole('region', { name: 'Storico delle misure' });
+    const region = screen.getByRole('region', { name: 'Storico delle misure, scorre in orizzontale' });
+    // il nome del riquadro non è quello della tabella: un lettore di schermo li annuncia uno dopo l'altro
+    expect(region.getAttribute('aria-label')).not.toBe(history().getAttribute('aria-label'));
     expect(region.getAttribute('tabindex')).toBe('0');
     expect(getComputedStyle(region).overflowX).toBe('auto');
     expect(region.contains(history())).toBe(true);
@@ -1004,7 +1006,7 @@ describe('storico, testo al 200%', () => {
       addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
     });
     await mount(themed);
-    expect(screen.queryByRole('region', { name: 'Storico delle misure' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Storico delle misure, scorre in orizzontale' })).toBeNull();
   });
 });
 

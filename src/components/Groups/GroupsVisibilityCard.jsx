@@ -9,6 +9,7 @@ import { scrollToAndFocus } from '../../utils/focus';
 import { useModule } from '../../hooks/useModule';
 import ConfirmDialog from '../ConfirmDialog';
 import GroupVisibilityOptions from './GroupVisibilityOptions';
+import { fieldInRow } from '../../theme/fieldInRow';
 
 const FOCUS_RING = (theme) => ({
   '&:focus-visible': { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: '2px' },
@@ -66,7 +67,7 @@ const GroupsVisibilityCard = ({ notify }) => {
         )}
         {groups?.map((g) => (
           <Box key={g.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, py: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>
-            <Box sx={{ flex: '1 1 4rem', minWidth: 0 }}>
+            <Box sx={fieldInRow(4)}>
               <Link component={RouterLink} to={`/gruppi/${g.id}`} underline="none" sx={{ fontSize: '1rem', fontWeight: 600, '&:hover': { textDecoration: 'underline' } }}>{g.name}</Link>
               <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{roleLabel(g.my_role)}</Typography>
             </Box>
