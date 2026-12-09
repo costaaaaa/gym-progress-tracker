@@ -26,6 +26,7 @@ import { intlLocale } from '../i18n/format';
 import { flushTextButton, NEUTRAL_TEXT, DANGER_TEXT, INK_LINK } from '../utils/buttonStyles';
 import { INK_TABS } from '../utils/inkTabs';
 import { fieldInRow } from '../theme/fieldInRow';
+import WrapPlaceholderField from '../components/WrapPlaceholderField';
 
 const BOARDS = ['week', 'streak', 'level'];
 
@@ -61,7 +62,7 @@ const InvitePanel = ({ group, onChange, notify }) => {
     <Card sx={{ p: '22px' }}>
       <Typography variant="cardTitle" sx={{ mb: 1.5 }}>{t('groups.detail.invite.title')}</Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-        <TextField value={link} size="small" fullWidth multiline sx={{ '& textarea': { overflowWrap: 'anywhere' } }} inputProps={{ readOnly: true, 'aria-label': t('groups.detail.invite.link_label') }} disabled={!group.invite_enabled} />
+        <WrapPlaceholderField value={link} size="small" fullWidth sx={{ '& textarea': { overflowWrap: 'anywhere' } }} inputProps={{ readOnly: true, 'aria-label': t('groups.detail.invite.link_label') }} disabled={!group.invite_enabled} />
         <Tooltip title={t('groups.detail.invite.copy_tooltip')}>
           <span>
             <IconButton onClick={copy} disabled={!group.invite_enabled} aria-label={t('groups.detail.invite.copy_label')}><ContentCopyIcon /></IconButton>
@@ -217,7 +218,7 @@ const GroupDetailContent = () => {
               <Typography variant="cardTitle" sx={{ mb: 1 }}>{t('groups.detail.members')}</Typography>
               {members.map((m) => (
                 <Box key={m.username} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, py: 0.75 }}>
-                  <Typography sx={{ flex: '1 1 4rem', minWidth: 0, overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400 }}>
+                  <Typography sx={{ ...fieldInRow(4), overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400 }}>
                     {m.username}{m.is_me ? t('groups.detail.me_suffix') : ''}
                   </Typography>
                   {m.role !== 'member' && <Chip size="small" label={roleLabel(m.role)} />}

@@ -12,7 +12,7 @@ import JoinGroup from './JoinGroup';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { textBelow } from '../test/minText';
 import { dialogReflows } from '../test/dialogWrap';
-import { ownRulesOf } from '../test/containerCss';
+import { inputRulesOf, ownRulesOf } from '../test/containerCss';
 import { json, colorOf, expectNoNestedContainer, expectPageTitleBlock, expectTitleRowButton, expectBackArrow } from '../test/dom';
 
 const auth = vi.hoisted(() => ({ value: null }));
@@ -509,6 +509,8 @@ describe('Gruppi, testo al 200%', () => {
     expect(field.tagName).toBe('TEXTAREA');
     expect(field.hasAttribute('readonly')).toBe(true);
     expect(getComputedStyle(field).overflowWrap).toBe('anywhere');
+    // l'altezza è quella del campo di una riga del tema (padding 10,5 px sopra e sotto), come su main a 100%: la textarea di MUI è più alta
+    expect(inputRulesOf(field.closest('.MuiTextField-root'))).toContain('padding:10.5px 14px 10.5px 14px');
   });
 
   it('i membri: il nome va a capo invece dei puntini', async () => {

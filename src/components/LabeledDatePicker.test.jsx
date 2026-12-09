@@ -6,6 +6,7 @@ import DateLocalization from '../i18n/DateLocalization';
 import LabeledDatePicker from './LabeledDatePicker';
 import i18n from '../i18n';
 import { mockPointer } from '../test/pointer';
+import { isInlineContainer } from '../test/containerCss';
 
 afterEach(async () => { await i18n.changeLanguage('it'); });
 
@@ -59,6 +60,20 @@ describe('LabeledDatePicker · testo al 200%', () => {
     mount();
     const rules = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
     expect(rules).toContain('flex:1 1 14ch');
+  });
+
+  // A 100% il campo non è mai più stretto di 12 rem: nulla cambia. Il campo è il contenitore (il rem segue il testo), così non serve
+  // che l'antenato lo sia; con 14 caratteri di spazio e il rientro di 14 px a destra, «GG/MM/AAAA» a 320 px e 200% usciva ancora di 7 px
+  it('il campo è un contenitore e, stretto (sotto 8,5 rem), toglie il rientro a destra dell\'input: a 100% non scatta mai', () => {
+    mockPointer(true);
+    mount();
+    const field = document.querySelector('input').closest('.MuiTextField-root');
+    expect(isInlineContainer(field)).toBe(true);
+    const rules = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+    const cls = [...field.classList].find((c) => c.startsWith('css-'));
+    expect(rules).toContain(`@container (max-width: 8.5rem){.${cls} .MuiOutlinedInput-input{padding-right:2px;}}`);
+    // fuori dalla query (a ogni larghezza) la regola dell'input non tocca il rientro
+    expect(rules).not.toMatch(new RegExp(`(?<!\\{)\\.${cls} \\.MuiOutlinedInput-input\\{[^}]*padding-right`));
   });
 
   it('l\'input tiene la scatola di MUI: con border-box la sua altezza fissa mangia il rientro e il campo si schiaccia a 22 px', () => {

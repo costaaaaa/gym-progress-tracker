@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ExerciseProgressRow from './ExerciseProgressRow';
 import { STATUS } from '../../utils/progressOverview';
 import { polylineX } from '../../test/polyline';
-import { ownRulesOf } from '../../test/containerCss';
+import { baseRulesOf, containerRulesOf, isInlineContainer } from '../../test/containerCss';
 
 const session = (date, value) => ({ id: date, date, value });
 
@@ -105,10 +105,20 @@ describe('unità di peso', () => {
 });
 
 describe('testo al 200%', () => {
-  it('la riga va a capo: il valore scende sotto il nome invece di schiacciarlo, e il nome ha una base minima in rem', () => {
-    render(<ExerciseProgressRow item={item([session('2026-10-01 18:00:00', 80), session('2026-10-08 18:00:00', 90)])} favorite={false} onToggleFavorite={() => {}} />, { wrapper });
+  // A 100% la riga è quella di prima: nome (flex: 1), grafico e valore su una riga, senza a capo. Il capo scatta solo con la riga stretta,
+  // misurata in rem (la scheda più stretta a 100%, a 320 px, è larga circa 16,9 rem): il valore scende sotto il nome invece di schiacciarlo
+  it('a 100% niente a capo; con la riga stretta il valore scende e il nome ha una base minima in rem', () => {
+    const { container } = render(<ExerciseProgressRow item={item([session('2026-10-01 18:00:00', 80), session('2026-10-08 18:00:00', 90)])} favorite={false} onToggleFavorite={() => {}} />, { wrapper });
     const link = screen.getByRole('link');
-    expect(ownRulesOf(link)).toMatch(/flex-wrap:wrap/);
-    expect(ownRulesOf(screen.getByText('Panca piana').parentElement)).toMatch(/flex:1 1 4rem/);
+    const name = screen.getByText('Panca piana').parentElement;
+    const value = screen.getByText(/^80|^90/).parentElement;
+    expect(isInlineContainer(container.querySelector('[data-exercise-row]'))).toBe(true);
+    expect(baseRulesOf(link)).not.toMatch(/flex-wrap/);
+    expect(baseRulesOf(name)).not.toMatch(/4rem/);
+    expect(baseRulesOf(value)).not.toMatch(/margin-left:auto/);
+    const narrow = (el) => containerRulesOf(el).filter((r) => r.query === '(max-width: 16rem)').map((r) => r.body).join(';');
+    expect(narrow(link)).toMatch(/flex-wrap:wrap/);
+    expect(narrow(name)).toMatch(/flex:1 1 4rem/);
+    expect(narrow(value)).toMatch(/margin-left:auto/);
   });
 });
