@@ -12,7 +12,7 @@ import JoinGroup from './JoinGroup';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { textBelow } from '../test/minText';
 import { dialogReflows } from '../test/dialogWrap';
-import { inputRulesOf, ownRulesOf } from '../test/containerCss';
+import { baseRulesOf, containerRulesOf, inputRulesOf, isInlineContainer, ownRulesOf } from '../test/containerCss';
 import { json, colorOf, expectNoNestedContainer, expectPageTitleBlock, expectTitleRowButton, expectBackArrow } from '../test/dom';
 
 const auth = vi.hoisted(() => ({ value: null }));
@@ -521,11 +521,22 @@ describe('Gruppi, testo al 200%', () => {
     expect(getComputedStyle(name).overflowWrap).toBe('anywhere');
   });
 
-  it('i membri: la riga va a capo e il nome ha una base minima in rem, così il pulsante «Rimuovi» e l\'etichetta scendono invece di ridurlo a una lettera per riga', async () => {
+  it('i membri: a 100% la riga non va a capo e il nome occupa lo spazio che resta (come su main); va a capo solo con la scheda stretta, e il nome ha allora una base minima in rem', async () => {
     await mountDetail();
     const name = screen.getAllByText('luca').find((el) => el.closest('.MuiCard-root')?.textContent.includes('Membri'));
-    expect(ownRulesOf(name.parentElement)).toMatch(/flex-wrap:wrap/);
-    expect(ownRulesOf(name)).toMatch(/flex:1 1 4rem/);
+    const row = name.parentElement;
+    expect(isInlineContainer(row.closest('.MuiCard-root'))).toBe(true);
+    expect(baseRulesOf(row)).not.toMatch(/flex-wrap/);
+    expect(baseRulesOf(name)).toMatch(/flex:1;/);
+    expect(baseRulesOf(name)).not.toMatch(/flex:1 1 4rem/);
+    const [wrap] = containerRulesOf(row);
+    expect(containerRulesOf(row)).toHaveLength(1);
+    expect(wrap.query).toBe('(max-width: 12.5rem)');
+    expect(wrap.body).toMatch(/flex-wrap:wrap/);
+    const [grow] = containerRulesOf(name);
+    expect(containerRulesOf(name)).toHaveLength(1);
+    expect(grow.query).toBe('(max-width: 12.5rem)');
+    expect(grow.body).toMatch(/flex:1 1 4rem/);
   });
 
   it('la classifica: nome e «tu» vanno a capo, e il numero di allenamenti e il volume scendono uno sotto l\'altro se non ci stanno', async () => {

@@ -28,6 +28,7 @@ import { INK_TABS } from '../utils/inkTabs';
 import { fieldInRow } from '../theme/fieldInRow';
 import WrapPlaceholderField from '../components/WrapPlaceholderField';
 
+const MEMBERS_NARROW = '@container (max-width: 12.5rem)';
 const BOARDS = ['week', 'streak', 'level'];
 
 const formatDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' });
@@ -214,11 +215,12 @@ const GroupDetailContent = () => {
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             {canManage && <InvitePanel group={group} onChange={patchGroup} notify={setToast} />}
 
-            <Card sx={{ p: '22px' }}>
+            <Card sx={{ p: '22px', containerType: 'inline-size' }}>
               <Typography variant="cardTitle" sx={{ mb: 1 }}>{t('groups.detail.members')}</Typography>
               {members.map((m) => (
-                <Box key={m.username} sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, py: 0.75 }}>
-                  <Typography sx={{ ...fieldInRow(4), overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400 }}>
+                // a 100% la riga è quella di prima (il nome prende lo spazio che resta); va a capo solo con la scheda stretta (testo grande)
+                <Box key={m.username} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.75, [MEMBERS_NARROW]: { flexWrap: 'wrap' } }}>
+                  <Typography sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400, [MEMBERS_NARROW]: { flex: '1 1 4rem' } }}>
                     {m.username}{m.is_me ? t('groups.detail.me_suffix') : ''}
                   </Typography>
                   {m.role !== 'member' && <Chip size="small" label={roleLabel(m.role)} />}
