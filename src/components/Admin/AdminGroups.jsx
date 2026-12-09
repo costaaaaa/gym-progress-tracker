@@ -6,8 +6,7 @@ import {
 import { errorMessage } from '../../api/exercises';
 import { renameAdminGroup, searchAdminGroups } from '../../api/adminGroups';
 import WrapPlaceholderField from '../WrapPlaceholderField';
-import { fieldInRow } from '../../theme/fieldInRow';
-import { ADMIN_CARD_SX, NARROW_SEARCH } from '../../theme/adminNarrow';
+import { ADMIN_CARD_SX, ADMIN_SEARCH } from '../../theme/adminNarrow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
@@ -118,9 +117,9 @@ const AdminGroups = () => {
     <Card sx={ADMIN_CARD_SX}>
       <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Gruppi</Typography>
 
-      <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: 1, mb: 2, [NARROW_SEARCH]: { flexWrap: 'wrap' } }}>
-        <WrapPlaceholderField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth sx={{ [NARROW_SEARCH]: fieldInRow(8) }} />
-        <Button type="submit" variant="outlined" sx={{ minWidth: '4rem', overflowWrap: 'normal', [NARROW_SEARCH]: { overflowWrap: 'anywhere' } }} disabled={searching || !query.trim()}>Cerca</Button>
+      <Box component="form" onSubmit={search} sx={ADMIN_SEARCH.row}>
+        <WrapPlaceholderField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth sx={ADMIN_SEARCH.field} />
+        <Button type="submit" variant="outlined" sx={ADMIN_SEARCH.button} disabled={searching || !query.trim()}>Cerca</Button>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

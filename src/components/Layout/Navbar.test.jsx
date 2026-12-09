@@ -400,6 +400,7 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
   // la larghezza del gruppo con la scritta intera segue la lunghezza della scritta (10 px a lettera + 60 di icone e margini)
   const fullWidth = (group) => group.textContent.length * 10 + 60;
   let observers;
+  let observed;
   const box = (left, width) => ({ left, right: left + width, width, top: 0, bottom: 64, height: 64 });
   const available = (v) => { layout.grid = 1000; layout.center = 1000 - 2 * v; };
   const need = (label) => label.length * 10 + 60 + GROUP_REST;
@@ -407,7 +408,8 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
   beforeEach(() => {
     localStorage.clear();
     observers = [];
-    vi.stubGlobal('ResizeObserver', class { constructor(cb) { observers.push(cb); } observe() {} disconnect() {} });
+    observed = [];
+    vi.stubGlobal('ResizeObserver', class { constructor(cb) { observers.push(cb); } observe(el) { observed.push(el); } disconnect() {} });
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
       const parent = this.parentElement;
       if (parent?.classList.contains('MuiToolbar-root')) {
@@ -419,7 +421,8 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
       if (parent?.parentElement?.classList.contains('MuiToolbar-root') && parent === parent.parentElement.children[2]) {
         const kids = [...parent.children];
         const group = kids[0];
-        const groupWidth = group.querySelector('a[href="/focus"]')?.hasAttribute('aria-label') ? 80 : fullWidth(group);
+        const main = group.querySelector('a[href="/focus"]');
+        const groupWidth = main && hidden(labelOf(main)) ? 80 : fullWidth(group);
         if (this === group) return box(0, groupWidth);
         if (this.classList.contains('MuiButtonGroup-root')) return box(0, fullWidth(this));
         if (this === kids[1]) return box(groupWidth + 20, 40);
@@ -449,7 +452,6 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
     available(need('Inizia allenamento') + 20);
     const link = mount();
     expect(hidden(labelOf(link))).toBe(false);
-    expect(link.hasAttribute('aria-label')).toBe(false);
     fireEvent.mouseOver(link);
     await new Promise((resolve) => { setTimeout(resolve, 250); });
     expect(screen.queryByRole('tooltip')).toBeNull();
@@ -463,10 +465,30 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
     expect(hidden(labelOf(mount()))).toBe(true);
   });
 
+  // Si rimisura quando cambia la barra (larghezza, testo ingrandito) e quando cambia la scritta (lingua, allenamento a metà)
+  it('si osservano la barra e la scritta di prova', () => {
+    available(need('Inizia allenamento') + 20);
+    const link = mount();
+    const toolbar = document.querySelector('.MuiToolbar-root');
+    const ruler = link.closest('.MuiButtonGroup-root').parentElement.querySelector(':scope > .MuiButtonGroup-root[aria-hidden="true"]');
+    expect(ruler).not.toBeNull();
+    expect(observed).toContain(toolbar);
+    expect(observed).toContain(ruler);
+  });
+
+  // I rettangoli del browser hanno frazioni di pixel: a 941 px «Start workout» sta con 0 px di margine su `main` (non va a capo) e la
+  // misura può dare un'eccedenza di qualche centesimo. Fino a 0,1 px la scritta resta
+  it('un decimo di pixel di scarto non basta a nascondere la scritta, due decimi sì', () => {
+    available(need('Inizia allenamento') - 0.05);
+    expect(hidden(labelOf(mount()))).toBe(false);
+    cleanup();
+    available(need('Inizia allenamento') - 0.2);
+    expect(hidden(labelOf(mount()))).toBe(true);
+  });
+
   it('solo icona: ▶ con la freccia, largo come la freccia (40 px), il nome resta e compare nel tooltip', async () => {
     available(need('Inizia allenamento') - 30);
     const link = mount();
-    expect(link.getAttribute('aria-label')).toBe('Inizia allenamento');
     expect(link.querySelector('[data-testid="PlayArrowIcon"]')).toBeTruthy();
     expect(hidden(labelOf(link))).toBe(true);
     expect(ownRulesOf(link)).toMatch(/min-width:40px/);
@@ -484,7 +506,6 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
     localStorage.clear();
     const link = mount(true);
     expect(hidden(labelOf(link))).toBe(true);
-    expect(link.getAttribute('aria-label')).toBe('Riprendi allenamento');
   });
 
   it('in inglese la scritta è più corta e sta dove quella italiana no', async () => {

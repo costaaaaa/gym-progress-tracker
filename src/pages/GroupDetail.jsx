@@ -220,7 +220,7 @@ const GroupDetailContent = () => {
               {members.map((m) => (
                 // a 100% la riga è quella di prima (il nome prende lo spazio che resta); va a capo solo con la scheda stretta (testo grande)
                 <Box key={m.username} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.75, [MEMBERS_NARROW]: { flexWrap: 'wrap' } }}>
-                  <Typography sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400, [MEMBERS_NARROW]: { flex: '1 1 4rem' } }}>
+                  <Typography sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontWeight: m.is_me ? 700 : 400, [MEMBERS_NARROW]: fieldInRow(4) }}>
                     {m.username}{m.is_me ? t('groups.detail.me_suffix') : ''}
                   </Typography>
                   {m.role !== 'member' && <Chip size="small" label={roleLabel(m.role)} />}

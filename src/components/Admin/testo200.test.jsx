@@ -79,6 +79,38 @@ describe('ricerca', () => {
   });
 });
 
+// Gruppi e Livello utente hanno la stessa ricerca (campo e «Cerca»): lo stile è uno solo (ADMIN_SEARCH), non due copie
+describe('ricerca · stile comune', () => {
+  const searchOf = (placeholder) => {
+    const field = screen.getByPlaceholderText(placeholder).closest('.MuiTextField-root');
+    const button = screen.getByRole('button', { name: 'Cerca' });
+    return { row: button.parentElement, field, button };
+  };
+  const rulesOf = (el) => ({ base: baseRulesOf(el), container: containerRulesOf(el).map((r) => `${r.query}{${r.body}}`) });
+
+  it('Gruppi e Livello utente hanno la riga, il campo e il pulsante con le stesse regole', async () => {
+    await mount(<AdminGroups />);
+    const groups = searchOf('Id o nome del gruppo');
+    const groupsRules = { row: rulesOf(groups.row), field: rulesOf(groups.field), button: rulesOf(groups.button) };
+    document.body.innerHTML = '';
+    await mount(<AdminTiers />);
+    const tiers = searchOf('Nome o email');
+    expect({ row: rulesOf(tiers.row), field: rulesOf(tiers.field), button: rulesOf(tiers.button) }).toEqual(groupsRules);
+  });
+
+  // Con la scheda stretta il campo ha due righe (il segnaposto va a capo): «Cerca» non si allunga quanto il campo, resta in alto.
+  // Con il campo di una riga (100%) la riga è alta come il campo e il pulsante pure (44 px: minHeight), come su `main`
+  it.each([
+    ['Id o nome del gruppo', <AdminGroups />],
+    ['Nome o email', <AdminTiers />],
+  ])('«%s»: «Cerca» non si allunga quanto il campo a due righe', async (placeholder, element) => {
+    await mount(element);
+    const { button } = searchOf(placeholder);
+    expect(baseRulesOf(button)).toMatch(/align-self:flex-start/);
+    expect(baseRulesOf(button)).toMatch(/min-height:44px/);
+  });
+});
+
 describe('motivo di una segnalazione', () => {
   it('va a capo anche sugli spazi finali: `break-spaces`, non `pre-wrap` (che li lascia sporgere dalla scheda)', async () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({
