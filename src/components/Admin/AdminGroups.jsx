@@ -120,7 +120,7 @@ const AdminGroups = () => {
 
       <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: 1, mb: 2, [NARROW_SEARCH]: { flexWrap: 'wrap' } }}>
         <WrapPlaceholderField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth sx={{ [NARROW_SEARCH]: fieldInRow(8) }} />
-        <Button type="submit" variant="outlined" sx={{ overflowWrap: 'normal', [NARROW_SEARCH]: { overflowWrap: 'anywhere' } }} disabled={searching || !query.trim()}>Cerca</Button>
+        <Button type="submit" variant="outlined" sx={{ minWidth: '4rem', overflowWrap: 'normal', [NARROW_SEARCH]: { overflowWrap: 'anywhere' } }} disabled={searching || !query.trim()}>Cerca</Button>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}

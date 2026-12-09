@@ -68,6 +68,8 @@ describe('ricerca', () => {
     const button = screen.getByRole('button', { name: 'Cerca' });
     expect(baseRulesOf(button)).toMatch(/overflow-wrap:normal/);
     expect(containerRulesOf(button).map((r) => r.query)).toEqual(['(max-width: 12rem)']);
+    // MUI dà ai pulsanti `min-width: 64px`: con il testo grande la riga lo schiaccia sotto la parola (83 px in 64); in rem a 100% sono gli stessi 64 px
+    expect(baseRulesOf(button)).toMatch(/min-width:4rem/);
     const rowRules = containerRulesOf(row);
     expect(rowRules.map((r) => r.query)).toEqual(['(max-width: 12rem)']);
     expect(rowRules[0].body).toMatch(/flex-wrap:wrap/);
