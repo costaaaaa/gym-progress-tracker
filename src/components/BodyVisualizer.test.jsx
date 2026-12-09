@@ -132,6 +132,15 @@ describe('card Stato muscolare: testo ingrandito', () => {
     const bar = within(li).getByRole('progressbar');
     expect(containerRulesOf(bar).find((r) => r.query === '(max-width: 14rem)')?.body).toContain('flex-basis:100%');
   });
+
+  it('con l\'elenco stretto il nome ha una base minima in rem (base 0 non va mai a capo e la scritta lo schiaccia a 11 px) e la scritta scende a destra', () => {
+    mount(data);
+    const li = row('Puoi allenare', 'Petto');
+    const name = within(li).getByText('Petto');
+    expect(containerRulesOf(name).find((r) => r.query === '(max-width: 14rem)')?.body).toContain('flex:1 1 4rem');
+    const label = li.lastElementChild;
+    expect(containerRulesOf(label).find((r) => r.query === '(max-width: 14rem)')?.body).toContain('margin-left:auto');
+  });
 });
 
 describe('card Stato muscolare con detail "basic"', () => {

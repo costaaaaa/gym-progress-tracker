@@ -43,6 +43,17 @@ export const flushTextButtonInActionsRow = (theme) => ({
   [theme.breakpoints.up('sm')]: { ml: 0, ...flushTextButton('right') },
 });
 
+// Come flushTextButtonInActionsRow, per una riga che sta direttamente sulla pagina e non dentro una card: sotto md il bordo
+// della pagina è a 16 px dal lato dello schermo, meno del rientro del bottone (18 px). Con il margine intero il bottone sporge
+// di 2 px e la pagina scorre in orizzontale: lì il margine è 16 px (il testo resta a 2 px dal filo, il bordo sul filo dello schermo).
+// Da md il bordo è a 32 px e il margine è quello intero.
+export const PAGE_SIDE_PADDING_BELOW_MD = 16;
+export const flushTextButtonInActionsRowOnPage = (theme) => ({
+  ...flushTextButtonInActionsRow(theme),
+  [theme.breakpoints.down('md')]: { ml: `-${PAGE_SIDE_PADDING_BELOW_MD}px` },
+  [theme.breakpoints.between('sm', 'md')]: { ml: 0, mr: `-${PAGE_SIDE_PADDING_BELOW_MD}px` },
+});
+
 // Bottone sulla riga del titolo di pagina: senza spazio sopra e sotto l'etichetta è alto quanto il blocco del titolo, così la
 // riga non cresce e il titolo resta alla stessa altezza delle pagine senza pulsante. È un'altezza minima: se l'etichetta va
 // a capo il bottone cresce e il testo non esce dal bordo.

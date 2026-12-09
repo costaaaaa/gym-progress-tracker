@@ -483,6 +483,14 @@ describe('Gruppi, testo al 200%', () => {
     expect(ownRulesOf(field.closest('.MuiTextField-root'))).toContain('flex:1 1 12.5rem');
   });
 
+  it('il link d\'invito è un campo che va a capo: un indirizzo lungo non resta tagliato dietro il bordo', async () => {
+    await mountDetail();
+    const field = screen.getByLabelText('Link di invito');
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(field.hasAttribute('readonly')).toBe(true);
+    expect(getComputedStyle(field).overflowWrap).toBe('anywhere');
+  });
+
   it('i membri: il nome va a capo invece dei puntini', async () => {
     await mountDetail();
     const name = screen.getAllByText('luca').find((el) => el.closest('.MuiCard-root')?.textContent.includes('Membri'));

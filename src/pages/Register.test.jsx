@@ -1,5 +1,6 @@
 // Registrazione in due passaggi: il primo controlla l'account (anche con check_availability.php),
 // il secondo chiede il profilo. La fetch è il confine.
+import { ownRulesOf } from '../test/containerCss';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react';
 import { format, subYears, subDays, startOfToday } from 'date-fns';
@@ -511,6 +512,10 @@ describe('testo al 200%', () => {
     fillStep1();
     fireEvent.click(screen.getByRole('button', { name: 'Avanti' }));
     await screen.findByText('Il tuo profilo');
-    expect(getComputedStyle(screen.getByRole('button', { name: 'Registrati' }).parentElement).flexWrap).toBe('wrap');
+    const submit = screen.getByRole('button', { name: 'Registrati' });
+    expect(getComputedStyle(submit.parentElement).flexWrap).toBe('wrap');
+    // con `flex: 1` la base è 0 e il pulsante non va mai a capo: resta largo 38 px e la parola si spezza. La base è la larghezza della parola
+    expect(ownRulesOf(submit)).toMatch(/flex:1 1 auto/);
+    expect(ownRulesOf(submit)).not.toMatch(/flex:1;|flex:1 1 0/);
   });
 });

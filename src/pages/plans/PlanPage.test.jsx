@@ -225,13 +225,28 @@ describe('allineamento in modifica', () => {
       expect(parseFloat(getComputedStyle(bottone).minHeight)).toBeGreaterThanOrEqual(44);
       // il rientro interno è tolto solo dal lato in cui il testo è in asse col contenuto: a sinistra quando sta da solo sulla
       // riga (sotto sm), a destra quando sta accanto all'altro bottone (da sm); l'altro margine è a zero
+      // («Elimina scheda» sta sulla pagina, non in una card: sotto md il margine è 16 px, vedi il test sotto)
       const sotto = mediaStyle(bottone, null);
       expect(sotto['margin-left']).toBe(`-${rientro}`);
       expect(parseFloat(sotto['margin-right'] ?? '0')).toBe(0);
+      if (nome === 'Elimina scheda') continue;
       const da = mediaStyle(bottone, 600);
       expect(parseFloat(da['margin-left'])).toBe(0);
       expect(da['margin-right']).toBe(`-${rientro}`);
     }
+  });
+
+  it('«Elimina scheda» sta sulla pagina: sotto md il margine negativo non supera i 16 px di bordo della pagina (a 18 la pagina scorreva di 2 px)', async () => {
+    await mount([mk(1)]);
+    startEdit();
+    const classes = [...screen.getByRole('button', { name: 'Elimina scheda' }).classList];
+    const inMedia = (media) => [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
+      .filter((r) => r.media && r.media.mediaText.replace(/\s/g, '') === media)
+      .flatMap((r) => [...r.cssRules]).filter((r) => classes.some((c) => r.selectorText === `.${c}`)).map((r) => r.cssText).join(' ');
+    // sotto md (xs e sm: il bordo della pagina è a 16 px): il margine è 16 px; da md (32 px) resta quello intero, 18 px
+    expect(inMedia('(max-width:899.95px)')).toContain('margin-left: -16px');
+    expect(inMedia('(min-width:600px)and(max-width:899.95px)')).toContain('margin-right: -16px');
+    expect(inMedia('(min-width:600px)')).toContain('margin-right: -18px');
   });
 
   it('«Aggiungi esercizio» è bordato, con il «+» davanti; «Elimina giorno» ed «Elimina scheda» restano testo rosso', async () => {

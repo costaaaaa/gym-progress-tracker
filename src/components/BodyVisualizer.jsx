@@ -16,7 +16,7 @@ import BasicMuscleRow from './BasicMuscleRow';
 const NARROW_LIST = '@container (max-width: 14rem)';
 const MuscleRow = ({ group, status, percent, stacked = false, children }) => (
   <Box component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, [NARROW_LIST]: { flexWrap: 'wrap', rowGap: 0.75 }, ...(stacked && { flexWrap: { xs: 'wrap', sm: 'nowrap' }, rowGap: 0.75 }) }}>
-    <Typography sx={{ fontSize: '0.9375rem', color: 'text.primary', ...(stacked ? { width: { xs: 'auto', sm: '6.5rem' }, flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: 0 } : { width: '6.5rem', flexShrink: 0 }), [NARROW_LIST]: { width: 'auto', flex: '1 1 0', minWidth: 0 } }}>
+    <Typography sx={{ fontSize: '0.9375rem', color: 'text.primary', ...(stacked ? { width: { xs: 'auto', sm: '6.5rem' }, flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: 0 } : { width: '6.5rem', flexShrink: 0 }), [NARROW_LIST]: { width: 'auto', flex: '1 1 4rem', minWidth: 0 } }}>
       {muscleLabel(group)}
     </Typography>
     <Box
@@ -29,7 +29,7 @@ const MuscleRow = ({ group, status, percent, stacked = false, children }) => (
     >
       <Box data-recovery-bar sx={{ height: '100%', width: `${percent ?? 0}%`, bgcolor: STATUS_COLOR[status], borderRadius: '3px' }} />
     </Box>
-    <Box sx={{ width: stacked ? { xs: 'auto', sm: '7rem' } : '7rem', flexShrink: 0, textAlign: 'right', [NARROW_LIST]: { width: 'auto' } }}>{children}</Box>
+    <Box sx={{ width: stacked ? { xs: 'auto', sm: '7rem' } : '7rem', flexShrink: 0, textAlign: 'right', [NARROW_LIST]: { width: 'auto', ml: 'auto' } }}>{children}</Box>
   </Box>
 );
 

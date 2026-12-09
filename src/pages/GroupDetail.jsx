@@ -61,7 +61,7 @@ const InvitePanel = ({ group, onChange, notify }) => {
     <Card sx={{ p: '22px' }}>
       <Typography variant="cardTitle" sx={{ mb: 1.5 }}>{t('groups.detail.invite.title')}</Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-        <TextField value={link} size="small" fullWidth inputProps={{ readOnly: true, 'aria-label': t('groups.detail.invite.link_label') }} disabled={!group.invite_enabled} />
+        <TextField value={link} size="small" fullWidth multiline sx={{ '& textarea': { overflowWrap: 'anywhere' } }} inputProps={{ readOnly: true, 'aria-label': t('groups.detail.invite.link_label') }} disabled={!group.invite_enabled} />
         <Tooltip title={t('groups.detail.invite.copy_tooltip')}>
           <span>
             <IconButton onClick={copy} disabled={!group.invite_enabled} aria-label={t('groups.detail.invite.copy_label')}><ContentCopyIcon /></IconButton>
