@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Navbar from './Navbar';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { mediaStyle } from '../../test/mediaStyle';
+import { isInlineContainer, containerRulesOf, containerChildRulesOf, baseRulesOf } from '../../test/containerCss';
 import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { registerCenterAction } from '../../hooks/useCenterActions';
 import DirectionsRunIcon from '@mui/icons-material/DirectionsRun';
@@ -111,9 +112,17 @@ describe('barra in alto: testo ingrandito', () => {
     const buttons = screen.getByRole('link', { name: 'Accedi' }).parentElement;
     const group = buttons.parentElement;
     for (const el of [buttons, group]) {
-      expect(mediaStyle(el)['flex-wrap']).toBe('wrap');
+      expect(mediaStyle(el, 0)['flex-wrap']).toBe('wrap');
       expect(mediaStyle(el)['justify-content']).toBe('flex-end');
     }
+  });
+
+  // Da 900 px (barra desktop) i controlli non vanno a capo: la riga che non basta si risolve col pulsante solo icona
+  it('nella barra desktop i controlli restano su una riga, come prima del testo ingrandito', () => {
+    render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
+    const buttons = screen.getByRole('link', { name: 'Accedi' }).parentElement;
+    const group = buttons.parentElement;
+    for (const el of [buttons, group]) expect(mediaStyle(el, 900)['flex-wrap']).toBe('nowrap');
   });
 });
 
@@ -377,5 +386,59 @@ describe('barra in alto: rossa con l\'apertura della Home', () => {
   it('per chi non è loggato resta neutra', () => {
     const bar = mount({ loggedIn: false });
     expect(getComputedStyle(bar).backgroundColor).toBe('rgb(255, 255, 255)');
+  });
+});
+
+// Barra desktop a 100% tra 900 e 1022 px: «Inizia allenamento» non sta accanto alle voci e andava a capo su due righe. Nella fascia il
+// pulsante diventa solo icona (▶ più la freccia del menu), il nome resta per gli screen reader e nel tooltip. La fascia la decide la
+// larghezza della barra in rem (query a contenitore sull'intestazione): con il testo ingrandito la scritta sparisce prima.
+// jsdom non valuta le query a contenitore: si leggono le regole che emotion scrive per gli elementi.
+describe('barra in alto: pulsante solo icona nella fascia stretta', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    auth.value = { user: null, isLoggedIn: false, loading: false };
+  });
+  const BAND = '(max-width: 59.9rem)';
+  const mount = () => {
+    auth.value = { user: { username: 'atleta_demo' }, isLoggedIn: true, loading: false };
+    render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
+    const link = screen.getByRole('link', { name: 'Inizia allenamento' });
+    return { link, label: screen.getByText('Inizia allenamento'), toolbar: screen.getByRole('link', { name: 'LiftIndex' }).parentElement };
+  };
+
+  it('la barra è il contenitore su cui si misura la fascia', () => {
+    const { toolbar } = mount();
+    expect(isInlineContainer(toolbar)).toBe(true);
+  });
+
+  it('nella fascia la scritta resta solo per gli screen reader; fuori è visibile', () => {
+    const { label } = mount();
+    const rules = containerRulesOf(label);
+    expect(rules.map((r) => r.query)).toEqual([BAND]);
+    expect(rules[0].body).toMatch(/position:absolute/);
+    expect(rules[0].body).toMatch(/width:1px/);
+    expect(rules[0].body).toMatch(/overflow:hidden/);
+    expect(baseRulesOf(label)).not.toMatch(/position:absolute/);
+  });
+
+  it('nella fascia il pulsante è largo come la freccia (40 px) e l\'icona sta al centro', () => {
+    const { link } = mount();
+    const rules = containerRulesOf(link);
+    expect(rules.map((r) => r.query)).toEqual([BAND]);
+    expect(rules[0].body).toMatch(/min-width:40px/);
+    expect(rules[0].body).toMatch(/padding-left:4px/);
+    expect(rules[0].body).toMatch(/padding-right:4px/);
+    const icon = containerChildRulesOf(link, '.MuiButton-startIcon');
+    expect(icon.map((r) => r.query)).toEqual([BAND]);
+    expect(icon[0].body).toMatch(/margin:0/);
+  });
+
+  it('il nome resta quello accessibile e compare nel tooltip', async () => {
+    const { link } = mount();
+    expect(link.getAttribute('aria-label')).toBe('Inizia allenamento');
+    expect(link.querySelector('[data-testid="PlayArrowIcon"]')).toBeTruthy();
+    fireEvent.mouseOver(link);
+    const tip = await screen.findByRole('tooltip');
+    expect(tip.textContent).toBe('Inizia allenamento');
   });
 });

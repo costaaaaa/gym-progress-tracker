@@ -6,7 +6,7 @@ const classesOf = (el) => [...el.classList];
 // L'elemento è un contenitore sulla larghezza (container-type: inline-size)
 export const isInlineContainer = (el) => classesOf(el).some((c) => new RegExp(`\\.${c}\\{[^}]*container-type:inline-size`).test(css()));
 
-// Le regole a contenitore dell'elemento: [{ query: '(max-width: 19rem)', body: 'flex-wrap:wrap;...' }].
+// Le regole a contenitore dell'elemento: [{ query: '(max-width: 19rem)', body: 'flex-wrap:wrap;...' }] (anche se la query ha altre regole accanto).
 // Una query a contenitore interroga l'antenato più vicino che è un contenitore, mai l'elemento stesso: se nessun antenato lo è,
 // la regola non si applica mai e qui non conta
 export const containerRulesOf = (el) => {
@@ -14,7 +14,7 @@ export const containerRulesOf = (el) => {
   while (ancestor && !isInlineContainer(ancestor)) ancestor = ancestor.parentElement;
   if (!ancestor) return [];
   const text = css();
-  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@container (\\([^{]*\\))\\{\\.${c}\\{([^}]*)\\}\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@container (\\([^{]*\\))\\{(?:[^{}]*\\{[^}]*\\})*?\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
 };
 
 // Le dichiarazioni che la regola di un campo (`.classe .MuiOutlinedInput-input{...}`) dà al suo input
@@ -33,4 +33,14 @@ export const ownRulesOf = (el) => {
 export const baseRulesOf = (el) => {
   const text = css();
   return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`(?<!\\{)\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
+};
+
+// Come containerRulesOf, ma per i discendenti dell'elemento: `@container (...){.classe .Mui-figlio{...}}`
+export const containerChildRulesOf = (el, child) => {
+  let ancestor = el.parentElement;
+  while (ancestor && !isInlineContainer(ancestor)) ancestor = ancestor.parentElement;
+  if (!ancestor) return [];
+  const text = css();
+  const escaped = child.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@container (\\([^{]*\\))\\{(?:[^{}]*\\{[^}]*\\})*?\\.${c} ${escaped}\\{([^}]*)\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
 };

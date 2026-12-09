@@ -23,6 +23,11 @@ import { useCenterActions, centerActionProps } from '../../hooks/useCenterAction
 // Bottoni di accesso: sui telefoni meno spazio ai lati, da sm il padding del tema (18px)
 const SIGN_IN_PX = { xs: 1, sm: '18px' };
 
+// Barra desktop: quando la larghezza della barra (rem, quindi segue il testo ingrandito) non basta a mettere «Inizia allenamento»
+// per intero accanto alle voci, il pulsante resta solo icona. A 100% sono le finestre da 900 a 1022 px (barra 836-958 px); il limite
+// sta a metà tra 958 px, dove la scritta andava a capo, e 959 px, dove sta su una riga. Va letta sul contenitore: `Toolbar`.
+const ICON_ONLY = '@container (max-width: 59.9rem)';
+
 const navItems = [
   { label: 'nav.home', path: '/' },
   { label: 'nav.plans', path: '/schede' },
@@ -114,6 +119,7 @@ const Navbar = ({ redBar = false }) => {
       <Toolbar
         ref={toolbarRef}
         sx={{
+          containerType: 'inline-size',
           // Telefoni: riga che va a capo se i controlli non stanno accanto al marchio (spaziatura del testo)
           display: { xs: 'flex', sm: 'grid' },
           flexWrap: 'wrap',
@@ -204,14 +210,25 @@ const Navbar = ({ redBar = false }) => {
         )}
 
         {/* Destra: toggle tema, avatar / auth — stessa struttura su mobile e desktop */}
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 1.5, justifySelf: 'end', ml: { xs: 'auto', sm: 0 } }}>
+        <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', md: 'nowrap' }, justifyContent: 'flex-end', alignItems: 'center', gap: 1.5, justifySelf: 'end', ml: { xs: 'auto', sm: 0 } }}>
           {/* Desktop: pulsante diviso. «Inizia allenamento» («Riprendi» con uno a metà) e, a parte, il menu delle altre azioni */}
           {!isMobile && authVerified && showAppNav && (
             <>
               <ButtonGroup variant="contained" disableElevation>
-                <Button component={RouterLink} to={mainAction.to} startIcon={<mainAction.Icon />} sx={{ fontSize: '0.875rem' }}>
-                  {mainAction.label}
-                </Button>
+                {/* Il tooltip dà anche il nome accessibile (aria-label) quando la scritta è nascosta */}
+                <Tooltip title={mainAction.label}>
+                  <Button
+                    component={RouterLink}
+                    to={mainAction.to}
+                    startIcon={<mainAction.Icon />}
+                    sx={{
+                      fontSize: '0.875rem',
+                      [ICON_ONLY]: { minWidth: 40, px: 0.5, '& .MuiButton-startIcon': { m: 0 } },
+                    }}
+                  >
+                    <Box component="span" sx={{ [ICON_ONLY]: visuallyHidden }}>{mainAction.label}</Box>
+                  </Button>
+                </Tooltip>
                 <Button
                   aria-label={t('nav.more_actions')}
                   aria-haspopup="menu"
@@ -283,7 +300,7 @@ const Navbar = ({ redBar = false }) => {
 
           {/* Sulla pagina di accesso o di registrazione non si ripete il bottone della pagina stessa */}
           {authVerified && !isLoggedIn && (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: { xs: 0.5, sm: 1.5 } }}>
+            <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', md: 'nowrap' }, justifyContent: 'flex-end', alignItems: 'center', gap: { xs: 0.5, sm: 1.5 } }}>
               {barePath !== '/login' && (
                 <Button
                   component={RouterLink}
