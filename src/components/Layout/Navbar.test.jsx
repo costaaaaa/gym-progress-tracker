@@ -389,7 +389,7 @@ describe('barra in alto: rossa con l\'apertura della Home', () => {
   });
 });
 
-// Barra desktop a 100% tra 900 e 1022 px: «Inizia allenamento» non sta accanto alle voci e andava a capo su due righe. Nella fascia il
+// Barra desktop a 100% tra 900 e 1022 px (finestra): «Inizia allenamento» non sta accanto alle voci e andava a capo su due righe. Nella fascia il
 // pulsante diventa solo icona (▶ più la freccia del menu), il nome resta per gli screen reader e nel tooltip. La fascia la decide la
 // larghezza della barra in rem (query a contenitore sull'intestazione): con il testo ingrandito la scritta sparisce prima.
 // jsdom non valuta le query a contenitore: si leggono le regole che emotion scrive per gli elementi.
@@ -398,7 +398,7 @@ describe('barra in alto: pulsante solo icona nella fascia stretta', () => {
   afterEach(() => {
     auth.value = { user: null, isLoggedIn: false, loading: false };
   });
-  const BAND = '(max-width: 59.9rem)';
+  const BAND = '(max-width: 59.8rem)';
   const mount = () => {
     auth.value = { user: { username: 'atleta_demo' }, isLoggedIn: true, loading: false };
     render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
@@ -433,15 +433,15 @@ describe('barra in alto: pulsante solo icona nella fascia stretta', () => {
     expect(icon[0].body).toMatch(/margin:0/);
   });
 
-  // «Riprendi allenamento» è 21,6 px più larga di «Inizia allenamento»: la riga la contiene da 1002 px di barra, non da 959
-  it('con un allenamento a metà la scritta «Riprendi allenamento» sparisce già fino a 62.6 rem di barra', () => {
+  // «Riprendi allenamento» è 21,6 px più larga di «Inizia allenamento»: la riga la contiene da 1000 px di barra, non da 957
+  it('con un allenamento a metà la scritta «Riprendi allenamento» sparisce già fino a 62.45 rem di barra', () => {
     localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ selectedDay: { id: 1 }, startTime: 1 }));
     auth.value = { user: { username: 'atleta_demo' }, isLoggedIn: true, loading: false };
     render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
     const link = screen.getByRole('link', { name: 'Riprendi allenamento' });
-    expect(containerRulesOf(screen.getByText('Riprendi allenamento')).map((r) => r.query)).toEqual(['(max-width: 62.6rem)']);
-    expect(containerRulesOf(link).map((r) => r.query)).toEqual(['(max-width: 62.6rem)']);
-    expect(containerChildRulesOf(link, '.MuiButton-startIcon').map((r) => r.query)).toEqual(['(max-width: 62.6rem)']);
+    expect(containerRulesOf(screen.getByText('Riprendi allenamento')).map((r) => r.query)).toEqual(['(max-width: 62.45rem)']);
+    expect(containerRulesOf(link).map((r) => r.query)).toEqual(['(max-width: 62.45rem)']);
+    expect(containerChildRulesOf(link, '.MuiButton-startIcon').map((r) => r.query)).toEqual(['(max-width: 62.45rem)']);
   });
 
   it('il nome resta quello accessibile e compare nel tooltip', async () => {

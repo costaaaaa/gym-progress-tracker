@@ -25,12 +25,12 @@ import { hasFocusSessionInProgress } from '../../utils/focusDraft';
 const SIGN_IN_PX = { xs: 1, sm: '18px' };
 
 // Barra desktop: quando la larghezza della barra (rem, quindi segue il testo ingrandito) non basta a mettere la scritta del pulsante
-// per intero accanto alle voci, il pulsante resta solo icona. Si legge sul contenitore: `Toolbar`.
-// «Inizia allenamento»: a 100% sono le finestre da 900 a 1022 px (barra 836-958 px); il limite sta tra 958 px, dove la scritta andava
-// a capo, e 959 px, dove sta su una riga. «Riprendi allenamento» è 21,6 px più larga, quindi il limite sale di 43 px: la scritta va a
-// capo a 1001 px di barra e sta su una riga da 1002 px (finestre da 900 a 1065 px).
-const ICON_ONLY = '@container (max-width: 59.9rem)';
-const ICON_ONLY_RESUME = '@container (max-width: 62.6rem)';
+// per intero accanto alle voci, il pulsante resta solo icona. Si legge sul contenitore: `Toolbar` (a 100% è la finestra meno 66 px).
+// «Inizia allenamento»: la scritta andava a capo fino a 956 px di barra (finestra 1022 px) e sta su una riga da 957 px (1023 px).
+// «Riprendi allenamento» è 21,6 px più larga, quindi il limite sale di 43 px: a capo fino a 999 px (finestra 1065 px), una riga da 1000.
+// Il limite sta in mezzo ai due valori e vale per le scritte italiane; quelle inglesi sono più corte.
+const ICON_ONLY = '@container (max-width: 59.8rem)';
+const ICON_ONLY_RESUME = '@container (max-width: 62.45rem)';
 
 const navItems = [
   { label: 'nav.home', path: '/' },
