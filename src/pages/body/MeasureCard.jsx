@@ -19,7 +19,7 @@ const MeasureRow = ({ series, data, domain, weightUnit }) => {
   const polyline = points.length >= 2 ? buildPoints(points, domain, SPARK_W, SPARK_H, 4) : '';
   return (
     <Box data-measure-row sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 3 }, py: 1.25, [NARROW]: { flexWrap: 'wrap', rowGap: 0.5 } }}>
-      <Typography sx={{ flex: 1, minWidth: 0, fontSize: '1rem', [NARROW]: fieldInRow(4) }}>{t(series.label)}</Typography>
+      <Typography sx={{ flex: 1, minWidth: 0, fontSize: '1rem', overflowWrap: 'normal', [NARROW]: { ...fieldInRow(4), overflowWrap: 'anywhere' } }}>{t(series.label)}</Typography>
       {polyline && (
         <Box sx={{ width: { xs: 72, md: 160 }, height: { xs: 28, md: 32 }, flexShrink: 0, color: CHART_LINE_COLOR }}>
           <svg viewBox={`0 0 ${SPARK_W} ${SPARK_H}`} width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">

@@ -1027,9 +1027,13 @@ describe('righe delle misure, testo al 200%', () => {
     expect(baseRulesOf(name)).toMatch(/flex:1;/);
     expect(baseRulesOf(name)).not.toMatch(/4rem/);
     expect(baseRulesOf(value)).not.toMatch(/margin-left:auto/);
+    // a 100% il nome sta nella sua colonna senza spezzarsi anche quando è largo qualche pixel più della colonna (a 908 px «Muscolo» è 5 px
+    // più largo di 60: come su main sporge nello spazio tra le colonne). Il layout lo fa ereditare `anywhere` e spezzerebbe «Muscol/o»
+    expect(baseRulesOf(name)).toMatch(/overflow-wrap:normal/);
     // con la query
     expect(containerRulesOf(rowEl).find((r) => r.query === NARROW)?.body).toContain('flex-wrap:wrap');
     expect(containerRulesOf(name).find((r) => r.query === NARROW)?.body).toContain('flex:1 1 4rem');
+    expect(containerRulesOf(name).find((r) => r.query === NARROW)?.body).toContain('overflow-wrap:anywhere');
     expect(containerRulesOf(value).find((r) => r.query === NARROW)?.body).toContain('margin-left:auto');
   });
 });
