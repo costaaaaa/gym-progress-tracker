@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { alpha } from '@mui/material/styles';
 import { AppBar, Toolbar, Typography, Button, ButtonGroup, Box, Avatar, useMediaQuery, IconButton, useTheme, Tooltip, CircularProgress, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
@@ -15,7 +15,6 @@ import { isAuthPath, stripLangPrefix, useLocalizedPath } from '../../i18n/paths'
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import LogoMark from '../LogoMark';
 import { useCenterActions, centerActionProps } from '../../hooks/useCenterActions';
-import { hasFocusSessionInProgress } from '../../utils/focusDraft';
 
 // Voci del centro nav desktop: Home / Schede / Storico / Progressi; a destra il pulsante diviso
 // «Inizia allenamento ▾», il tema e l'avatar. Su mobile la navigazione vive in BottomNav.jsx
@@ -24,13 +23,34 @@ import { hasFocusSessionInProgress } from '../../utils/focusDraft';
 // Bottoni di accesso: sui telefoni meno spazio ai lati, da sm il padding del tema (18px)
 const SIGN_IN_PX = { xs: 1, sm: '18px' };
 
-// Barra desktop: quando la larghezza della barra (rem, quindi segue il testo ingrandito) non basta a mettere la scritta del pulsante
-// per intero accanto alle voci, il pulsante resta solo icona. Si legge sul contenitore: `Toolbar` (a 100% è la finestra meno 66 px).
-// «Inizia allenamento»: la scritta andava a capo fino a 956 px di barra (finestra 1022 px) e sta su una riga da 957 px (1023 px).
-// «Riprendi allenamento» è 21,6 px più larga, quindi il limite sale di 43 px: a capo fino a 999 px (finestra 1065 px), una riga da 1000.
-// Il limite sta in mezzo ai due valori e vale per le scritte italiane; quelle inglesi sono più corte.
-const ICON_ONLY = '@container (max-width: 59.8rem)';
-const ICON_ONLY_RESUME = '@container (max-width: 62.45rem)';
+// Barra desktop con il testo molto ingrandito (da 900 px, es. 200% e finestra sotto i 960 px): né la scritta «LiftIndex» né le voci
+// entrano nelle colonne `1fr auto 1fr` e si sovrapponevano. Sotto questa larghezza della barra, in rem (la barra, AppBar, a md è larga
+// almeno 56 rem a 100%, quindi non scatta mai a 100% né fino al 175%), la scritta resta solo per gli screen reader e le colonne
+// sono «auto, il resto, auto».
+// (con lo spazio dopo i due punti: la chiave `@media (min-width:900px)` è già quella dei valori per breakpoint di MUI e la sostituirebbe)
+const MD_UP = '@media (min-width: 900px)';
+const NARROW_BAR = '@container (max-width: 30.5rem)';
+
+// Il pulsante «Inizia allenamento»: stesso aspetto nel pulsante vero e nel righello che ne misura la larghezza intera
+const MAIN_BUTTON_SX = { fontSize: '0.875rem' };
+// Solo icona (▶ più la freccia del menu): largo come la freccia, l'icona al centro
+const ICON_ONLY_SX = { minWidth: 40, px: 0.5, '& .MuiButton-startIcon': { m: 0 } };
+
+// Il pulsante principale del gruppo. Con la scritta troppo larga per la colonna è solo icona: il nome resta per gli screen reader
+// e nel tooltip (che non serve, né compare, quando la scritta si legge)
+const MainActionButton = ({ iconOnly, action }) => {
+  const button = (
+    <Button
+      component={RouterLink}
+      to={action.to}
+      startIcon={<action.Icon />}
+      sx={{ ...MAIN_BUTTON_SX, ...(iconOnly && ICON_ONLY_SX) }}
+    >
+      <Box component="span" sx={iconOnly ? visuallyHidden : undefined}>{action.label}</Box>
+    </Button>
+  );
+  return iconOnly ? <Tooltip title={action.label}>{button}</Tooltip> : button;
+};
 
 const navItems = [
   { label: 'nav.home', path: '/' },
@@ -50,7 +70,6 @@ const Navbar = ({ redBar = false }) => {
   const { mode, toggleThemeMode } = useThemeMode();
   const actions = useCenterActions();
   const mainAction = actions.find((action) => action.main);
-  const iconOnly = hasFocusSessionInProgress() ? ICON_ONLY_RESUME : ICON_ONLY;
   const [moreAnchor, setMoreAnchor] = useState(null);
 
   // L'altezza della riga dei controlli (sale se vanno a capo) la legge la scena della landing per stare sotto la barra
@@ -96,6 +115,37 @@ const Navbar = ({ redBar = false }) => {
     }
   }, [loading]);
 
+  // Il pulsante «Inizia allenamento» ha la scritta solo se sta, su una riga, nella colonna destra: se non sta resta l'icona. Si misura la
+  // scritta vera (il righello nascosto è il gruppo di pulsanti con la scritta intera) contro lo spazio della colonna destra, che è
+  // metà di quel che le voci al centro lasciano alla barra: segue lingua, allenamento a metà e dimensione del testo, senza soglie.
+  const [iconOnly, setIconOnly] = useState(false);
+  const rightRef = useRef(null);
+  const rulerRef = useRef(null);
+  const groupRef = useRef(null);
+  const hasMainButton = !isMobile && authVerified && showAppNav;
+  useLayoutEffect(() => {
+    const right = rightRef.current;
+    const ruler = rulerRef.current;
+    const group = groupRef.current;
+    const toolbar = toolbarRef.current;
+    if (!hasMainButton || !right || !ruler || !group || !toolbar) return undefined;
+    const measure = () => {
+      const [logo, center] = toolbar.children;
+      const kids = [...right.children].filter((el) => el !== ruler);
+      if (!logo || !center || kids.length === 0) return;
+      const rightEdge = right.getBoundingClientRect().right;
+      const available = (rightEdge - logo.getBoundingClientRect().left - center.getBoundingClientRect().width) / 2;
+      const rest = kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left - group.getBoundingClientRect().width;
+      // 0,1 px di tolleranza: il browser misura al sessantaquattresimo di pixel, e la scritta che sta di giusto resta
+      setIconOnly(rest + ruler.getBoundingClientRect().width > available + 0.1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(toolbar);
+    observer.observe(ruler);
+    return () => observer.disconnect();
+  }, [hasMainButton, mainAction?.label]);
+
   const isActive = (path) => {
     return path === '/' ? location.pathname === '/' : location.pathname === path || location.pathname.startsWith(`${path}/`);
   };
@@ -111,6 +161,7 @@ const Navbar = ({ redBar = false }) => {
       elevation={0}
       sx={{
         overflowX: 'hidden',
+        containerType: 'inline-size',
         ...(onRed && {
           background: theme.palette.primary.main,
           color: theme.palette.common.white,
@@ -124,7 +175,6 @@ const Navbar = ({ redBar = false }) => {
       <Toolbar
         ref={toolbarRef}
         sx={{
-          containerType: 'inline-size',
           // Telefoni: riga che va a capo se i controlli non stanno accanto al marchio (spaziatura del testo)
           display: { xs: 'flex', sm: 'grid' },
           flexWrap: 'wrap',
@@ -136,6 +186,7 @@ const Navbar = ({ redBar = false }) => {
           mx: 'auto',
           width: '100%',
           px: { xs: 2, md: '32px' },
+          [MD_UP]: { [NARROW_BAR]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' } },
         }}
       >
         {/* Sinistra: logo */}
@@ -175,7 +226,7 @@ const Navbar = ({ redBar = false }) => {
               fontWeight: 700,
               fontSize: '1rem',
               lineHeight: 1,
-              ...(phoneApp ? {} : { [BELOW_360]: visuallyHidden }),
+              ...(phoneApp ? {} : { [BELOW_360]: visuallyHidden, [MD_UP]: { [NARROW_BAR]: visuallyHidden } }),
             }}
           >
             LiftIndex
@@ -215,25 +266,12 @@ const Navbar = ({ redBar = false }) => {
         )}
 
         {/* Destra: toggle tema, avatar / auth — stessa struttura su mobile e desktop */}
-        <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', md: 'nowrap' }, justifyContent: 'flex-end', alignItems: 'center', gap: 1.5, justifySelf: 'end', ml: { xs: 'auto', sm: 0 } }}>
+        <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', md: 'nowrap' }, justifyContent: 'flex-end', alignItems: 'center', gap: 1.5, justifySelf: 'end', ml: { xs: 'auto', sm: 0 }, position: 'relative' }} ref={rightRef}>
           {/* Desktop: pulsante diviso. «Inizia allenamento» («Riprendi» con uno a metà) e, a parte, il menu delle altre azioni */}
           {!isMobile && authVerified && showAppNav && (
             <>
-              <ButtonGroup variant="contained" disableElevation>
-                {/* Il tooltip dà anche il nome accessibile (aria-label) quando la scritta è nascosta */}
-                <Tooltip title={mainAction.label}>
-                  <Button
-                    component={RouterLink}
-                    to={mainAction.to}
-                    startIcon={<mainAction.Icon />}
-                    sx={{
-                      fontSize: '0.875rem',
-                      [iconOnly]: { minWidth: 40, px: 0.5, '& .MuiButton-startIcon': { m: 0 } },
-                    }}
-                  >
-                    <Box component="span" sx={{ [iconOnly]: visuallyHidden }}>{mainAction.label}</Box>
-                  </Button>
-                </Tooltip>
+              <ButtonGroup variant="contained" disableElevation ref={groupRef}>
+                <MainActionButton iconOnly={iconOnly} action={mainAction} />
                 <Button
                   aria-label={t('nav.more_actions')}
                   aria-haspopup="menu"
@@ -252,6 +290,17 @@ const Navbar = ({ redBar = false }) => {
                   </MenuItem>
                 ))}
               </Menu>
+              {/* Righello: il gruppo con la scritta intera, invisibile, solo per misurarne la larghezza */}
+              <ButtonGroup
+                ref={rulerRef}
+                variant="contained"
+                disableElevation
+                aria-hidden="true"
+                sx={{ position: 'absolute', top: 0, right: 0, visibility: 'hidden', pointerEvents: 'none', width: 'max-content', whiteSpace: 'nowrap' }}
+              >
+                <Button component="span" tabIndex={-1} startIcon={<mainAction.Icon />} sx={MAIN_BUTTON_SX}>{mainAction.label}</Button>
+                <Button component="span" tabIndex={-1} sx={{ px: 0.5, minWidth: 40 }}><ArrowDropDownIcon /></Button>
+              </ButtonGroup>
             </>
           )}
           <Tooltip title={mode === 'light' ? t('nav.dark_mode') : t('nav.light_mode')}>

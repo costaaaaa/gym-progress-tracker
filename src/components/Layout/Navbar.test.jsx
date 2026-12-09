@@ -1,11 +1,12 @@
 // Barra in alto vista dall'utente: il link alla home porta il marchio LiftIndex, il nome accessibile è uno solo.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, within, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, within, fireEvent, cleanup, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Navbar from './Navbar';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { mediaStyle } from '../../test/mediaStyle';
-import { isInlineContainer, containerRulesOf, containerChildRulesOf, baseRulesOf } from '../../test/containerCss';
+import { isInlineContainer, containerRulesOf, descendantRulesOf, ownRulesOf, baseRulesOf } from '../../test/containerCss';
+import i18n from '../../i18n';
 import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { registerCenterAction } from '../../hooks/useCenterActions';
 import DirectionsRunIcon from '@mui/icons-material/DirectionsRun';
@@ -389,67 +390,181 @@ describe('barra in alto: rossa con l\'apertura della Home', () => {
   });
 });
 
-// Barra desktop a 100% tra 900 e 1022 px (finestra): «Inizia allenamento» non sta accanto alle voci e andava a capo su due righe. Nella fascia il
-// pulsante diventa solo icona (▶ più la freccia del menu), il nome resta per gli screen reader e nel tooltip. La fascia la decide la
-// larghezza della barra in rem (query a contenitore sull'intestazione): con il testo ingrandito la scritta sparisce prima.
-// jsdom non valuta le query a contenitore: si leggono le regole che emotion scrive per gli elementi.
-describe('barra in alto: pulsante solo icona nella fascia stretta', () => {
-  beforeEach(() => localStorage.clear());
+// Barra desktop: il pulsante «Inizia allenamento» («Riprendi» con un allenamento a metà) resta solo icona (▶ più la freccia del menu)
+// quando la scritta intera non sta, su una riga, nella colonna destra accanto alle voci. Si misura, non si stima: un righello
+// nascosto (il gruppo di pulsanti con la scritta vera) contro lo spazio che la griglia lascia alla colonna destra; così la fascia
+// segue la lingua, l'allenamento a metà e la dimensione del testo. jsdom non fa il layout: i rettangoli che la barra legge sono finti.
+describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
+  const GROUP_REST = 106; // luna (8 di margine + 40) + avatar (34) + due spazi da 12, a destra del gruppo di pulsanti
+  const layout = { grid: 1000, center: 400 };
+  // la larghezza del gruppo con la scritta intera segue la lunghezza della scritta (10 px a lettera + 60 di icone e margini)
+  const fullWidth = (group) => group.textContent.length * 10 + 60;
+  let observers;
+  const box = (left, width) => ({ left, right: left + width, width, top: 0, bottom: 64, height: 64 });
+  const available = (v) => { layout.grid = 1000; layout.center = 1000 - 2 * v; };
+  const need = (label) => label.length * 10 + 60 + GROUP_REST;
+
+  beforeEach(() => {
+    localStorage.clear();
+    observers = [];
+    vi.stubGlobal('ResizeObserver', class { constructor(cb) { observers.push(cb); } observe() {} disconnect() {} });
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      const parent = this.parentElement;
+      if (parent?.classList.contains('MuiToolbar-root')) {
+        const index = [...parent.children].indexOf(this);
+        if (index === 0) return box(0, 150);
+        if (index === 1) return box(0, layout.center);
+        return box(layout.grid - 100, 100);
+      }
+      if (parent?.parentElement?.classList.contains('MuiToolbar-root') && parent === parent.parentElement.children[2]) {
+        const kids = [...parent.children];
+        const group = kids[0];
+        const groupWidth = group.querySelector('a[href="/focus"]')?.hasAttribute('aria-label') ? 80 : fullWidth(group);
+        if (this === group) return box(0, groupWidth);
+        if (this.classList.contains('MuiButtonGroup-root')) return box(0, fullWidth(this));
+        if (this === kids[1]) return box(groupWidth + 20, 40);
+        return box(groupWidth + 20 + 40 + 12, 34);
+      }
+      if (this.classList.contains('MuiButtonGroup-root')) return box(0, fullWidth(this));
+      return box(0, 0);
+    });
+  });
   afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     auth.value = { user: null, isLoggedIn: false, loading: false };
   });
-  const BAND = '(max-width: 59.8rem)';
+
+  const mount = (draft = false, name = draft ? 'Riprendi allenamento' : 'Inizia allenamento') => {
+    if (draft) localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ selectedDay: { id: 1 }, startTime: 1 }));
+    auth.value = { user: { username: 'atleta_demo' }, isLoggedIn: true, loading: false };
+    render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
+    return screen.getByRole('link', { name });
+  };
+  const remeasure = () => act(() => { observers.forEach((cb) => cb()); });
+  const labelOf = (link) => link.querySelector('span:not(.MuiButton-startIcon):not(.MuiTouchRipple-root)');
+  const hidden = (el) => getComputedStyle(el).position === 'absolute';
+
+  it('se la scritta sta nella colonna destra il pulsante ha la scritta visibile e nessun tooltip', async () => {
+    available(need('Inizia allenamento') + 20);
+    const link = mount();
+    expect(hidden(labelOf(link))).toBe(false);
+    expect(link.hasAttribute('aria-label')).toBe(false);
+    fireEvent.mouseOver(link);
+    await new Promise((resolve) => { setTimeout(resolve, 250); });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('se la scritta sta di giusto resta visibile, di un pixel in meno il pulsante è solo icona', () => {
+    available(need('Inizia allenamento'));
+    expect(hidden(labelOf(mount()))).toBe(false);
+    cleanup();
+    available(need('Inizia allenamento') - 1);
+    expect(hidden(labelOf(mount()))).toBe(true);
+  });
+
+  it('solo icona: ▶ con la freccia, largo come la freccia (40 px), il nome resta e compare nel tooltip', async () => {
+    available(need('Inizia allenamento') - 30);
+    const link = mount();
+    expect(link.getAttribute('aria-label')).toBe('Inizia allenamento');
+    expect(link.querySelector('[data-testid="PlayArrowIcon"]')).toBeTruthy();
+    expect(hidden(labelOf(link))).toBe(true);
+    expect(ownRulesOf(link)).toMatch(/min-width:40px/);
+    expect(ownRulesOf(link)).toMatch(/padding-left:4px/);
+    expect(descendantRulesOf(link, '.MuiButton-startIcon')).toMatch(/margin:0/);
+    fireEvent.mouseOver(link);
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Inizia allenamento');
+  });
+
+  it('la misura segue la scritta vera: con un allenamento a metà «Riprendi allenamento» (più lunga) non sta dove «Inizia» sta', () => {
+    available(need('Inizia allenamento') + 5);
+    expect(need('Riprendi allenamento')).toBeGreaterThan(need('Inizia allenamento') + 5);
+    expect(hidden(labelOf(mount(false)))).toBe(false);
+    cleanup();
+    localStorage.clear();
+    const link = mount(true);
+    expect(hidden(labelOf(link))).toBe(true);
+    expect(link.getAttribute('aria-label')).toBe('Riprendi allenamento');
+  });
+
+  it('in inglese la scritta è più corta e sta dove quella italiana no', async () => {
+    await i18n.changeLanguage('en');
+    try {
+      available(need('Inizia allenamento') - 1);
+      expect(hidden(labelOf(mount(false, 'Start workout')))).toBe(false);
+    } finally {
+      await i18n.changeLanguage('it');
+    }
+  });
+
+  it('quando la colonna cambia (finestra o testo) il pulsante torna alla scritta e poi di nuovo solo icona', () => {
+    available(need('Inizia allenamento') - 1);
+    const link = mount();
+    expect(hidden(labelOf(link))).toBe(true);
+    available(need('Inizia allenamento') + 10);
+    remeasure();
+    expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(false);
+    available(need('Inizia allenamento') - 10);
+    remeasure();
+    expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(true);
+  });
+
+  it('il righello nascosto non è nell\'albero di accessibilità: un solo link «Inizia allenamento»', () => {
+    available(500);
+    mount();
+    expect(screen.getAllByRole('link', { name: 'Inizia allenamento' })).toHaveLength(1);
+    const ruler = document.querySelector('.MuiToolbar-root .MuiButtonGroup-root[aria-hidden="true"]');
+    expect(ruler).toBeTruthy();
+    expect(getComputedStyle(ruler).visibility).toBe('hidden');
+  });
+
+  it('senza pulsante (ospite) non si misura niente', () => {
+    available(10);
+    auth.value = { user: null, isLoggedIn: false, loading: false };
+    render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
+    expect(document.querySelector('.MuiButtonGroup-root')).toBeNull();
+  });
+});
+
+// Testo al 200% e finestra stretta (900-960 px): la scritta «LiftIndex» e le voci non entrano nelle colonne e si sovrapponevano. Sotto una
+// larghezza che a 100% non si raggiunge mai (a md la barra è larga almeno 56 rem) la scritta resta solo per gli screen reader e le colonne
+// sono «auto, il resto, auto»: niente ritorna uguale a prima a 100%. Nessuna misura a mano: la query a contenitore è in rem.
+describe('barra in alto: testo molto ingrandito (da 900 px)', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => { auth.value = { user: null, isLoggedIn: false, loading: false }; });
+  const NARROW = '(max-width: 30.5rem)';
   const mount = () => {
     auth.value = { user: { username: 'atleta_demo' }, isLoggedIn: true, loading: false };
     render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
-    const link = screen.getByRole('link', { name: 'Inizia allenamento' });
-    return { link, label: screen.getByText('Inizia allenamento'), toolbar: screen.getByRole('link', { name: 'LiftIndex' }).parentElement };
+    const logo = screen.getByRole('link', { name: 'LiftIndex' });
+    return { logo, word: screen.getByText('LiftIndex'), toolbar: logo.parentElement };
   };
+  const css = () => [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
 
-  it('la barra è il contenitore su cui si misura la fascia', () => {
+  it('la barra (AppBar) è il contenitore su cui si misura', () => {
     const { toolbar } = mount();
-    expect(isInlineContainer(toolbar)).toBe(true);
+    expect(isInlineContainer(toolbar.parentElement)).toBe(true);
   });
 
-  it('nella fascia la scritta resta solo per gli screen reader; fuori è visibile', () => {
-    const { label } = mount();
-    const rules = containerRulesOf(label);
-    expect(rules.map((r) => r.query)).toEqual([BAND]);
+  it('la scritta LiftIndex resta solo per gli screen reader, solo da 900 px e solo sotto la soglia in rem', () => {
+    const { word } = mount();
+    const rules = containerRulesOf(word);
+    expect(rules.map((r) => r.query)).toEqual([NARROW]);
     expect(rules[0].body).toMatch(/position:absolute/);
     expect(rules[0].body).toMatch(/width:1px/);
-    expect(rules[0].body).toMatch(/overflow:hidden/);
-    expect(baseRulesOf(label)).not.toMatch(/position:absolute/);
+    expect(css()).toMatch(/@media \(min-width: ?900px\)\{@container \(max-width: ?30\.5rem\)\{/);
+    expect(baseRulesOf(word)).not.toMatch(/position:absolute/);
+    expect(screen.getByRole('link', { name: 'LiftIndex' })).toBeTruthy();
   });
 
-  it('nella fascia il pulsante è largo come la freccia (40 px) e l\'icona sta al centro', () => {
-    const { link } = mount();
-    const rules = containerRulesOf(link);
-    expect(rules.map((r) => r.query)).toEqual([BAND]);
-    expect(rules[0].body).toMatch(/min-width:40px/);
-    expect(rules[0].body).toMatch(/padding-left:4px/);
-    expect(rules[0].body).toMatch(/padding-right:4px/);
-    const icon = containerChildRulesOf(link, '.MuiButton-startIcon');
-    expect(icon.map((r) => r.query)).toEqual([BAND]);
-    expect(icon[0].body).toMatch(/margin:0/);
+  it('le colonne diventano «auto, il resto, auto»', () => {
+    const { toolbar } = mount();
+    const rules = containerRulesOf(toolbar);
+    expect(rules.map((r) => r.query)).toEqual([NARROW]);
+    expect(rules[0].body).toMatch(/grid-template-columns:auto minmax\(0, 1fr\) auto/);
   });
 
-  // «Riprendi allenamento» è 21,6 px più larga di «Inizia allenamento»: la riga la contiene da 1000 px di barra, non da 957
-  it('con un allenamento a metà la scritta «Riprendi allenamento» sparisce già fino a 62.45 rem di barra', () => {
-    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ selectedDay: { id: 1 }, startTime: 1 }));
-    auth.value = { user: { username: 'atleta_demo' }, isLoggedIn: true, loading: false };
-    render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
-    const link = screen.getByRole('link', { name: 'Riprendi allenamento' });
-    expect(containerRulesOf(screen.getByText('Riprendi allenamento')).map((r) => r.query)).toEqual(['(max-width: 62.45rem)']);
-    expect(containerRulesOf(link).map((r) => r.query)).toEqual(['(max-width: 62.45rem)']);
-    expect(containerChildRulesOf(link, '.MuiButton-startIcon').map((r) => r.query)).toEqual(['(max-width: 62.45rem)']);
-  });
-
-  it('il nome resta quello accessibile e compare nel tooltip', async () => {
-    const { link } = mount();
-    expect(link.getAttribute('aria-label')).toBe('Inizia allenamento');
-    expect(link.querySelector('[data-testid="PlayArrowIcon"]')).toBeTruthy();
-    fireEvent.mouseOver(link);
-    const tip = await screen.findByRole('tooltip');
-    expect(tip.textContent).toBe('Inizia allenamento');
+  it('a 100% la soglia non scatta mai: a md la barra è larga almeno 900 px, cioè 56 rem', () => {
+    expect(30.5).toBeLessThan(900 / 16);
   });
 });

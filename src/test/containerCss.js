@@ -7,14 +7,15 @@ const classesOf = (el) => [...el.classList];
 export const isInlineContainer = (el) => classesOf(el).some((c) => new RegExp(`\\.${c}\\{[^}]*container-type:inline-size`).test(css()));
 
 // Le regole a contenitore dell'elemento: [{ query: '(max-width: 19rem)', body: 'flex-wrap:wrap;...' }] (anche se la query ha altre regole accanto).
+// Con `suffix` (es. ` .MuiButton-startIcon`) sono quelle dei suoi discendenti (`@container (...){.classe .Mui-figlio{...}}`).
 // Una query a contenitore interroga l'antenato più vicino che è un contenitore, mai l'elemento stesso: se nessun antenato lo è,
 // la regola non si applica mai e qui non conta
-export const containerRulesOf = (el) => {
+export const containerRulesOf = (el, suffix = '') => {
   let ancestor = el.parentElement;
   while (ancestor && !isInlineContainer(ancestor)) ancestor = ancestor.parentElement;
   if (!ancestor) return [];
   const text = css();
-  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@container (\\([^{]*\\))\\{(?:[^{}]*\\{[^}]*\\})*?\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@container (\\([^{]*\\))\\{(?:[^{}]*\\{[^}]*\\})*?\\.${c}${suffix}\\{([^}]*)\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
 };
 
 // Le dichiarazioni che la regola di un campo (`.classe .MuiOutlinedInput-input{...}`) dà al suo input
@@ -36,11 +37,11 @@ export const baseRulesOf = (el) => {
 };
 
 // Come containerRulesOf, ma per i discendenti dell'elemento: `@container (...){.classe .Mui-figlio{...}}`
-export const containerChildRulesOf = (el, child) => {
-  let ancestor = el.parentElement;
-  while (ancestor && !isInlineContainer(ancestor)) ancestor = ancestor.parentElement;
-  if (!ancestor) return [];
+export const containerChildRulesOf = (el, child) => containerRulesOf(el, ` ${child.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+
+// Le dichiarazioni che emotion ha scritto per i discendenti dell'elemento (`.classe .Mui-figlio{...}`), fuori da ogni query
+export const descendantRulesOf = (el, child) => {
   const text = css();
   const escaped = child.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@container (\\([^{]*\\))\\{(?:[^{}]*\\{[^}]*\\})*?\\.${c} ${escaped}\\{([^}]*)\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`(?<!\\{)\\.${c} ${escaped}\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
 };
