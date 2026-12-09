@@ -433,6 +433,17 @@ describe('barra in alto: pulsante solo icona nella fascia stretta', () => {
     expect(icon[0].body).toMatch(/margin:0/);
   });
 
+  // «Riprendi allenamento» è 21,6 px più larga di «Inizia allenamento»: la riga la contiene da 1002 px di barra, non da 959
+  it('con un allenamento a metà la scritta «Riprendi allenamento» sparisce già fino a 62.6 rem di barra', () => {
+    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({ selectedDay: { id: 1 }, startTime: 1 }));
+    auth.value = { user: { username: 'atleta_demo' }, isLoggedIn: true, loading: false };
+    render(<MemoryRouter><ThemeModeProvider><Navbar /></ThemeModeProvider></MemoryRouter>);
+    const link = screen.getByRole('link', { name: 'Riprendi allenamento' });
+    expect(containerRulesOf(screen.getByText('Riprendi allenamento')).map((r) => r.query)).toEqual(['(max-width: 62.6rem)']);
+    expect(containerRulesOf(link).map((r) => r.query)).toEqual(['(max-width: 62.6rem)']);
+    expect(containerChildRulesOf(link, '.MuiButton-startIcon').map((r) => r.query)).toEqual(['(max-width: 62.6rem)']);
+  });
+
   it('il nome resta quello accessibile e compare nel tooltip', async () => {
     const { link } = mount();
     expect(link.getAttribute('aria-label')).toBe('Inizia allenamento');

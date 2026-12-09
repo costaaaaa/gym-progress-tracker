@@ -15,6 +15,7 @@ import { isAuthPath, stripLangPrefix, useLocalizedPath } from '../../i18n/paths'
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import LogoMark from '../LogoMark';
 import { useCenterActions, centerActionProps } from '../../hooks/useCenterActions';
+import { hasFocusSessionInProgress } from '../../utils/focusDraft';
 
 // Voci del centro nav desktop: Home / Schede / Storico / Progressi; a destra il pulsante diviso
 // «Inizia allenamento ▾», il tema e l'avatar. Su mobile la navigazione vive in BottomNav.jsx
@@ -23,10 +24,13 @@ import { useCenterActions, centerActionProps } from '../../hooks/useCenterAction
 // Bottoni di accesso: sui telefoni meno spazio ai lati, da sm il padding del tema (18px)
 const SIGN_IN_PX = { xs: 1, sm: '18px' };
 
-// Barra desktop: quando la larghezza della barra (rem, quindi segue il testo ingrandito) non basta a mettere «Inizia allenamento»
-// per intero accanto alle voci, il pulsante resta solo icona. A 100% sono le finestre da 900 a 1022 px (barra 836-958 px); il limite
-// sta a metà tra 958 px, dove la scritta andava a capo, e 959 px, dove sta su una riga. Va letta sul contenitore: `Toolbar`.
+// Barra desktop: quando la larghezza della barra (rem, quindi segue il testo ingrandito) non basta a mettere la scritta del pulsante
+// per intero accanto alle voci, il pulsante resta solo icona. Si legge sul contenitore: `Toolbar`.
+// «Inizia allenamento»: a 100% sono le finestre da 900 a 1022 px (barra 836-958 px); il limite sta tra 958 px, dove la scritta andava
+// a capo, e 959 px, dove sta su una riga. «Riprendi allenamento» è 21,6 px più larga, quindi il limite sale di 43 px: la scritta va a
+// capo a 1001 px di barra e sta su una riga da 1002 px (finestre da 900 a 1065 px).
 const ICON_ONLY = '@container (max-width: 59.9rem)';
+const ICON_ONLY_RESUME = '@container (max-width: 62.6rem)';
 
 const navItems = [
   { label: 'nav.home', path: '/' },
@@ -46,6 +50,7 @@ const Navbar = ({ redBar = false }) => {
   const { mode, toggleThemeMode } = useThemeMode();
   const actions = useCenterActions();
   const mainAction = actions.find((action) => action.main);
+  const iconOnly = hasFocusSessionInProgress() ? ICON_ONLY_RESUME : ICON_ONLY;
   const [moreAnchor, setMoreAnchor] = useState(null);
 
   // L'altezza della riga dei controlli (sale se vanno a capo) la legge la scena della landing per stare sotto la barra
@@ -223,10 +228,10 @@ const Navbar = ({ redBar = false }) => {
                     startIcon={<mainAction.Icon />}
                     sx={{
                       fontSize: '0.875rem',
-                      [ICON_ONLY]: { minWidth: 40, px: 0.5, '& .MuiButton-startIcon': { m: 0 } },
+                      [iconOnly]: { minWidth: 40, px: 0.5, '& .MuiButton-startIcon': { m: 0 } },
                     }}
                   >
-                    <Box component="span" sx={{ [ICON_ONLY]: visuallyHidden }}>{mainAction.label}</Box>
+                    <Box component="span" sx={{ [iconOnly]: visuallyHidden }}>{mainAction.label}</Box>
                   </Button>
                 </Tooltip>
                 <Button
