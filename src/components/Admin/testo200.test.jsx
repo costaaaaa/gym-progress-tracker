@@ -1,6 +1,7 @@
 // Area admin con il testo al 200% (WCAG 1.4.4): i titoli e i filtri vanno a capo, i campi di ricerca mandano a capo il
 // segnaposto e lasciano il pulsante sotto. A 100% la riga non cambia. jsdom non fa il layout: si controlla il CSS scritto;
 // la prova vera è la misura in browser
+import { ownRulesOf } from '../../test/containerCss';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
@@ -56,5 +57,7 @@ describe('ricerca', () => {
     expect(field.tagName).toBe('TEXTAREA');
     const row = screen.getByRole('button', { name: 'Cerca' }).parentElement;
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
+    // a 100% il pulsante è largo 68 px come con il campo a tutta larghezza (che lo stringeva): la base è in rem e non cresce
+    expect(ownRulesOf(screen.getByRole('button', { name: 'Cerca' }))).toMatch(/flex:0 1 4\.25rem/);
   });
 });

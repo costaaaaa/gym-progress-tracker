@@ -58,7 +58,14 @@ describe('LabeledDatePicker · testo al 200%', () => {
     mockPointer(true);
     mount();
     const rules = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
-    expect(rules).toContain('calc(14ch + 28px)');
+    expect(rules).toContain('flex:1 1 14ch');
+  });
+
+  it('l\'input tiene la scatola di MUI: con border-box la sua altezza fissa mangia il rientro e il campo si schiaccia a 22 px', () => {
+    mockPointer(true);
+    mount();
+    const input = document.querySelector('input');
+    expect(getComputedStyle(input).boxSizing).not.toBe('border-box');
   });
 
   it('chi passa il suo sx al campo lo tiene: le regole si sommano', () => {

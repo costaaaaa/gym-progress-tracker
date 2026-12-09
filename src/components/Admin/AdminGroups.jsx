@@ -10,6 +10,9 @@ import { fieldInRow } from '../../theme/fieldInRow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
+// Il pulsante della ricerca è largo 68 px a 100% (come quando il campo, a tutta larghezza, lo stringeva): la base è in rem e non cresce
+const SEARCH_BUTTON = { flex: '0 1 4.25rem', minWidth: 0 };
+
 const formatDate = (value) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 
 const lockLabel = (g) => {
@@ -119,7 +122,7 @@ const AdminGroups = () => {
 
       <Box component="form" onSubmit={search} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
         <WrapPlaceholderField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} sx={fieldInRow(8)} />
-        <Button type="submit" variant="outlined" disabled={searching || !query.trim()}>Cerca</Button>
+        <Button type="submit" variant="outlined" sx={SEARCH_BUTTON} disabled={searching || !query.trim()}>Cerca</Button>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
