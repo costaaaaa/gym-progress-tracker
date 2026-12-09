@@ -64,6 +64,10 @@ describe('ricerca', () => {
     expect(baseRulesOf(row)).not.toMatch(/flex-wrap/);
     expect(baseRulesOf(field.closest('.MuiTextField-root'))).toMatch(/width:100%/);
     expect(ownRulesOf(screen.getByRole('button', { name: 'Cerca' }))).not.toMatch(/flex:/);
+    // la parola «Cerca» non si spezza: `main` ha overflow-wrap: anywhere, che ridurrebbe la larghezza minima del pulsante (a 200% 83 px in 64)
+    const button = screen.getByRole('button', { name: 'Cerca' });
+    expect(baseRulesOf(button)).toMatch(/overflow-wrap:normal/);
+    expect(containerRulesOf(button).map((r) => r.query)).toEqual(['(max-width: 12rem)']);
     const rowRules = containerRulesOf(row);
     expect(rowRules.map((r) => r.query)).toEqual(['(max-width: 12rem)']);
     expect(rowRules[0].body).toMatch(/flex-wrap:wrap/);
