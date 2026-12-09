@@ -19,7 +19,7 @@ import { getConsents, setConsent } from '../../utils/consent';
 import ButtonSpinner from '../../components/ButtonSpinner';
 import { SWITCH_SLOT } from '../../utils/switchStyles';
 import useDataExport from '../../hooks/useDataExport';
-import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 // Consenso per le misure corporee (dati sulla salute): concessione e revoca. La revoca cancella le misure, quindi chiede
 // conferma in una finestra e propone prima l'export (`username` dà il nome al file).
@@ -109,7 +109,7 @@ const ConsentCard = ({ username, notify }) => {
         </Typography>
       </Card>
 
-      <Dialog open={revokeDialogOpen} onClose={() => !consentBusy && setRevokeDialogOpen(false)} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
+      <Dialog open={revokeDialogOpen} onClose={() => !consentBusy && setRevokeDialogOpen(false)} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
         <DialogTitle>{t('account.revoke.title')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2, color: 'text.primary' }}>
@@ -125,7 +125,7 @@ const ConsentCard = ({ username, notify }) => {
             {t('account.revoke.export_first')}
           </Button>
         </DialogContent>
-        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
           <Button onClick={() => setRevokeDialogOpen(false)} disabled={consentBusy} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
           <Button onClick={handleConfirmRevoke} color="error" variant="contained" disabled={consentBusy} sx={{ fontSize: '1rem' }}>
             {t('account.revoke.confirm')}

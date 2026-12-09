@@ -36,7 +36,7 @@ import {
 import { initialSetRows, toggleWarmupRow, rowTarget, rowPlannedSet } from '../utils/manualEntryRows';
 import { planSummary } from '../utils/plannedSets';
 import { fieldToKg, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../utils/weightUnit';
-import { FULL_WIDTH_DIALOG_WRAP, SHRINK_DIALOG_WRAP } from '../theme/dialogActionsWrap';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN, SHRINK_DIALOG_WRAP } from '../theme/dialogActionsWrap';
 
 const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
   const { t } = useTranslation();
@@ -213,7 +213,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
   };
 
   return (
-    <Dialog open={open} onClose={() => onClose(false)} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
+    <Dialog open={open} onClose={() => onClose(false)} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <DialogTitle>{t('record.title')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
@@ -377,7 +377,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
         </Box>
         {repsError && <Alert severity="error" sx={{ mt: 2 }}>{repsError}</Alert>}
       </DialogContent>
-      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
         <Button onClick={() => onClose(false)}>{t('common.cancel')}</Button>
         <Button 
           onClick={handleSave} 

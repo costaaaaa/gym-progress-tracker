@@ -10,7 +10,7 @@ import { rankExerciseMatches } from '../../utils/exerciseCatalog';
 import { equipmentName } from '../../i18n/labels';
 import { primaryMuscleOptions } from '../../utils/muscleRules';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
-import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 const STATUS_LABELS = { pending: 'In attesa', approved: 'Approvati', rejected: 'Rifiutati' };
 
@@ -67,7 +67,7 @@ const ExerciseFormDialog = ({ open, exercise, muscleGroups, equipment, onClose, 
   const primaryMuscleChoices = primaryMuscleOptions(muscleGroup);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <Box component="form" onSubmit={submit}>
         <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>
           {exercise ? 'Modifica esercizio' : 'Nuovo esercizio ufficiale'}
@@ -113,7 +113,7 @@ const ExerciseFormDialog = ({ open, exercise, muscleGroups, equipment, onClose, 
             </Typography>
           )}
         </DialogContent>
-        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
           <Button onClick={onClose} disabled={saving}>Annulla</Button>
           <Button type="submit" variant="contained"
             disabled={saving || !name.trim() || !muscleGroup || (muscleGroup === 'gambe' && !primaryMuscle)}>Salva</Button>

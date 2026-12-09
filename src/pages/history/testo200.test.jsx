@@ -23,7 +23,7 @@ describe('finestre dello Storico: testo al 200%', () => {
     ['nuova misura', false, <NewMeasurementDialog open onClose={noop} save={noop} onNotify={noop} weightUnit="kg" />],
   ])('%s: il testo si spezza e i pulsanti vanno a capo', (_name, shrink, element) => {
     render(<ThemeModeProvider>{element}</ThemeModeProvider>);
-    expect(dialogReflows({ shrink })).toBe(true);
+    expect(dialogReflows({ shrink, grown: !shrink })).toBe(true);
   });
 });
 

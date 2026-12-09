@@ -6,7 +6,7 @@ import {
 import { errorMessage } from '../../api/exercises';
 import { adminReportAction, listAdminReports } from '../../api/reports';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
-import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 const STATUS_LABELS = { open: 'Aperte', resolved: 'Accolte', dismissed: 'Respinte' };
 const TARGET_LABELS = { group_name: 'Nome del gruppo', member: 'Username' };
@@ -66,7 +66,7 @@ const ReportActionDialog = ({ pending, onClose, onDone }) => {
   };
 
   return (
-    <Dialog open={Boolean(pending)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
+    <Dialog open={Boolean(pending)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       {action && (
         <Box component="form" onSubmit={submit}>
           <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{action.title}</DialogTitle>
@@ -101,7 +101,7 @@ const ReportActionDialog = ({ pending, onClose, onDone }) => {
               margin="dense"
             />
           </DialogContent>
-          <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
+          <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
             <Button onClick={onClose} disabled={saving}>Annulla</Button>
             <Button type="submit" variant="contained" disabled={saving || !note.trim() || (action.field && !value.trim())}>
               {action.cta}

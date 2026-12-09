@@ -8,7 +8,7 @@ import { renameAdminGroup, searchAdminGroups } from '../../api/adminGroups';
 import WrapPlaceholderField from '../WrapPlaceholderField';
 import { fieldInRow } from '../../theme/fieldInRow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
-import { FULL_WIDTH_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 // Il pulsante della ricerca è largo 68 px a 100% (come quando il campo, a tutta larghezza, lo stringeva): la base è in rem e non cresce
 const SEARCH_BUTTON = { flex: '0 1 4.25rem', minWidth: 0 };
@@ -47,7 +47,7 @@ const RenameDialog = ({ group, onClose, onDone }) => {
   };
 
   return (
-    <Dialog open={Boolean(group)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
+    <Dialog open={Boolean(group)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       {group && (
         <Box component="form" onSubmit={submit}>
           <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>Rinomina il gruppo</DialogTitle>
@@ -79,7 +79,7 @@ const RenameDialog = ({ group, onClose, onDone }) => {
               margin="dense"
             />
           </DialogContent>
-          <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
+          <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
             <Button onClick={onClose} disabled={saving}>Annulla</Button>
             <Button type="submit" variant="contained" disabled={saving || !name.trim() || !note.trim()}>Rinomina</Button>
           </DialogActions>

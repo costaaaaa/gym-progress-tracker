@@ -28,7 +28,7 @@ import { muscleLabel, equipmentName } from '../i18n/labels';
 import PlannedSetsEditor from './PlannedSetsEditor';
 import ButtonSpinner from './ButtonSpinner';
 import { plansPath } from '../i18n/paths';
-import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
 import { fieldInRow } from '../theme/fieldInRow';
 import WrapPlaceholderField from './WrapPlaceholderField';
 
@@ -228,7 +228,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <DialogTitle>{t('exercise_dialog.title')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
@@ -414,7 +414,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
           />
         </Box>
       </DialogContent>
-      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button 
           onClick={handleSubmit} 

@@ -31,7 +31,7 @@ describe('finestre di Account: il testo si spezza e i pulsanti vanno a capo', ()
     ['elimina account', <DeleteAccountDialog open onClose={noop} onDeleted={noop} />],
   ])('%s', (_name, element) => {
     render(inTheme(element));
-    expect(dialogReflows()).toBe(true);
+    expect(dialogReflows({ grown: true })).toBe(true);
   });
 
   it('codice dell\'email: il testo si spezza (i pulsanti sono già in una riga che va a capo)', () => {
@@ -45,7 +45,7 @@ describe('finestre di Account: il testo si spezza e i pulsanti vanno a capo', ()
   it('cambia password', () => {
     render(inTheme(<PasswordCard account={{ password_changed_at: null }} notify={noop} />));
     fireEvent.click(screen.getByRole('button', { name: 'Cambia password' }));
-    expect(dialogReflows()).toBe(true);
+    expect(dialogReflows({ grown: true })).toBe(true);
   });
 
   it('revoca del consenso', async () => {
@@ -53,7 +53,7 @@ describe('finestre di Account: il testo si spezza e i pulsanti vanno a capo', ()
     const toggle = screen.getByRole('checkbox');
     await waitFor(() => expect(toggle.disabled).toBe(false));
     fireEvent.click(toggle);
-    expect(dialogReflows()).toBe(true);
+    expect(dialogReflows({ grown: true })).toBe(true);
   });
 });
 

@@ -537,6 +537,6 @@ describe('Gruppi, testo al 200%', () => {
   it('la finestra «Crea gruppo» e quella di conferma vanno a capo', async () => {
     await mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Crea gruppo' }));
-    expect(dialogReflows()).toBe(true);
+    expect(dialogReflows({ grown: true })).toBe(true);
   });
 });

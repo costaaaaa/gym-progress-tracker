@@ -15,7 +15,7 @@ import { track } from '../utils/analytics';
 import { useTranslation } from 'react-i18next';
 import { TITLE_FONT_FAMILY } from '../utils/fonts';
 import { NEUTRAL_OUTLINED, TITLE_ROW_BUTTON } from '../utils/buttonStyles';
-import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
 import { fieldInRow } from '../theme/fieldInRow';
 import WrapPlaceholderField from '../components/WrapPlaceholderField';
 
@@ -42,7 +42,7 @@ const CreateGroupDialog = ({ open, onClose, onCreated }) => {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP.paperSx }}>
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <Box component="form" onSubmit={submit}>
         <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.new.title')}</DialogTitle>
         <DialogContent>
@@ -65,7 +65,7 @@ const CreateGroupDialog = ({ open, onClose, onCreated }) => {
             {t('groups.new.help')}
           </Typography>
         </DialogContent>
-        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP.actionsSx}>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
           <Button onClick={onClose} disabled={saving} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
           <Button type="submit" variant="contained" disabled={saving || !name.trim()} sx={{ fontSize: '1rem' }}>{t('common.create')}</Button>
         </DialogActions>

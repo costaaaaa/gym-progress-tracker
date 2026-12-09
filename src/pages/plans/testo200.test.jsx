@@ -27,7 +27,7 @@ describe('finestre delle schede: testo al 200%', () => {
     ['elimina esercizio', true, <DeleteExerciseDialog open target={{ dayId: 1, exercise }} onClose={noop} onDelete={vi.fn()} />],
   ])('%s: il testo si spezza e i pulsanti vanno a capo', (_name, shrink, element) => {
     render(<ThemeModeProvider>{element}</ThemeModeProvider>);
-    expect(dialogReflows({ shrink })).toBe(true);
+    expect(dialogReflows({ shrink, grown: !shrink })).toBe(true);
   });
 });
 

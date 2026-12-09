@@ -32,3 +32,13 @@ export const FULL_WIDTH_DIALOG_WRAP = {
   paperSx: { containerType: 'inline-size', ...DIALOG_TEXT_SX },
   actionsSx: ACTIONS_SX,
 };
+
+// Come FULL_WIDTH_DIALOG_WRAP, per i dialoghi `fullWidth` che a 100% erano già a posto: la finestra più stretta (320 px) a 100% ha una
+// finestra di 16 rem, sotto i 19 rem di sopra, che quindi manderebbe a capo i pulsanti anche a 100%. Qui la soglia è 15,5 rem:
+// a 100% non scatta mai, con il testo ingrandito sì (a 200% una finestra di 320 px è di 8 rem). I dialoghi del Focus (#229, #232)
+// restano su FULL_WIDTH_DIALOG_WRAP: così erano su `main`.
+export const NARROW_GROWN_TEXT = '@container (max-width: 15.5rem)';
+export const FULL_WIDTH_DIALOG_WRAP_GROWN = {
+  paperSx: { containerType: 'inline-size', ...DIALOG_TEXT_SX },
+  actionsSx: { overflowWrap: 'normal', [NARROW_GROWN_TEXT]: { flexWrap: 'wrap', overflowWrap: 'anywhere' } },
+};

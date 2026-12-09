@@ -241,7 +241,7 @@ describe('ExerciseDialog · esercizi personali al limite', () => {
 describe('ExerciseDialog · testo al 200%', () => {
   it('il testo si spezza e i pulsanti vanno a capo con la finestra stretta', async () => {
     await apri();
-    expect(dialogReflows()).toBe(true);
+    expect(dialogReflows({ grown: true })).toBe(true);
   });
 
   it('«Nuovo esercizio» e «Crea» vanno a capo; il segnaposto è in un campo che lo manda a capo', async () => {
