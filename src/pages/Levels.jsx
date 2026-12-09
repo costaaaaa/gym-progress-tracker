@@ -17,6 +17,8 @@ import { ELLIPSIS_IN_WIDE_BOX } from '../theme/narrowScreens';
 import { radius } from '../theme/radius';
 import BackArrow from '../components/BackArrow';
 
+const STATS_NARROW = '@container (max-width: 15rem)';
+
 // Solo queste tre categorie hanno una griglia dedicata: "strength" è esclusa perché il suo
 // ruolo è coperto dalla sezione "Livelli per esercizio" (il catalogo backend resta invariato).
 const CATEGORY_ORDER = ['sessions', 'tonnage', 'streak'];
@@ -131,7 +133,7 @@ const LevelsBody = () => {
   return (
     <Box sx={{ pb: 4 }}>
       {/* Card livello */}
-      <Card sx={{ ...BORDERED, p: { xs: 2.5, sm: '26px' }, mb: 3 }}>
+      <Card sx={{ ...BORDERED, p: { xs: 2.5, sm: '26px' }, mb: 3, containerType: 'inline-size' }}>
         <Box sx={{ mb: 2.5 }}>
           <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 800, fontSize: '1.625rem', lineHeight: 1 }}>
             {t('profile.level', { level })}
@@ -151,7 +153,8 @@ const LevelsBody = () => {
           <LinearProgress variant="determinate" value={progress} aria-label={t('level.progress_aria', { level: level + 1 })} sx={solidBar(9)} />
         </Box>
 
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: { xs: 2, sm: 3, md: 5 }, rowGap: 2 }}>
+        {/* Tre colonne come prima; con la card stretta (testo grande) le statistiche vanno a capo come righe */}
+        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${statTiles.length}, auto)`, justifyContent: 'start', columnGap: { xs: 2, sm: 3, md: 5 }, [STATS_NARROW]: { display: 'flex', flexWrap: 'wrap', rowGap: 2 } }}>
           {statTiles.map((stat) => (
             <Box key={stat.label} sx={{ minWidth: 0 }}>
               <Typography variant="statNumber">{stat.value}</Typography>

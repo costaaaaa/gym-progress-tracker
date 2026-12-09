@@ -9,7 +9,7 @@ import i18n from '../i18n';
 import { textBelow } from '../test/minText';
 import { unnamedControls } from '../test/accessibleNames';
 import { mediaStyle } from '../test/mediaStyle';
-import { containerRulesOf } from '../test/containerCss';
+import { containerRulesOf, isInlineContainer } from '../test/containerCss';
 import { expectPageTitleBlock, expectBackArrow } from '../test/dom';
 
 const account = vi.hoisted(() => ({ weightUnit: 'kg', modules: undefined, isLoggedIn: true }));
@@ -143,9 +143,16 @@ describe('statistiche', () => {
   it('sessioni, kg sollevati e settimane record: tre colonne su una riga, in numero grande', async () => {
     await mount();
     const row = screen.getByText('sessioni').parentElement.parentElement;
-    // Con il testo al 200% le tre colonne non stanno in una riga: vanno a capo (un numero come 184.250 non esce dalla card)
-    expect(style(row).display).toBe('flex');
-    expect(style(row).flexWrap).toBe('wrap');
+    // A 100% sono tre colonne di larghezza automatica, come prima (anche a 320 px, con le etichette a capo dentro la colonna);
+    // con il testo al 200% la card è stretta (sotto 15 rem) e le tre statistiche vanno a capo come righe: un numero come 184.250 non esce dalla card
+    expect(style(row).display).toBe('grid');
+    expect(style(row).gridTemplateColumns).toBe('repeat(3, auto)');
+    expect(isInlineContainer(row.closest('.MuiCard-root'))).toBe(true);
+    const narrow = containerRulesOf(row);
+    expect(narrow).toHaveLength(1);
+    expect(narrow[0].query).toBe('(max-width: 15rem)');
+    expect(narrow[0].body).toMatch(/display:flex/);
+    expect(narrow[0].body).toMatch(/flex-wrap:wrap/);
     expect([...row.children].map((c) => c.textContent)).toEqual(['58sessioni', '184.250kg sollevati', '5settimane record']);
     const value = screen.getByText('184.250');
     expect(style(value).fontFamily).toBe('"Lexend", sans-serif');
