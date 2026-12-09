@@ -20,6 +20,14 @@ import {
 
 const numeric = { inputMode: 'numeric' };
 
+// Campi affiancati: ognuno ha una base (rem, quindi segue il testo della radice) e, se la sua etichetta non ci sta intera nella colonna,
+// il secondo scende sotto a tutta larghezza. «Riscaldamento» è largo 102 px a 100% (6,4 rem), «Minimo» 52 px (3,3 rem).
+const PAIR_BASIS = 6.5;
+const TARGET_BASIS = 3.5;
+// Sotto questa larghezza di riga (campo 3,5 rem + 8 px + «A cedimento», 133 px a 100%) la casella scende sotto il campo e lo
+// spaziatore alto come l'etichetta non serve più. Si legge sulla riga, che è il contenitore.
+const CHECKBOX_BELOW = '@container (max-width: 12.4rem)';
+
 const TechniqueSelect = ({ id, label, value, onChange, helperText, size }) => (
   <FormControl fullWidth size={size}>
     <InputLabel id={`${id}-label`}>{label}</InputLabel>
@@ -82,7 +90,7 @@ const PlannedSetsEditor = ({ value, onChange }) => {
 
       {!draft.list ? (
         <>
-          {/* Con il testo al 200% i due campi non stanno più affiancati: il secondo va sotto */}
+          {/* Se «Riscaldamento» non sta intera nella sua colonna (320 px, o testo ingrandito) i due campi non stanno più affiancati: il secondo va sotto */}
           <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
             <TextField
               label={t('plan_editor.sets')}
@@ -91,9 +99,9 @@ const PlannedSetsEditor = ({ value, onChange }) => {
               error={Boolean(errors.sets)}
               helperText={shown(draft.sets, errors.sets)}
               inputProps={numeric}
-              sx={fieldInRow(5.5)}
+              sx={fieldInRow(PAIR_BASIS)}
             />
-            {warmupsField(fieldInRow(5.5))}
+            {warmupsField(fieldInRow(PAIR_BASIS))}
           </Stack>
           <TextField
             label={t(draft.row.to_failure ? 'plan_editor.min' : 'plan_editor.reps')}
@@ -138,7 +146,7 @@ const PlannedSetsEditor = ({ value, onChange }) => {
                 </IconButton>
               </Stack>
               <Stack spacing={1.5}>
-                <Stack direction="row" spacing={1} useFlexGap alignItems="flex-start" sx={{ flexWrap: 'wrap' }}>
+                <Stack direction="row" spacing={1} useFlexGap alignItems="flex-start" sx={{ flexWrap: 'wrap', containerType: 'inline-size' }}>
                   <TextField
                     size="small"
                     label={t(row.to_failure ? 'plan_editor.min' : 'plan_editor.target')}
@@ -147,13 +155,13 @@ const PlannedSetsEditor = ({ value, onChange }) => {
                     error={Boolean(errors.rows[index])}
                     helperText={shown(row.target, errors.rows[index])}
                     inputProps={numeric}
-                    sx={fieldInRow(3)}
+                    sx={fieldInRow(TARGET_BASIS)}
                   />
                   <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     {/* Etichetta invisibile, della stessa altezza di quella del campo accanto: allinea
                         la casella al campo (sotto la sua etichetta), non all'etichetta stessa. component="span"
                         e aria-hidden: non è l'etichetta di nessun controllo, solo uno spaziatore */}
-                    <InputLabel component="span" aria-hidden sx={{ visibility: 'hidden' }}>&nbsp;</InputLabel>
+                    <InputLabel component="span" aria-hidden sx={{ visibility: 'hidden', [CHECKBOX_BELOW]: { display: 'none' } }}>&nbsp;</InputLabel>
                     <FormControlLabel
                       control={<Checkbox size="small" checked={row.to_failure} onChange={(e) => patchRows(index, { to_failure: e.target.checked, target: '' })} />}
                       label={t('plan_editor.to_failure')}

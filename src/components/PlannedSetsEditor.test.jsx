@@ -6,7 +6,7 @@ import PlannedSetsEditor from './PlannedSetsEditor';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { buildPlannedSets, fromCompact } from '../utils/plannedSets';
 import { DROP, normal, failure } from '../test/plannedSets';
-import { ownRulesOf } from '../test/containerCss';
+import { ownRulesOf, isInlineContainer, containerRulesOf } from '../test/containerCss';
 
 const setup = (value = null) => {
   const onChange = vi.fn();
@@ -244,14 +244,17 @@ describe('PlannedSetsEditor · tecniche offerte', () => {
 describe('PlannedSetsEditor · testo al 200%', () => {
   const rowOfField = (label) => screen.getByLabelText(label).closest('.MuiTextField-root').parentElement;
 
-  it('«Serie» e «Riscaldamento» stanno affiancati finché c\'è posto, poi vanno a capo con una base in rem', () => {
+  // «Riscaldamento» è largo 102 px a 100% (6,4 rem): ogni campo ne ha 6,5 di base, quindi la riga sta affiancata da 13,8 rem di
+  // colonna (da 336 px di finestra a 100%) e sotto, o con il testo ingrandito, il secondo campo scende a tutta larghezza
+  it('«Serie» e «Riscaldamento» stanno affiancati finché la parola «Riscaldamento» sta intera, poi vanno a capo con una base in rem', () => {
     setup();
     const row = rowOfField('Serie');
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
     expect(row.contains(screen.getByLabelText('Riscaldamento'))).toBe(true);
     const field = screen.getByLabelText('Serie').closest('.MuiTextField-root');
-    expect(ownRulesOf(field)).toContain('flex:1 1 5.5rem');
+    expect(ownRulesOf(field)).toContain('flex:1 1 6.5rem');
     expect(ownRulesOf(field)).toContain('min-width:0');
+    expect(ownRulesOf(screen.getByLabelText('Riscaldamento').closest('.MuiTextField-root'))).toContain('flex:1 1 6.5rem');
   });
 
   it('nella forma per serie il campo e «A cedimento» vanno a capo, e l\'etichetta si spezza invece di uscire', () => {
@@ -259,8 +262,22 @@ describe('PlannedSetsEditor · testo al 200%', () => {
     fireEvent.click(switchDiverse());
     const row = rowOf(1).getByRole('textbox').closest('.MuiTextField-root').parentElement;
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
-    expect(ownRulesOf(rowOf(1).getByRole('textbox').closest('.MuiTextField-root'))).toContain('flex:1 1 3rem');
+    // «Minimo» è largo 52 px (3,3 rem): con meno di 3,5 rem il campo scende sopra «A cedimento» invece di tagliare la parola
+    expect(ownRulesOf(rowOf(1).getByRole('textbox').closest('.MuiTextField-root'))).toContain('flex:1 1 3.5rem');
     const label = rowOf(1).getByLabelText('A cedimento').closest('label');
     expect(getComputedStyle(label).whiteSpace).toBe('normal');
+  });
+
+  // Con il campo sopra «A cedimento» lo spaziatore invisibile (alto come l'etichetta del campo) lascerebbe un vuoto: sotto 12,4 rem di
+  // riga (campo 3,5 rem + 8 px + «A cedimento» non ci stanno) sparisce. La riga è il contenitore della query.
+  it('nella forma per serie lo spaziatore sopra «A cedimento» sparisce quando il campo e la casella vanno su due righe', () => {
+    setup();
+    fireEvent.click(switchDiverse());
+    const spacer = rowOf(1).getByRole('textbox').closest('.MuiTextField-root').parentElement.querySelector('span.MuiInputLabel-root');
+    expect(isInlineContainer(spacer.parentElement.parentElement)).toBe(true);
+    const rules = containerRulesOf(spacer);
+    expect(rules.map((r) => r.query)).toEqual(['(max-width: 12.4rem)']);
+    expect(rules[0].body).toMatch(/display:none/);
+    expect(ownRulesOf(spacer)).toMatch(/visibility:hidden/);
   });
 });

@@ -252,6 +252,8 @@ describe('ExerciseDialog · testo al 200%', () => {
     const cell = field.closest('.MuiTextField-root');
     const row = cell.parentElement;
     expect(getComputedStyle(row).flexWrap).toBe('wrap');
-    expect(ownRulesOf(cell)).toContain('flex:1 1 3rem');
+    // La base del campo è la larghezza del segnaposto («Nuovo esercizio (petto)», 23 caratteri) più il rientro: se non ci sta con
+    // «Crea» accanto, il campo va sopra a tutta larghezza e «Crea» sotto
+    expect(ownRulesOf(cell)).toContain('flex:1 1 calc(23ch + 28px)');
   });
 });

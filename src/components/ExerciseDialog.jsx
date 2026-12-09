@@ -219,6 +219,8 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
     onClose();
   };
 
+  const newPlaceholder = t('exercise_dialog.new_placeholder', { group: muscleLabel(exercise.muscleGroup).toLowerCase() });
+
   const intInRange = (value, min, max) => /^\d+$/.test(String(value)) && Number(value) >= min && Number(value) <= max;
   const isValid = Boolean(
     exercise.name &&
@@ -312,15 +314,16 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
           {exercise.muscleGroup && !loadingExercises && (
             <Box>
               <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, mb: 1 }}>{t('exercise_dialog.not_found')}</Typography>
-              {/* Con il testo al 200% il pulsante «Crea» va sotto il campo, che ha tutta la larghezza per il segnaposto */}
+              {/* La base del campo è la larghezza del segnaposto (un carattere ≈ 1ch) più il rientro di 14 px per lato: se non ci sta
+                  con «Crea» accanto, il campo va sopra a tutta larghezza e «Crea» sotto; il segnaposto va a capo solo tra le parole */}
               <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                 <WrapPlaceholderField
                   size="small"
-                  sx={fieldInRow(3)}
+                  sx={fieldInRow(`calc(${newPlaceholder.length}ch + 28px)`)}
                   value={newName}
                   onChange={(e) => { setNewName(e.target.value); setCreateError(null); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) handleCreate(); }}
-                  placeholder={t('exercise_dialog.new_placeholder', { group: muscleLabel(exercise.muscleGroup).toLowerCase() })}
+                  placeholder={newPlaceholder}
                   inputProps={{ maxLength: 60 }}
                 />
                 <Button
