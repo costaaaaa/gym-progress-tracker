@@ -32,7 +32,8 @@ const SIGN_IN_PX = { xs: 1, sm: '18px' };
 const NARROW_BAR = '@container (max-width: 30.5rem)';
 
 // Il pulsante «Inizia allenamento»: stesso aspetto nel pulsante vero e nel righello che ne misura la larghezza intera
-const MAIN_BUTTON_SX = { fontSize: '0.875rem' };
+// (nowrap: con un carattere di riserva più stretto del previsto la scritta può non stare nel margine, e senza nowrap andrebbe a capo)
+const MAIN_BUTTON_SX = { fontSize: '0.875rem', whiteSpace: 'nowrap' };
 // Solo icona (▶ più la freccia del menu): largo come la freccia, l'icona al centro
 const ICON_ONLY_SX = { minWidth: 40, px: 0.5, '& .MuiButton-startIcon': { m: 0 } };
 
@@ -71,6 +72,8 @@ const Navbar = ({ redBar = false }) => {
   const localizedPath = useLocalizedPath();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  // Da md, con la barra stretta (query a contenitore in rem; vedi NARROW_BAR)
+  const onNarrowBar = (styles) => ({ [theme.breakpoints.up('md')]: { [NARROW_BAR]: styles } });
   const { mode, toggleThemeMode } = useThemeMode();
   const actions = useCenterActions();
   const mainAction = actions.find((action) => action.main);
@@ -126,26 +129,31 @@ const Navbar = ({ redBar = false }) => {
   const rightRef = useRef(null);
   const rulerRef = useRef(null);
   const groupRef = useRef(null);
+  const logoRef = useRef(null);
+  const centerRef = useRef(null);
   const hasMainButton = !isMobile && authVerified && showAppNav;
   useLayoutEffect(() => {
     const right = rightRef.current;
     const ruler = rulerRef.current;
     const group = groupRef.current;
     const toolbar = toolbarRef.current;
-    if (!hasMainButton || !right || !ruler || !group || !toolbar) return undefined;
+    const logo = logoRef.current;
+    const center = centerRef.current;
+    if (!hasMainButton || !right || !ruler || !group || !toolbar || !logo || !center) return undefined;
     const fonts = document.fonts;
     const measure = () => {
-      const [logo, center] = toolbar.children;
       const kids = [...right.children].filter((el) => el !== ruler);
-      if (!logo || !center || kids.length === 0) return;
+      if (kids.length === 0) return;
       const rightEdge = right.getBoundingClientRect().right;
       const available = (rightEdge - logo.getBoundingClientRect().left - center.getBoundingClientRect().width) / 2;
       const rest = kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left - group.getBoundingClientRect().width;
-      const loading = fonts?.status === 'loading';
-      // Con i caratteri ancora in caricamento le larghezze sono quelle del carattere di riserva, più strette di Inter: la scritta che oggi
-      // sta potrebbe non starci a caricamento finito, e la barra si dipingerebbe a 69 px (scritta a capo) prima di correggersi. Per questo
-      // in quel momento la scritta deve starci con un margine; a caricamento finito (loadingdone o loadingerror) si rimisura esatto. Lo
-      // stato si legge dopo i rettangoli: è la loro lettura a far partire il layout, e con lui il caricamento dei caratteri usati.
+      const loading = fonts ? !fonts.check(getComputedStyle(ruler.firstElementChild).font) : false;
+      // Finché il carattere della scritta non è arrivato le larghezze sono quelle del carattere di riserva, più strette di Inter: la scritta
+      // che oggi sta potrebbe non starci a caricamento finito, e la barra si dipingerebbe a 69 px (scritta a capo) prima di correggersi. In
+      // quel momento la scritta deve starci con un margine; arrivato il carattere (`fonts.check` sul suo font, non `fonts.status`, che
+      // aspetta anche gli altri, come Lexend) la misura è esatta, e si rimisura a `loadingdone` e `loadingerror`. Il margine vale per un
+      // carattere di riserva stretto come quello provato: con uno più stretto la scritta (nowrap) può non starci per un fotogramma, ma
+      // non va a capo. I rettangoli si leggono prima: è la loro lettura a far partire il layout, e con lui il caricamento dei caratteri.
       // (jsdom non ha `document.fonts`)
       const rulerWidth = ruler.getBoundingClientRect().width * (loading ? FALLBACK_FONT_MARGIN : 1);
       // 0,1 px di tolleranza: il browser misura al sessantaquattresimo di pixel, e la scritta che sta di giusto resta
@@ -155,7 +163,7 @@ const Navbar = ({ redBar = false }) => {
     const observer = new ResizeObserver(measure);
     observer.observe(toolbar);
     // il centro (le voci): il grassetto della voce attiva ne cambia la larghezza senza che la barra cambi
-    observer.observe(toolbar.children[1]);
+    observer.observe(center);
     observer.observe(ruler);
     fonts?.addEventListener('loadingdone', measure);
     fonts?.addEventListener('loadingerror', measure);
@@ -208,11 +216,12 @@ const Navbar = ({ redBar = false }) => {
             width: '100%',
             px: { xs: 2, md: '32px' },
           },
-          (muiTheme) => ({ [muiTheme.breakpoints.up('md')]: { [NARROW_BAR]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' } } }),
+          onNarrowBar({ gridTemplateColumns: 'auto minmax(0, 1fr) auto' }),
         ]}
       >
         {/* Sinistra: logo */}
         <Box
+          ref={logoRef}
           sx={{
             display: 'flex',
             alignItems: 'center',
@@ -251,7 +260,7 @@ const Navbar = ({ redBar = false }) => {
                 lineHeight: 1,
                 ...(phoneApp ? {} : { [BELOW_360]: visuallyHidden }),
               },
-              !phoneApp && ((muiTheme) => ({ [muiTheme.breakpoints.up('md')]: { [NARROW_BAR]: visuallyHidden } })),
+              !phoneApp && onNarrowBar(visuallyHidden),
             ]}
           >
             LiftIndex
@@ -260,7 +269,7 @@ const Navbar = ({ redBar = false }) => {
 
         {/* Centro: nav desktop, nascosta su mobile (su mobile la navigazione è in BottomNav) */}
         {!isMobile && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, justifySelf: 'center' }}>
+          <Box ref={centerRef} sx={{ display: 'flex', alignItems: 'center', gap: 3, justifySelf: 'center' }}>
             {authVerified && showAppNav && navItems.map((item) => (
               <Button
                 key={item.path}

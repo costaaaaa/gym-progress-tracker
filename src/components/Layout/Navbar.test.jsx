@@ -476,22 +476,34 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
     expect(observed).toContain(ruler);
   });
 
-  // I rettangoli del browser hanno frazioni di pixel: a 941 px «Start workout» sta con 0 px di margine su `main` (non va a capo) e la
-  // misura può dare un'eccedenza di qualche centesimo. Fino a 0,1 px la scritta resta
   // Il grassetto della voce attiva cambia la larghezza del centro senza che la barra cambi: senza osservarlo, passando da /progressi a /
   // il pulsante resterebbe com'era e la misura sarebbe quella della pagina di prima
   it('si osserva anche il centro (le voci): il grassetto della voce attiva ne cambia la larghezza', () => {
     available(need('Inizia allenamento') + 20);
     mount();
-    expect(observed).toContain(document.querySelector('.MuiToolbar-root').children[1]);
+    const center = screen.getByRole('link', { name: 'Home' }).parentElement; // l'elemento che contiene le voci
+    expect(center.contains(screen.getByRole('link', { name: 'Progressi' }))).toBe(true);
+    expect(observed).toContain(center);
   });
 
+  // I rettangoli del browser hanno frazioni di pixel: a 941 px «Start workout» sta con 0 px di margine su `main` (non va a capo) e la
+  // misura può dare un'eccedenza di qualche centesimo. Fino a 0,1 px la scritta resta
   it('un decimo di pixel di scarto non basta a nascondere la scritta, due decimi sì', () => {
     available(need('Inizia allenamento') - 0.05);
     expect(hidden(labelOf(mount()))).toBe(false);
     cleanup();
     available(need('Inizia allenamento') - 0.2);
     expect(hidden(labelOf(mount()))).toBe(true);
+  });
+
+  // Con un carattere di riserva più stretto del previsto (Roboto) la scritta può passare il margine e non stare: senza nowrap andrebbe a
+  // capo e la barra si alzerebbe per un fotogramma. A regime la scritta si mostra solo se sta, quindi nowrap non cambia niente
+  it('la scritta del pulsante non va a capo, né nel pulsante vero né nel righello', () => {
+    available(need('Inizia allenamento') + 20);
+    const link = mount();
+    expect(ownRulesOf(link)).toMatch(/white-space:nowrap/);
+    const ruler = link.closest('.MuiButtonGroup-root').parentElement.querySelector(':scope > .MuiButtonGroup-root[aria-hidden="true"]');
+    expect(ownRulesOf(ruler.firstElementChild)).toMatch(/white-space:nowrap/);
   });
 
   it('solo icona: ▶ con la freccia, largo come la freccia (40 px), il nome resta e compare nel tooltip', async () => {
@@ -596,9 +608,11 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
     });
   });
 
-  // Con i caratteri ancora in caricamento le larghezze sono quelle del carattere di riserva, più strette: «sta» sarebbe una bugia, la
-  // barra si dipingerebbe con la scritta a capo (69 px) e poi si correggerebbe (64 px), uno spostamento che `main` non ha. Finché i
-  // caratteri non sono pronti il pulsante è solo icona (la barra ha l'altezza di sempre), poi si rimisura
+  // Finché il carattere della scritta (Inter) non è arrivato le larghezze sono quelle del carattere di riserva, più strette di circa il 5%:
+  // la scritta sta solo se il righello per 1,06 sta nello spazio, così la barra non si dipinge con la scritta a capo (69 px) per poi
+  // correggersi, e dove la scritta sta davvero compare fin dal primo disegno. Quando il carattere della scritta è arrivato la misura è
+  // esatta, anche se un altro carattere (Lexend, il titolo) è ancora in caricamento: vale `fonts.check` sul carattere della scritta,
+  // non `fonts.status`, che è lo stato di tutti. A `loadingdone` e `loadingerror` si rimisura.
   describe('caratteri in caricamento', () => {
     let fonts;
     let listeners;
@@ -606,56 +620,59 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
       listeners = {};
       fonts = {
         status: 'loading',
+        ready: false, // il carattere della scritta è arrivato
+        check: vi.fn(() => fonts.ready),
         addEventListener: vi.fn((type, cb) => { (listeners[type] ||= new Set()).add(cb); }),
         removeEventListener: vi.fn((type, cb) => { listeners[type]?.delete(cb); }),
       };
       Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
-      available(need('Inizia allenamento') + 20);
+      available(need('Inizia allenamento') + 5);
     });
     afterEach(() => { delete document.fonts; });
-    const finish = (type = 'loadingdone') => act(() => { fonts.status = 'loaded'; listeners[type].forEach((cb) => cb()); });
+    const finish = (type = 'loadingdone') => act(() => { fonts.ready = true; fonts.status = 'loaded'; listeners[type].forEach((cb) => cb()); });
+    const link = () => screen.getByRole('link', { name: 'Inizia allenamento' });
 
-    // con i caratteri di riserva la scritta è più stretta di quella vera (Inter, circa il 5%): la scritta sta solo con il 6% di margine sul
-    // righello (240 px qui: 14,4 px)
-    it('i caratteri si stanno caricando e la scritta sta con il 6% di margine: scritta fin dal primo disegno, senza lampo solo icona', () => {
-      available(need('Inizia allenamento') + 25);
+    // Il righello «Inizia allenamento» è largo 240 px: ×1,06 sono 254,4, cioè 14,4 px più dello spazio che gli serve a misura esatta
+    // (la tolleranza di 0,1 px lo porta a 14,3). Una sola coppia di casi, appena sotto e appena sopra
+    it('in caricamento la scritta sta solo con il 6% di margine sul righello: appena sotto solo icona, appena sopra scritta fin dal primo disegno', () => {
+      available(need('Inizia allenamento') + 14.1);
+      expect(hidden(labelOf(mount()))).toBe(true);
+      cleanup();
+      available(need('Inizia allenamento') + 14.6);
       expect(hidden(labelOf(mount()))).toBe(false);
     });
 
-    it('i caratteri si stanno caricando e la scritta sta, ma senza il 6% di margine: solo icona', () => {
-      available(need('Inizia allenamento') + 5);
-      expect(hidden(labelOf(mount()))).toBe(true);
+    it('a caratteri pronti la misura è esatta, senza il margine: la scritta che sta di poco resta', () => {
+      fonts.ready = true;
+      fonts.status = 'loaded';
+      expect(hidden(labelOf(mount()))).toBe(false);
+    });
+
+    it('il carattere della scritta è arrivato ma un altro carica ancora (status loading): la misura è già esatta', () => {
+      fonts.ready = true; // fonts.status resta 'loading'
+      expect(fonts.status).toBe('loading');
+      expect(hidden(labelOf(mount()))).toBe(false);
     });
 
     it('a caratteri pronti si rimisura e la scritta torna', () => {
       mount();
+      expect(hidden(labelOf(link()))).toBe(true);
       finish();
-      expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(false);
-    });
-
-    it('a caratteri pronti la misura è esatta, senza il margine: la scritta che sta di poco resta', () => {
-      available(need('Inizia allenamento') + 5);
-      mount();
-      finish();
-      expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(false);
+      expect(hidden(labelOf(link()))).toBe(false);
     });
 
     it('anche se un carattere non si carica (loadingerror) si rimisura', () => {
       mount();
+      expect(hidden(labelOf(link()))).toBe(true);
       finish('loadingerror');
-      expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(false);
+      expect(hidden(labelOf(link()))).toBe(false);
     });
 
     it('a caratteri pronti e la scritta che non sta resta solo icona', () => {
       available(need('Inizia allenamento') - 30);
       mount();
       finish();
-      expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(true);
-    });
-
-    it('con i caratteri già pronti si misura subito, senza il lampo solo icona', () => {
-      fonts.status = 'loaded';
-      expect(hidden(labelOf(mount()))).toBe(false);
+      expect(hidden(labelOf(link()))).toBe(true);
     });
 
     it('allo smontaggio l\'ascolto dei caratteri si toglie', () => {

@@ -47,7 +47,7 @@ export const flushTextButtonInActionsRow = (theme) => ({
 // della pagina è a 16 px dal lato dello schermo, meno del rientro del bottone (18 px). Con il margine intero il bottone sporge
 // di 2 px e la pagina scorre in orizzontale: lì il margine è 16 px (il testo resta a 2 px dal filo, il bordo sul filo dello schermo).
 // Da md il bordo è a 32 px e il margine è quello intero.
-export const PAGE_SIDE_PADDING_BELOW_MD = 16;
+const PAGE_SIDE_PADDING_BELOW_MD = 16;
 export const flushTextButtonInActionsRowOnPage = (theme) => ({
   ...flushTextButtonInActionsRow(theme),
   [theme.breakpoints.down('md')]: { ml: `-${PAGE_SIDE_PADDING_BELOW_MD}px` },
