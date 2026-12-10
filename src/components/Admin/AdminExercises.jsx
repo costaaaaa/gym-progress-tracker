@@ -10,6 +10,8 @@ import { rankExerciseMatches } from '../../utils/exerciseCatalog';
 import { equipmentName } from '../../i18n/labels';
 import { primaryMuscleOptions } from '../../utils/muscleRules';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import { ADMIN_CARD_SX, NARROW_FILTER } from '../../theme/adminNarrow';
 
 const STATUS_LABELS = { pending: 'In attesa', approved: 'Approvati', rejected: 'Rifiutati' };
 
@@ -66,7 +68,7 @@ const ExerciseFormDialog = ({ open, exercise, muscleGroups, equipment, onClose, 
   const primaryMuscleChoices = primaryMuscleOptions(muscleGroup);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <Box component="form" onSubmit={submit}>
         <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>
           {exercise ? 'Modifica esercizio' : 'Nuovo esercizio ufficiale'}
@@ -107,12 +109,12 @@ const ExerciseFormDialog = ({ open, exercise, muscleGroups, equipment, onClose, 
             {equipment.map((q) => <MenuItem key={q} value={q}>{equipmentName(q)}</MenuItem>)}
           </TextField>
           {!exercise && (
-            <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1.5 }}>
+            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 1.5 }}>
               Entra subito nel catalogo di tutti gli utenti.
             </Typography>
           )}
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
           <Button onClick={onClose} disabled={saving}>Annulla</Button>
           <Button type="submit" variant="contained"
             disabled={saving || !name.trim() || !muscleGroup || (muscleGroup === 'gambe' && !primaryMuscle)}>Salva</Button>
@@ -166,16 +168,16 @@ const AdminExercises = () => {
   const visible = rankExerciseMatches(exercises || [], filter);
 
   return (
-    <Card sx={{ p: '24px' }}>
+    <Card sx={ADMIN_CARD_SX}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-        <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 18 }}>Esercizi</Typography>
+        <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', overflowWrap: 'anywhere' }}>Esercizi</Typography>
         <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setForm({ open: true, exercise: null })}>
           Nuovo esercizio
         </Button>
       </Box>
 
       <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-        <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)}>
+        <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ [NARROW_FILTER]: { flexWrap: 'wrap' } }}>
           {Object.entries(STATUS_LABELS).map(([value, label]) => (
             <ToggleButton key={value} value={value}>{label}</ToggleButton>
           ))}
@@ -188,7 +190,7 @@ const AdminExercises = () => {
       {exercises === null ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}><CircularProgress /></Box>
       ) : visible.length === 0 ? (
-        <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+        <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
           {status === 'pending' ? 'Nessun esercizio in attesa.' : 'Nessun esercizio.'}
         </Typography>
       ) : (
@@ -198,17 +200,17 @@ const AdminExercises = () => {
               <Box sx={{ flex: 1, minWidth: 200 }}>
                 <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{e.name}</Typography>
                 {e.name_en && (
-                  <Typography sx={{ fontSize: 13, color: 'text.secondary', wordBreak: 'break-word' }}>{e.name_en}</Typography>
+                  <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', wordBreak: 'break-word' }}>{e.name_en}</Typography>
                 )}
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mt: 0.5 }}>
                   <Chip label={capitalize(e.muscle_group)} size="small" />
                   {e.equipment && <Chip label={equipmentName(e.equipment)} size="small" variant="outlined" />}
-                  <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
                     {e.merged_into ? `unito in «${e.merged_into_name}»` : e.created_by_username ? `da ${e.created_by_username}` : 'catalogo'} · usato {e.uses} {e.uses === 1 ? 'volta' : 'volte'}
                   </Typography>
                 </Box>
                 {e.similar?.length > 0 && (
-                  <Typography sx={{ fontSize: 13, color: 'warning.dark', mt: 0.75 }}>
+                  <Typography sx={{ fontSize: '0.8125rem', color: 'warning.dark', mt: 0.75 }}>
                     Simile a: {e.similar.map((s) => `${s.name} (${s.muscle_group})`).join(' · ')}
                   </Typography>
                 )}

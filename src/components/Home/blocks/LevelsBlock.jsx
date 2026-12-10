@@ -38,13 +38,13 @@ const LevelsBlock = ({ large = false }) => {
           {weeks > 0 && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <LocalFireDepartmentIcon aria-hidden sx={{ fontSize: 36, color: 'warning.text' }} />
-              <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 800, fontSize: 40, lineHeight: 1 }}>{weeks}</Typography>
-              <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{t('home.block.streak_label', { count: weeks })}</Typography>
+              <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 800, fontSize: '2.5rem', lineHeight: 1 }}>{weeks}</Typography>
+              <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{t('home.block.streak_label', { count: weeks })}</Typography>
             </Box>
           )}
           <Box>
             <Typography sx={{ fontWeight: 700 }}>{t('groups.board.level', { level })}</Typography>
-            <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+            <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
               {t('home.block.points', { current: formatNumber(profile.xp_into_level), next: formatNumber(profile.xp_for_next_level) })}
             </Typography>
           </Box>

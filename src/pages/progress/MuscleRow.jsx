@@ -31,15 +31,15 @@ const MuscleRow = ({ muscle, status, recoveryLabel, sets }) => {
     <Box component="li">
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Dot status={status} />
-        <Typography sx={{ fontSize: 16, flex: 1, minWidth: 0, overflowWrap: 'anywhere', color: sets.week > 0 ? 'text.primary' : 'text.secondary' }}>
+        <Typography sx={{ fontSize: '1rem', flex: 1, minWidth: 0, overflowWrap: 'anywhere', color: sets.week > 0 ? 'text.primary' : 'text.secondary' }}>
           {muscleLabel(muscle)}
         </Typography>
-        <Typography sx={{ fontSize: 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{sets.week}</Typography>
+        <Typography sx={{ fontSize: '1rem', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{sets.week}</Typography>
         <Box sx={{ minWidth: 56, textAlign: 'right' }}><Delta value={sets.week - sets.previous} /></Box>
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.75, pl: 2.25 }}>
         <Bar value={sets.week} max={sets.max} label={muscleLabel(muscle)} />
-        <Typography sx={{ fontSize: 16, textAlign: 'right', width: { xs: 128, sm: 160 }, fontWeight: ready ? 600 : 400, color: ready ? 'recovery.ready' : 'text.secondary' }}>
+        <Typography sx={{ fontSize: '1rem', textAlign: 'right', width: { xs: 128, sm: 160 }, fontWeight: ready ? 600 : 400, color: ready ? 'recovery.ready' : 'text.secondary' }}>
           {recoveryLabel}
         </Typography>
       </Box>

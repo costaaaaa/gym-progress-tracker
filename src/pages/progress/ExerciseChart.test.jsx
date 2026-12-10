@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import i18n from '../../i18n';
-import { ChartTooltip, PRDot } from './ExerciseChart';
+import { ChartTooltip, PRDot, yAxisWidth } from './ExerciseChart';
 import { textBelow } from '../../test/minText';
 
 // Recharts passa al tooltip { active, payload: [{ payload: punto del grafico }] }
@@ -50,5 +50,18 @@ describe('PRDot', () => {
 
   it('senza coordinate non disegna nulla', () => {
     expect(dot({ payload: { isPR: true } })).toBeNull();
+  });
+});
+
+// Le etichette degli assi sono testo dentro l'SVG: con il testo al 200% (WCAG 1.4.4) crescono con la radice e l'asse Y si allarga
+// con loro. jsdom non disegna il grafico (il contenitore ha larghezza 0): si prova la misura dell'asse
+describe('asse Y con il testo al 200%', () => {
+  it('largo 40px con il testo normale, il doppio con la radice a 32px', () => {
+    expect(yAxisWidth(16)).toBe(40);
+    expect(yAxisWidth(32)).toBe(80);
+  });
+
+  it('una radice senza misura (jsdom, schermo senza stile) tiene i 40px', () => {
+    expect(yAxisWidth(Number.NaN)).toBe(40);
   });
 });

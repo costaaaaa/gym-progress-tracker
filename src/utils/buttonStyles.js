@@ -2,14 +2,14 @@ import { BUTTON_PADDING_X } from '../theme/buttonPadding';
 import { PAGE_TITLE_BLOCK_HEIGHT } from '../theme/pageTitle';
 
 const TEXT_BUTTON = {
-  fontSize: 16,
+  fontSize: '1rem',
   '&:hover': { bgcolor: 'action.hover' },
 };
 
 // Bottone outlined neutro: inchiostro con bordo grigio visibile. Il rosso pieno resta all'azione principale e a quelle che non si annullano.
 export const NEUTRAL_OUTLINED = {
   color: 'text.primary',
-  fontSize: 16,
+  fontSize: '1rem',
   borderColor: 'text.secondary',
   '&:hover': { borderColor: 'text.primary', bgcolor: 'action.hover' },
 };
@@ -43,6 +43,17 @@ export const flushTextButtonInActionsRow = (theme) => ({
   [theme.breakpoints.up('sm')]: { ml: 0, ...flushTextButton('right') },
 });
 
+// Come flushTextButtonInActionsRow, per una riga che sta direttamente sulla pagina e non dentro una card: sotto md il bordo
+// della pagina è a 16 px dal lato dello schermo, meno del rientro del bottone (18 px). Con il margine intero il bottone sporge
+// di 2 px e la pagina scorre in orizzontale: lì il margine è 16 px (il testo resta a 2 px dal filo, il bordo sul filo dello schermo).
+// Da md il bordo è a 32 px e il margine è quello intero.
+const PAGE_SIDE_PADDING_BELOW_MD = 16;
+export const flushTextButtonInActionsRowOnPage = (theme) => ({
+  ...flushTextButtonInActionsRow(theme),
+  [theme.breakpoints.down('md')]: { ml: `-${PAGE_SIDE_PADDING_BELOW_MD}px` },
+  [theme.breakpoints.between('sm', 'md')]: { ml: 0, mr: `-${PAGE_SIDE_PADDING_BELOW_MD}px` },
+});
+
 // Bottone sulla riga del titolo di pagina: senza spazio sopra e sotto l'etichetta è alto quanto il blocco del titolo, così la
 // riga non cresce e il titolo resta alla stessa altezza delle pagine senza pulsante. È un'altezza minima: se l'etichetta va
 // a capo il bottone cresce e il testo non esce dal bordo.
@@ -54,7 +65,7 @@ export const LINK_BUTTON = {
   minWidth: 44,
   px: 0,
   justifyContent: 'flex-start',
-  fontSize: 16,
+  fontSize: '1rem',
   fontWeight: 600,
   color: 'text.primary',
   textDecoration: 'underline',
@@ -70,5 +81,5 @@ export const DANGER_TEXT = {
 
 // Collegamento di testo con bersaglio da almeno 44 px, in inchiostro (es. «Cosa mostro»)
 export const INK_LINK = {
-  display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: 16, fontWeight: 600, color: 'text.primary',
+  display: 'inline-flex', alignItems: 'center', minHeight: 44, fontSize: '1rem', fontWeight: 600, color: 'text.primary',
 };

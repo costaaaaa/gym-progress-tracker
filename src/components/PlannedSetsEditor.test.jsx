@@ -1,11 +1,13 @@
 // Editor delle serie pianificate: compatto (serie, riscaldamento, ripetizioni, tecnica sull'ultima)
 // o per serie ("Serie diverse"). Emette planned_sets, oppure null finché c'è un errore.
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import PlannedSetsEditor from './PlannedSetsEditor';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { buildPlannedSets, fromCompact } from '../utils/plannedSets';
 import { DROP, normal, failure } from '../test/plannedSets';
+import i18n from '../i18n';
+import { ownRulesOf } from '../test/containerCss';
 
 const setup = (value = null) => {
   const onChange = vi.fn();
@@ -235,5 +237,105 @@ describe('PlannedSetsEditor · tecniche offerte', () => {
     fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Negative' }));
     fireEvent.mouseDown(rowOf(1).getByRole('combobox'));
     expect(within(screen.getByRole('listbox')).queryByRole('option', { name: 'Super set' })).toBeNull();
+  });
+});
+
+// Testo al 200% (WCAG 1.4.4): con le etichette e «A cedimento» ingranditi i campi non stanno più affiancati e vanno a capo.
+// jsdom non fa il layout: si controlla la struttura che produce la larghezza (FieldFitToText: lì c'è il come) e, con le misure
+// simulate, la scelta dello spaziatore; la prova vera è la misura in browser
+describe('PlannedSetsEditor · testo al 200%', () => {
+  const cellOf = (label) => screen.getByLabelText(label).closest('.MuiFormControl-root').parentElement;
+  const rulerOf = (cell) => cell.querySelector(':scope > [aria-hidden="true"]');
+  const expectFitCell = (label) => {
+    const cell = cellOf(label);
+    const ruler = rulerOf(cell);
+    // L'elemento nascosto ha il testo dell'etichetta, con il suo carattere (14 px, peso 600: MuiInputLabel del tema)
+    expect(ruler.textContent).toBe(label);
+    expect(ownRulesOf(ruler)).toContain('visibility:hidden');
+    expect(ownRulesOf(ruler)).toContain('font-size:0.875rem');
+    expect(ownRulesOf(ruler)).toContain('font-weight:600');
+    // La cella è l'elemento della riga: si divide lo spazio in parti uguali (base 0, come `flex: 1` di prima) e non scende sotto il testo
+    expect(ownRulesOf(cell)).toContain('flex:1 1 0rem');
+    expect(ownRulesOf(cell)).toContain('min-width:min-content');
+    return cell;
+  };
+
+  // «Riscaldamento» è largo 102 px a 100%: nessuna base scritta a mano, il minimo di ogni campo è la sua etichetta, nella lingua in uso
+  it.each([
+    ['it', 'Serie', 'Riscaldamento'],
+    ['en', 'Sets', 'Warm-up'],
+  ])('in %s «%s» e «%s» stanno affiancati finché la parola sta intera, poi vanno a capo', async (lang, first, second) => {
+    await i18n.changeLanguage(lang);
+    setup();
+    const a = expectFitCell(first);
+    const b = expectFitCell(second);
+    expect(a.parentElement).toBe(b.parentElement);
+    expect(getComputedStyle(a.parentElement).flexWrap).toBe('wrap');
+    for (const cell of [a, b]) expect(ownRulesOf(cell)).not.toContain('6.5rem');
+  });
+
+  it.each([
+    ['it', 'Target', 'Minimo'],
+    ['en', 'Target', 'Minimum'],
+  ])('in %s nella forma per serie il campo segue la sua etichetta («%s», con «A cedimento» «%s») e la riga va a capo', async (lang, target, min) => {
+    await i18n.changeLanguage(lang);
+    setup();
+    fireEvent.click(screen.getByLabelText(lang === 'en' ? 'Different sets' : 'Serie diverse'));
+    const cell = expectFitCell(target);
+    expect(getComputedStyle(cell.parentElement).flexWrap).toBe('wrap');
+    expect(ownRulesOf(cell)).not.toContain('3.5rem');
+    fireEvent.click(within(screen.getByRole('group', { name: lang === 'en' ? 'Set 1' : 'Serie 1' })).getByRole('checkbox'));
+    expectFitCell(min);
+    const label = within(screen.getByRole('group', { name: lang === 'en' ? 'Set 1' : 'Serie 1' })).getByLabelText(lang === 'en' ? 'To failure' : 'A cedimento').closest('label');
+    expect(getComputedStyle(label).whiteSpace).toBe('normal');
+  });
+
+  // Lo spaziatore invisibile (alto come l'etichetta del campo) allinea la casella al campo; se la riga è andata a capo e la casella sta
+  // sotto il campo lascerebbe un vuoto. Si decide dalla riga vera: la casella sta più in basso del campo. Lo spazio non è una soglia
+  // scritta a mano (12,4 rem): dipende dalle etichette e dal testo.
+  describe('spaziatore sopra «A cedimento»', () => {
+    let resize;
+    let observed;
+    let boxTop;
+    beforeEach(() => {
+      boxTop = 0;
+      resize = null;
+      observed = [];
+      vi.stubGlobal('ResizeObserver', class { constructor(cb) { resize = cb; } observe(el) { observed.push(el); } disconnect() {} });
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+        // La casella (con il suo spaziatore) è l'elemento della riga che contiene «A cedimento»; il campo sta a 0
+        const top = this.querySelector(':scope > .MuiFormControlLabel-root') ? boxTop : 0;
+        return { top, bottom: top + 40, left: 0, right: 0, width: 0, height: 40, x: 0, y: top, toJSON() {} };
+      });
+    });
+    afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+    const spacer = () => rowOf(1).getByRole('checkbox').closest('.MuiFormControlLabel-root').parentElement.querySelector('span.MuiInputLabel-root');
+
+    it('con la casella accanto al campo c\'è', () => {
+      setup();
+      fireEvent.click(switchDiverse());
+      expect(spacer()).not.toBeNull();
+      expect(ownRulesOf(spacer())).toMatch(/visibility:hidden/);
+    });
+
+    it('quando la riga va a capo e la casella sta sotto il campo non c\'è, e torna quando stanno di nuovo accanto', () => {
+      setup();
+      fireEvent.click(switchDiverse());
+      // Si osserva la riga (che cambia altezza quando la casella va a capo, o cambia larghezza), non altro
+      expect(observed).toEqual([spacer().parentElement.parentElement]);
+      boxTop = 60;
+      act(() => resize());
+      expect(spacer()).toBeNull();
+      boxTop = 0;
+      act(() => resize());
+      expect(spacer()).not.toBeNull();
+    });
+
+    it('si misura anche all\'apertura, senza aspettare un ridimensionamento', () => {
+      boxTop = 60;
+      setup();
+      fireEvent.click(switchDiverse());
+      expect(spacer()).toBeNull();
+    });
   });
 });

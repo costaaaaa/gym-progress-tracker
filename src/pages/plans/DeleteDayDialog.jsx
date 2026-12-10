@@ -3,6 +3,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, D
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
 import { savedDraftDayId } from '../../utils/focusDraft';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma di eliminazione di un giorno: aperto quando `day` è valorizzato. `onDelete(giorno)` elimina e il dialog
 // si chiude comunque. `features` sono le funzioni dell'account.
@@ -33,6 +34,8 @@ const DeleteDayDialog = ({ day, onClose, onDelete, features }) => {
     <Dialog
       open={!!day}
       onClose={() => !deleteDayLoading && onClose()}
+      sx={SHRINK_DIALOG_WRAP.rootSx}
+      PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}
       aria-labelledby="delete-day-title"
       aria-describedby="delete-day-description"
     >
@@ -50,7 +53,7 @@ const DeleteDayDialog = ({ day, onClose, onDelete, features }) => {
           )}
         </DialogContentText>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
         <Button onClick={onClose} color="primary" disabled={deleteDayLoading}>{t('common.cancel')}</Button>
         <Button
           onClick={handleConfirm}

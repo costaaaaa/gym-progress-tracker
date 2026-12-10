@@ -5,6 +5,8 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import ExerciseDialog from './ExerciseDialog';
 import i18n from '../i18n';
 import { json } from '../test/dom';
+import { dialogReflows } from '../test/dialogWrap';
+import { ownRulesOf } from '../test/containerCss';
 
 const RECORDS = [
   { id: 1, name: 'Squat (Bilanciere)', muscle_group: 'gambe', equipment: 'bilanciere' },
@@ -17,6 +19,9 @@ beforeEach(() => {
   fetchMock = vi.fn((url) => {
     if (String(url).includes('exercise/read_all.php')) {
       return Promise.resolve(json({ records: RECORDS }));
+    }
+    if (String(url).includes('exercise/similar.php')) {
+      return Promise.resolve(json({ success: true, records: [] }));
     }
     return Promise.resolve(json({ success: true, exercise: { id: 99, name: 'Nuovo', muscle_group: 'gambe' } }, 201));
   });
@@ -231,5 +236,57 @@ describe('ExerciseDialog · esercizi personali al limite', () => {
     await provaACreare(false);
     expect(screen.getByText(MSG, { exact: false })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Confronta i piani' })).toBeNull();
+  });
+});
+
+// Testo al 200% (WCAG 1.4.4): la finestra si spezza, i pulsanti vanno a capo e il campo del nuovo esercizio va sopra il pulsante
+// (jsdom non fa il layout: si controlla il CSS scritto)
+describe('ExerciseDialog · testo al 200%', () => {
+  it('il testo si spezza e i pulsanti vanno a capo con la finestra stretta', async () => {
+    await apri();
+    expect(dialogReflows({ grown: true })).toBe(true);
+  });
+
+  // Il campo non scende sotto la larghezza del suo segnaposto (rientri compresi), nella lingua in uso: se non ci sta con «Crea» accanto,
+  // va sopra a tutta larghezza e «Crea» sotto. Come si misura: FieldFitToText (jsdom non fa il layout: si controlla la struttura)
+  it.each([
+    ['it', /Nuovo esercizio/],
+    ['en', /New exercise/],
+  ])('in %s «Nuovo esercizio» e «Crea» vanno a capo; il campo non scende sotto il suo segnaposto', async (lang, placeholder) => {
+    await i18n.changeLanguage(lang);
+    await apri();
+    await scegliGruppo(lang === 'en' ? 'Chest' : 'Petto');
+    const field = screen.getByPlaceholderText(placeholder);
+    expect(field.tagName).toBe('TEXTAREA');
+    const cell = field.closest('.MuiFormControl-root').parentElement;
+    const row = cell.parentElement;
+    expect(getComputedStyle(row).flexWrap).toBe('wrap');
+    // Un elemento nascosto con lo stesso testo del segnaposto e lo stesso carattere del campo (corpo del tema), più i 14 px di rientro per lato
+    const ruler = cell.querySelector(':scope > [aria-hidden="true"]');
+    expect(ruler.textContent).toBe(field.getAttribute('placeholder'));
+    const rules = ownRulesOf(ruler);
+    expect(rules).toContain('visibility:hidden');
+    expect(rules).toContain('font-size:1rem');
+    expect(rules).toContain('padding-left:14px');
+    expect(rules).toContain('padding-right:14px');
+    expect(rules).toContain('box-sizing:border-box');
+    // A 200% il segnaposto può essere più largo della finestra: il tetto è la larghezza della finestra (il contenitore) meno i rientri
+    // del contenuto, così il campo non esce e il segnaposto va a capo tra le parole
+    expect(rules).toContain('max-width:calc(100cqw - 48px)');
+    expect(rules).toContain('overflow:clip');
+    // La cella non scende sotto l'elemento; dove ci sta, il campo prende lo spazio che resta accanto a «Crea», come prima
+    expect(ownRulesOf(cell)).toContain('flex:1 1 0rem');
+    expect(ownRulesOf(cell)).toContain('min-width:min-content');
+    expect(ownRulesOf(cell)).not.toContain('ch +');
+  });
+
+  // «Crea» ha 8 px di rientro per lato (non i 18 del tema): è largo quanto basta a stare accanto al campo a 412-414 px, dove `main` tiene
+  // il segnaposto intero e «Crea» schiacciato; con il rientro pieno scenderebbe sotto il campo (+52 px) dove `main` non ha difetti
+  it('«Crea» ha 8 px di rientro per lato', async () => {
+    await apri();
+    await scegliGruppo('Petto');
+    const rules = ownRulesOf(screen.getByRole('button', { name: 'Crea' }));
+    expect(rules).toContain('padding-left:8px');
+    expect(rules).toContain('padding-right:8px');
   });
 });

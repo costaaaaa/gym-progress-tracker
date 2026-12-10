@@ -38,7 +38,7 @@ const NavItem = ({ path, label, Icon, active }) => (
     <Icon sx={{ fontSize: 21, color: active ? 'primary.text' : 'text.secondary' }} />
     <Box
       component="span"
-      sx={{ fontSize: '10.5px', fontWeight: active ? 700 : 500, color: active ? 'primary.text' : 'text.secondary' }}
+      sx={{ fontSize: '0.65625rem', fontWeight: active ? 700 : 500, overflowWrap: 'anywhere', color: active ? 'primary.text' : 'text.secondary' }}
     >
       {label}
     </Box>
@@ -87,8 +87,8 @@ const BottomNav = () => {
         right: 0,
         zIndex: 1000,
         display: { xs: 'grid', md: 'none' },
-        gridTemplateColumns: '1fr 1fr 68px 1fr 1fr',
-        height: `${BAR_HEIGHT}px`,
+        gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 68px minmax(0, 1fr) minmax(0, 1fr)',
+        minHeight: `${BAR_HEIGHT}px`,
         bgcolor: 'background.paper',
         borderTop: '1px solid',
         borderColor: 'divider',

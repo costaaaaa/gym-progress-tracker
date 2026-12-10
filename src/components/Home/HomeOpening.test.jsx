@@ -2,7 +2,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, within, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
-import HomeOpening from './HomeOpening';
+import HomeOpening, { Greeting } from './HomeOpening';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import { mediaStyle } from '../../test/mediaStyle';
@@ -210,5 +210,19 @@ describe('stato «goal» (neutro)', () => {
     showWeek({ state: 'goal' }, { workouts: 4, goal: 4 });
     const card = screen.getByText('Prossima seduta').closest('[data-card]');
     expect(within(card).getByText('4 di 4 allenamenti')).toBeTruthy();
+  });
+});
+
+// jsdom non fa il layout: con il testo al 200% (WCAG 1.4.4) «Ciao, » e lo username, senza spazi, sono più larghi di uno schermo
+// di 320 px; si controlla che il saluto possa spezzarsi dentro la parola (la prova vera è la misura in browser)
+describe('testo al 200%', () => {
+  it('il saluto dell\'apertura si spezza anche dentro lo username', () => {
+    show();
+    expect(getComputedStyle(screen.getByRole('heading', { level: 1 })).overflowWrap).toBe('anywhere');
+  });
+
+  it('il saluto da solo (Home senza apertura) si spezza a sua volta', () => {
+    render(<ThemeModeProvider><Greeting name="atleta_demo" /></ThemeModeProvider>);
+    expect(getComputedStyle(screen.getByRole('heading', { level: 1 })).overflowWrap).toBe('anywhere');
   });
 });

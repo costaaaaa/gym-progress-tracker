@@ -5,7 +5,10 @@ import {
 } from '@mui/material';
 import { errorMessage } from '../../api/exercises';
 import { renameAdminGroup, searchAdminGroups } from '../../api/adminGroups';
+import WrapPlaceholderField from '../WrapPlaceholderField';
+import { ADMIN_CARD_SX, ADMIN_SEARCH } from '../../theme/adminNarrow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 const formatDate = (value) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -41,13 +44,13 @@ const RenameDialog = ({ group, onClose, onDone }) => {
   };
 
   return (
-    <Dialog open={Boolean(group)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth>
+    <Dialog open={Boolean(group)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       {group && (
         <Box component="form" onSubmit={submit}>
           <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>Rinomina il gruppo</DialogTitle>
           <DialogContent>
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-            <Typography sx={{ fontSize: 14, color: 'text.secondary', mb: 1 }}>
+            <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', mb: 1 }}>
               Senza segnalazione, per esempio su richiesta del proprietario. Non cambia il blocco del nome.
             </Typography>
             <TextField
@@ -73,7 +76,7 @@ const RenameDialog = ({ group, onClose, onDone }) => {
               margin="dense"
             />
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
             <Button onClick={onClose} disabled={saving}>Annulla</Button>
             <Button type="submit" variant="contained" disabled={saving || !name.trim() || !note.trim()}>Rinomina</Button>
           </DialogActions>
@@ -111,12 +114,12 @@ const AdminGroups = () => {
   };
 
   return (
-    <Card sx={{ p: '24px' }}>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 18, mb: 2 }}>Gruppi</Typography>
+    <Card sx={ADMIN_CARD_SX}>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Gruppi</Typography>
 
-      <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: 1, mb: 2 }}>
-        <TextField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth />
-        <Button type="submit" variant="outlined" disabled={searching || !query.trim()}>Cerca</Button>
+      <Box component="form" onSubmit={search} sx={ADMIN_SEARCH.row}>
+        <WrapPlaceholderField size="small" placeholder="Id o nome del gruppo" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth sx={ADMIN_SEARCH.field} />
+        <Button type="submit" variant="outlined" sx={ADMIN_SEARCH.button} disabled={searching || !query.trim()}>Cerca</Button>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -124,7 +127,7 @@ const AdminGroups = () => {
       {searching ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}><CircularProgress /></Box>
       ) : groups && groups.length === 0 ? (
-        <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>Nessun gruppo trovato.</Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>Nessun gruppo trovato.</Typography>
       ) : groups && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {groups.map((g) => (
@@ -133,7 +136,7 @@ const AdminGroups = () => {
                 <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{g.name}</Typography>
                 {g.name_locked && <Chip label={lockLabel(g)} size="small" />}
               </Box>
-              <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>
+              <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5 }}>
                 #{g.id} · di {g.owner} · {g.members_count} {g.members_count === 1 ? 'membro' : 'membri'} · creato il {formatDate(g.created_at)}
               </Typography>
               <Button size="small" sx={{ mt: 0.5 }} onClick={() => setRenaming(g)}>Rinomina</Button>

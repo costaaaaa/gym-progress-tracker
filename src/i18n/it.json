@@ -1167,6 +1167,7 @@
   "admin.meta.description": "Area di amministrazione di LiftIndex.",
   "body.weight_chart_aria": "Grafico: {{title}}. Ultimo valore: {{value}}.",
   "body.history_aria": "Storico delle misure",
+  "body.history_region_aria": "Storico delle misure, scorre in orizzontale",
   "progress.chart_aria": "Grafico: {{kind}} di {{name}} nel tempo. I valori sono nella cronologia.",
   "record.technique_aria": "Tecnica, {{exercise}}, serie {{n}}",
   "focus.rest_over": "Recupero finito: puoi fare la serie successiva",

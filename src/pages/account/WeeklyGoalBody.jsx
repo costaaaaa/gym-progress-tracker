@@ -6,7 +6,7 @@ import { radius } from '../../theme/radius';
 import SettingOutcome from './SettingOutcome';
 
 // Una scelta: da 44 px, in Lexend come i chip che si premono; ognuna ha il suo bordo (stanno in una griglia, non attaccate)
-const CHOICE = { minHeight: 44, fontSize: 16, borderRadius: radius.md, ...CHIP_FONT };
+const CHOICE = { minHeight: 44, fontSize: '1rem', borderRadius: radius.md, ...CHIP_FONT };
 
 // Corpo della finestra dell'obiettivo settimanale: l'aiuto, i pulsanti da 1 a 7 (quattro colonne uguali sotto sm, sette da
 // sm) e «Default» su una riga sua, da che lunedì vale la scelta e l'esito. Salva al clic e la finestra resta aperta. Mentre
@@ -20,7 +20,7 @@ const WeeklyGoalBody = ({ setting }) => {
 
   return (
     <>
-      <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t('account.weekly_goal.help')}</Typography>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('account.weekly_goal.help')}</Typography>
       <Box
         role="group"
         aria-label={t('account.weekly_goal.title')}
@@ -34,7 +34,7 @@ const WeeklyGoalBody = ({ setting }) => {
           {t('account.weekly_goal.default', { n: fields.weekly_goal_default })}
         </ToggleButton>
       </Box>
-      <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 1.5 }}>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 1.5 }}>
         {fields.weekly_goal_pending
           ? t('account.weekly_goal.from_date', { date: format(parseISO(fields.weekly_goal_pending.from), 'dd/MM') })
           : t('account.weekly_goal.now')}

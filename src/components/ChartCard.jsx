@@ -56,6 +56,8 @@ const ChartCard = ({ title, points, domain, color = 'primary.main', valueLabel, 
       sx={{
         display: 'flex',
         flexDirection: 'column',
+        // Posizionata: la tabella nascosta (assoluta, larga quanto le sue colonne) resta dentro la card, che taglia, e non allarga la pagina
+        position: 'relative',
         gap: '14px',
         p: '22px 22px 18px',
         height: '100%',
@@ -103,7 +105,7 @@ const ChartCard = ({ title, points, domain, color = 'primary.main', valueLabel, 
           <Typography
             component="span"
             sx={{
-              fontSize: 16,
+              fontSize: '1rem',
               fontWeight: 600,
               color: TREND_STYLE[trend].color,
             }}

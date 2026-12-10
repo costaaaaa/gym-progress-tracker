@@ -27,6 +27,7 @@ import useFocusField from '../../hooks/useFocusField';
 import useConfirmPassword from '../../hooks/useConfirmPassword';
 import ConfirmPasswordField from '../../components/Auth/ConfirmPasswordField';
 import PasswordToggle from '../../components/Auth/PasswordToggle';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 // Card della password: quando è stata cambiata l'ultima volta (da `account.password_changed_at`) e la finestra per
 // cambiarla, con i suoi campi, la validazione e la richiesta.
@@ -143,7 +144,7 @@ const PasswordCard = ({ account, notify }) => {
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
           <Box>
             <Typography variant="cardTitle">{t('account.password.title')}</Typography>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5 }}>{passwordChangedLabel}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5 }}>{passwordChangedLabel}</Typography>
           </Box>
           <Button variant="outlined" startIcon={<LockIcon />} onClick={handleOpenPasswordDialog} sx={NEUTRAL_OUTLINED}>
             {t('account.password.change')}
@@ -151,7 +152,7 @@ const PasswordCard = ({ account, notify }) => {
         </Box>
       </Card>
 
-      <Dialog open={openPasswordDialog} onClose={handleClosePasswordDialog} fullWidth maxWidth="sm">
+      <Dialog open={openPasswordDialog} onClose={handleClosePasswordDialog} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
         <DialogTitle>{t('account.password.change')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
@@ -224,12 +225,12 @@ const PasswordCard = ({ account, notify }) => {
             }}
           />
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
           <Button
             onClick={handleClosePasswordDialog}
             startIcon={<CancelIcon />}
             disabled={changingPassword}
-            sx={{ fontSize: 16 }}
+            sx={{ fontSize: '1rem' }}
           >
             {t('common.cancel')}
           </Button>
@@ -238,7 +239,7 @@ const PasswordCard = ({ account, notify }) => {
             variant="contained"
             startIcon={<SaveIcon />}
             disabled={changingPassword}
-            sx={{ fontSize: 16 }}
+            sx={{ fontSize: '1rem' }}
           >
             {changingPassword ? t('focus.saving') : t('common.save')}
           </Button>

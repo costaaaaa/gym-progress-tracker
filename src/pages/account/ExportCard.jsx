@@ -15,7 +15,7 @@ const ExportCard = ({ username, notify }) => {
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
         <Box>
           <Typography variant="cardTitle">{t('account.export.title')}</Typography>
-          <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5 }}>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5 }}>
             {t('account.export.help')}
           </Typography>
         </Box>

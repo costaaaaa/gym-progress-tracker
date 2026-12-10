@@ -107,7 +107,7 @@ const CenterFan = ({ open, onClose, items }) => {
                   >
                     <item.Icon sx={{ fontSize: item.main ? ICON.main : ICON.other }} />
                   </Box>
-                  <Box component="span" sx={{ fontSize: 12, fontWeight: 600, lineHeight: '16px', whiteSpace: 'nowrap' }}>
+                  <Box component="span" sx={{ fontSize: '0.75rem', fontWeight: 600, lineHeight: '16px', whiteSpace: 'nowrap' }}>
                     {item.shortLabel}
                   </Box>
                 </ButtonBase>

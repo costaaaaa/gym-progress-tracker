@@ -1,0 +1,39 @@
+// Guardia: nessuna colonna `1fr` scritta a mano. `1fr` vale `minmax(auto, 1fr)`: il minimo è il contenuto, quindi una parola
+// lunga, un campo o il testo ingrandito al 200% (WCAG 1.4.4, 1.4.10) allargano la colonna oltre la pagina. `minmax(0, 1fr)` la
+// lascia restringersi. A 100% la griglia è identica finché il contenuto sta.
+import { describe, it, expect } from 'vitest';
+import { sourceOffenders } from '../test/sourceFiles';
+import { parseSource, walkAst, keyNameOf, staticTextOf } from '../test/sourceAst';
+
+// File con una colonna `fr` senza minimo, e perché
+const SKIPPED_FILES = [];
+
+const bareFractions = (text, fileName) => {
+  const found = [];
+  walkAst(parseSource(text, fileName), (node) => {
+    const key = keyNameOf(node);
+    if (key !== 'gridTemplateColumns' && key !== 'grid-template-columns') return;
+    const literals = [];
+    walkAst(node.value, (inner) => {
+      const value = staticTextOf(inner);
+      if (value !== null) literals.push(value);
+    });
+    for (const literal of literals) {
+      const rest = literal.replace(/minmax\([^)]*\)/g, '');
+      found.push(...(rest.match(/\d+(?:\.\d+)?fr\b/g) || []));
+    }
+  });
+  return found;
+};
+
+describe('guardia delle colonne fr', () => {
+  it('trova `1fr` e lascia stare minmax(0, 1fr)', () => {
+    expect(bareFractions("const o = { gridTemplateColumns: '1fr auto' };")).toEqual(['1fr']);
+    expect(bareFractions("const o = { gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 2fr' } };")).toEqual(['1fr', '2fr']);
+    expect(bareFractions("const o = { gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' };")).toEqual([]);
+  });
+
+  it('nei sorgenti ogni colonna `fr` ha il minimo a 0', () => {
+    expect(sourceOffenders(bareFractions, SKIPPED_FILES)).toEqual([]);
+  });
+});

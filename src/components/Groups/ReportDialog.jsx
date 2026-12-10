@@ -6,6 +6,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { errorMessage, reportGroup } from '../../api/groups';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 // Segnalazione del nome del gruppo o dello username di un membro (DSA art. 16).
 // Stesse regole del server (groups/report.php): motivo di 10-1000 caratteri e buona fede.
@@ -49,7 +50,7 @@ const ReportDialog = ({ open, group, members, onClose, onSent }) => {
   };
 
   return (
-    <Dialog open={open} onClose={sending ? undefined : onClose} maxWidth="xs" fullWidth>
+    <Dialog open={open} onClose={sending ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <Box component="form" onSubmit={submit}>
         <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.detail.report.title')}</DialogTitle>
         <DialogContent>
@@ -78,7 +79,7 @@ const ReportDialog = ({ open, group, members, onClose, onSent }) => {
             label={t('groups.detail.report.good_faith')}
           />
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
           <Button onClick={onClose} disabled={sending}>{t('groups.detail.report.cancel')}</Button>
           <Button type="submit" variant="contained" disabled={sending || !ready}>{t('groups.detail.report.submit')}</Button>
         </DialogActions>

@@ -77,10 +77,10 @@ export default function SetCorrectionForm({
           fullWidth sx={appearance.fieldSx} error={repsHint}
           inputProps={{ inputMode: 'numeric', pattern: '[0-9]*', 'aria-describedby': repsHint ? repsHintId : undefined }} />
       </Box>
-      {repsHint && <Box id={repsHintId} sx={{ color: 'error.main', fontSize: 16, mb: 2 }}>{t('history.set_edit.reps_invalid')}</Box>}
+      {repsHint && <Box id={repsHintId} sx={{ color: 'error.main', fontSize: '1rem', mb: 2 }}>{t('history.set_edit.reps_invalid')}</Box>}
       {showTechnique && <TechniqueRow value={technique} onChange={setTechnique} columns={2} cellSx={appearance.techniqueCellSx} minCellRem={appearance.techniqueMinCellRem} />}
       {error && <Alert severity="error" sx={{ mb: 1.5 }}>{error}</Alert>}
-      <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', ...appearance.actionsSx }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'flex-end', ...appearance.actionsSx }}>
         <Button onClick={onCancel} disabled={saving} sx={appearance.cancelSx}>{t('common.cancel')}</Button>
         {/* Occupato ma non spento: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
         <Button variant="contained" onClick={save} disabled={!valid} aria-disabled={saving || undefined} aria-busy={saving || undefined}

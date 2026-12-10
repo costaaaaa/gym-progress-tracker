@@ -123,6 +123,19 @@ describe('barra mobile: voci', () => {
 });
 
 // Ogni voce riempie la sua cella fino al bordo dello schermo: il contorno del focus sta dentro la cella, non fuori
+// Testo al 200% (WCAG 1.4.4): le colonne si restringono sotto il testo, la parola lunga si spezza, la barra cresce invece di
+// tagliare l'etichetta. A 100% le misure sono quelle di prima (64 px)
+describe('barra mobile: testo ingrandito', () => {
+  it('colonne che si restringono, etichetta che si spezza, altezza minima 64 px', () => {
+    renderNav();
+    const nav = screen.getByRole('navigation', { name: 'Navigazione principale' });
+    expect(getComputedStyle(nav).gridTemplateColumns).toBe('minmax(0, 1fr) minmax(0, 1fr) 68px minmax(0, 1fr) minmax(0, 1fr)');
+    expect(getComputedStyle(nav).minHeight).toBe('64px');
+    expect(getComputedStyle(nav).height).not.toBe('64px');
+    expect(getComputedStyle(screen.getByText('Progressi')).overflowWrap).toBe('anywhere');
+  });
+});
+
 describe('barra mobile: focus da tastiera', () => {
   it.each(['Home', 'Storico'])('la voce %s ha il contorno del tema dentro la cella', (name) => {
     renderNav('light');

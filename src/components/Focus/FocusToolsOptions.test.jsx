@@ -220,3 +220,13 @@ describe('onSavingChange', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Tecnica di intensità: spento'));
   });
 });
+
+describe('testo al 200%', () => {
+  it('nome e aiuto di ogni strumento si spezzano invece di uscire dal riquadro (anche dentro una finestra)', () => {
+    mount();
+    ['Timer di recupero', 'Tecnica di intensità', 'Peso suggerito'].forEach((name) => {
+      expect(getComputedStyle(screen.getByText(name)).overflowWrap).toBe('anywhere');
+    });
+    expect(getComputedStyle(document.getElementById('test-tools-technique-help')).overflowWrap).toBe('anywhere');
+  });
+});

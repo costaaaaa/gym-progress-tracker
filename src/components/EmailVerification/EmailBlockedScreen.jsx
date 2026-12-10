@@ -30,7 +30,7 @@ const EmailBlockedScreen = () => {
   return (
     <Box sx={{ maxWidth: 560, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 3, pb: 4 }}>
       <Card sx={{ p: '24px' }}>
-        <Typography component="h1" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 22, mb: 1 }}>
+        <Typography component="h1" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.375rem', mb: 1 }}>
           {t('emailblocked.title')}
         </Typography>
         <Typography sx={{ color: 'text.secondary', mb: 3 }}>{t('emailblocked.text')}</Typography>
@@ -58,7 +58,7 @@ const EmailBlockedScreen = () => {
           color="error"
           startIcon={<DeleteForeverIcon />}
           onClick={() => setDeleteOpen(true)}
-          sx={{ fontSize: 16, minHeight: 44 }}
+          sx={{ fontSize: '1rem', minHeight: 44 }}
         >
           {t('account.delete.title')}
         </Button>

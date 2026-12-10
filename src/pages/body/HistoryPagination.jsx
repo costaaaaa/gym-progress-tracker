@@ -18,7 +18,7 @@ const HistoryPagination = ({ history, onPageChange }) => {
       <IconButton disabled={history.page === 0} onClick={() => onPageChange(history.page - 1)} sx={buttonSx} aria-label={t('body.page_prev')}>
         <NavigateBeforeIcon fontSize="small" />
       </IconButton>
-      <Typography sx={{ fontSize: 16, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
         {t('body.page_range', { from: history.from, to: history.to, total: history.total })}
       </Typography>
       <IconButton disabled={history.page === history.lastPage} onClick={() => onPageChange(history.page + 1)} sx={buttonSx} aria-label={t('body.page_next')}>

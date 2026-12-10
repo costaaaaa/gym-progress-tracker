@@ -30,7 +30,7 @@ const GroupsNotice = ({ on }) => {
     <Box role="status" sx={{ mt: !on && groupsCount > 0 ? 1 : 0 }}>
       {!on && groupsCount > 0 && (
         <>
-          <Typography sx={{ fontSize: 16 }}>{t('modules.groups_warning', { count: groupsCount })}</Typography>
+          <Typography sx={{ fontSize: '1rem' }}>{t('modules.groups_warning', { count: groupsCount })}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2 }}>
             <Link component={RouterLink} to="/account/dati#groups-shown" sx={INK_LINK}>{t('modules.groups_show')}</Link>
             <Link component={RouterLink} to="/account/dati#groups-list" sx={INK_LINK}>{t('modules.groups_leave')}</Link>
@@ -48,7 +48,7 @@ const ModulesCard = ({ notify }) => {
 
   return (
     <Card sx={{ p: '24px' }}>
-      <Typography sx={{ fontSize: 16, color: 'text.secondary', maxWidth: 560 }}>{t('modules.help')}</Typography>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', maxWidth: 560 }}>{t('modules.help')}</Typography>
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, mt: 1 }}>
         {MODULE_KEYS.map((key, index) => (
           <ModuleRow

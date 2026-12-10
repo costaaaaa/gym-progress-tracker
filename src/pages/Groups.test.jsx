@@ -11,6 +11,8 @@ import GroupDetail from './GroupDetail';
 import JoinGroup from './JoinGroup';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { textBelow } from '../test/minText';
+import { dialogReflows } from '../test/dialogWrap';
+import { baseRulesOf, containerRulesOf, inputRulesOf, isInlineContainer, ownRulesOf } from '../test/containerCss';
 import { json, colorOf, expectNoNestedContainer, expectPageTitleBlock, expectTitleRowButton, expectBackArrow } from '../test/dom';
 
 const auth = vi.hoisted(() => ({ value: null }));
@@ -87,6 +89,26 @@ describe('elenco dei gruppi', () => {
     const style = getComputedStyle(screen.getByRole('button', { name: 'Entra' }));
     expect(style.color).toBe(INK);
     expect(style.borderColor).toBe(GREY);
+  });
+
+  it('Invio nel campo del codice lo invia: si apre «Entra» con il codice (il campo è una textarea, che non invia da sola)', async () => {
+    render(
+      <MemoryRouter>
+        <ThemeModeProvider><Routes><Route path="/" element={<Groups />} /><Route path="/entra" element={<p>pagina di ingresso</p>} /></Routes></ThemeModeProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Palestra Rossi');
+    const field = screen.getByLabelText('Codice invito');
+    fireEvent.change(field, { target: { value: 'abc' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(await screen.findByText('pagina di ingresso')).toBeTruthy();
+  });
+
+  it('Invio con il campo vuoto non fa nulla: il pulsante «Entra» è spento, come con un campo di una riga', async () => {
+    await mount();
+    fireEvent.keyDown(screen.getByLabelText('Codice invito'), { key: 'Enter' });
+    expect(screen.queryByText('pagina di ingresso')).toBeNull();
+    expect(screen.getByText('Palestra Rossi')).toBeTruthy();
   });
 
   it('«Crea gruppo» resta l\'azione principale: pieno rosso', async () => {
@@ -446,5 +468,88 @@ describe('visibilità nella classifica del gruppo', () => {
     const row = screen.getAllByText('luca')[0].closest('li');
     expect(row.textContent).toContain('3/3');
     expect(row.textContent).not.toMatch(/kg|undefined|null/);
+  });
+});
+
+// Testo al 200% (WCAG 1.4.4): niente puntini sui nomi, il resto scende; jsdom non fa il layout, si controlla il CSS scritto
+describe('Gruppi, testo al 200%', () => {
+  const mountList = async () => {
+    render(<MemoryRouter><ThemeModeProvider><Groups /></ThemeModeProvider></MemoryRouter>);
+    await screen.findByText('Palestra Rossi');
+  };
+  const mountDetail = async () => {
+    render(
+      <MemoryRouter initialEntries={['/gruppi/7']}>
+        <ThemeModeProvider><Routes><Route path="/gruppi/:id" element={<GroupDetail />} /></Routes></ThemeModeProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Classifica');
+  };
+
+  it('il nome del gruppo nell\'elenco va a capo invece dei puntini, e il ruolo scende sotto se non c\'è posto', async () => {
+    await mountList();
+    const title = screen.getByText('Palestra Rossi');
+    expect(getComputedStyle(title).textOverflow).not.toBe('ellipsis');
+    expect(getComputedStyle(title).whiteSpace).toBe('normal');
+    expect(getComputedStyle(title).overflowWrap).toBe('anywhere');
+    expect(getComputedStyle(title.parentElement.parentElement).flexWrap).toBe('wrap');
+    expect(ownRulesOf(title.parentElement)).toContain('flex:1 1 8rem');
+  });
+
+  it('il codice d\'invito ha una base in rem (non in px) e il segnaposto in un campo che lo manda a capo', async () => {
+    await mountList();
+    const field = screen.getByLabelText('Codice invito');
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(ownRulesOf(field.closest('.MuiTextField-root'))).toContain('flex:1 1 12.5rem');
+  });
+
+  it('il link d\'invito è un campo che va a capo: un indirizzo lungo non resta tagliato dietro il bordo', async () => {
+    await mountDetail();
+    const field = screen.getByLabelText('Link di invito');
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(field.hasAttribute('readonly')).toBe(true);
+    expect(getComputedStyle(field).overflowWrap).toBe('anywhere');
+    // l'altezza è quella del campo di una riga del tema (padding 10,5 px sopra e sotto), come su main a 100%: la textarea di MUI è più alta
+    expect(inputRulesOf(field.closest('.MuiTextField-root'))).toContain('padding:10.5px 14px 10.5px 14px');
+  });
+
+  it('i membri: il nome va a capo invece dei puntini', async () => {
+    await mountDetail();
+    const name = screen.getAllByText('luca').find((el) => el.closest('.MuiCard-root')?.textContent.includes('Membri'));
+    expect(getComputedStyle(name).textOverflow).not.toBe('ellipsis');
+    expect(getComputedStyle(name).whiteSpace).toBe('normal');
+    expect(getComputedStyle(name).overflowWrap).toBe('anywhere');
+  });
+
+  it('i membri: a 100% la riga non va a capo e il nome occupa lo spazio che resta (come su main); va a capo solo con la scheda stretta, e il nome ha allora una base minima in rem', async () => {
+    await mountDetail();
+    const name = screen.getAllByText('luca').find((el) => el.closest('.MuiCard-root')?.textContent.includes('Membri'));
+    const row = name.parentElement;
+    expect(isInlineContainer(row.closest('.MuiCard-root'))).toBe(true);
+    expect(baseRulesOf(row)).not.toMatch(/flex-wrap/);
+    expect(baseRulesOf(name)).toMatch(/flex:1;/);
+    expect(baseRulesOf(name)).not.toMatch(/flex:1 1 4rem/);
+    const [wrap] = containerRulesOf(row);
+    expect(containerRulesOf(row)).toHaveLength(1);
+    expect(wrap.query).toBe('(max-width: 12.5rem)');
+    expect(wrap.body).toMatch(/flex-wrap:wrap/);
+    const [grow] = containerRulesOf(name);
+    expect(containerRulesOf(name)).toHaveLength(1);
+    expect(grow.query).toBe('(max-width: 12.5rem)');
+    expect(grow.body).toMatch(/flex:1 1 4rem/);
+  });
+
+  it('la classifica: nome e «tu» vanno a capo, e il numero di allenamenti e il volume scendono uno sotto l\'altro se non ci stanno', async () => {
+    await mountDetail();
+    const name = screen.getAllByText('luca').find((el) => el.closest('li'));
+    expect(ownRulesOf(name.parentElement)).toMatch(/flex-wrap:wrap/);
+    const done = screen.getAllByText('3/3')[0];
+    expect(ownRulesOf(done.parentElement)).toMatch(/flex-wrap:wrap/);
+  });
+
+  it('la finestra «Crea gruppo» e quella di conferma vanno a capo', async () => {
+    await mountList();
+    fireEvent.click(screen.getByRole('button', { name: 'Crea gruppo' }));
+    expect(dialogReflows({ grown: true })).toBe(true);
   });
 });

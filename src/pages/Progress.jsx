@@ -5,7 +5,6 @@ import {
   CircularProgress,
   Grid,
   InputAdornment,
-  TextField,
   Typography,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
@@ -19,6 +18,7 @@ import useExerciseProgress from './progress/useExerciseProgress';
 import ProgressSummary from './progress/ProgressSummary';
 import MuscleGroupCard from './progress/MuscleGroupCard';
 import LoadError from './progress/LoadError';
+import WrapPlaceholderField from '../components/WrapPlaceholderField';
 
 // Tab «Esercizi» dei Progressi: il riepilogo, la ricerca, il filtro «Preferiti» e una card per gruppo muscolare; ogni riga
 // porta alla pagina dell'esercizio (/progressi/esercizi/<id>). La lettura dei dati è di useExerciseProgress.
@@ -62,7 +62,7 @@ const Progress = ({ isEmbedded = false }) => {
       return (
         <Grid item xs={12}>
           <Card sx={{ p: 4, textAlign: 'center' }}>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{t('progress.error.no_history')}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('progress.error.no_history')}</Typography>
           </Card>
         </Grid>
       );
@@ -72,7 +72,7 @@ const Progress = ({ isEmbedded = false }) => {
         <Grid item xs={12}><ProgressSummary summary={summary} /></Grid>
 
         <Grid item xs={12}>
-          <TextField
+          <WrapPlaceholderField
             fullWidth
             size="small"
             value={query}
@@ -86,14 +86,14 @@ const Progress = ({ isEmbedded = false }) => {
               label={t('progress.favorites')}
               selected={favoritesOn}
               onClick={() => setOnlyFavorites(!favoritesOn)}
-              sx={{ mt: 1.5, height: 44, minHeight: 44, fontSize: 16 }}
+              sx={{ mt: 1.5, height: 44, minHeight: 44, fontSize: '1rem' }}
             />
           )}
         </Grid>
 
         {filtered.length === 0 && (
           <Grid item xs={12}>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary', textAlign: 'center', py: 3 }}>{t('progress.search_empty')}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary', textAlign: 'center', py: 3 }}>{t('progress.search_empty')}</Typography>
           </Grid>
         )}
 

@@ -20,15 +20,15 @@ const BlockShell = ({ title, to, status, summary, sign = null, large = false, co
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const headOnlyTitle = large && contentRepeatsSummary;
   const line = (() => {
-    if (status === 'loading') return <Skeleton data-testid="block-skeleton" variant="text" width="60%" sx={{ fontSize: 14 }} />;
-    if (status === 'error') return <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{t('home.block.unavailable')}</Typography>;
+    if (status === 'loading') return <Skeleton data-testid="block-skeleton" variant="text" width="60%" sx={{ fontSize: '0.875rem' }} />;
+    if (status === 'error') return <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{t('home.block.unavailable')}</Typography>;
     if (headOnlyTitle) return null;
-    return <Typography sx={{ fontSize: 14, color: 'text.secondary', overflowWrap: 'anywhere', ...TABULAR }}>{summary}</Typography>;
+    return <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', overflowWrap: 'anywhere', ...TABULAR }}>{summary}</Typography>;
   })();
   const head = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 600, fontSize: 16 }}>{title}</Typography>
+        <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 600, fontSize: '1rem' }}>{title}</Typography>
         {line}
       </Box>
       {status === 'ok' && !headOnlyTitle && sign}

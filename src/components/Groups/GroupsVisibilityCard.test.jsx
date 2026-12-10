@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import GroupsVisibilityCard from './GroupsVisibilityCard';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { json, expectDestructiveConfirm } from '../../test/dom';
+import { ownRulesOf } from '../../test/containerCss';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -211,5 +212,16 @@ describe('uscire da un gruppo', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(leaveCalls()).toHaveLength(0);
     expect(screen.getByText('Palestra Rossi')).toBeTruthy();
+  });
+});
+
+describe('testo al 200%', () => {
+  it('la riga di un gruppo va a capo e «Esci» non si stringe: con il testo grande il pulsante scende sotto il nome', async () => {
+    groups = [{ id: 7, name: 'Palestra Rossi', my_role: 'member' }];
+    mount({ groups: true });
+    const leave = await screen.findByRole('button', { name: 'Esci' });
+    expect(ownRulesOf(leave)).toMatch(/flex-shrink:0/);
+    expect(ownRulesOf(leave.parentElement)).toMatch(/flex-wrap:wrap/);
+    expect(ownRulesOf(leave.previousElementSibling)).toMatch(/flex:1 1 4rem/);
   });
 });

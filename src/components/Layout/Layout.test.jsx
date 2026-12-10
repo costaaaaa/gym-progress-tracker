@@ -62,6 +62,19 @@ describe('salta al contenuto', () => {
   });
 });
 
+// Testo al 200% (WCAG 1.4.4, 1.4.10): una parola più larga dello schermo si spezza invece di uscire. Vale per tutto il contenuto
+// delle pagine (la proprietà si eredita); le tabelle di dati restano com'erano, a larghezza naturale e con il loro scorrimento
+describe('contenuto della pagina: parole lunghe', () => {
+  it('il <main> spezza anche in mezzo a una parola, tranne dentro le tabelle', () => {
+    mount();
+    const main = screen.getByRole('main');
+    expect(getComputedStyle(main).overflowWrap).toBe('anywhere');
+    const tableRule = [...document.querySelectorAll('style')].map((el) => el.textContent).join('')
+      .match(new RegExp(`\\.${[...main.classList].join('|\\.')}[^{]* table\\{([^}]*)\\}`));
+    expect(tableRule?.[1]).toContain('overflow-wrap:normal');
+  });
+});
+
 // Piè di pagina degli ospiti: calcolatore 1RM, guida MCP e piani sono pagine PHP, quindi link normali (non del router)
 // e nella lingua corrente.
 describe('piè di pagina: link al blog', () => {

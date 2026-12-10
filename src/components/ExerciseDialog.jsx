@@ -28,6 +28,14 @@ import { muscleLabel, equipmentName } from '../i18n/labels';
 import PlannedSetsEditor from './PlannedSetsEditor';
 import ButtonSpinner from './ButtonSpinner';
 import { plansPath } from '../i18n/paths';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
+import FieldFitToText from './FieldFitToText';
+import WrapPlaceholderField from './WrapPlaceholderField';
+
+// Il segnaposto del campo del nuovo esercizio: il carattere del campo (corpo del tema) e i 14 px di rientro per lato; al massimo largo
+// quanto il contenuto della finestra (il contenitore è la finestra, 100cqw; il contenuto ha 24 px di margine per lato)
+const PLACEHOLDER_RULER_SX = (theme) => ({ ...theme.typography.body1, boxSizing: 'border-box', px: '14px' });
+const PLACEHOLDER_MAX_WIDTH = 'calc(100cqw - 48px)';
 
 // Helper per rendere maiuscola la prima lettera
 const capitalize = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
@@ -216,6 +224,8 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
     onClose();
   };
 
+  const newPlaceholder = t('exercise_dialog.new_placeholder', { group: muscleLabel(exercise.muscleGroup).toLowerCase() });
+
   const intInRange = (value, min, max) => /^\d+$/.test(String(value)) && Number(value) >= min && Number(value) <= max;
   const isValid = Boolean(
     exercise.name &&
@@ -225,7 +235,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <DialogTitle>{t('exercise_dialog.title')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
@@ -308,19 +318,23 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
 
           {exercise.muscleGroup && !loadingExercises && (
             <Box>
-              <Typography sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>{t('exercise_dialog.not_found')}</Typography>
-              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                <TextField
-                  size="small"
-                  fullWidth
-                  value={newName}
-                  onChange={(e) => { setNewName(e.target.value); setCreateError(null); }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) handleCreate(); }}
-                  placeholder={t('exercise_dialog.new_placeholder', { group: muscleLabel(exercise.muscleGroup).toLowerCase() })}
-                  inputProps={{ maxLength: 60 }}
-                />
+              <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, mb: 1 }}>{t('exercise_dialog.not_found')}</Typography>
+              {/* Il campo non scende sotto la larghezza del suo segnaposto (FieldFitToText): se non ci sta con «Crea» accanto, va sopra a tutta
+                  larghezza e «Crea» sotto; il segnaposto va a capo solo tra le parole */}
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                <FieldFitToText text={newPlaceholder} basis={0} rulerSx={PLACEHOLDER_RULER_SX} maxTextWidth={PLACEHOLDER_MAX_WIDTH}>
+                  <WrapPlaceholderField
+                    size="small"
+                    value={newName}
+                    onChange={(e) => { setNewName(e.target.value); setCreateError(null); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter' && canCreate) handleCreate(); }}
+                    placeholder={newPlaceholder}
+                    inputProps={{ maxLength: 60 }}
+                  />
+                </FieldFitToText>
                 <Button
                   variant="outlined"
+                  sx={{ px: 1 }}
                   startIcon={creating ? <ButtonSpinner size={16} /> : <AddIcon />}
                   onClick={handleCreate}
                   disabled={!canCreate}
@@ -346,7 +360,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
               )}
               {suggestions.length > 0 && (
                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mt: 1 }}>
-                  <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{t('exercise_dialog.maybe')}</Typography>
+                  <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600 }}>{t('exercise_dialog.maybe')}</Typography>
                   {suggestions.map(s => (
                     <Chip
                       key={s.id}
@@ -359,7 +373,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
                   ))}
                 </Box>
               )}
-              <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>
+              <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5 }}>
                 {t('exercise_dialog.private_note')}
               </Typography>
             </Box>
@@ -410,7 +424,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
           />
         </Box>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button 
           onClick={handleSubmit} 

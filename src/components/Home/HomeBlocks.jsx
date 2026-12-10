@@ -22,8 +22,8 @@ const HiddenBlock = ({ title, controls }) => {
   return (
     <Card data-testid="home-block-hidden" sx={DASHED_CARD}>
       <Box sx={{ px: 2.5, py: 1.75, minHeight: 44 }}>
-        <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 600, fontSize: 16, color: 'text.secondary' }}>{title}</Typography>
-        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{t('home.edit.hidden')}</Typography>
+        <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 600, fontSize: '1rem', color: 'text.secondary' }}>{title}</Typography>
+        <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{t('home.edit.hidden')}</Typography>
       </Box>
       {controls}
     </Card>
@@ -57,7 +57,7 @@ const HomeBlocks = ({ user, weightUnit, lastWorkout, stats, dashboardStatus, edi
   return (
     <>
       {editing && <Box role="status" aria-live="polite" sx={visuallyHidden}>{announcement}</Box>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, alignItems: 'start', gap: 3 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, alignItems: 'start', gap: 3 }}>
         {entries.map((entry) => {
           const { key, hidden, large } = entry;
           if (editing && !isListed(key)) return null;

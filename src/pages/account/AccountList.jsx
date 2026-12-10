@@ -42,7 +42,7 @@ const AccountList = () => {
           color: 'onInk',
           fontFamily: TITLE_FONT_FAMILY,
           fontWeight: 700,
-          fontSize: 20,
+          fontSize: '1.25rem',
           flexShrink: 0,
         }}>
           {account?.username?.charAt(0).toUpperCase() || '?'}

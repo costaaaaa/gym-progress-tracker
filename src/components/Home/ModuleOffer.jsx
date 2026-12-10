@@ -36,8 +36,8 @@ const ModuleOffer = ({ moduleKey, onError, onAccepted }) => {
   return (
     <Card sx={{ ...DASHED_CARD, p: 2.5 }}>
       <Typography sx={{ ...LABEL, color: 'text.secondary', mb: 0.5 }}>{t('home.offer.label')}</Typography>
-      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 600, fontSize: 16 }}>{name}</Typography>
-      <Typography sx={{ fontSize: 14, color: 'text.secondary', mt: 0.5 }}>{t(`modules.${moduleKey}.help`)}</Typography>
+      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 600, fontSize: '1rem' }}>{name}</Typography>
+      <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', mt: 0.5 }}>{t(`modules.${moduleKey}.help`)}</Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
         <Button variant="contained" aria-label={t('home.offer.activate_aria', { name })} aria-disabled={busy ? 'true' : undefined} onClick={() => answer(true)} sx={{ ...HOME_BUTTON, ...DISABLED }}>
           {t('home.offer.activate')}

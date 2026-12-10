@@ -27,7 +27,7 @@ const LastWorkout = ({ record, weightUnit, today }) => {
       <Typography component="h2" sx={{ ...LABEL, color: 'text.secondary', mb: 0.5 }}>
         {t('home.last.title')}
       </Typography>
-      {record?.day_name && <Typography sx={{ fontWeight: 700, fontSize: 17 }}>{record.day_name}</Typography>}
+      {record?.day_name && <Typography sx={{ fontWeight: 700, fontSize: '1.0625rem' }}>{record.day_name}</Typography>}
       {record && (
         <Typography sx={{ color: 'text.secondary' }}>
           {longDate(record.date, today)}

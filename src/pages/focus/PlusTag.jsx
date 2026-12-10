@@ -9,7 +9,7 @@ const PlusTag = ({ sx }) => {
   const { colors } = useFocusColors();
   return (
     <Box component="span" aria-hidden="true" sx={{
-      bgcolor: colors.bg, color: colors.textSecondary, fontSize: 12, fontWeight: 600, lineHeight: 1.2, whiteSpace: 'nowrap',
+      bgcolor: colors.bg, color: colors.textSecondary, fontSize: '0.75rem', fontWeight: 600, lineHeight: 1.2, whiteSpace: 'nowrap',
       pointerEvents: 'none', px: 0.5, ...sx,
     }}>
       {t('plans.label_plus')}

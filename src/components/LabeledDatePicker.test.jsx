@@ -6,6 +6,7 @@ import DateLocalization from '../i18n/DateLocalization';
 import LabeledDatePicker from './LabeledDatePicker';
 import i18n from '../i18n';
 import { mockPointer } from '../test/pointer';
+import { isInlineContainer } from '../test/containerCss';
 
 afterEach(async () => { await i18n.changeLanguage('it'); });
 
@@ -37,5 +38,59 @@ describe('LabeledDatePicker', () => {
     mockPointer(true);
     mount();
     expect(screen.getByRole('button', { name: 'Scegli la data' })).toBeTruthy();
+  });
+});
+
+// Testo al 200% (WCAG 1.4.4): in una finestra stretta la data non sta più accanto al pulsante del calendario; il pulsante scende
+// sotto il campo, con una larghezza minima della data in `ch` (segue il carattere). jsdom non fa il layout: si controlla il CSS scritto
+describe('LabeledDatePicker · testo al 200%', () => {
+  it('il pulsante del calendario va a capo sotto la data invece di restringerla', () => {
+    mockPointer(true);
+    mount();
+    const input = screen.getByRole('textbox');
+    const root = input.closest('.MuiOutlinedInput-root');
+    expect(getComputedStyle(root).flexWrap).toBe('wrap');
+    expect(getComputedStyle(input).flexGrow).toBe('1');
+    expect(getComputedStyle(input).flexBasis).not.toBe('');
+    expect(getComputedStyle(input).width).toBe('auto');
+  });
+
+  it('la data ha 14 caratteri di spazio: con 12 il segnaposto «GG/MM/AAAA», con lettere larghe, usciva di 7 px a 320 px', () => {
+    mockPointer(true);
+    mount();
+    const rules = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+    expect(rules).toContain('flex:1 1 14ch');
+  });
+
+  // A 100% il campo non è mai più stretto di 12 rem: nulla cambia. Il campo è il contenitore (il rem segue il testo), così non serve
+  // che l'antenato lo sia; con 14 caratteri di spazio e il rientro di 14 px a destra, «GG/MM/AAAA» a 320 px e 200% usciva ancora di 7 px
+  it('il campo è un contenitore e, stretto (sotto 8,5 rem), toglie il rientro a destra dell\'input: a 100% non scatta mai', () => {
+    mockPointer(true);
+    mount();
+    const field = document.querySelector('input').closest('.MuiTextField-root');
+    expect(isInlineContainer(field)).toBe(true);
+    const rules = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+    const cls = [...field.classList].find((c) => c.startsWith('css-'));
+    expect(rules).toContain(`@container (max-width: 8.5rem){.${cls} .MuiOutlinedInput-input{padding-right:2px;}}`);
+    // fuori dalla query (a ogni larghezza) la regola dell'input non tocca il rientro
+    expect(rules).not.toMatch(new RegExp(`(?<!\\{)\\.${cls} \\.MuiOutlinedInput-input\\{[^}]*padding-right`));
+  });
+
+  it('l\'input tiene la scatola di MUI: con border-box la sua altezza fissa mangia il rientro e il campo si schiaccia a 22 px', () => {
+    mockPointer(true);
+    mount();
+    const input = document.querySelector('input');
+    expect(getComputedStyle(input).boxSizing).not.toBe('border-box');
+  });
+
+  it('chi passa il suo sx al campo lo tiene: le regole si sommano', () => {
+    mockPointer(true);
+    render(
+      <DateLocalization>
+        <LabeledDatePicker label="Data" value={null} onChange={() => {}} slotProps={{ textField: { sx: { '& .MuiInputLabel-root': { color: 'red' } } } }} />
+      </DateLocalization>,
+    );
+    const input = screen.getByRole('textbox');
+    expect(getComputedStyle(input.closest('.MuiOutlinedInput-root')).flexWrap).toBe('wrap');
   });
 });

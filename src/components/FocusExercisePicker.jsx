@@ -28,22 +28,13 @@ import { addedPlannedSets } from '../utils/focusSession';
 import { radius } from '../theme/radius';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
-import FieldFitToText from './FieldFitToText';
+import LabelFitField from './LabelFitField';
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
-// L'etichetta di un campo si taglia con l'ellissi se è più larga del campo (è sopra il campo, a 14 px, peso 600: ThemeModeContext,
-// MuiInputLabel): ogni campo non scende sotto la larghezza della sua etichetta, nella lingua in uso (FieldFitToText: lì c'è il come).
 // I tre campi hanno la stessa base (3,75 rem, 60 px) e si dividono lo spazio in parti uguali finché le etichette stanno; solo dove una
 // parte sarebbe più stretta del suo testo il campo prende il testo, e se i tre non ci stanno in fila l'ultimo va a capo (a 320 px, in
-// italiano, «Recupero (s)»).
-const LABEL_RULER_SX = (theme) => ({ ...theme.typography.body1, fontSize: '14px', fontWeight: 600 });
-
-const LabelFitField = ({ label, ...props }) => (
-  <FieldFitToText text={label} basis={3.75} rulerSx={LABEL_RULER_SX}>
-    <TextField label={label} size="small" {...props} />
-  </FieldFitToText>
-);
+// italiano, «Recupero (s)»). Come si misura l'etichetta: LabelFitField.
 
 // Valori di partenza dell'aggiunta: la forma compatta dell'esercizio corrente, se ha un target fisso (non a cedimento)
 const startValues = (exercise) => {

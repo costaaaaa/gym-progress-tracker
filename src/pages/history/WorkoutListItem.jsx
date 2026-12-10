@@ -31,8 +31,8 @@ const WorkoutListItem = ({ workout, summary, weightUnit, backTo }) => {
         sx={{ width: '100%', minHeight: 60, px: 2.5, py: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1.5, textAlign: 'left' }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 16, overflowWrap: 'anywhere' }}>{workoutTitle(workout)}</Typography>
-          <Typography sx={{ fontSize: 16, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{details}</Typography>
+          <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem', overflowWrap: 'anywhere' }}>{workoutTitle(workout)}</Typography>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{details}</Typography>
         </Box>
         {summary.records.length > 0 && <EmojiEventsOutlinedIcon titleAccess={t('history.pr.label')} sx={{ color: 'text.secondary', flexShrink: 0 }} />}
       </ButtonBase>

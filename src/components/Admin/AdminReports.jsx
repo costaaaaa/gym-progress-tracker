@@ -6,6 +6,8 @@ import {
 import { errorMessage } from '../../api/exercises';
 import { adminReportAction, listAdminReports } from '../../api/reports';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import { ADMIN_CARD_SX, NARROW_FILTER } from '../../theme/adminNarrow';
 
 const STATUS_LABELS = { open: 'Aperte', resolved: 'Accolte', dismissed: 'Respinte' };
 const TARGET_LABELS = { group_name: 'Nome del gruppo', member: 'Username' };
@@ -65,14 +67,14 @@ const ReportActionDialog = ({ pending, onClose, onDone }) => {
   };
 
   return (
-    <Dialog open={Boolean(pending)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth>
+    <Dialog open={Boolean(pending)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       {action && (
         <Box component="form" onSubmit={submit}>
           <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{action.title}</DialogTitle>
           <DialogContent>
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             {action.hint && (
-              <Typography sx={{ fontSize: 14, color: 'text.secondary', mb: 1 }}>{action.hint(pending.report)}</Typography>
+              <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', mb: 1 }}>{action.hint(pending.report)}</Typography>
             )}
             {action.field && (
               <TextField
@@ -100,7 +102,7 @@ const ReportActionDialog = ({ pending, onClose, onDone }) => {
               margin="dense"
             />
           </DialogContent>
-          <DialogActions>
+          <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
             <Button onClick={onClose} disabled={saving}>Annulla</Button>
             <Button type="submit" variant="contained" disabled={saving || !note.trim() || (action.field && !value.trim())}>
               {action.cta}
@@ -139,10 +141,10 @@ const AdminReports = () => {
   };
 
   return (
-    <Card sx={{ p: '24px' }}>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 18, mb: 2 }}>Segnalazioni</Typography>
+    <Card sx={ADMIN_CARD_SX}>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Segnalazioni</Typography>
 
-      <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ mb: 2 }}>
+      <ToggleButtonGroup size="small" exclusive value={status} onChange={(_, v) => v && setStatus(v)} sx={{ mb: 2, [NARROW_FILTER]: { flexWrap: 'wrap' } }}>
         {Object.entries(STATUS_LABELS).map(([value, label]) => (
           <ToggleButton key={value} value={value}>{label}</ToggleButton>
         ))}
@@ -153,7 +155,7 @@ const AdminReports = () => {
       {reports === null ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}><CircularProgress /></Box>
       ) : reports.length === 0 ? (
-        <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
+        <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>
           {status === 'open' ? 'Nessuna segnalazione aperta.' : 'Nessuna segnalazione.'}
         </Typography>
       ) : (
@@ -164,12 +166,12 @@ const AdminReports = () => {
                 <Chip label={TARGET_LABELS[r.target] || r.target} size="small" />
                 <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{r.target_label}</Typography>
               </Box>
-              <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}>
+              <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5 }}>
                 #{r.id} · {r.group_name ? `gruppo «${r.group_name}»` : 'gruppo eliminato'} · da {r.reporter || 'account eliminato'} · {formatDate(r.created_at)}
               </Typography>
-              <Typography sx={{ fontSize: 14, mt: 1, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{r.reason}</Typography>
+              <Typography sx={{ fontSize: '0.875rem', mt: 1, whiteSpace: 'break-spaces', wordBreak: 'break-word' }}>{r.reason}</Typography>
               {r.decision_note && (
-                <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1, wordBreak: 'break-word' }}>
+                <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 1, wordBreak: 'break-word' }}>
                   Motivazione ({formatDate(r.decided_at)}): {r.decision_note}
                 </Typography>
               )}

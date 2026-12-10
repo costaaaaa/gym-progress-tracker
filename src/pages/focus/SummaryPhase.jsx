@@ -185,7 +185,7 @@ export default function SummaryPhase({
                     const { name, text, ariaText } = doneSetText(t, exercise, set, weightUnit);
                     const chipSx = {
                       bgcolor: colors.bgElevated, borderRadius: '6px', px: 1.125, py: 0.625,
-                      fontSize: 12, fontWeight: 600, color: colors.textSecondary, fontVariantNumeric: 'tabular-nums',
+                      fontSize: '0.75rem', fontWeight: 600, color: colors.textSecondary, fontVariantNumeric: 'tabular-nums',
                     };
                     const content = <>{set.is_warmup && <WarmupBadge sx={{ mr: 0.75 }} />}{text}</>;
                     // Ogni serie si può correggere, prima e dopo il salvataggio (dopo, se ha il suo id sul server)

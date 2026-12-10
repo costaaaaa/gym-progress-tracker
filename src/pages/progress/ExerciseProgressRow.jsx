@@ -10,6 +10,7 @@ import { buildPoints } from '../../components/ChartCard';
 import { dayTime } from '../../utils/calendarDay';
 import { STATUS, STATUS_TONE, showsDelta } from '../../utils/progressOverview';
 import { radius } from '../../theme/radius';
+import { fieldInRow } from '../../theme/fieldInRow';
 
 const SPARK_W = 120;
 const SPARK_H = 36;
@@ -29,6 +30,10 @@ const Sparkline = ({ sessions, color }) => {
   );
 };
 
+// La riga è un contenitore sulla larghezza e va a capo solo quando è stretta, in rem: con il testo ingrandito la stessa riga è la metà in rem.
+// A 100% la riga più stretta (320 px) è larga circa 16,9 rem e non scatta mai: resta quella di prima, con il valore accanto al nome
+const NARROW = '@container (max-width: 16rem)';
+
 const TONE_COLOR = { positive: 'success.main', negative: 'recovery.recovering', neutral: 'text.secondary', muted: 'text.disabled' };
 
 // Una riga dell'elenco (un <li>): tutta la riga, tranne la stella, è il collegamento alla pagina dell'esercizio. Nome e
@@ -39,26 +44,28 @@ const ExerciseProgressRow = ({ item, weightUnit, favorite, onToggleFavorite }) =
   const tone = STATUS_TONE[status];
 
   return (
-    <Box component="li" data-exercise-row sx={{ listStyle: 'none', display: 'flex', alignItems: 'center', opacity: status === STATUS.INACTIVE ? 0.6 : 1, '&:not(:first-of-type)': { borderTop: '1px solid', borderColor: 'divider' } }}>
+    <Box component="li" data-exercise-row sx={{ listStyle: 'none', display: 'flex', alignItems: 'center', containerType: 'inline-size', opacity: status === STATUS.INACTIVE ? 0.6 : 1, '&:not(:first-of-type)': { borderTop: '1px solid', borderColor: 'divider' } }}>
       <CardActionArea
         component={RouterLink}
         to={`/progressi/esercizi/${item.id}`}
-        sx={{ flex: 1, minWidth: 0, minHeight: 60, display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 3 }, py: 1.25, px: 1, borderRadius: radius.xxl, ...(laterInSession && { flexWrap: 'wrap', rowGap: 0 }) }}
+        sx={{ flex: 1, minWidth: 0, minHeight: 60, display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 3 }, py: 1.25, px: 1, borderRadius: radius.xxl, ...(laterInSession && { flexWrap: 'wrap', rowGap: 0 }),
+          // Riga stretta (testo ingrandito): nome e grafico su una riga, il valore sotto
+          [NARROW]: { flexWrap: 'wrap', rowGap: 0 } }}
       >
-        <Box sx={{ flex: { xs: 1, md: '0 0 300px' }, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 600, fontSize: 16, lineHeight: 1.3, overflowWrap: 'anywhere' }}>{name}</Typography>
-          <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>
+        <Box sx={{ flex: { xs: 1, md: '0 0 300px' }, minWidth: 0, [NARROW]: fieldInRow(4) }}>
+          <Typography sx={{ fontWeight: 600, fontSize: '1rem', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{name}</Typography>
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
             {t('progress.last_session', { when: formatDaysAgo(t, lastDays) })}
           </Typography>
         </Box>
 
         <Sparkline sessions={sessions} color={TONE_COLOR[tone]} />
 
-        <Box sx={{ textAlign: 'right', minWidth: { xs: 76, md: 120 }, ml: { md: 'auto' } }}>
-          <Typography variant="statNumber" sx={{ fontSize: 18 }}>{formatValue(t, mode, last.value, weightUnit)}</Typography>
+        <Box sx={{ textAlign: 'right', minWidth: { xs: 76, md: 120 }, ml: { md: 'auto' }, [NARROW]: { ml: 'auto' } }}>
+          <Typography variant="statNumber" sx={{ fontSize: '1.125rem' }}>{formatValue(t, mode, last.value, weightUnit)}</Typography>
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'baseline', gap: 0.75 }}>
-            {recentPR && <Typography component="span" sx={{ fontSize: 16, fontWeight: 700 }}>{t('progress.pr')}</Typography>}
-            <Typography component="span" sx={{ fontSize: 16, fontWeight: 600, color: TONE_COLOR[tone] }}>
+            {recentPR && <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 700 }}>{t('progress.pr')}</Typography>}
+            <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 600, color: TONE_COLOR[tone] }}>
               {showsDelta(item)
                 ? `${deltaPct >= 0 ? '▲' : '▼'} ${formatNumber(Math.abs(deltaPct), { maximumFractionDigits: 1 })}%`
                 : t(`progress.status.${status}`)}
@@ -68,7 +75,7 @@ const ExerciseProgressRow = ({ item, weightUnit, favorite, onToggleFavorite }) =
 
         {laterInSession && (
           // Riga a sé a tutta larghezza: concatenata al delta allargherebbe la colonna del valore sul telefono
-          <Typography sx={{ flexBasis: '100%', textAlign: 'right', fontSize: 16, fontWeight: 600, color: TONE_COLOR[tone] }}>{t('progress.later_in_session')}</Typography>
+          <Typography sx={{ flexBasis: '100%', textAlign: 'right', fontSize: '1rem', fontWeight: 600, color: TONE_COLOR[tone] }}>{t('progress.later_in_session')}</Typography>
         )}
       </CardActionArea>
 

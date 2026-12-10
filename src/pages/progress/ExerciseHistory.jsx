@@ -14,8 +14,8 @@ const HISTORY_TITLE_ID = 'exercise-history-title';
 // Una coppia etichetta-valore della sessione (una voce di `dl`)
 const Pair = ({ label, children, strong = false }) => (
   <Box>
-    <Box component="dt" sx={{ display: 'inline', mr: 0.75, fontSize: 16, color: 'text.secondary' }}>{label}</Box>
-    <Box component="dd" sx={{ display: 'inline', m: 0, fontSize: 16, fontVariantNumeric: 'tabular-nums', ...(strong && { fontWeight: 700 }) }}>{children}</Box>
+    <Box component="dt" sx={{ display: 'inline', mr: 0.75, fontSize: '1rem', color: 'text.secondary' }}>{label}</Box>
+    <Box component="dd" sx={{ display: 'inline', m: 0, fontSize: '1rem', fontVariantNumeric: 'tabular-nums', ...(strong && { fontWeight: 700 }) }}>{children}</Box>
   </Box>
 );
 
@@ -41,10 +41,10 @@ const ExerciseHistory = ({ item, weightUnit }) => {
             // la stessa sessione può comparire due volte (esercizio ripetuto nella seduta): l'id da solo non basta
             <Box component="li" key={`${row.id}-${i}`} sx={{ px: 2.5, py: 1.5, '&:not(:first-of-type)': { borderTop: '1px solid', borderColor: 'divider' } }}>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-                <Typography component="span" sx={{ fontSize: 16, fontWeight: 700 }}>{formatDate(row.date)}</Typography>
-                <TimeZoneBadge workout={row} sx={{ fontSize: 16 }} />
+                <Typography component="span" sx={{ fontSize: '1rem', fontWeight: 700 }}>{formatDate(row.date)}</Typography>
+                <TimeZoneBadge workout={row} sx={{ fontSize: '1rem' }} />
                 {position && (
-                  <Chip size="small" variant="outlined" label={position} sx={{ fontSize: 16, borderColor: 'divider', color: 'text.secondary', fontWeight: 600 }} />
+                  <Chip size="small" variant="outlined" label={position} sx={{ fontSize: '1rem', borderColor: 'divider', color: 'text.secondary', fontWeight: 600 }} />
                 )}
               </Box>
               <Box component="dl" sx={{ m: 0, mt: 0.5, display: { xs: 'flex', sm: 'grid' }, gridTemplateColumns: { sm: 'repeat(3, minmax(0, 1fr))' }, flexWrap: 'wrap', columnGap: 2.5, rowGap: 0.5 }}>

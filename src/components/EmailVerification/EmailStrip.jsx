@@ -42,7 +42,7 @@ const EmailStrip = () => {
       }}
     >
       <MailOutlineIcon aria-hidden="true" fontSize="small" sx={{ color: 'warning.text' }} />
-      <Typography sx={{ fontSize: 16, color: 'text.primary', flex: '1 1 200px', minWidth: 0 }}>{text}</Typography>
+      <Typography sx={{ fontSize: '1rem', color: 'text.primary', flex: '1 1 200px', minWidth: 0 }}>{text}</Typography>
       <Button
         onClick={openEmailDialog}
         size="small"

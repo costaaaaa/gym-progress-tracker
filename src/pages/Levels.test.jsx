@@ -9,6 +9,7 @@ import i18n from '../i18n';
 import { textBelow } from '../test/minText';
 import { unnamedControls } from '../test/accessibleNames';
 import { mediaStyle } from '../test/mediaStyle';
+import { containerRulesOf, isInlineContainer } from '../test/containerCss';
 import { expectPageTitleBlock, expectBackArrow } from '../test/dom';
 
 const account = vi.hoisted(() => ({ weightUnit: 'kg', modules: undefined, isLoggedIn: true }));
@@ -120,11 +121,13 @@ describe('testo che può andare a capo', () => {
     }
   });
 
-  it('da 390 px il nome dell\'esercizio resta su una riga con i puntini; sotto va a capo', async () => {
+  it('il nome dell\'esercizio va a capo; i puntini solo in un riquadro largo almeno 20 rem (390 px a 100%), dove una riga basta', async () => {
     await mount();
     const name = screen.getByText('Rematore con bilanciere');
-    expect(style(name)).toMatchObject({ whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' });
-    expect(mediaStyle(name, 389.95, 'max')).toMatchObject({ 'white-space': 'normal', 'text-overflow': 'clip', overflow: 'visible' });
+    expect(style(name)).toMatchObject({ whiteSpace: 'normal', overflowWrap: 'anywhere' });
+    const wide = containerRulesOf(name).find((r) => /min-width:\s*20rem/.test(r.query));
+    expect(wide?.body).toMatch(/white-space:nowrap/);
+    expect(wide?.body).toMatch(/text-overflow:ellipsis/);
   });
 
   it('sui telefoni il gap tra le colonne delle statistiche è più piccolo, da 600 px come prima', async () => {
@@ -140,10 +143,25 @@ describe('statistiche', () => {
   it('sessioni, kg sollevati e settimane record: tre colonne su una riga, in numero grande', async () => {
     await mount();
     const row = screen.getByText('sessioni').parentElement.parentElement;
+    // A 100% sono tre colonne di larghezza automatica, come prima (anche a 320 px, con le etichette a capo dentro la colonna);
+    // con il testo al 200% la card è stretta (sotto 15 rem) e le tre statistiche vanno a capo come righe: un numero come 184.250 non esce dalla card
     expect(style(row).display).toBe('grid');
     expect(style(row).gridTemplateColumns).toBe('repeat(3, auto)');
+    expect(isInlineContainer(row.closest('.MuiCard-root'))).toBe(true);
+    const narrow = containerRulesOf(row);
+    expect(narrow).toHaveLength(1);
+    expect(narrow[0].query).toBe('(max-width: 15rem)');
+    expect(narrow[0].body).toMatch(/display:flex/);
+    expect(narrow[0].body).toMatch(/flex-wrap:wrap/);
     expect([...row.children].map((c) => c.textContent)).toEqual(['58sessioni', '184.250kg sollevati', '5settimane record']);
     const value = screen.getByText('184.250');
+    // a 100% il numero non si spezza (come su main: `main` ha overflow-wrap: anywhere, che ridurrebbe la larghezza minima della colonna);
+    // con la card stretta si spezza, invece di uscire
+    expect(style(value).overflowWrap).toBe('normal');
+    const breakIn = containerRulesOf(value);
+    expect(breakIn).toHaveLength(1);
+    expect(breakIn[0].query).toBe('(max-width: 15rem)');
+    expect(breakIn[0].body).toMatch(/overflow-wrap:anywhere/);
     expect(style(value).fontFamily).toBe('"Lexend", sans-serif');
     expect(style(value).fontWeight).toBe('700');
     expect(style(value).fontSize).toBe('22px');

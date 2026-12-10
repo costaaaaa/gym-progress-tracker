@@ -1167,6 +1167,7 @@
   "admin.meta.description": "LiftIndex administration area.",
   "body.weight_chart_aria": "Chart: {{title}}. Latest value: {{value}}.",
   "body.history_aria": "Measurement history",
+  "body.history_region_aria": "Measurement history, scrolls horizontally",
   "progress.chart_aria": "Chart: {{kind}} for {{name}} over time. The values are in the history.",
   "record.technique_aria": "Technique, {{exercise}}, set {{n}}",
   "focus.rest_over": "Rest over: you can do the next set",

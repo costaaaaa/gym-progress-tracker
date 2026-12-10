@@ -8,7 +8,7 @@ import SettingOutcome from './SettingOutcome';
 // dove la finestra lo taglia. La riga d'aiuto, che MUI disegna più piccola di 16 px, si porta a 16.
 const FIELD_STYLE = {
   '& .MuiInputLabel-root': visuallyHidden,
-  '& .MuiFormHelperText-root': { fontSize: 16 },
+  '& .MuiFormHelperText-root': { fontSize: '1rem' },
 };
 
 // Corpo della finestra di un campo con la data (data di nascita, inizio allenamento): il campo (la sua etichetta, uguale

@@ -60,7 +60,7 @@ const YouGroup = ({ account, joinDate, patchAccount, dialog }) => {
           <ValueRow title={t('account.gender')} value={genderKey ? t(genderKey) : notSet} onClick={openDialog('gender')} />
           <ValueRow title={t('account.profile.training_start')} value={trainingStart} onClick={openDialog('trainingStart')} />
         </SettingsGroup>
-        <Typography sx={{ mt: 1, fontSize: 16, color: 'text.secondary' }}>
+        <Typography sx={{ mt: 1, fontSize: '1rem', color: 'text.secondary' }}>
           {t('account.member_since', { date: joinDate ? format(joinDate, 'MMMM yyyy', { locale: dateFnsLocale() }) : t('account.date_unavailable') })}
         </Typography>
       </Box>

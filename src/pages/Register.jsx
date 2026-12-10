@@ -483,11 +483,11 @@ const Register = () => {
             />
             {fieldErrors.terms && <FormHelperText id="terms-error">{fieldErrors.terms}</FormHelperText>}
             </FormControl>
-            <Box sx={{ display: 'flex', gap: 1.5, mt: 3, mb: 2 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 3, mb: 2 }}>
               <Button color="inherit" size="large" onClick={() => { setError(''); setStep(1); }} disabled={loading}>
                 {t('register.back')}
               </Button>
-              <Button type="submit" variant="contained" size="large" sx={{ flex: 1 }} disabled={loading}>
+              <Button type="submit" variant="contained" size="large" sx={{ flex: '1 1 auto' }} disabled={loading}>
                 {loading ? t('register.submitting') : t('register.submit')}
               </Button>
             </Box>

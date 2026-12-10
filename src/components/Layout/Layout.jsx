@@ -83,6 +83,9 @@ const Layout = () => {
             maxWidth: { xs: '100%', md: '1180px' },
             px: { xs: red ? 0 : 2, md: '32px' },
             '&:focus': { outline: 'none' },
+            // Testo al 200%: una parola più larga dello schermo si spezza; le tabelle di dati tengono la loro larghezza
+            overflowWrap: 'anywhere',
+            '& table': { overflowWrap: 'normal' },
           }}
         >
           {blocked ? <EmailBlockedScreen /> : <Outlet context={{ setBarRed }} />}
@@ -91,7 +94,7 @@ const Layout = () => {
           component="footer"
           sx={{ textAlign: 'center', pb: { xs: isLoggedIn ? 10 : 2, md: 2 }, px: 2 }}
         >
-          <Typography variant="caption" color="text.secondary" sx={{ fontSize: 14 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.875rem' }}>
             <Link href={legalPaths(i18n.language).privacy} color="inherit" underline="hover">{t('footer.privacy')}</Link>
             {' · '}
             <Link href={legalPaths(i18n.language).terms} color="inherit" underline="hover">{t('footer.terms')}</Link>

@@ -66,7 +66,7 @@ const HealthAppHint = ({ alreadySyncing = false }) => {
       >
         <FavoriteIcon sx={{ fontSize: 16, color: 'health' }} />
       </Box>
-      <Typography sx={{ flex: 1, fontSize: 13, color: 'text.secondary', lineHeight: 1.35 }}>
+      <Typography sx={{ flex: 1, fontSize: '0.8125rem', color: 'text.secondary', lineHeight: 1.35 }}>
         {t('health_hint.text', { source: t(source) })}
       </Typography>
       <Button

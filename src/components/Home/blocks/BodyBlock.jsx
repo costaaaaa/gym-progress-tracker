@@ -80,7 +80,7 @@ const BodyBlock = ({ today, weightUnit = 'kg', large = false }) => {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <Box>
             <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 800, fontSize: '1.6rem', lineHeight: 1.2 }}>{weightText}</Typography>
-            {deltaText && <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{deltaText}</Typography>}
+            {deltaText && <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>{deltaText}</Typography>}
           </Box>
           {spark && <Spark values={values} width="100%" height={96} />}
         </Box>

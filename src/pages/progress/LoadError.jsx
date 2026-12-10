@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 const LoadError = ({ message, onRetry }) => {
   const { t } = useTranslation();
   return (
-    <Alert severity="error" sx={{ fontSize: 16 }} action={<Button color="inherit" onClick={onRetry} sx={{ minHeight: 44, fontSize: 16, fontWeight: 600 }}>{t('progress.retry')}</Button>}>
+    <Alert severity="error" sx={{ fontSize: '1rem' }} action={<Button color="inherit" onClick={onRetry} sx={{ minHeight: 44, fontSize: '1rem', fontWeight: 600 }}>{t('progress.retry')}</Button>}>
       {message}
     </Alert>
   );

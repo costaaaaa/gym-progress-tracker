@@ -630,3 +630,10 @@ describe('eliminazione fatta dalla pagina dell\'allenamento', () => {
     });
   });
 });
+
+describe('testo al 200%', () => {
+  it('«Elenco» e «Calendario» vanno a capo come righe quando non stanno affiancati: nessuna parola spezzata', async () => {
+    await mountWith([made({ id: 8, date: '2026-10-17 10:00:00' })]);
+    expect(getComputedStyle(screen.getByRole('group', { name: 'Vista' })).flexWrap).toBe('wrap');
+  });
+});

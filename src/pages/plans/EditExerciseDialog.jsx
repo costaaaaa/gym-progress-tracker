@@ -3,6 +3,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextFie
 import { useTranslation } from 'react-i18next';
 import PlannedSetsEditor from '../../components/PlannedSetsEditor';
 import { muscleLabel } from '../../i18n/labels';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 const valuesOf = (exercise) => ({ rest: exercise?.rest ?? '', notes: exercise?.notes || '' });
 
@@ -50,6 +51,7 @@ const EditExerciseDialog = ({ open, target, onClose, onSave }) => {
       onClose={onClose}
       maxWidth="sm"
       fullWidth
+      PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}
     >
       <DialogTitle>{t('plans.edit_exercise.title')}</DialogTitle>
       <DialogContent>
@@ -80,13 +82,13 @@ const EditExerciseDialog = ({ open, target, onClose, onSave }) => {
               onChange={handleEditExerciseChange}
               fullWidth
               multiline
-              rows={3}
+              minRows={3}
               placeholder={t('plans.edit_exercise.notes_placeholder')}
             />
           </Box>
         )}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button
           onClick={handleSave}

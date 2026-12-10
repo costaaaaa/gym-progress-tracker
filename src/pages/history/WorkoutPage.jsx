@@ -112,8 +112,8 @@ const WorkoutPage = () => {
           <Typography variant="pageTitle" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{workoutTitle(workout)}</Typography>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
-          <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{`${formatDate(workout.date, FULL_DAY)} · ${formatClockTime(workout.date)}`}</Typography>
-          <TimeZoneBadge workout={workout} sx={{ fontSize: 16 }} />
+          <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{`${formatDate(workout.date, FULL_DAY)} · ${formatClockTime(workout.date)}`}</Typography>
+          <TimeZoneBadge workout={workout} sx={{ fontSize: '1rem' }} />
         </Box>
 
         {/* Tre colonne uguali a ogni larghezza; sotto sm riempimento e spazi stretti. Il valore (anche «4.820,5 kg») sta su una riga
@@ -121,8 +121,8 @@ const WorkoutPage = () => {
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: { xs: 1, sm: 1.5 }, mb: 2.5 }}>
           {tiles.map(([label, value]) => (
             <Card key={label} sx={{ p: { xs: 1, sm: 1.5 }, minWidth: 0 }}>
-              <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{label}</Typography>
-              <Typography sx={{ fontSize: { xs: 16, sm: 20 }, fontWeight: 700, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{value}</Typography>
+              <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{label}</Typography>
+              <Typography sx={{ fontSize: { xs: '1rem', sm: '1.25rem' }, fontWeight: 700, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{value}</Typography>
             </Card>
           ))}
         </Box>
@@ -134,8 +134,8 @@ const WorkoutPage = () => {
               {summary.records.map((record, i) => (
                 // voci senza stato e due esercizi possono avere lo stesso nome (anche dopo il ricalcolo per «Cambia data»): il nome non fa da chiave, l'indice sì
                 <li key={i}>
-                  <Typography sx={{ fontSize: 16, fontWeight: 700, overflowWrap: 'anywhere' }}>{record.name}</Typography>
-                  <Typography sx={{ fontSize: 16, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{recordLine(record)}</Typography>
+                  <Typography sx={{ fontSize: '1rem', fontWeight: 700, overflowWrap: 'anywhere' }}>{record.name}</Typography>
+                  <Typography sx={{ fontSize: '1rem', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{recordLine(record)}</Typography>
                 </li>
               ))}
             </Box>
@@ -170,7 +170,7 @@ const WorkoutPage = () => {
             {t('history.delete_action')}
           </Button>
         </Box>
-        {dateLocked && <Typography id={DATE_LOCKED_ID} sx={{ mt: 1, fontSize: 16, color: 'text.secondary' }}>{t('history.date.too_old')}</Typography>}
+        {dateLocked && <Typography id={DATE_LOCKED_ID} sx={{ mt: 1, fontSize: '1rem', color: 'text.secondary' }}>{t('history.date.too_old')}</Typography>}
       </>
     );
   };

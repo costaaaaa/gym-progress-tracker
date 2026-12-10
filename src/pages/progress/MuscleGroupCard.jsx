@@ -12,7 +12,7 @@ const MuscleGroupCard = ({ section, weightUnit, favoriteSet, onToggleFavorite })
   return (
     <Card component="section" aria-labelledby={id}>
       <Typography id={id} component="h2" variant="cardTitle" sx={{ px: 2.5, pt: 2, pb: 1 }}>
-        {label} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: 16 }}>· {t('progress.section_count', { count: section.items.length })}</Box>
+        {label} <Box component="span" sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '1rem' }}>· {t('progress.section_count', { count: section.items.length })}</Box>
       </Typography>
       <Box component="ul" sx={{ m: 0, px: { xs: 1, md: 1.5 }, pb: 1, listStyle: 'none' }}>
         {section.items.map((item) => (

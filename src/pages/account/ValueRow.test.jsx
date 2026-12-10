@@ -30,25 +30,25 @@ describe('ValueRow', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('area toccabile alta almeno 56 px, valore a 16 px grigio su una riga sola, freccia decorativa', () => {
+  it('area toccabile alta almeno 56 px, valore a 16 px grigio, freccia decorativa', () => {
     show();
     const row = screen.getByRole('button', { name: 'Lingua' });
     expect(parseInt(getComputedStyle(row).minHeight, 10)).toBeGreaterThanOrEqual(56);
     const value = screen.getByText('Italiano');
     expect(getComputedStyle(value).fontSize).toBe('16px');
     expect(getComputedStyle(value).color).toBe(GREY);
-    expect(getComputedStyle(value).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(value).whiteSpace).not.toBe('nowrap');
     const chevron = row.querySelector('svg[data-testid="ChevronRightIcon"]');
     expect(chevron.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('se lo spazio non basta va a capo il titolo: ha lo spazio che resta e può restringersi, il valore no', () => {
+  it('se lo spazio non basta va a capo il titolo: ha lo spazio che resta e può restringersi, il valore scende sotto solo se non ci sta', () => {
     show();
     // il titolo sta nella colonna a sinistra, che prende lo spazio che resta
     const column = screen.getByText('Lingua').parentElement;
     expect(getComputedStyle(column).minWidth).toBe('0px');
     expect(getComputedStyle(column).flexGrow).toBe('1');
-    expect(getComputedStyle(screen.getByText('Italiano').parentElement).flexShrink).toBe('0');
+    expect(getComputedStyle(screen.getByText('Italiano').parentElement).minWidth).toBe('0px');
   });
 
   it('con valueColor il valore ha quel colore al posto del grigio', () => {

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { legalPaths } from '../../i18n/paths';
 import GroupVisibilityOptions from './GroupVisibilityOptions';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 // Consenso all'ingresso in un gruppo: cosa vedranno gli altri membri e cosa no. Lo username si vede sempre; il resto sono
 // le opzioni dell'account, che qui si cambiano e si salvano subito (valgono per tutti i gruppi).
@@ -23,26 +24,26 @@ const ShareConsentDialog = ({ open, groupName, username, loading, onClose, onCon
   };
 
   return (
-    <Dialog open={open} onClose={close} maxWidth="xs" fullWidth>
+    <Dialog open={open} onClose={close} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.consent.title', { name: groupName })}</DialogTitle>
       <DialogContent>
         <Typography sx={{ fontWeight: 600, mb: 0.5 }}>{t('groups.consent.sees')}</Typography>
-        <Box component="ul" sx={{ mt: 0, mb: 2, pl: 2.5, fontSize: 14 }}>
+        <Box component="ul" sx={{ mt: 0, mb: 2, pl: 2.5, fontSize: '0.875rem' }}>
           <li>{username ? t('groups.consent.sees_username_named', { username }) : t('groups.consent.sees_username')}</li>
         </Box>
         <Typography sx={{ fontWeight: 600, mb: 0.5 }}>{t('groups.consent.optional')}</Typography>
-        <Typography sx={{ fontSize: 14, color: 'text.secondary', mb: 0.5 }}>{t('groups.shown.applies_to_all')}</Typography>
+        <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', mb: 0.5 }}>{t('groups.shown.applies_to_all')}</Typography>
         <GroupVisibilityOptions notify={(message, severity) => setNote({ message, severity })} idPrefix="consent-shown" />
         <Box role="status" sx={{ mt: 1 }}>
-          {note?.severity === 'success' && <Typography sx={{ fontSize: 14, mb: 1 }}>{note.message}</Typography>}
+          {note?.severity === 'success' && <Typography sx={{ fontSize: '0.875rem', mb: 1 }}>{note.message}</Typography>}
         </Box>
         {note?.severity === 'error' && <Alert severity="error" sx={{ mb: 2 }}>{note.message}</Alert>}
         <Typography sx={{ fontWeight: 600, mb: 0.5 }}>{t('groups.consent.not_sees')}</Typography>
-        <Box component="ul" sx={{ mt: 0, mb: 2, pl: 2.5, fontSize: 14 }}>
+        <Box component="ul" sx={{ mt: 0, mb: 2, pl: 2.5, fontSize: '0.875rem' }}>
           <li>{t('groups.consent.not_personal')}</li>
           <li>{t('groups.consent.not_details')}</li>
         </Box>
-        <Typography sx={{ fontSize: 13, color: 'text.secondary', mb: 1.5 }}>
+        <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mb: 1.5 }}>
           {t('groups.consent.leave_anytime')}{' '}
           <Link href={legalPaths(i18n.language).privacy} target="_blank" rel="noopener">{t('groups.consent.privacy')}</Link>
         </Typography>
@@ -51,7 +52,7 @@ const ShareConsentDialog = ({ open, groupName, username, loading, onClose, onCon
           label={t('groups.consent.accept')}
         />
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
         <Button onClick={close} disabled={loading}>{t('common.cancel')}</Button>
         <Button variant="contained" onClick={onConfirm} disabled={!accepted || loading}>
           {t('groups.join.cta')}

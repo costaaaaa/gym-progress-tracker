@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, Button, Card, CircularProgress, InputAdornment, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CircularProgress, InputAdornment, Typography } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +11,7 @@ import { rankExerciseMatches } from '../../utils/exerciseCatalog';
 import { equipmentName, muscleLabel } from '../../i18n/labels';
 import { NEUTRAL_OUTLINED } from '../../utils/buttonStyles';
 import useAllExercises from './useAllExercises';
+import WrapPlaceholderField from '../../components/WrapPlaceholderField';
 
 // Come in ExerciseDialog: se qui cambiasse, la pagina e il dialog raggrupperebbero gli esercizi in modo diverso
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
@@ -61,14 +62,14 @@ const ExercisesPage = () => {
 
       {status === 'ready' && (
         <>
-          <TextField
+          <WrapPlaceholderField
             fullWidth
             placeholder={t('plans.exercises.search')}
             inputProps={{ 'aria-label': t('plans.exercises.search') }}
             InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            sx={{ mb: 2, '& input::placeholder': { color: 'text.secondary', opacity: 1 } }}
+            sx={{ mb: 2, '& input::placeholder, & textarea::placeholder': { color: 'text.secondary', opacity: 1 } }}
           />
 
           <Box role="group" aria-label={t('plans.exercises.group_filter')} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2 }}>
@@ -80,7 +81,7 @@ const ExercisesPage = () => {
                   label={key ? muscleLabel(key) : t('plans.exercises.all')}
                   selected={on}
                   onClick={() => setGroup(key)}
-                  sx={{ height: 44, minHeight: 44, fontSize: 16 }}
+                  sx={{ height: 44, minHeight: 44, fontSize: '1rem' }}
                 />
               );
             })}
@@ -89,7 +90,7 @@ const ExercisesPage = () => {
           <Box role="status" aria-live="polite" sx={visuallyHidden}>{t('plans.exercises.count', { count: shown.length })}</Box>
 
           {shown.length === 0 ? (
-            <Typography sx={{ fontSize: 16, color: 'text.secondary', py: 3 }}>{t('plans.exercises.none')}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary', py: 3 }}>{t('plans.exercises.none')}</Typography>
           ) : (
             <Card>
               <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
@@ -99,8 +100,8 @@ const ExercisesPage = () => {
                     key={ex.id}
                     sx={{ px: 2.5, py: 1.5, '&:not(:last-of-type)': { borderBottom: 1, borderColor: 'divider' } }}
                   >
-                    <Typography data-testid="exercise-name" sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}>{ex.name}</Typography>
-                    <Typography data-testid="exercise-detail" sx={{ fontSize: 16, color: 'text.secondary' }}>
+                    <Typography data-testid="exercise-name" sx={{ fontSize: '1rem', fontWeight: 600, overflowWrap: 'anywhere' }}>{ex.name}</Typography>
+                    <Typography data-testid="exercise-detail" sx={{ fontSize: '1rem', color: 'text.secondary' }}>
                       {[muscleLabel(ex.muscle_group), equipmentName(ex.equipment), personalLabel(ex)].filter(Boolean).join(' · ')}
                     </Typography>
                   </Box>

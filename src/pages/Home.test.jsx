@@ -665,7 +665,7 @@ describe('blocchi dei moduli', () => {
     const cell = (title) => screen.getByRole('heading', { level: 2, name: title }).closest('[data-testid="home-block"]').parentElement;
     expect(mediaStyle(cell('Livello e streak'), 900)['grid-column']).toBe('1/-1');
     expect(mediaStyle(cell('Gruppi'), 900)['grid-column']).toBeUndefined();
-    expect(mediaStyle(cell('Gruppi').parentElement, 900)['grid-template-columns']).toBe('1fr 1fr');
+    expect(mediaStyle(cell('Gruppi').parentElement, 900)['grid-template-columns']).toBe('repeat(2, minmax(0, 1fr))');
   });
 
   it('«Ultimo allenamento» non è mai grande, anche se il layout lo dice', async () => {

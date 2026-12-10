@@ -61,16 +61,16 @@ const ExercisePage = () => {
           {back}
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="pageTitle" sx={{ overflowWrap: 'anywhere' }}>{item.name}</Typography>
-            <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{groupLabel(t, item.muscle)}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{groupLabel(t, item.muscle)}</Typography>
           </Box>
         </Box>
 
-        {/* Sotto sm le colonne seguono il contenuto, con riempimento e spazi stretti: il valore sta su una riga a 320 px */}
+        {/* Sotto sm le colonne seguono il contenuto, con riempimento e spazi stretti: il valore sta su una riga a 320 px; con il testo al 200% non ci sta e va a capo */}
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(3, auto)', sm: 'repeat(3, minmax(0, 1fr))' }, gap: { xs: 1, sm: 1.5 }, mb: 2.5 }}>
           {tiles.map(([label, value]) => (
             <Card key={label} sx={{ p: { xs: 1, sm: 1.5 }, minWidth: 0 }}>
-              <Typography sx={{ fontSize: 16, color: 'text.secondary' }}>{label}</Typography>
-              <Typography sx={{ fontSize: { xs: 16, sm: 20 }, fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{value}</Typography>
+              <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{label}</Typography>
+              <Typography sx={{ fontSize: { xs: '1rem', sm: '1.25rem' }, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
             </Card>
           ))}
         </Box>
@@ -78,7 +78,7 @@ const ExercisePage = () => {
         <Card component="section" aria-labelledby={CHART_TITLE_ID} sx={{ p: { xs: 2, sm: 2.5 }, mb: 2.5 }}>
           <Typography id={CHART_TITLE_ID} component="h2" variant="cardTitle" sx={{ mb: 1 }}>{t(`progress.kind.${item.mode}`)}</Typography>
           {item.skipped > 0 && (
-            <Typography sx={{ fontSize: 16, color: 'text.secondary', mb: 1 }}>{t('progress.skipped_sessions', { count: item.skipped })}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 1 }}>{t('progress.skipped_sessions', { count: item.skipped })}</Typography>
           )}
           <ExerciseChart item={item} weightUnit={weightUnit} />
         </Card>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Typography, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { achievementLabel } from '../../i18n/labels';
+import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma dell'eliminazione, con ciò che si perde (lo chiede previewDelete(id)). Aperto quando `workout` c'è.
 // Punti, streak e traguardi sono del modulo Livelli: con `showLevels` falso non si mostrano.
@@ -29,7 +30,7 @@ const DeleteWorkoutDialog = ({ workout, onClose, onConfirm, previewDelete, showL
   };
 
   return (
-    <Dialog open={!!workout} onClose={handleClose}>
+    <Dialog open={!!workout} onClose={handleClose} sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
       <DialogTitle>{t('history.delete.title')}</DialogTitle>
       <DialogContent>
         {t('history.delete.body')}
@@ -50,7 +51,7 @@ const DeleteWorkoutDialog = ({ workout, onClose, onConfirm, previewDelete, showL
           <Typography sx={{ mt: 1.5 }}>{t('history.delete.health_note')}</Typography>
         )}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
         <Button onClick={handleClose}>{t('common.cancel')}</Button>
         <Button onClick={handleConfirm} color="error" variant="contained">{t('history.delete.confirm')}</Button>
       </DialogActions>

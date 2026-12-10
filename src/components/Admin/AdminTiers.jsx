@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Alert, Box, Button, Card, CircularProgress, TextField, Typography } from '@mui/material';
 import { errorMessage } from '../../api/exercises';
 import { searchAdminTiers, setAdminTier } from '../../api/adminTiers';
+import WrapPlaceholderField from '../WrapPlaceholderField';
+import { ADMIN_CARD_SX, ADMIN_SEARCH } from '../../theme/adminNarrow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { formatDay } from '../../utils/tiers';
 
@@ -50,7 +52,7 @@ const TierRow = ({ user, onSaved }) => {
   return (
     <Box sx={{ py: 1, borderBottom: 1, borderColor: 'divider' }}>
       <Typography sx={{ fontWeight: 600, wordBreak: 'break-word' }}>{user.username}</Typography>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5, wordBreak: 'break-word' }}>
+      <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary', mt: 0.5, wordBreak: 'break-word' }}>
         #{user.id} · {user.email} · {summary(user)}
       </Typography>
       <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', mt: 1 }}>
@@ -106,12 +108,12 @@ const AdminTiers = () => {
   const replaceUser = (user) => setUsers((prev) => prev.map((u) => (u.id === user.id ? user : u)));
 
   return (
-    <Card sx={{ p: '24px' }}>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 18, mb: 2 }}>Livello utente</Typography>
+    <Card sx={ADMIN_CARD_SX}>
+      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.125rem', mb: 2, overflowWrap: 'anywhere' }}>Livello utente</Typography>
 
-      <Box component="form" onSubmit={search} sx={{ display: 'flex', gap: 1, mb: 2 }}>
-        <TextField size="small" placeholder="Nome o email" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth />
-        <Button type="submit" variant="outlined" disabled={searching || query.trim().length < MIN_QUERY}>Cerca</Button>
+      <Box component="form" onSubmit={search} sx={ADMIN_SEARCH.row}>
+        <WrapPlaceholderField size="small" placeholder="Nome o email" value={query} onChange={(e) => setQuery(e.target.value)} fullWidth sx={ADMIN_SEARCH.field} />
+        <Button type="submit" variant="outlined" sx={ADMIN_SEARCH.button} disabled={searching || query.trim().length < MIN_QUERY}>Cerca</Button>
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
@@ -119,7 +121,7 @@ const AdminTiers = () => {
       {searching ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}><CircularProgress /></Box>
       ) : users && users.length === 0 ? (
-        <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>Nessun utente trovato.</Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: '0.875rem' }}>Nessun utente trovato.</Typography>
       ) : users && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {users.map((u) => <TierRow key={u.id} user={u} onSaved={replaceUser} />)}

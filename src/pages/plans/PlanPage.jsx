@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useSnackbarAboveBar } from '../../hooks/useSnackbarAboveBar';
 import ExerciseDialog from '../../components/ExerciseDialog';
-import { ACTIONS_ROW, DANGER_TEXT, NEUTRAL_OUTLINED, TITLE_ROW_BUTTON, flushTextButtonInActionsRow } from '../../utils/buttonStyles';
+import { ACTIONS_ROW, DANGER_TEXT, NEUTRAL_OUTLINED, TITLE_ROW_BUTTON, flushTextButtonInActionsRowOnPage } from '../../utils/buttonStyles';
 import ActiveBadge from './ActiveBadge';
 import usePlans from './usePlans';
 import useArrivalState from './useArrivalState';
@@ -163,7 +163,7 @@ const PlanPage = () => {
           </Box>
 
           {plan.description && (
-            <Typography sx={{ fontSize: 16, color: 'text.secondary', lineHeight: 1.5, mb: 2 }}>{plan.description}</Typography>
+            <Typography sx={{ fontSize: '1rem', color: 'text.secondary', lineHeight: 1.5, mb: 2 }}>{plan.description}</Typography>
           )}
           {noticeReason && <ReadOnlyNotice reason={noticeReason} limits={account.limits} isFree={isFree} />}
 
@@ -192,7 +192,7 @@ const PlanPage = () => {
               <Button variant="outlined" onClick={handleOpenEditPlanDialog} sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600 }}>
                 {t('plans.edit_details')}
               </Button>
-              <Button onClick={handleOpenDeletePlanDialog} sx={(theme) => ({ ...DANGER_TEXT, ...flushTextButtonInActionsRow(theme) })}>
+              <Button onClick={handleOpenDeletePlanDialog} sx={(theme) => ({ ...DANGER_TEXT, ...flushTextButtonInActionsRowOnPage(theme) })}>
                 {t('plans.delete_plan_action')}
               </Button>
             </Box>

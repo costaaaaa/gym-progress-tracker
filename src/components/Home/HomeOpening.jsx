@@ -16,7 +16,7 @@ const DAY_TITLE = { fontFamily: TITLE_FONT_FAMILY, fontSize: '1.5rem', fontWeigh
 export const Greeting = ({ name, sx }) => {
   const { t } = useTranslation();
   return (
-    <Typography variant="h1" sx={{ fontSize: { xs: '1.75rem', md: '2.25rem' }, ...sx }}>
+    <Typography variant="h1" sx={{ fontSize: { xs: '1.75rem', md: '2.25rem' }, overflowWrap: 'anywhere', ...sx }}>
       {t('home.greeting', { name })}
     </Typography>
   );
@@ -71,7 +71,7 @@ const focusState = (view) => (view.proposedDay ? { suggestedDayId: view.proposed
 const OpeningHead = ({ name, sentence, gap }) => (
   <>
     <Greeting name={name} sx={{ lineHeight: 1.2, mb: sentence ? 0 : gap }} />
-    {sentence && <Typography sx={{ fontSize: 15, mt: 0.5, mb: gap, lineHeight: 1.5 }}>{sentence}</Typography>}
+    {sentence && <Typography sx={{ fontSize: '0.9375rem', mt: 0.5, mb: gap, lineHeight: 1.5 }}>{sentence}</Typography>}
   </>
 );
 
@@ -92,7 +92,7 @@ const RedOpening = ({ view, name, week }) => {
       }}
     >
       <OpeningHead name={name} sentence={view.sentence} gap={2.5} />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 6, rowGap: 2.5, alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 6, rowGap: 2.5, alignItems: 'start' }}>
         <Box>
           {title && (
             <>
@@ -163,7 +163,7 @@ const NeutralOpening = ({ view, name, nextDay, todayRecord, weightUnit, week }) 
               {t('home.today.see_workout')}
             </Button>
             {nextDay && (
-              <Typography sx={{ fontSize: 14, color: 'text.secondary', mt: 1.25, textAlign: 'center' }}>
+              <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', mt: 1.25, textAlign: 'center' }}>
                 {t('home.today.next', { day: nextDay.name })}
               </Typography>
             )}

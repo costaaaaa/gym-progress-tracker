@@ -9,7 +9,7 @@ const TITLE_ID = 'progress-week-title';
 const Stat = ({ label, value }) => (
   <Box sx={{ minWidth: 0 }}>
     <Typography variant="statNumber" sx={{ overflowWrap: 'anywhere' }}>{value}</Typography>
-    <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 0.5 }}>{label}</Typography>
+    <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 0.5 }}>{label}</Typography>
   </Box>
 );
 
@@ -26,7 +26,7 @@ const WeekCard = ({ stats, weightUnit }) => {
         <Stat label={t('progress.volume.sets')} value={stats.setsTotal} />
       </Box>
       {!stats.basic && (
-        <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 2 }}>
+        <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 2 }}>
           {t('progress.volume.previous_at', { count: stats.previousToDate })} <Delta value={stats.setsTotal - stats.previousToDate} /> · {t('progress.volume.previous_total', { count: stats.previousTotal })}
         </Typography>
       )}

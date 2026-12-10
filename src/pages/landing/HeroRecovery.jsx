@@ -42,7 +42,7 @@ const HeroRecovery = () => {
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' },
         gap: { xs: 4, md: 8 },
         alignItems: 'center',
         // Su desktop il primo schermo è pieno: sotto la Navbar (64) e il margine del Layout (32).
@@ -58,7 +58,7 @@ const HeroRecovery = () => {
         >
           {t('home.landing.hero.title')}
         </Typography>
-        <Typography sx={{ fontSize: { xs: 17, md: 19 }, color: 'text.primary', lineHeight: 1.55, mb: 3.5, maxWidth: 520 }}>
+        <Typography sx={{ fontSize: { xs: '1.0625rem', md: '1.1875rem' }, color: 'text.primary', lineHeight: 1.55, mb: 3.5, maxWidth: 520 }}>
           {t('home.landing.hero.sub')}
         </Typography>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -68,7 +68,7 @@ const HeroRecovery = () => {
             component={RouterLink}
             to={localizedPath('/register')}
             onClick={() => track('landing_cta_click', { position: 'hero' })}
-            sx={{ px: 4, py: 1.5, fontSize: 17, fontWeight: 700, borderRadius: radius.lg }}
+            sx={{ px: 4, py: 1.5, fontSize: '1.0625rem', fontWeight: 700, borderRadius: radius.lg }}
           >
             {t('home.hero.cta')}
           </Button>
@@ -76,17 +76,17 @@ const HeroRecovery = () => {
             component={RouterLink}
             to={localizedPath('/login')}
             color="inherit"
-            sx={{ px: 2, py: 1.5, fontSize: 16, fontWeight: 600 }}
+            sx={{ px: 2, py: 1.5, fontSize: '1rem', fontWeight: 600 }}
           >
             {t('home.hero.login')}
           </Button>
         </Box>
-        <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 2 }}>{t('home.hero.note')}</Typography>
+        <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 2 }}>{t('home.hero.note')}</Typography>
       </Box>
 
       <Box>
         <Card data-ui sx={{ p: { xs: 2.5, md: 3 } }}>
-          <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: 17, mb: 1.5 }}>
+          <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.0625rem', mb: 1.5 }}>
             {t('home.landing.hero.question')}
           </Typography>
           <Box role="group" aria-label={t('home.landing.hero.question')} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 3 }}>
@@ -100,7 +100,11 @@ const HeroRecovery = () => {
                   aria-pressed={selected}
                   color={selected ? 'secondary' : 'default'}
                   variant={selected ? 'filled' : 'outlined'}
-                  sx={{ ...CHIP_FONT, fontSize: 16, height: 40, borderRadius: '20px', px: 0.5 }}
+                  sx={{
+                    ...CHIP_FONT, fontSize: '1rem', height: 'auto', minHeight: 40, maxWidth: '100%', borderRadius: '20px', px: 0.5,
+                    // Con il testo ingrandito l'etichetta non sta in una riga: va a capo e il pulsante cresce (a 100% è alto 40 px, come prima)
+                    '& .MuiChip-label': { whiteSpace: 'normal', textOverflow: 'clip', overflowWrap: 'anywhere', py: 0.5 },
+                  }}
                 />
               );
             })}
@@ -109,7 +113,7 @@ const HeroRecovery = () => {
             <BodyVisualizer recoveryData={recovery} />
           </Box>
         </Card>
-        <Typography sx={{ fontSize: 16, color: 'text.secondary', mt: 1.5 }}>{t('home.showcase.subtitle')}</Typography>
+        <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 1.5 }}>{t('home.showcase.subtitle')}</Typography>
       </Box>
     </Box>
   );

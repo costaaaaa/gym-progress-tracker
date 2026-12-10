@@ -36,6 +36,7 @@ import {
 import { initialSetRows, toggleWarmupRow, rowTarget, rowPlannedSet } from '../utils/manualEntryRows';
 import { planSummary } from '../utils/plannedSets';
 import { fieldToKg, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../utils/weightUnit';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN, SHRINK_DIALOG_WRAP } from '../theme/dialogActionsWrap';
 
 const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
   const { t } = useTranslation();
@@ -212,7 +213,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
   };
 
   return (
-    <Dialog open={open} onClose={() => onClose(false)} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={() => onClose(false)} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <DialogTitle>{t('record.title')}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
@@ -246,7 +247,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
                   {index > 0 && <Divider sx={{ my: 2.5 }} />}
                   <ListItemText
                     primary={
-                      <Typography sx={{ fontWeight: 700, fontSize: 14, mb: 0.25 }}>
+                      <Typography sx={{ fontWeight: 700, fontSize: '0.875rem', mb: 0.25 }}>
                         {exercise.exercise_name}
                       </Typography>
                     }
@@ -376,7 +377,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
         </Box>
         {repsError && <Alert severity="error" sx={{ mt: 2 }}>{repsError}</Alert>}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
         <Button onClick={() => onClose(false)}>{t('common.cancel')}</Button>
         <Button 
           onClick={handleSave} 
@@ -387,9 +388,9 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
         </Button>
       </DialogActions>
 
-      <Dialog open={!!unusualSet} onClose={() => setUnusualSet(null)}>
+      <Dialog open={!!unusualSet} onClose={() => setUnusualSet(null)} sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
         <DialogTitle>{t('record.confirm_reps', { reps: unusualSet?.reps })}</DialogTitle>
-        <DialogActions>
+        <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
           <Button onClick={() => setUnusualSet(null)}>{t('record.fix')}</Button>
           <Button onClick={handleSubmit} variant="contained">{t('record.confirm_yes')}</Button>
         </DialogActions>

@@ -127,7 +127,7 @@ const History = () => {
     if (!isLoggedIn) {
       return (
         <Card sx={{ p: 3 }}>
-          <Typography sx={{ fontSize: 16, mb: 2 }}>{t('history.login_prompt')}</Typography>
+          <Typography sx={{ fontSize: '1rem', mb: 2 }}>{t('history.login_prompt')}</Typography>
           <MuiLink component={Link} to="/login" color="primary.text" sx={{ fontWeight: 'bold' }}>{t('history.go_login')}</MuiLink>
         </Card>
       );
@@ -169,10 +169,10 @@ const History = () => {
           value={view}
           onChange={(event, next) => next && replaceAddress(next === 'calendar' ? calendarParams() : listParams())}
           aria-label={t('history.view.label')}
-          sx={{ mb: 2.5 }}
+          sx={{ mb: 2.5, flexWrap: 'wrap' }}
         >
           {['list', 'calendar'].map((value) => (
-            <ToggleButton key={value} value={value} sx={{ minHeight: 44, px: 2.5, fontSize: 16, ...CHIP_FONT }}>{t(`history.view.${value}`)}</ToggleButton>
+            <ToggleButton key={value} value={value} sx={{ minHeight: 44, px: 2.5, fontSize: '1rem', ...CHIP_FONT }}>{t(`history.view.${value}`)}</ToggleButton>
           ))}
         </ToggleButtonGroup>
       )}

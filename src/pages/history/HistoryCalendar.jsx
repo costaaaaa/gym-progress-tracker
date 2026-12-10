@@ -77,7 +77,7 @@ const HistoryCalendar = ({ workouts, summaries, weightUnit, address, replaceAddr
         {/* Le iniziali non hanno nome utile: ogni giorno si legge già per esteso */}
         <Box aria-hidden="true" sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', mb: 0.5 }}>
           {weekdayInitials().map((initial, i) => (
-            <Typography key={i} sx={{ fontSize: 16, color: 'text.secondary', textAlign: 'center' }}>{initial}</Typography>
+            <Typography key={i} sx={{ fontSize: '1rem', color: 'text.secondary', textAlign: 'center' }}>{initial}</Typography>
           ))}
         </Box>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
@@ -100,7 +100,7 @@ const HistoryCalendar = ({ workouts, summaries, weightUnit, address, replaceAddr
                   '&.Mui-disabled': { color: 'text.disabled' },
                 }}
               >
-                <Typography component="span" sx={{ fontSize: 16, fontVariantNumeric: 'tabular-nums', fontWeight: day === today ? 700 : 400, textDecoration: day === today ? 'underline' : 'none' }}>
+                <Typography component="span" sx={{ fontSize: '1rem', fontVariantNumeric: 'tabular-nums', fontWeight: day === today ? 700 : 400, textDecoration: day === today ? 'underline' : 'none' }}>
                   {Number(day.slice(8))}
                 </Typography>
                 {/* Un pallino per allenamento, fino a tre: il numero vero sta nel nome del pulsante */}

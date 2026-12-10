@@ -28,10 +28,10 @@ export const ModuleInactive = ({ module, name, heading = 'h1' }) => {
       <Typography component={heading} variant="pageTitle" gutterBottom>
         {t('modules.inactive.title', { name: name ?? t(`modules.${module}.name`) })}
       </Typography>
-      <Typography sx={{ fontSize: 16, color: 'text.secondary', mb: 2 }}>{t('modules.inactive.text')}</Typography>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 2 }}>{t('modules.inactive.text')}</Typography>
       {failed && <Alert severity="error" sx={{ mb: 2 }}>{t('modules.inactive.turn_on_error')}</Alert>}
       <Box>
-        <Button variant="contained" onClick={turnOn} disabled={saving} startIcon={saving ? <ButtonSpinner size={16} /> : null} sx={{ minHeight: 44, fontSize: 16 }}>
+        <Button variant="contained" onClick={turnOn} disabled={saving} startIcon={saving ? <ButtonSpinner size={16} /> : null} sx={{ minHeight: 44, fontSize: '1rem' }}>
           {t('modules.turn_on')}
         </Button>
       </Box>

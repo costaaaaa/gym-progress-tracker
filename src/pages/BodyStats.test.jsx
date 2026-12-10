@@ -6,6 +6,7 @@ import BodyStats from './BodyStats';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { formatDate } from '../i18n/format';
 import { polylineX } from '../test/polyline';
+import { baseRulesOf, containerRulesOf } from '../test/containerCss';
 import { setBrowserTimeZone } from '../test/timeZone';
 import { textBelow } from '../test/minText';
 import { describedBy } from '../test/accessibleNames';
@@ -979,5 +980,60 @@ describe('eliminare una misurazione', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(deleteCalls()).toHaveLength(0);
+  });
+});
+
+// jsdom non fa il layout: con il testo al 200% (WCAG 1.4.10) le nove colonne dello storico non stanno a 600-844 px. Lo storico a tabella
+// scorre in orizzontale dentro il suo riquadro (non la pagina), raggiungibile da tastiera
+describe('storico, testo al 200%', () => {
+  const original = window.matchMedia;
+  beforeEach(() => { localStorage.setItem('themeMode', 'light'); records = measured(); });
+  afterEach(() => { window.matchMedia = original; });
+
+  it('la tabella sta in un riquadro con nome, raggiungibile da tastiera, che scorre in orizzontale', async () => {
+    await mount(themed);
+    const region = screen.getByRole('region', { name: 'Storico delle misure, scorre in orizzontale' });
+    // il nome del riquadro non è quello della tabella: un lettore di schermo li annuncia uno dopo l'altro
+    expect(region.getAttribute('aria-label')).not.toBe(history().getAttribute('aria-label'));
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(getComputedStyle(region).overflowX).toBe('auto');
+    expect(region.contains(history())).toBe(true);
+  });
+
+  it('sul telefono lo storico è una lista che va a capo: nessun riquadro scorrevole', async () => {
+    window.matchMedia = (query) => ({
+      matches: true, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    });
+    await mount(themed);
+    expect(screen.queryByRole('region', { name: 'Storico delle misure, scorre in orizzontale' })).toBeNull();
+  });
+});
+
+// Con il testo al 200% in 320 px il nome della misura («Torace», «Gamba») restava schiacciato tra il grafichetto e il valore: con la
+// card stretta (14 rem: a 100% la card più stretta, a 320 px, ne ha 15,25) la riga va a capo e il nome tiene una base minima in rem.
+// Sopra quella soglia la riga è quella di prima a ogni larghezza (a 100% tra 900 e 911 px la card a due colonne è larga 22 rem)
+describe('righe delle misure, testo al 200%', () => {
+  const NARROW = '(max-width: 14rem)';
+  beforeEach(() => { localStorage.setItem('themeMode', 'light'); records = measured(); });
+
+  it('la riga va a capo solo con la card stretta: nome con base in rem e valore a destra', async () => {
+    await mount(themed);
+    const rowEl = measureRow('Torace');
+    const name = screen.getByText('Torace', { selector: 'p' });
+    const value = rowEl.lastElementChild;
+    // senza la query, quella di prima: niente a capo, il nome prende lo spazio che resta
+    expect(baseRulesOf(rowEl)).not.toMatch(/flex-wrap:wrap/);
+    expect(baseRulesOf(name)).toMatch(/flex:1;/);
+    expect(baseRulesOf(name)).not.toMatch(/4rem/);
+    expect(baseRulesOf(value)).not.toMatch(/margin-left:auto/);
+    // a 100% il nome sta nella sua colonna senza spezzarsi anche quando è largo qualche pixel più della colonna (a 908 px «Muscolo» è 5 px
+    // più largo di 60: come su main sporge nello spazio tra le colonne). Il layout lo fa ereditare `anywhere` e spezzerebbe «Muscol/o»
+    expect(baseRulesOf(name)).toMatch(/overflow-wrap:normal/);
+    // con la query
+    expect(containerRulesOf(rowEl).find((r) => r.query === NARROW)?.body).toContain('flex-wrap:wrap');
+    expect(containerRulesOf(name).find((r) => r.query === NARROW)?.body).toContain('flex:1 1 4rem');
+    expect(containerRulesOf(name).find((r) => r.query === NARROW)?.body).toContain('overflow-wrap:anywhere');
+    expect(containerRulesOf(value).find((r) => r.query === NARROW)?.body).toContain('margin-left:auto');
   });
 });
