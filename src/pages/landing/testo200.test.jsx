@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { mediaStyle } from '../../test/mediaStyle';
-import { ownRulesOf } from '../../test/containerCss';
+import { ownRulesOf, baseRulesOf, containerRulesOf, isInlineContainer } from '../../test/containerCss';
 import Landing from './Landing';
 import AuthLayout from '../../components/Auth/AuthLayout';
 
@@ -64,5 +64,31 @@ describe('scelta dell\'allenamento di ieri', () => {
     const chip = label.closest('.MuiChip-root');
     expect(getComputedStyle(chip).height).toBe('auto');
     expect(getComputedStyle(chip).minHeight).toBe('40px');
+  });
+});
+
+// Il telefono finto è largo 320 px ma a 320 px di finestra la pagina gliene lascia 288: dentro, «72,5 kg» va a capo e la terza riga
+// delle serie finisce nella colonna nascosta (tagliata), dentro un disegno `aria-hidden`. Con il testo ingrandito (a 200% 288 px sono 9 rem)
+// il corpo del disegno segue la larghezza che ha (1/20, 14,4 px a 288 px, mai oltre 16 px): come un'immagine che si rimpicciolisce. A 100% il contenitore
+// è largo almeno 18 rem e la soglia (17 rem) non scatta: il corpo resta 16 px e nulla cambia.
+describe('telefono finto della landing: sta nella larghezza della pagina', () => {
+  it('il corpo del disegno segue la larghezza del contenitore solo sotto 17 rem, il resto resta a 16 px', () => {
+    const { container } = render(inApp(<Landing />));
+    const phones = [...container.querySelectorAll('[data-phone]')];
+    expect(phones.length).toBe(2); // il telefono del lavoro e quello del recupero
+    phones.forEach((phone) => {
+      expect(baseRulesOf(phone)).toMatch(/font-size:16px/);
+      expect(baseRulesOf(phone)).not.toMatch(/cqw/);
+      expect(containerRulesOf(phone)).toEqual([{ query: '(max-width: 17rem)', body: expect.stringContaining('font-size:min(16px, calc(100cqw / 20))') }]);
+    });
+  });
+
+  it('un antenato dei telefoni è il contenitore della query (senza, la regola non si applica mai)', () => {
+    const { container } = render(inApp(<Landing />));
+    let el = container.querySelector('[data-phone]').parentElement;
+    while (el && !isInlineContainer(el)) el = el.parentElement;
+    expect(el).not.toBeNull();
+    // il contenitore sta dentro la scena (non è il Layout, che è largo quanto la pagina anche con due colonne)
+    expect(container.querySelector('[data-phone]').closest('section').contains(el)).toBe(true);
   });
 });
