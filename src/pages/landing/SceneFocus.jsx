@@ -4,7 +4,7 @@ import { formatNumber } from '../../i18n/format';
 import { TABULAR, TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { sceneSx, stageSx, useScrollScene } from './useScrollScene';
 import { radius } from '../../theme/radius';
-import { ILLUSTRATION_TEXT, ILLUSTRATION_FIT_WIDTH } from './illustration';
+import { ILLUSTRATION_FIT_WIDTH } from './illustration';
 
 const TOTAL_SETS = 4;
 const REST_SECONDS = 90;
@@ -83,7 +83,6 @@ const Phone = ({ children, sx }) => (
       position: 'relative',
       overflow: 'hidden',
       flexShrink: 0,
-      ...ILLUSTRATION_TEXT,
       ...ILLUSTRATION_FIT_WIDTH,
       ...sx,
     }}

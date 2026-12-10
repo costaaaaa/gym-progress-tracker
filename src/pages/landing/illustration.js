@@ -6,4 +6,5 @@ export const ILLUSTRATION_TEXT = { fontSize: '16px' };
 // Un disegno largo più della pagina (il telefono, 320 px, con 288 px a 320 px di finestra): il corpo segue la larghezza del contenitore,
 // come un'immagine che si rimpicciolisce (14,4 px a 288 px), e non supera mai 16 px. Con un contenitore di 320 px o più il corpo resta 16 px,
 // a qualunque dimensione del testo. Un antenato del disegno deve essere un contenitore (`containerType: 'inline-size'`): senza, 100cqw è la finestra.
-export const ILLUSTRATION_FIT_WIDTH = { fontSize: 'min(16px, calc(100cqw / 20))' };
+// Senza `cqw` (browser vecchi) la dichiarazione con 100cqw sarebbe scartata e il disegno prenderebbe il corpo della pagina: resta il ripiego a 16 px.
+export const ILLUSTRATION_FIT_WIDTH = { fontSize: '16px', '@supports (width: 1cqw)': { fontSize: 'min(16px, calc(100cqw / 20))' } };
