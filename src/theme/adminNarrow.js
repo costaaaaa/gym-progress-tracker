@@ -10,7 +10,7 @@ export const ADMIN_CARD_SX = { p: '24px', containerType: 'inline-size' };
 export const NARROW_FILTER = '@container (max-width: 12.8rem)';
 
 // Il campo di ricerca e il pulsante «Cerca»: sotto questa larghezza il campo non basta più accanto al pulsante e questo scende
-export const NARROW_SEARCH = '@container (max-width: 12rem)';
+const NARROW_SEARCH = '@container (max-width: 12rem)';
 
 // La ricerca di Gruppi e di Livello utente: la riga con il campo e «Cerca». A 100% la riga è quella di sempre (il campo a tutta
 // larghezza, il pulsante accanto); con la scheda stretta va a capo e il campo prende una riga sua (base 8 rem). Il segnaposto va a capo
@@ -21,4 +21,3 @@ export const ADMIN_SEARCH = {
   field: { [NARROW_SEARCH]: fieldInRow(8) },
   button: { minWidth: '4rem', minHeight: FIELD_HEIGHT, alignSelf: 'flex-start', overflowWrap: 'normal', [NARROW_SEARCH]: { overflowWrap: 'anywhere' } },
 };
-

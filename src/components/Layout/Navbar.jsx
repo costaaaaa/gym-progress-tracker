@@ -27,8 +27,8 @@ const SIGN_IN_PX = { xs: 1, sm: '18px' };
 // entrano nelle colonne `1fr auto 1fr` e si sovrapponevano. Sotto questa larghezza della barra, in rem (la barra, AppBar, a md è larga
 // almeno 56 rem a 100%, quindi non scatta mai a 100% né fino al 175%), la scritta resta solo per gli screen reader e le colonne
 // sono «auto, il resto, auto».
-// (con lo spazio dopo i due punti: la chiave `@media (min-width:900px)` è già quella dei valori per breakpoint di MUI e la sostituirebbe)
-const MD_UP = '@media (min-width: 900px)';
+// (la query a md sta in un elemento a parte dell'array `sx`, con `theme.breakpoints.up('md')`: nello stesso oggetto dei valori per
+// breakpoint di MUI avrebbe la stessa chiave e li sostituirebbe)
 const NARROW_BAR = '@container (max-width: 30.5rem)';
 
 // Il pulsante «Inizia allenamento»: stesso aspetto nel pulsante vero e nel righello che ne misura la larghezza intera
@@ -129,6 +129,7 @@ const Navbar = ({ redBar = false }) => {
     const group = groupRef.current;
     const toolbar = toolbarRef.current;
     if (!hasMainButton || !right || !ruler || !group || !toolbar) return undefined;
+    const fonts = document.fonts;
     const measure = () => {
       const [logo, center] = toolbar.children;
       const kids = [...right.children].filter((el) => el !== ruler);
@@ -137,13 +138,26 @@ const Navbar = ({ redBar = false }) => {
       const available = (rightEdge - logo.getBoundingClientRect().left - center.getBoundingClientRect().width) / 2;
       const rest = kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left - group.getBoundingClientRect().width;
       // 0,1 px di tolleranza: il browser misura al sessantaquattresimo di pixel, e la scritta che sta di giusto resta
-      setIconOnly(rest + ruler.getBoundingClientRect().width > available + 0.1);
+      const fits = rest + ruler.getBoundingClientRect().width <= available + 0.1;
+      // Con i caratteri ancora in caricamento le larghezze sono quelle del carattere di riserva, più strette: la barra si dipingerebbe con
+      // la scritta a capo (69 px) e poi si correggerebbe (64 px). Finché non sono pronti il pulsante è solo icona (la barra ha l'altezza
+      // di sempre); a caricamento finito si rimisura. Lo stato si legge dopo i rettangoli: è la loro lettura a far partire il layout, e
+      // con lui il caricamento dei caratteri usati. (jsdom non ha `document.fonts`)
+      setIconOnly(fonts?.status === 'loading' || !fits);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(toolbar);
+    // il centro (le voci): il grassetto della voce attiva ne cambia la larghezza senza che la barra cambi
+    observer.observe(toolbar.children[1]);
     observer.observe(ruler);
-    return () => observer.disconnect();
+    fonts?.addEventListener('loadingdone', measure);
+    fonts?.addEventListener('loadingerror', measure);
+    return () => {
+      observer.disconnect();
+      fonts?.removeEventListener('loadingdone', measure);
+      fonts?.removeEventListener('loadingerror', measure);
+    };
   }, [hasMainButton, mainAction?.label]);
 
   const isActive = (path) => {
@@ -174,20 +188,22 @@ const Navbar = ({ redBar = false }) => {
     >
       <Toolbar
         ref={toolbarRef}
-        sx={{
-          // Telefoni: riga che va a capo se i controlli non stanno accanto al marchio (spaziatura del testo)
-          display: { xs: 'flex', sm: 'grid' },
-          flexWrap: 'wrap',
-          rowGap: 0.5,
-          gridTemplateColumns: { sm: 'minmax(0, 1fr) auto', md: 'minmax(0, 1fr) auto minmax(0, 1fr)' },
-          alignItems: 'center',
-          minHeight: '64px !important',
-          maxWidth: '1180px',
-          mx: 'auto',
-          width: '100%',
-          px: { xs: 2, md: '32px' },
-          [MD_UP]: { [NARROW_BAR]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' } },
-        }}
+        sx={[
+          {
+            // Telefoni: riga che va a capo se i controlli non stanno accanto al marchio (spaziatura del testo)
+            display: { xs: 'flex', sm: 'grid' },
+            flexWrap: 'wrap',
+            rowGap: 0.5,
+            gridTemplateColumns: { sm: 'minmax(0, 1fr) auto', md: 'minmax(0, 1fr) auto minmax(0, 1fr)' },
+            alignItems: 'center',
+            minHeight: '64px !important',
+            maxWidth: '1180px',
+            mx: 'auto',
+            width: '100%',
+            px: { xs: 2, md: '32px' },
+          },
+          (muiTheme) => ({ [muiTheme.breakpoints.up('md')]: { [NARROW_BAR]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' } } }),
+        ]}
       >
         {/* Sinistra: logo */}
         <Box
@@ -221,13 +237,16 @@ const Navbar = ({ redBar = false }) => {
             </Box>
           )}
           <Typography
-            sx={{
-              fontFamily: TITLE_FONT_FAMILY,
-              fontWeight: 700,
-              fontSize: '1rem',
-              lineHeight: 1,
-              ...(phoneApp ? {} : { [BELOW_360]: visuallyHidden, [MD_UP]: { [NARROW_BAR]: visuallyHidden } }),
-            }}
+            sx={[
+              {
+                fontFamily: TITLE_FONT_FAMILY,
+                fontWeight: 700,
+                fontSize: '1rem',
+                lineHeight: 1,
+                ...(phoneApp ? {} : { [BELOW_360]: visuallyHidden }),
+              },
+              !phoneApp && ((muiTheme) => ({ [muiTheme.breakpoints.up('md')]: { [NARROW_BAR]: visuallyHidden } })),
+            ]}
           >
             LiftIndex
           </Typography>
@@ -268,7 +287,7 @@ const Navbar = ({ redBar = false }) => {
         {/* Destra: toggle tema, avatar / auth — stessa struttura su mobile e desktop */}
         <Box sx={{ display: 'flex', flexWrap: { xs: 'wrap', md: 'nowrap' }, justifyContent: 'flex-end', alignItems: 'center', gap: 1.5, justifySelf: 'end', ml: { xs: 'auto', sm: 0 }, position: 'relative' }} ref={rightRef}>
           {/* Desktop: pulsante diviso. «Inizia allenamento» («Riprendi» con uno a metà) e, a parte, il menu delle altre azioni */}
-          {!isMobile && authVerified && showAppNav && (
+          {hasMainButton && (
             <>
               <ButtonGroup variant="contained" disableElevation ref={groupRef}>
                 <MainActionButton iconOnly={iconOnly} action={mainAction} />

@@ -334,6 +334,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
                 </FieldFitToText>
                 <Button
                   variant="outlined"
+                  sx={{ px: 1 }}
                   startIcon={creating ? <ButtonSpinner size={16} /> : <AddIcon />}
                   onClick={handleCreate}
                   disabled={!canCreate}

@@ -60,8 +60,8 @@ describe('WrapPlaceholderField', () => {
     expect(onChange.mock.results[0].value).toBe('Panca piana');
   });
 
-  // Invio invia il modulo (premendo il suo pulsante di invio); se chi usa il campo ha già gestito Invio (`preventDefault`: nel dialogo
-  // dell'esercizio lo usa per creare), il modulo non si invia una seconda volta
+  // Invio invia il modulo (premendo il suo pulsante di invio); se chi usa il campo ha già gestito Invio con `preventDefault` nel suo
+  // `onKeyDown`, il modulo non si invia una seconda volta
   describe('Invio in un modulo', () => {
     const renderInForm = (onKeyDown) => {
       const onSubmit = vi.fn((e) => e.preventDefault());

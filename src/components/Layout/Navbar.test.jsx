@@ -478,6 +478,14 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
 
   // I rettangoli del browser hanno frazioni di pixel: a 941 px «Start workout» sta con 0 px di margine su `main` (non va a capo) e la
   // misura può dare un'eccedenza di qualche centesimo. Fino a 0,1 px la scritta resta
+  // Il grassetto della voce attiva cambia la larghezza del centro senza che la barra cambi: senza osservarlo, passando da /progressi a /
+  // il pulsante resterebbe com'era e la misura sarebbe quella della pagina di prima
+  it('si osserva anche il centro (le voci): il grassetto della voce attiva ne cambia la larghezza', () => {
+    available(need('Inizia allenamento') + 20);
+    mount();
+    expect(observed).toContain(document.querySelector('.MuiToolbar-root').children[1]);
+  });
+
   it('un decimo di pixel di scarto non basta a nascondere la scritta, due decimi sì', () => {
     available(need('Inizia allenamento') - 0.05);
     expect(hidden(labelOf(mount()))).toBe(false);
@@ -537,6 +545,111 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
     const ruler = document.querySelector('.MuiToolbar-root .MuiButtonGroup-root[aria-hidden="true"]');
     expect(ruler).toBeTruthy();
     expect(getComputedStyle(ruler).visibility).toBe('hidden');
+  });
+
+  // L'osservatore della misura si stacca allo smontaggio e quando il pulsante sparisce (passaggio a telefono): altrimenti continua a
+  // misurare una barra che non ha più il righello
+  describe('osservatore della misura', () => {
+    let instances;
+    beforeEach(() => {
+      instances = [];
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(cb) { this.cb = cb; this.observed = []; this.disconnected = 0; instances.push(this); }
+        observe(el) { this.observed.push(el); }
+        disconnect() { this.disconnected += 1; }
+      });
+      available(need('Inizia allenamento') + 20);
+    });
+    // quello della misura è l'osservatore che guarda il righello (l'altro pubblica --navbar-height)
+    const measuring = () => instances.filter((i) => i.observed.some((el) => el.matches('.MuiButtonGroup-root[aria-hidden="true"]')));
+
+    it('allo smontaggio si stacca', () => {
+      mount();
+      expect(measuring()).toHaveLength(1);
+      expect(measuring()[0].disconnected).toBe(0);
+      cleanup();
+      expect(measuring()[0].disconnected).toBe(1);
+    });
+
+    it('quando il pulsante sparisce (passaggio a telefono) si stacca, e non ne parte un altro', () => {
+      const listeners = new Set();
+      let phone = false;
+      window.matchMedia = (query) => ({
+        get matches() { return phone && query.includes('max-width'); },
+        media: query,
+        addEventListener(_, cb) { listeners.add(cb); },
+        removeEventListener(_, cb) { listeners.delete(cb); },
+        addListener(cb) { listeners.add(cb); },
+        removeListener(cb) { listeners.delete(cb); },
+      });
+      try {
+        mount();
+        expect(measuring()).toHaveLength(1);
+        phone = true;
+        act(() => { listeners.forEach((cb) => cb({ matches: true })); });
+        expect(document.querySelector('.MuiButtonGroup-root')).toBeNull();
+        expect(measuring()).toHaveLength(1);
+        expect(measuring()[0].disconnected).toBe(1);
+      } finally {
+        window.matchMedia = realMatchMedia;
+      }
+    });
+  });
+
+  // Con i caratteri ancora in caricamento le larghezze sono quelle del carattere di riserva, più strette: «sta» sarebbe una bugia, la
+  // barra si dipingerebbe con la scritta a capo (69 px) e poi si correggerebbe (64 px), uno spostamento che `main` non ha. Finché i
+  // caratteri non sono pronti il pulsante è solo icona (la barra ha l'altezza di sempre), poi si rimisura
+  describe('caratteri in caricamento', () => {
+    let fonts;
+    let listeners;
+    beforeEach(() => {
+      listeners = {};
+      fonts = {
+        status: 'loading',
+        addEventListener: vi.fn((type, cb) => { (listeners[type] ||= new Set()).add(cb); }),
+        removeEventListener: vi.fn((type, cb) => { listeners[type]?.delete(cb); }),
+      };
+      Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+      available(need('Inizia allenamento') + 20);
+    });
+    afterEach(() => { delete document.fonts; });
+    const finish = (type = 'loadingdone') => act(() => { fonts.status = 'loaded'; listeners[type].forEach((cb) => cb()); });
+
+    it('la scritta sta, ma i caratteri si stanno caricando: solo icona', () => {
+      expect(hidden(labelOf(mount()))).toBe(true);
+    });
+
+    it('a caratteri pronti si rimisura e la scritta torna', () => {
+      mount();
+      finish();
+      expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(false);
+    });
+
+    it('anche se un carattere non si carica (loadingerror) si rimisura', () => {
+      mount();
+      finish('loadingerror');
+      expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(false);
+    });
+
+    it('a caratteri pronti e la scritta che non sta resta solo icona', () => {
+      available(need('Inizia allenamento') - 30);
+      mount();
+      finish();
+      expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(true);
+    });
+
+    it('con i caratteri già pronti si misura subito, senza il lampo solo icona', () => {
+      fonts.status = 'loaded';
+      expect(hidden(labelOf(mount()))).toBe(false);
+    });
+
+    it('allo smontaggio l\'ascolto dei caratteri si toglie', () => {
+      mount();
+      const { calls } = fonts.addEventListener.mock;
+      cleanup();
+      calls.forEach(([type, cb]) => expect(fonts.removeEventListener).toHaveBeenCalledWith(type, cb));
+      expect(calls.length).toBeGreaterThan(0);
+    });
   });
 
   it('senza pulsante (ospite) non si misura niente', () => {

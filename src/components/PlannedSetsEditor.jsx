@@ -34,7 +34,6 @@ const WrapRow = ({ children, ...props }) => {
     const row = ref.current;
     const measure = () => setBelow(row.lastElementChild.getBoundingClientRect().top > row.firstElementChild.getBoundingClientRect().top + 1);
     measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(measure);
     observer.observe(row);
     return () => observer.disconnect();

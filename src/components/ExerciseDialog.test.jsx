@@ -276,4 +276,14 @@ describe('ExerciseDialog · testo al 200%', () => {
     expect(ownRulesOf(cell)).toContain('min-width:min-content');
     expect(ownRulesOf(cell)).not.toContain('ch +');
   });
+
+  // «Crea» ha 8 px di rientro per lato (non i 18 del tema): è largo quanto basta a stare accanto al campo a 412-414 px, dove `main` tiene
+  // il segnaposto intero e «Crea» schiacciato; con il rientro pieno scenderebbe sotto il campo (+52 px) dove `main` non ha difetti
+  it('«Crea» ha 8 px di rientro per lato', async () => {
+    await apri();
+    await scegliGruppo('Petto');
+    const rules = ownRulesOf(screen.getByRole('button', { name: 'Crea' }));
+    expect(rules).toContain('padding-left:8px');
+    expect(rules).toContain('padding-right:8px');
+  });
 });

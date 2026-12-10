@@ -36,9 +36,6 @@ export const baseRulesOf = (el) => {
   return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`(?<!\\{)\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
 };
 
-// Come containerRulesOf, ma per i discendenti dell'elemento: `@container (...){.classe .Mui-figlio{...}}`
-export const containerChildRulesOf = (el, child) => containerRulesOf(el, ` ${child.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
-
 // Le dichiarazioni che emotion ha scritto per i discendenti dell'elemento (`.classe .Mui-figlio{...}`), fuori da ogni query
 export const descendantRulesOf = (el, child) => {
   const text = css();
