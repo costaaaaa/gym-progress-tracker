@@ -37,8 +37,9 @@ const MAIN_BUTTON_SX = { fontSize: '0.875rem', whiteSpace: 'nowrap' };
 // Solo icona (▶ più la freccia del menu): largo come la freccia, l'icona al centro
 const ICON_ONLY_SX = { minWidth: 40, px: 0.5, '& .MuiButton-startIcon': { m: 0 } };
 
-// Margine sulla scritta finché i caratteri si caricano: il carattere di riserva è più stretto di Inter (circa il 5%); 1,06 è il più piccolo
-// che, misurato a passi di 1 px con caricamenti a freddo, toglie lo spostamento di altezza (64→69 px) in italiano e in inglese
+// Margine sulla scritta finché il carattere della scritta (Inter) non è pronto e il caricamento è in corso: il carattere di riserva è
+// più stretto di Inter (circa il 5%); 1,06 è il più piccolo che, misurato a passi di 1 px con caricamenti a freddo, toglie lo
+// spostamento di altezza (64→69 px) in italiano e in inglese
 const FALLBACK_FONT_MARGIN = 1.06;
 
 // Il pulsante principale del gruppo. Con la scritta troppo larga per la colonna è solo icona: il nome resta per gli screen reader
@@ -147,11 +148,13 @@ const Navbar = ({ redBar = false }) => {
       const rightEdge = right.getBoundingClientRect().right;
       const available = (rightEdge - logo.getBoundingClientRect().left - center.getBoundingClientRect().width) / 2;
       const rest = kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left - group.getBoundingClientRect().width;
-      const loading = fonts ? !fonts.check(getComputedStyle(ruler.firstElementChild).font) : false;
+      const loading = fonts ? fonts.status === 'loading' && !fonts.check(getComputedStyle(ruler.firstElementChild).font) : false;
       // Finché il carattere della scritta non è arrivato le larghezze sono quelle del carattere di riserva, più strette di Inter: la scritta
       // che oggi sta potrebbe non starci a caricamento finito, e la barra si dipingerebbe a 69 px (scritta a capo) prima di correggersi. In
-      // quel momento la scritta deve starci con un margine; arrivato il carattere (`fonts.check` sul suo font, non `fonts.status`, che
-      // aspetta anche gli altri, come Lexend) la misura è esatta, e si rimisura a `loadingdone` e `loadingerror`. Il margine vale per un
+      // quel momento la scritta deve starci con un margine. Il margine c'è solo se il caricamento è in corso (`status` 'loading') e il
+      // carattere della scritta non è ancora pronto (`fonts.check` sul suo font: `status` da solo aspetta anche gli altri, come Lexend).
+      // Se Inter non si carica `check` resta false per sempre, ma a `loadingerror` lo `status` torna 'loaded' e la misura è esatta. Si
+      // rimisura a `loadingdone` e `loadingerror`. Il margine vale per un
       // carattere di riserva stretto come quello provato: con uno più stretto la scritta (nowrap) può non starci per un fotogramma, ma
       // non va a capo. I rettangoli si leggono prima: è la loro lettura a far partire il layout, e con lui il caricamento dei caratteri.
       // (jsdom non ha `document.fonts`)
@@ -330,7 +333,7 @@ const Navbar = ({ redBar = false }) => {
                 variant="contained"
                 disableElevation
                 aria-hidden="true"
-                sx={{ position: 'absolute', top: 0, right: 0, visibility: 'hidden', pointerEvents: 'none', width: 'max-content', whiteSpace: 'nowrap' }}
+                sx={{ position: 'absolute', top: 0, right: 0, visibility: 'hidden', pointerEvents: 'none', width: 'max-content' }}
               >
                 <Button component="span" tabIndex={-1} startIcon={<mainAction.Icon />} sx={MAIN_BUTTON_SX}>{mainAction.label}</Button>
                 <Button component="span" tabIndex={-1} sx={{ px: 0.5, minWidth: 40 }}><ArrowDropDownIcon /></Button>

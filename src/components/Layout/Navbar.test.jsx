@@ -498,12 +498,9 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
 
   // Con un carattere di riserva più stretto del previsto (Roboto) la scritta può passare il margine e non stare: senza nowrap andrebbe a
   // capo e la barra si alzerebbe per un fotogramma. A regime la scritta si mostra solo se sta, quindi nowrap non cambia niente
-  it('la scritta del pulsante non va a capo, né nel pulsante vero né nel righello', () => {
+  it('la scritta del pulsante vero non va a capo', () => {
     available(need('Inizia allenamento') + 20);
-    const link = mount();
-    expect(ownRulesOf(link)).toMatch(/white-space:nowrap/);
-    const ruler = link.closest('.MuiButtonGroup-root').parentElement.querySelector(':scope > .MuiButtonGroup-root[aria-hidden="true"]');
-    expect(ownRulesOf(ruler.firstElementChild)).toMatch(/white-space:nowrap/);
+    expect(ownRulesOf(mount())).toMatch(/white-space:nowrap/);
   });
 
   it('solo icona: ▶ con la freccia, largo come la freccia (40 px), il nome resta e compare nel tooltip', async () => {
@@ -629,7 +626,12 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
       available(need('Inizia allenamento') + 5);
     });
     afterEach(() => { delete document.fonts; });
-    const finish = (type = 'loadingdone') => act(() => { fonts.ready = true; fonts.status = 'loaded'; listeners[type].forEach((cb) => cb()); });
+    // Come nel browser: dopo un errore il carattere non è mai pronto (`check` resta false) ma `status` torna 'loaded'
+    const finish = (type = 'loadingdone') => act(() => {
+      if (type === 'loadingdone') fonts.ready = true;
+      fonts.status = 'loaded';
+      listeners[type].forEach((cb) => cb());
+    });
     const link = () => screen.getByRole('link', { name: 'Inizia allenamento' });
 
     // Il righello «Inizia allenamento» è largo 240 px: ×1,06 sono 254,4, cioè 14,4 px più dello spazio che gli serve a misura esatta
@@ -654,6 +656,16 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
       expect(hidden(labelOf(mount()))).toBe(false);
     });
 
+    // `check` vuole il font della scritta (il righello), non quello del body: la mutazione che gli passa un altro font deve fallire
+    it('si chiede ai caratteri se è pronto il font della scritta del righello', () => {
+      mount();
+      const ruler = document.querySelector('.MuiButtonGroup-root[aria-hidden="true"]').firstElementChild;
+      const font = getComputedStyle(ruler).font;
+      expect(font).not.toBe('');
+      expect(font).not.toBe(getComputedStyle(document.body).font);
+      expect(fonts.check).toHaveBeenCalledWith(font);
+    });
+
     it('a caratteri pronti si rimisura e la scritta torna', () => {
       mount();
       expect(hidden(labelOf(link()))).toBe(true);
@@ -661,11 +673,18 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
       expect(hidden(labelOf(link()))).toBe(false);
     });
 
-    it('anche se un carattere non si carica (loadingerror) si rimisura', () => {
+    // Inter non si carica: `check` resta false per sempre, ma `status` torna 'loaded' e la misura è quella esatta, senza il margine
+    it('se il carattere non si carica (loadingerror) si rimisura esatta: la scritta che sta di poco compare', () => {
       mount();
       expect(hidden(labelOf(link()))).toBe(true);
       finish('loadingerror');
+      expect(fonts.check()).toBe(false);
       expect(hidden(labelOf(link()))).toBe(false);
+    });
+
+    it('se il carattere non si carica, a caricamento finito il margine non c\'è nemmeno al primo disegno', () => {
+      fonts.status = 'loaded'; // errore già avvenuto: check resta false
+      expect(hidden(labelOf(mount()))).toBe(false);
     });
 
     it('a caratteri pronti e la scritta che non sta resta solo icona', () => {
