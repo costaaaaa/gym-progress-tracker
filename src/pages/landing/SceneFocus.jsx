@@ -4,7 +4,7 @@ import { formatNumber } from '../../i18n/format';
 import { TABULAR, TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { sceneSx, stageSx, useScrollScene } from './useScrollScene';
 import { radius } from '../../theme/radius';
-import { ILLUSTRATION_TEXT } from './illustration';
+import { ILLUSTRATION_TEXT, ILLUSTRATION_FIT_WIDTH } from './illustration';
 
 const TOTAL_SETS = 4;
 const REST_SECONDS = 90;
@@ -84,10 +84,7 @@ const Phone = ({ children, sx }) => (
       overflow: 'hidden',
       flexShrink: 0,
       ...ILLUSTRATION_TEXT,
-      // A 320 px di finestra la pagina lascia 288 px al telefono (largo 320) e il suo contenuto non ci sta più: con il testo ingrandito
-      // (288 px sono 9 rem a 200%) il corpo del disegno segue la larghezza che ha, come un'immagine che si rimpicciolisce (14,4 px a 288 px) e mai più grande di 16 px.
-      // A 100% il contenitore è largo almeno 18 rem: la soglia non scatta e il corpo resta 16 px.
-      '@container (max-width: 17rem)': { fontSize: 'min(16px, calc(100cqw / 20))' },
+      ...ILLUSTRATION_FIT_WIDTH,
       ...sx,
     }}
   >
