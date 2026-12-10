@@ -608,8 +608,8 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
   // Finché il carattere della scritta (Inter) non è arrivato le larghezze sono quelle del carattere di riserva, più strette di circa il 5%:
   // la scritta sta solo se il righello per 1,06 sta nello spazio, così la barra non si dipinge con la scritta a capo (69 px) per poi
   // correggersi, e dove la scritta sta davvero compare fin dal primo disegno. Quando il carattere della scritta è arrivato la misura è
-  // esatta, anche se un altro carattere (Lexend, il titolo) è ancora in caricamento: vale `fonts.check` sul carattere della scritta,
-  // non `fonts.status`, che è lo stato di tutti. A `loadingdone` e `loadingerror` si rimisura.
+  // esatta, anche se un altro carattere (Lexend, il titolo) è ancora in caricamento: vale `fonts.check` sul carattere della scritta
+  // finché `status` è 'loading'; a caricamento finito, anche dopo un errore, la misura è esatta. A `loadingdone` e `loadingerror` si rimisura.
   describe('caratteri in caricamento', () => {
     let fonts;
     let listeners;
@@ -678,7 +678,7 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
       mount();
       expect(hidden(labelOf(link()))).toBe(true);
       finish('loadingerror');
-      expect(fonts.check()).toBe(false);
+      expect(fonts.ready).toBe(false);
       expect(hidden(labelOf(link()))).toBe(false);
     });
 

@@ -20,6 +20,9 @@ beforeEach(() => {
     if (String(url).includes('exercise/read_all.php')) {
       return Promise.resolve(json({ records: RECORDS }));
     }
+    if (String(url).includes('exercise/similar.php')) {
+      return Promise.resolve(json({ success: true, records: [] }));
+    }
     return Promise.resolve(json({ success: true, exercise: { id: 99, name: 'Nuovo', muscle_group: 'gambe' } }, 201));
   });
   vi.stubGlobal('fetch', fetchMock);

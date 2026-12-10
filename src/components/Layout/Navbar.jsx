@@ -154,10 +154,9 @@ const Navbar = ({ redBar = false }) => {
       // quel momento la scritta deve starci con un margine. Il margine c'è solo se il caricamento è in corso (`status` 'loading') e il
       // carattere della scritta non è ancora pronto (`fonts.check` sul suo font: `status` da solo aspetta anche gli altri, come Lexend).
       // Se Inter non si carica `check` resta false per sempre, ma a `loadingerror` lo `status` torna 'loaded' e la misura è esatta. Si
-      // rimisura a `loadingdone` e `loadingerror`. Il margine vale per un
-      // carattere di riserva stretto come quello provato: con uno più stretto la scritta (nowrap) può non starci per un fotogramma, ma
-      // non va a capo. I rettangoli si leggono prima: è la loro lettura a far partire il layout, e con lui il caricamento dei caratteri.
-      // (jsdom non ha `document.fonts`)
+      // rimisura a `loadingdone` e `loadingerror`. Il margine vale per un carattere di riserva stretto come quello provato: con uno più
+      // stretto la scritta (nowrap) può non starci per un fotogramma, ma non va a capo. I rettangoli si leggono prima: è la loro lettura
+      // a far partire il layout, e con lui il caricamento dei caratteri. (jsdom non ha `document.fonts`)
       const rulerWidth = ruler.getBoundingClientRect().width * (loading ? FALLBACK_FONT_MARGIN : 1);
       // 0,1 px di tolleranza: il browser misura al sessantaquattresimo di pixel, e la scritta che sta di giusto resta
       setIconOnly(rest + rulerWidth > available + 0.1);
