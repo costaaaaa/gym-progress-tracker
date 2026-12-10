@@ -86,6 +86,19 @@ describe('LabeledDatePicker · testo al 200%', () => {
     expect(getComputedStyle(root).paddingRight).toBe('14px');
   });
 
+  // MUI dà al contenitore del pulsante `height: 0.01em`, per non allungare la riga. Quando il pulsante va a capo sotto la data (testo
+  // ingrandito, anche tra 8,5 e 10 rem di campo) quella riga è alta quasi zero: il pulsante la sborda in alto sull'input e in basso sul
+  // testo d'aiuto. Con l'altezza del contenuto la riga lo contiene; in una riga sola il pulsante (40 px) è basso come l'input o meno
+  it('il contenitore del pulsante ha l\'altezza del pulsante, non 0,01em: a capo non sborda sull\'input e sul testo d\'aiuto', () => {
+    mockPointer(true);
+    mount();
+    const adornment = document.querySelector('.MuiInputAdornment-root');
+    expect(adornment).not.toBeNull();
+    expect(getComputedStyle(adornment).height).toBe('auto');
+    // e `max-height: 2em` di MUI no: a 125% il pulsante (46 px) è più alto di 2em (40 px) e sbordava di 3 px sopra e sotto
+    expect(getComputedStyle(adornment).maxHeight).toBe('none');
+  });
+
   it('l\'input tiene la scatola di MUI: con border-box la sua altezza fissa mangia il rientro e il campo si schiaccia a 22 px', () => {
     mockPointer(true);
     mount();
