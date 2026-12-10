@@ -36,6 +36,10 @@ const MAIN_BUTTON_SX = { fontSize: '0.875rem' };
 // Solo icona (▶ più la freccia del menu): largo come la freccia, l'icona al centro
 const ICON_ONLY_SX = { minWidth: 40, px: 0.5, '& .MuiButton-startIcon': { m: 0 } };
 
+// Margine sulla scritta finché i caratteri si caricano: il carattere di riserva è più stretto di Inter (circa il 5%); 1,06 è il più piccolo
+// che, misurato a passi di 1 px con caricamenti a freddo, toglie lo spostamento di altezza (64→69 px) in italiano e in inglese
+const FALLBACK_FONT_MARGIN = 1.06;
+
 // Il pulsante principale del gruppo. Con la scritta troppo larga per la colonna è solo icona: il nome resta per gli screen reader
 // e nel tooltip (che non serve, né compare, quando la scritta si legge)
 const MainActionButton = ({ iconOnly, action }) => {
@@ -137,13 +141,15 @@ const Navbar = ({ redBar = false }) => {
       const rightEdge = right.getBoundingClientRect().right;
       const available = (rightEdge - logo.getBoundingClientRect().left - center.getBoundingClientRect().width) / 2;
       const rest = kids[kids.length - 1].getBoundingClientRect().right - kids[0].getBoundingClientRect().left - group.getBoundingClientRect().width;
+      const loading = fonts?.status === 'loading';
+      // Con i caratteri ancora in caricamento le larghezze sono quelle del carattere di riserva, più strette di Inter: la scritta che oggi
+      // sta potrebbe non starci a caricamento finito, e la barra si dipingerebbe a 69 px (scritta a capo) prima di correggersi. Per questo
+      // in quel momento la scritta deve starci con un margine; a caricamento finito (loadingdone o loadingerror) si rimisura esatto. Lo
+      // stato si legge dopo i rettangoli: è la loro lettura a far partire il layout, e con lui il caricamento dei caratteri usati.
+      // (jsdom non ha `document.fonts`)
+      const rulerWidth = ruler.getBoundingClientRect().width * (loading ? FALLBACK_FONT_MARGIN : 1);
       // 0,1 px di tolleranza: il browser misura al sessantaquattresimo di pixel, e la scritta che sta di giusto resta
-      const fits = rest + ruler.getBoundingClientRect().width <= available + 0.1;
-      // Con i caratteri ancora in caricamento le larghezze sono quelle del carattere di riserva, più strette: la barra si dipingerebbe con
-      // la scritta a capo (69 px) e poi si correggerebbe (64 px). Finché non sono pronti il pulsante è solo icona (la barra ha l'altezza
-      // di sempre); a caricamento finito si rimisura. Lo stato si legge dopo i rettangoli: è la loro lettura a far partire il layout, e
-      // con lui il caricamento dei caratteri usati. (jsdom non ha `document.fonts`)
-      setIconOnly(fonts?.status === 'loading' || !fits);
+      setIconOnly(rest + rulerWidth > available + 0.1);
     };
     measure();
     const observer = new ResizeObserver(measure);

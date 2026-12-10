@@ -615,11 +615,26 @@ describe('barra in alto: pulsante solo icona se la scritta non sta', () => {
     afterEach(() => { delete document.fonts; });
     const finish = (type = 'loadingdone') => act(() => { fonts.status = 'loaded'; listeners[type].forEach((cb) => cb()); });
 
-    it('la scritta sta, ma i caratteri si stanno caricando: solo icona', () => {
+    // con i caratteri di riserva la scritta è più stretta di quella vera (Inter, circa il 5%): la scritta sta solo con il 6% di margine sul
+    // righello (240 px qui: 14,4 px)
+    it('i caratteri si stanno caricando e la scritta sta con il 6% di margine: scritta fin dal primo disegno, senza lampo solo icona', () => {
+      available(need('Inizia allenamento') + 25);
+      expect(hidden(labelOf(mount()))).toBe(false);
+    });
+
+    it('i caratteri si stanno caricando e la scritta sta, ma senza il 6% di margine: solo icona', () => {
+      available(need('Inizia allenamento') + 5);
       expect(hidden(labelOf(mount()))).toBe(true);
     });
 
     it('a caratteri pronti si rimisura e la scritta torna', () => {
+      mount();
+      finish();
+      expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(false);
+    });
+
+    it('a caratteri pronti la misura è esatta, senza il margine: la scritta che sta di poco resta', () => {
+      available(need('Inizia allenamento') + 5);
       mount();
       finish();
       expect(hidden(labelOf(screen.getByRole('link', { name: 'Inizia allenamento' })))).toBe(false);
