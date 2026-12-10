@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react';
 import SceneFocus from './SceneFocus';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { mediaStyle } from '../../test/mediaStyle';
-import { containerRulesOf } from '../../test/containerCss';
+import { baseRulesOf, containerRulesOf } from '../../test/containerCss';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import i18n from '../../i18n';
 
@@ -41,11 +41,12 @@ describe('scena Focus animata: il testo dei passi resta nell\'albero di accessib
     expect(stepTitleNames()).toEqual(titles);
   });
 
-  // Il telefono della scena a scorrimento è nella cella della griglia: anche lì la query (corpo del disegno sotto 17 rem) ha il suo contenitore
-  it('il telefono ha la regola del corpo del disegno e un contenitore sopra di sé', () => {
+  // Il telefono della scena a scorrimento è nella cella della griglia: anche lì il corpo del disegno segue la larghezza del contenitore
+  it('il telefono ha il corpo del disegno che segue la larghezza, senza soglia', () => {
     const { container } = render(<ThemeModeProvider><SceneFocus /></ThemeModeProvider>);
     const phone = container.querySelector('[data-phone]');
-    expect(containerRulesOf(phone)).toEqual([{ query: '(max-width: 17rem)', body: expect.stringContaining('font-size:min(16px, calc(100cqw / 20))') }]);
+    expect(baseRulesOf(phone)).toMatch(/font-size:min\(16px, calc\(100cqw \/ 20\)\)/);
+    expect(containerRulesOf(phone)).toEqual([]);
   });
 
   it.each([0, 0.3, 0.5, 0.7, 1])('con lo scorrimento a %s i tre passi non sono mai nascosti (né visibility né display)', (progress) => {

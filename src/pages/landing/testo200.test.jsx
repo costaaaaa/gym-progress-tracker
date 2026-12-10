@@ -48,7 +48,7 @@ describe('illustrazioni a misura fissa', () => {
     const drawings = [...container.querySelectorAll('[aria-hidden="true"][data-ui]')];
     expect(drawings.length).toBe(4); // due telefoni (ferma), la scheda, il grafico
     drawings.forEach((drawing) => {
-      expect(ownRulesOf(drawing)).toMatch(/font-size:16px/);
+      expect(ownRulesOf(drawing)).toMatch(/font-size:(min\()?16px/);
       // vale l'ultima dichiarazione: quella della variante di Typography (1 rem) è sovrascritta da quella dell'sx
       [drawing, ...drawing.querySelectorAll('*')].forEach((el) => expect(ownRulesOf(el).match(/font-size:[^;]+/g)?.at(-1) ?? '').not.toMatch(/rem/));
     });
@@ -68,22 +68,21 @@ describe('scelta dell\'allenamento di ieri', () => {
 });
 
 // Il telefono finto è largo 320 px ma a 320 px di finestra la pagina gliene lascia 288: dentro, «72,5 kg» va a capo e la terza riga
-// delle serie finisce nella colonna nascosta (tagliata), dentro un disegno `aria-hidden`. Con il testo ingrandito (a 200% 288 px sono 9 rem)
-// il corpo del disegno segue la larghezza che ha (1/20, 14,4 px a 288 px, mai oltre 16 px): come un'immagine che si rimpicciolisce. A 100% il contenitore
-// è largo almeno 18 rem e la soglia (17 rem) non scatta: il corpo resta 16 px e nulla cambia.
+// delle serie finisce nella colonna nascosta (tagliata), dentro un disegno `aria-hidden`. Il corpo del disegno segue la larghezza del
+// contenitore (1/20: 14,4 px a 288 px) e non supera mai 16 px: come un'immagine che si rimpicciolisce. Con un contenitore di 320 px o più
+// vale 16 px, come prima, a qualunque dimensione del testo; sotto, a 100% come a 200%, il disegno sta nella pagina.
 describe('telefono finto della landing: sta nella larghezza della pagina', () => {
-  it('il corpo del disegno segue la larghezza del contenitore solo sotto 17 rem, il resto resta a 16 px', () => {
+  it('il corpo del disegno è min(16px, 1/20 della larghezza del contenitore), senza soglia in rem', () => {
     const { container } = render(inApp(<Landing />));
     const phones = [...container.querySelectorAll('[data-phone]')];
     expect(phones.length).toBe(2); // il telefono del lavoro e quello del recupero
     phones.forEach((phone) => {
-      expect(baseRulesOf(phone)).toMatch(/font-size:16px/);
-      expect(baseRulesOf(phone)).not.toMatch(/cqw/);
-      expect(containerRulesOf(phone)).toEqual([{ query: '(max-width: 17rem)', body: expect.stringContaining('font-size:min(16px, calc(100cqw / 20))') }]);
+      expect(baseRulesOf(phone)).toMatch(/font-size:min\(16px, calc\(100cqw \/ 20\)\)/);
+      expect(containerRulesOf(phone)).toEqual([]);
     });
   });
 
-  it('un antenato dei telefoni è il contenitore della query (senza, la regola non si applica mai)', () => {
+  it('un antenato dei telefoni è il contenitore di cqw (senza, 100cqw sarebbe la finestra)', () => {
     const { container } = render(inApp(<Landing />));
     let el = container.querySelector('[data-phone]').parentElement;
     while (el && !isInlineContainer(el)) el = el.parentElement;

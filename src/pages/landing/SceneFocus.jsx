@@ -253,7 +253,7 @@ const SceneFocus = () => {
         <Box
           sx={{
             width: '100%',
-            // Contenitore della query del telefono (larghezza data: 100% del palco)
+            // Contenitore di cqw per il corpo del telefono (larghezza data: 100% del palco)
             containerType: 'inline-size',
             display: 'grid',
             gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
