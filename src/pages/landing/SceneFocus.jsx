@@ -4,7 +4,7 @@ import { formatNumber } from '../../i18n/format';
 import { TABULAR, TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { sceneSx, stageSx, useScrollScene } from './useScrollScene';
 import { radius } from '../../theme/radius';
-import { ILLUSTRATION_TEXT } from './illustration';
+import { ILLUSTRATION_FIT_WIDTH } from './illustration';
 
 const TOTAL_SETS = 4;
 const REST_SECONDS = 90;
@@ -83,7 +83,7 @@ const Phone = ({ children, sx }) => (
       position: 'relative',
       overflow: 'hidden',
       flexShrink: 0,
-      ...ILLUSTRATION_TEXT,
+      ...ILLUSTRATION_FIT_WIDTH,
       ...sx,
     }}
   >
@@ -252,6 +252,8 @@ const SceneFocus = () => {
         <Box
           sx={{
             width: '100%',
+            // Contenitore di cqw per il corpo del telefono (larghezza data: 100% del palco)
+            containerType: 'inline-size',
             display: 'grid',
             gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
             gap: { xs: 2.5, md: 8 },

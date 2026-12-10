@@ -42,3 +42,10 @@ export const descendantRulesOf = (el, child) => {
   const escaped = child.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`(?<!\\{)\\.${c} ${escaped}\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
 };
+
+// Le regole dell'elemento dentro `@supports (...)`: [{ query: '(width: 1cqw)', body: 'font-size:min(...);' }]
+// Solo la forma `@supports (...)` con la regola dell'elemento subito dentro: `@supports not (...)` e le query annidate non contano
+export const supportsRulesOf = (el) => {
+  const text = css();
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@supports (\\([^{]*\\))\\{(?:[^{}]*\\{[^}]*\\})*?\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
+};

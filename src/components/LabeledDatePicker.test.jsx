@@ -71,9 +71,32 @@ describe('LabeledDatePicker · testo al 200%', () => {
     expect(isInlineContainer(field)).toBe(true);
     const rules = [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
     const cls = [...field.classList].find((c) => c.startsWith('css-'));
-    expect(rules).toContain(`@container (max-width: 8.5rem){.${cls} .MuiOutlinedInput-input{padding-right:2px;}}`);
+    expect(rules).toContain(`@container (max-width: 8.5rem){.${cls} .MuiOutlinedInput-input{padding-right:2px;margin-right:-14px;}}`);
     // fuori dalla query (a ogni larghezza) la regola dell'input non tocca il rientro
     expect(rules).not.toMatch(new RegExp(`(?<!\\{)\\.${cls} \\.MuiOutlinedInput-input\\{[^}]*padding-right`));
+  });
+
+  // Con il pulsante del calendario sotto la data, il rientro a destra del campo (14 px, per il pulsante) non serve a nulla: il margine
+  // negativo dell'input pari a quel rientro gli lascia quei 14 px (a 320 px e 200% «GG/MM/AAAA», 217 px, aveva 208 px e restava tagliato)
+  it('il margine negativo dell\'input è il rientro a destra che MUI dà al campo con il pulsante', () => {
+    mockPointer(true);
+    mount();
+    const root = document.querySelector('input').closest('.MuiOutlinedInput-root');
+    expect(root.classList.contains('MuiInputBase-adornedEnd')).toBe(true);
+    expect(getComputedStyle(root).paddingRight).toBe('14px');
+  });
+
+  // MUI dà al contenitore del pulsante `height: 0.01em`, per non allungare la riga. Quando il pulsante va a capo sotto la data (testo
+  // ingrandito, anche tra 8,5 e 10 rem di campo) quella riga è alta quasi zero: il pulsante la sborda in alto sull'input e in basso sul
+  // testo d'aiuto. Con l'altezza del contenuto la riga lo contiene; in una riga sola il pulsante (40 px) è basso come l'input o meno
+  it('il contenitore del pulsante ha l\'altezza del pulsante, non 0,01em: a capo non sborda sull\'input e sul testo d\'aiuto', () => {
+    mockPointer(true);
+    mount();
+    const adornment = document.querySelector('.MuiInputAdornment-root');
+    expect(adornment).not.toBeNull();
+    expect(getComputedStyle(adornment).height).toBe('auto');
+    // e `max-height: 2em` di MUI no: a 125% il pulsante (46 px) è più alto di 2em (40 px) e sbordava di 3 px sopra e sotto
+    expect(getComputedStyle(adornment).maxHeight).toBe('none');
   });
 
   it('l\'input tiene la scatola di MUI: con border-box la sua altezza fissa mangia il rientro e il campo si schiaccia a 22 px', () => {

@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import SceneFocus from './SceneFocus';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { mediaStyle } from '../../test/mediaStyle';
+import { baseRulesOf, containerRulesOf, supportsRulesOf, isInlineContainer } from '../../test/containerCss';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import i18n from '../../i18n';
 
@@ -38,6 +39,27 @@ describe('scena Focus animata: il testo dei passi resta nell\'albero di accessib
   it('a inizio pagina i titoli di tutti e tre i passi sono già esposti, non solo il primo', () => {
     render(<ThemeModeProvider><SceneFocus /></ThemeModeProvider>);
     expect(stepTitleNames()).toEqual(titles);
+  });
+
+  // Il telefono della scena a scorrimento è nella cella della griglia: anche lì il corpo del disegno segue la larghezza del contenitore
+  it('il telefono ha il corpo del disegno che segue la larghezza, senza soglia', () => {
+    const { container } = render(<ThemeModeProvider><SceneFocus /></ThemeModeProvider>);
+    const phone = container.querySelector('[data-phone]');
+    expect(baseRulesOf(phone).match(/font-size:[^;]+/g)?.at(-1)).toBe('font-size:16px');
+    expect(supportsRulesOf(phone)).toEqual([{ query: '(width: 1cqw)', body: 'font-size:min(16px, calc(100cqw / 20));' }]);
+    expect(containerRulesOf(phone)).toEqual([]);
+  });
+
+  // `containerRulesOf` e le regole di cqw contano solo se un antenato è il contenitore: qui, nella scena a scorrimento, dentro la sezione
+  it('un antenato del telefono è il contenitore di cqw, dentro la sezione e non la sezione stessa', () => {
+    const { container } = render(<ThemeModeProvider><SceneFocus /></ThemeModeProvider>);
+    const phone = container.querySelector('[data-phone]');
+    const section = phone.closest('section');
+    let el = phone.parentElement;
+    while (el && el !== section && !isInlineContainer(el)) el = el.parentElement;
+    expect(el).not.toBe(section);
+    expect(el).not.toBeNull();
+    expect(isInlineContainer(el)).toBe(true);
   });
 
   it.each([0, 0.3, 0.5, 0.7, 1])('con lo scorrimento a %s i tre passi non sono mai nascosti (né visibility né display)', (progress) => {

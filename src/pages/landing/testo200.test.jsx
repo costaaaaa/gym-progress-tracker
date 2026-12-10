@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { mediaStyle } from '../../test/mediaStyle';
-import { ownRulesOf } from '../../test/containerCss';
+import { ownRulesOf, baseRulesOf, containerRulesOf, supportsRulesOf, isInlineContainer } from '../../test/containerCss';
 import Landing from './Landing';
 import AuthLayout from '../../components/Auth/AuthLayout';
 
@@ -48,7 +48,7 @@ describe('illustrazioni a misura fissa', () => {
     const drawings = [...container.querySelectorAll('[aria-hidden="true"][data-ui]')];
     expect(drawings.length).toBe(4); // due telefoni (ferma), la scheda, il grafico
     drawings.forEach((drawing) => {
-      expect(ownRulesOf(drawing)).toMatch(/font-size:16px/);
+      expect(ownRulesOf(drawing)).toMatch(/font-size:(min\()?16px/);
       // vale l'ultima dichiarazione: quella della variante di Typography (1 rem) è sovrascritta da quella dell'sx
       [drawing, ...drawing.querySelectorAll('*')].forEach((el) => expect(ownRulesOf(el).match(/font-size:[^;]+/g)?.at(-1) ?? '').not.toMatch(/rem/));
     });
@@ -64,5 +64,34 @@ describe('scelta dell\'allenamento di ieri', () => {
     const chip = label.closest('.MuiChip-root');
     expect(getComputedStyle(chip).height).toBe('auto');
     expect(getComputedStyle(chip).minHeight).toBe('40px');
+  });
+});
+
+// Il telefono finto è largo 320 px ma a 320 px di finestra la pagina gliene lascia 288: dentro, «72,5 kg» va a capo e la terza riga
+// delle serie finisce nella colonna nascosta (tagliata), dentro un disegno `aria-hidden`. Il corpo del disegno segue la larghezza del
+// contenitore (1/20: 14,4 px a 288 px) e non supera mai 16 px: come un'immagine che si rimpicciolisce. Con un contenitore di 320 px o più
+// vale 16 px, come prima, a qualunque dimensione del testo; sotto, a 100% come a 200%, il disegno sta nella pagina.
+describe('telefono finto della landing: sta nella larghezza della pagina', () => {
+  // Senza `cqw` (browser vecchi) la dichiarazione con 100cqw è scartata: il ripiego a 16px fissi tiene il corpo del disegno come prima
+  it('il corpo del disegno è 16px, e min(16px, 1/20 della larghezza del contenitore) solo dove esiste cqw', () => {
+    const { container } = render(inApp(<Landing />));
+    const phones = [...container.querySelectorAll('[data-phone]')];
+    expect(phones.length).toBe(2); // il telefono del lavoro e quello del recupero
+    phones.forEach((phone) => {
+      expect(baseRulesOf(phone).match(/font-size:[^;]+/g)?.at(-1)).toBe('font-size:16px');
+      expect(supportsRulesOf(phone)).toEqual([{ query: '(width: 1cqw)', body: 'font-size:min(16px, calc(100cqw / 20));' }]);
+      expect(containerRulesOf(phone)).toEqual([]);
+    });
+  });
+
+  it('un antenato dei telefoni è il contenitore di cqw (senza, 100cqw sarebbe la finestra)', () => {
+    const { container } = render(inApp(<Landing />));
+    let el = container.querySelector('[data-phone]').parentElement;
+    while (el && !isInlineContainer(el)) el = el.parentElement;
+    expect(el).not.toBeNull();
+    // non la sezione: il contenitore (`contain: inline-size`) le toglie lo sfondo che esce dai bordi (`::before`)
+    expect(el).not.toBe(container.querySelector('[data-phone]').closest('section'));
+    // il contenitore sta dentro la scena (non è il Layout, che è largo quanto la pagina anche con due colonne)
+    expect(container.querySelector('[data-phone]').closest('section').contains(el)).toBe(true);
   });
 });
