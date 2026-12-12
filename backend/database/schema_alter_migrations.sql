@@ -1177,3 +1177,37 @@ SET @q = IF(@fresh,
      ADD COLUMN `focus_tool_suggested_weight` TINYINT(1) NOT NULL DEFAULT 1 AFTER `focus_tool_technique`',
   'DO 0');
 PREPARE q FROM @q; EXECUTE q; DEALLOCATE PREPARE q;
+
+
+-- ------------------------------------------------------------------------------
+-- 46. Calcolatore dei dischi: tre colonne su gym_users (focus_tool_plates = quarto strumento della serie del
+--     Focus, acceso di default; plate_setup = dischi attivi e pesi dei bilancieri per unità più i bilancieri
+--     personalizzati, solo le differenze dai predefiniti, NULL = tutto predefinito; exercise_bars = il bilanciere
+--     scelto per ogni esercizio, id esercizio => chiave). Per gli account esistenti non cambia nulla. Solo
+--     aggiunte: il rollback del codice resta possibile (il codice vecchio ignora le colonne). La sezione si
+--     rilancia, anche se è rimasta a metà, senza cambiare nulla: ogni colonna ha il suo controllo.
+-- ------------------------------------------------------------------------------
+
+SET @fresh = (SELECT COUNT(*) = 0 FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'gym_users' AND column_name = 'focus_tool_plates');
+SET @q = IF(@fresh,
+  'ALTER TABLE `gym_users`
+     ADD COLUMN `focus_tool_plates` TINYINT(1) NOT NULL DEFAULT 1 AFTER `focus_tool_suggested_weight`',
+  'DO 0');
+PREPARE q FROM @q; EXECUTE q; DEALLOCATE PREPARE q;
+
+SET @fresh = (SELECT COUNT(*) = 0 FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'gym_users' AND column_name = 'plate_setup');
+SET @q = IF(@fresh,
+  'ALTER TABLE `gym_users`
+     ADD COLUMN `plate_setup` JSON DEFAULT NULL AFTER `focus_tool_plates`',
+  'DO 0');
+PREPARE q FROM @q; EXECUTE q; DEALLOCATE PREPARE q;
+
+SET @fresh = (SELECT COUNT(*) = 0 FROM information_schema.columns
+              WHERE table_schema = DATABASE() AND table_name = 'gym_users' AND column_name = 'exercise_bars');
+SET @q = IF(@fresh,
+  'ALTER TABLE `gym_users`
+     ADD COLUMN `exercise_bars` JSON DEFAULT NULL AFTER `plate_setup`',
+  'DO 0');
+PREPARE q FROM @q; EXECUTE q; DEALLOCATE PREPARE q;

@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS `gym_users` (
   `module_offer_at` datetime DEFAULT NULL, -- Home: ultima risposta a una proposta di modulo
   `focus_tool_technique` tinyint(1) NOT NULL DEFAULT 1, -- strumenti della serie del Focus: 0 = nasconde la riga della tecnica
   `focus_tool_suggested_weight` tinyint(1) NOT NULL DEFAULT 1, -- 0 = nasconde il peso suggerito
+  `focus_tool_plates` tinyint(1) NOT NULL DEFAULT 1, -- 0 = nasconde i dischi
+  `plate_setup` json DEFAULT NULL, -- dischi attivi e pesi dei bilancieri per unità, più i personalizzati (solo le differenze dai predefiniti); NULL = tutto predefinito
+  `exercise_bars` json DEFAULT NULL, -- bilanciere scelto per esercizio: {id esercizio: chiave}
   `time_zone` varchar(64) DEFAULT NULL, -- ultimo fuso IANA visto dal dispositivo (header X-Timezone)
   `password_changed_at` datetime DEFAULT NULL,
   `last_login_at` datetime DEFAULT NULL,
