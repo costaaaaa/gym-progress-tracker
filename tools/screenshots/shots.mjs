@@ -33,6 +33,9 @@ const SUGGESTED_SHOTS = {
   cambiato: 'focus-peso-suggerito-cambiato', // il peso scritto è diverso dal suggerito: «Suggerito 57,5 kg · Usa · Perché?»
   menoSerie: 'focus-peso-suggerito-meno-serie', // la finestra aperta: il «resta» c'è solo perché la scheda ha più serie
 };
+// La finestra «Dischi» del menu «⋯» di Focus (#149), sulla panca (bilanciere, Olimpico): 100 kg si compone con i dischi attivi, 101 no
+// («manca 1 kg»); l'editor «Bilancieri e dischi» si apre dalla finestra
+const PLATES_SHOTS = { cento: 'focus-dischi-100', centouno: 'focus-dischi-101', editor: 'focus-dischi-editor' };
 // `giorni` è la pagina di una scheda in modifica (tutti i comandi); gli altri sono i dialog aperti da lì
 const PLAN_EDITOR_SHOTS = {
   giorni: 'allenamenti-piani-giorni',
@@ -709,6 +712,35 @@ for (const vp of viewports) {
         await page.getByRole('button', { name: /^Peso suggerito: resta a 50/ }).or(page.getByRole('button', { name: /^Perché\?/ })).first().click();
         await page.getByText('hai fatto meno serie di quelle in scheda').waitFor();
         await snap(page, SUGGESTED_SHOTS.menoSerie, tag, page.getByRole('dialog'));
+      } finally {
+        await ctx.close();
+      }
+    });
+
+    if (want(...Object.values(PLATES_SHOTS))) await attempt(tag, 'focus-dischi', async () => {
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'suggerito', utente: 'suggerito' }, tag);
+      try {
+        await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
+        await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
+        const openPlates = async () => {
+          await page.getByRole('button', { name: 'Altre azioni', exact: true }).click();
+          await page.getByRole('menuitem', { name: 'Dischi', exact: true }).click();
+          await page.getByRole('dialog', { name: 'Dischi' }).waitFor();
+        };
+        const dialog = page.getByRole('dialog', { name: 'Dischi' });
+        await page.getByLabel('Peso (kg)').fill('100');
+        await openPlates();
+        await snap(page, PLATES_SHOTS.cento, tag, dialog);
+        await dialog.getByRole('button', { name: 'Chiudi', exact: true }).click();
+        await dialog.waitFor({ state: 'detached' });
+        await page.getByLabel('Peso (kg)').fill('101');
+        await openPlates();
+        await snap(page, PLATES_SHOTS.centouno, tag, dialog);
+        await dialog.getByRole('button', { name: 'Bilancieri e dischi', exact: true }).click();
+        const editor = page.getByRole('dialog', { name: 'Bilancieri e dischi' });
+        await editor.waitFor();
+        await snap(page, PLATES_SHOTS.editor, tag, editor);
       } finally {
         await ctx.close();
       }
