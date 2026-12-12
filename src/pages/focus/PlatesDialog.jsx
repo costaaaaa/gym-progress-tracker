@@ -81,9 +81,13 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   const ids = useId();
   const [editing, setEditing] = useState(false);
   const off = useDisableSuggested({ open, onDisable: onDisableSuggested, onClose, onSuggestedOff });
-  // Il suggerimento che la sezione spiega: resta lo stesso mentre la finestra si chiude, anche se «Non suggerire più» l'ha tolto
+  // Il suggerimento che la sezione spiega: resta lo stesso mentre la finestra si chiude, anche se «Non suggerire più» l'ha tolto.
+  // Si azzera a ogni apertura e si aggiorna solo a finestra aperta: una serie senza suggerimento non mostra, uscendo, quello di una precedente
   const lastSuggestion = useRef(null);
-  if (suggestion) lastSuggestion.current = suggestion;
+  const wasOpen = useRef(open);
+  if (open && !wasOpen.current) lastSuggestion.current = null;
+  wasOpen.current = open;
+  if (open && suggestion) lastSuggestion.current = suggestion;
   const explained = suggestion ?? (open ? null : lastSuggestion.current);
 
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;

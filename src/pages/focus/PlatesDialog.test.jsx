@@ -519,3 +519,37 @@ describe('il perché del suggerimento', () => {
     expect(within(section()).getByRole('alert').textContent).toBe('');
   });
 });
+
+// Il ricordo del suggerimento serve solo alla chiusura (la sezione non sparisce mentre la finestra esce): non passa da una serie all'altra
+describe('il perché durante la chiusura', () => {
+  const UP = { type: 'up', suggestedKg: 100, lastKg: 97.5 };
+  const View = ({ open, suggestion }) => {
+    auth.value = { user: { id: 1 }, weightUnit: 'kg', updateUser: () => {} };
+    return (
+      <ThemeModeProvider>
+        <PlatesDialog open={open} onClose={onClose} weightInput="100" weightUnit="kg" barKey="olympic" onChooseBar={onChooseBar}
+          suggestion={suggestion} onSuggestedOff={() => {}} onDisableSuggested={async () => true} />
+      </ThemeModeProvider>
+    );
+  };
+
+  it('aperta su una serie senza suggerimento, mentre si chiude non compare il «Perché» di una serie precedente', () => {
+    const { rerender } = render(<View open suggestion={UP} />);
+    expect(screen.getByRole('heading', { level: 3, name: `Perché 100${NBSP}kg` })).toBeTruthy();
+    rerender(<View open={false} suggestion={UP} />);
+    // La serie cambia a finestra chiusa: riscaldamento, senza storico, strumento appena spento
+    rerender(<View open={false} suggestion={null} />);
+    rerender(<View open suggestion={null} />);
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    rerender(<View open={false} suggestion={null} />);
+    expect(screen.getByRole('dialog', { hidden: true })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 3, hidden: true })).toBeNull();
+  });
+
+  it('il ricordo si aggiorna a finestra aperta: se il suggerimento cambia mentre è aperta, alla chiusura resta l\'ultimo', () => {
+    const { rerender } = render(<View open suggestion={UP} />);
+    rerender(<View open suggestion={{ type: 'stay', suggestedKg: 80, lastKg: 80 }} />);
+    rerender(<View open={false} suggestion={null} />);
+    expect(screen.getByRole('heading', { level: 3, name: `Perché 80${NBSP}kg`, hidden: true })).toBeTruthy();
+  });
+});
