@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_PLATES, platesPerSide } from './plates';
+import {
+  PLATES_BY_UNIT, DEFAULT_PLATES, CATALOG_BARS, DEFAULT_BAR_WEIGHTS, BAR_MAX, CUSTOM_MAX, CUSTOM_NAME_MAX,
+  platesPerSide, readPlateSetup, writePlateSetup, convertBarWeight, parseBarWeight, cleanBarName, nextCustomId,
+  exerciseBar,
+} from './plates';
 
 // Dischi attivi all'inizio e bilanciere olimpico, ognuno nella sua unità
 const KG = DEFAULT_PLATES.kg;
@@ -95,5 +99,260 @@ describe('platesPerSide: calcolo dei dischi per lato', () => {
   it('un peso che non è un numero non ha risultato', () => {
     expect(platesPerSide(NaN, 20, KG)).toBeNull();
     expect(platesPerSide(null, 20, KG)).toBeNull();
+  });
+});
+
+describe('dati fissi', () => {
+  it('dischi ammessi e attivi all\'inizio', () => {
+    expect(PLATES_BY_UNIT.kg).toEqual([25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5]);
+    expect(PLATES_BY_UNIT.lb).toEqual([55, 45, 35, 25, 10, 5, 2.5, 1.25]);
+    expect(DEFAULT_PLATES.kg).toEqual([20, 15, 10, 5, 2.5, 1.25]);
+    expect(DEFAULT_PLATES.lb).toEqual([45, 35, 25, 10, 5, 2.5]);
+  });
+
+  it('bilancieri del catalogo, nell\'ordine, con kg e lb propri', () => {
+    expect(CATALOG_BARS).toEqual(['olympic', 'olympic_light', 'ez', 'trap', 'smith', 'none']);
+    expect(DEFAULT_BAR_WEIGHTS.kg).toEqual({ olympic: 20, olympic_light: 15, ez: 10, trap: 25, smith: 15, none: 0 });
+    expect(DEFAULT_BAR_WEIGHTS.lb).toEqual({ olympic: 45, olympic_light: 35, ez: 25, trap: 55, smith: 35, none: 0 });
+  });
+
+  it('limiti come quelli del server', () => {
+    expect(BAR_MAX).toEqual({ kg: 50, lb: 110 });
+    expect(CUSTOM_MAX).toBe(4);
+    expect(CUSTOM_NAME_MAX).toBe(30);
+  });
+});
+
+describe('readPlateSetup', () => {
+  it('senza preferenze (null) tutto è predefinito, in kg e in lb', () => {
+    const kg = readPlateSetup(null, 'kg');
+    expect(kg.plates).toEqual([20, 15, 10, 5, 2.5, 1.25]);
+    expect(kg.bars).toEqual([
+      { key: 'olympic', custom: false, weight: 20 },
+      { key: 'olympic_light', custom: false, weight: 15 },
+      { key: 'ez', custom: false, weight: 10 },
+      { key: 'trap', custom: false, weight: 25 },
+      { key: 'smith', custom: false, weight: 15 },
+      { key: 'none', custom: false, weight: 0 },
+    ]);
+    const lb = readPlateSetup(null, 'lb');
+    expect(lb.plates).toEqual([45, 35, 25, 10, 5, 2.5]);
+    expect(lb.bars.map((b) => b.weight)).toEqual([45, 35, 25, 55, 35, 0]);
+  });
+
+  it('le differenze salvate vincono sui predefiniti, ogni unità per conto suo', () => {
+    const setup = {
+      kg: { plates: [25, 20, 5, 2], bars: { ez: 12, c1: 8 } },
+      lb: { plates: [45, 10], bars: { olympic: 44 } },
+      custom: [{ id: 'c1', name: 'Bilanciere di casa' }],
+    };
+    const kg = readPlateSetup(setup, 'kg');
+    expect(kg.plates).toEqual([25, 20, 5, 2]);
+    expect(kg.bars.find((b) => b.key === 'ez').weight).toBe(12);
+    expect(kg.bars.find((b) => b.key === 'olympic').weight).toBe(20);
+    expect(kg.bars.at(-1)).toEqual({ key: 'c1', custom: true, name: 'Bilanciere di casa', weight: 8, converted: false });
+    const lb = readPlateSetup(setup, 'lb');
+    expect(lb.plates).toEqual([45, 10]);
+    expect(lb.bars.find((b) => b.key === 'olympic').weight).toBe(44);
+    expect(lb.bars.find((b) => b.key === 'ez').weight).toBe(25);
+  });
+
+  it('un personalizzato col peso solo nell\'altra unità si mostra convertito, al quarto di unità', () => {
+    const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
+    // 8 kg = 17,637 lb: il quarto più vicino è 17,75
+    expect(readPlateSetup(setup, 'lb').bars.at(-1)).toEqual({ key: 'c1', custom: true, name: 'Casa', weight: 17.75, converted: true });
+    const back = { lb: { bars: { c1: 35 } }, custom: [{ id: 'c1', name: 'Casa' }] };
+    // 35 lb = 15,876 kg: 16
+    expect(readPlateSetup(back, 'kg').bars.at(-1)).toMatchObject({ weight: 16, converted: true });
+  });
+
+  it('un personalizzato convertito non esce dai limiti dell\'unità', () => {
+    expect(convertBarWeight(50, 'kg', 'lb')).toBe(110);
+    expect(convertBarWeight(110, 'lb', 'kg')).toBe(50);
+    expect(convertBarWeight(0.25, 'kg', 'lb')).toBe(0.5);
+    expect(convertBarWeight(0.25, 'lb', 'kg')).toBe(0.25);
+  });
+
+  it('i personalizzati restano nell\'ordine salvato', () => {
+    const setup = { kg: { bars: { c1: 8, c3: 9 } }, custom: [{ id: 'c3', name: 'Tre' }, { id: 'c1', name: 'Uno' }] };
+    expect(readPlateSetup(setup, 'kg').bars.slice(6).map((b) => b.key)).toEqual(['c3', 'c1']);
+  });
+});
+
+describe('writePlateSetup', () => {
+  it('tutto predefinito: null', () => {
+    expect(writePlateSetup(null, 'kg', readPlateSetup(null, 'kg'))).toBeNull();
+    expect(writePlateSetup(null, 'lb', readPlateSetup(null, 'lb'))).toBeNull();
+  });
+
+  it('solo le differenze dai predefiniti, in kg', () => {
+    const config = readPlateSetup(null, 'kg');
+    config.plates = [20, 15, 10, 5, 2.5, 2];
+    config.bars = config.bars.map((b) => (b.key === 'ez' ? { ...b, weight: 12 } : b));
+    expect(writePlateSetup(null, 'kg', config)).toEqual({ kg: { plates: [20, 15, 10, 5, 2.5, 2], bars: { ez: 12 } } });
+  });
+
+  it('i dischi si salvano dal più grande, qualunque sia l\'ordine in cui arrivano', () => {
+    const config = { ...readPlateSetup(null, 'kg'), plates: [2.5, 25, 5] };
+    expect(writePlateSetup(null, 'kg', config).kg.plates).toEqual([25, 5, 2.5]);
+  });
+
+  it('i dischi uguali ai predefiniti non si salvano, in qualunque ordine', () => {
+    const config = { ...readPlateSetup(null, 'lb'), plates: [5, 45, 2.5, 35, 25, 10] };
+    expect(writePlateSetup(null, 'lb', config)).toBeNull();
+  });
+
+  it('«Senza bilanciere» non si scrive mai', () => {
+    const config = readPlateSetup(null, 'kg');
+    config.bars = config.bars.map((b) => (b.key === 'none' ? { ...b, weight: 5 } : b));
+    expect(writePlateSetup(null, 'kg', config)).toBeNull();
+  });
+
+  it('l\'altra unità resta com\'è', () => {
+    const setup = { kg: { plates: [20], bars: { ez: 12 } }, lb: { bars: { trap: 50 } } };
+    const config = { ...readPlateSetup(setup, 'lb'), plates: [45, 10] };
+    expect(writePlateSetup(setup, 'lb', config)).toEqual({ kg: { plates: [20], bars: { ez: 12 } }, lb: { plates: [45, 10], bars: { trap: 50 } } });
+  });
+
+  it('tornare ai predefiniti in un\'unità toglie solo quella parte', () => {
+    const setup = { kg: { plates: [20], bars: { ez: 12 } }, lb: { bars: { trap: 50 } } };
+    expect(writePlateSetup(setup, 'kg', readPlateSetup(null, 'kg'))).toEqual({ lb: { bars: { trap: 50 } } });
+    expect(writePlateSetup({ kg: { plates: [20] } }, 'kg', readPlateSetup(null, 'kg'))).toBeNull();
+  });
+
+  it('un bilanciere personalizzato nuovo: nome in custom, peso nell\'unità mostrata', () => {
+    const config = readPlateSetup(null, 'kg');
+    config.bars = [...config.bars, { key: 'c1', custom: true, name: 'Casa', weight: 8, converted: false }];
+    expect(writePlateSetup(null, 'kg', config)).toEqual({ kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] });
+  });
+
+  it('un personalizzato convertito e non corretto non scrive il peso nell\'unità mostrata', () => {
+    const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
+    expect(writePlateSetup(setup, 'lb', readPlateSetup(setup, 'lb'))).toEqual(setup);
+  });
+
+  it('un personalizzato convertito e corretto scrive il peso nell\'unità mostrata', () => {
+    const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
+    const config = readPlateSetup(setup, 'lb');
+    config.bars = config.bars.map((b) => (b.key === 'c1' ? { ...b, weight: 18, converted: false } : b));
+    expect(writePlateSetup(setup, 'lb', config)).toEqual({ kg: { bars: { c1: 8 } }, lb: { bars: { c1: 18 } }, custom: [{ id: 'c1', name: 'Casa' }] });
+  });
+
+  it('un personalizzato eliminato sparisce dall\'elenco e dai pesi di tutte e due le unità', () => {
+    const setup = {
+      kg: { plates: [20], bars: { c1: 8, c2: 9 } },
+      lb: { bars: { c1: 18 } },
+      custom: [{ id: 'c1', name: 'Uno' }, { id: 'c2', name: 'Due' }],
+    };
+    const config = readPlateSetup(setup, 'kg');
+    config.bars = config.bars.filter((b) => b.key !== 'c1');
+    expect(writePlateSetup(setup, 'kg', config)).toEqual({ kg: { plates: [20], bars: { c2: 9 } }, custom: [{ id: 'c2', name: 'Due' }] });
+    config.bars = config.bars.filter((b) => b.key !== 'c2');
+    expect(writePlateSetup(setup, 'kg', config)).toEqual({ kg: { plates: [20] } });
+  });
+
+  it('il nome del personalizzato cambiato si salva', () => {
+    const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
+    const config = readPlateSetup(setup, 'kg');
+    config.bars = config.bars.map((b) => (b.key === 'c1' ? { ...b, name: 'Palestra' } : b));
+    expect(writePlateSetup(setup, 'kg', config).custom).toEqual([{ id: 'c1', name: 'Palestra' }]);
+  });
+
+  it('andata e ritorno: quello che si scrive si rilegge uguale', () => {
+    const setup = {
+      kg: { plates: [25, 20, 5, 2], bars: { ez: 12, trap: 22.5, c1: 8 } },
+      lb: { plates: [45, 10], bars: { olympic: 44 } },
+      custom: [{ id: 'c1', name: 'Bilanciere di casa' }],
+    };
+    for (const unit of ['kg', 'lb']) {
+      expect(writePlateSetup(setup, unit, readPlateSetup(setup, unit))).toEqual(setup);
+    }
+  });
+
+  it('lo scritto non contiene le chiavi vuote', () => {
+    const setup = { lb: { plates: [45, 10] } };
+    const out = writePlateSetup(setup, 'kg', readPlateSetup(setup, 'kg'));
+    expect(out).toEqual(setup);
+    expect(Object.keys(out)).toEqual(['lb']);
+  });
+});
+
+describe('regole dei campi', () => {
+  it('peso del bilanciere: da 0,25 a 50 kg / 110 lb, a passi di 0,25, virgola o punto', () => {
+    expect(parseBarWeight('20', 'kg')).toBe(20);
+    expect(parseBarWeight('12,5', 'kg')).toBe(12.5);
+    expect(parseBarWeight('12.25', 'kg')).toBe(12.25);
+    expect(parseBarWeight(' 0,25 ', 'kg')).toBe(0.25);
+    expect(parseBarWeight('50', 'kg')).toBe(50);
+    expect(parseBarWeight('110', 'lb')).toBe(110);
+    expect(parseBarWeight('50,25', 'kg')).toBeNull();
+    expect(parseBarWeight('111', 'lb')).toBeNull();
+    expect(parseBarWeight('0', 'kg')).toBeNull();
+    expect(parseBarWeight('0,2', 'kg')).toBeNull();
+    expect(parseBarWeight('12,3', 'kg')).toBeNull();
+    expect(parseBarWeight('', 'kg')).toBeNull();
+    expect(parseBarWeight('abc', 'kg')).toBeNull();
+    expect(parseBarWeight('-5', 'kg')).toBeNull();
+    expect(parseBarWeight('1e1', 'kg')).toBeNull();
+  });
+
+  it('nome del personalizzato: da 1 a 30 caratteri, senza spazi attorno', () => {
+    expect(cleanBarName('  Bilanciere di casa ')).toBe('Bilanciere di casa');
+    expect(cleanBarName('a'.repeat(30))).toBe('a'.repeat(30));
+    expect(cleanBarName('a'.repeat(31))).toBeNull();
+    expect(cleanBarName('\u{1F3CB}'.repeat(30))).toBe('\u{1F3CB}'.repeat(30));
+    expect(cleanBarName('   ')).toBeNull();
+    expect(cleanBarName('')).toBeNull();
+    expect(cleanBarName('a\nb')).toBeNull();
+  });
+
+  it('id del prossimo personalizzato: c1, c2... mai uno già usato', () => {
+    expect(nextCustomId([])).toBe('c1');
+    expect(nextCustomId(['c1'])).toBe('c2');
+    expect(nextCustomId(['c1', 'c3'])).toBe('c4');
+    expect(nextCustomId(['c9', 'c10'])).toBe('c11');
+  });
+});
+
+describe('exerciseBar: il bilanciere di un esercizio', () => {
+  const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
+
+  it('predefinito per attrezzo', () => {
+    expect(exerciseBar('bilanciere', 1, {}, null)).toEqual({ key: 'olympic', shown: true });
+    expect(exerciseBar('multipower', 1, {}, null)).toEqual({ key: 'smith', shown: true });
+    expect(exerciseBar('macchina', 1, {}, null)).toEqual({ key: 'none', shown: false });
+    expect(exerciseBar(null, 1, {}, null)).toEqual({ key: 'none', shown: false });
+    expect(exerciseBar(undefined, 1, {}, null)).toEqual({ key: 'none', shown: false });
+  });
+
+  it('manubri, cavi, corpo libero, kettlebell: nessun calcolatore, anche con una voce salvata', () => {
+    for (const equipment of ['manubri', 'cavi', 'corpo_libero', 'kettlebell']) {
+      expect(exerciseBar(equipment, 1, {}, null)).toBeNull();
+      expect(exerciseBar(equipment, 1, { 1: 'ez' }, null)).toBeNull();
+    }
+  });
+
+  it('la scelta fatta per l\'esercizio vince, del catalogo o personalizzata', () => {
+    expect(exerciseBar('bilanciere', 7, { 7: 'ez' }, null)).toEqual({ key: 'ez', shown: true });
+    expect(exerciseBar('bilanciere', 7, { 7: 'c1' }, setup)).toEqual({ key: 'c1', shown: true });
+  });
+
+  it('macchina e senza attrezzo si mostrano solo dopo una scelta', () => {
+    expect(exerciseBar('macchina', 7, { 7: 'olympic' }, null)).toEqual({ key: 'olympic', shown: true });
+    expect(exerciseBar(null, 7, { 7: 'none' }, null)).toEqual({ key: 'none', shown: true });
+    expect(exerciseBar('macchina', 8, { 7: 'olympic' }, null)).toEqual({ key: 'none', shown: false });
+  });
+
+  it('una voce che punta a un bilanciere che non c\'è si ignora', () => {
+    expect(exerciseBar('bilanciere', 7, { 7: 'c2' }, setup)).toEqual({ key: 'olympic', shown: true });
+    expect(exerciseBar('bilanciere', 7, { 7: 'c1' }, null)).toEqual({ key: 'olympic', shown: true });
+    expect(exerciseBar('macchina', 7, { 7: 'c1' }, null)).toEqual({ key: 'none', shown: false });
+    expect(exerciseBar('bilanciere', 7, { 7: 'xyz' }, setup)).toEqual({ key: 'olympic', shown: true });
+  });
+
+  it('l\'id dell\'esercizio può essere un numero o un testo; senza mappa vale il predefinito', () => {
+    expect(exerciseBar('bilanciere', '7', { 7: 'ez' }, null).key).toBe('ez');
+    expect(exerciseBar('bilanciere', 7, { 7: 'ez' }, null).key).toBe('ez');
+    expect(exerciseBar('bilanciere', 7, undefined, null).key).toBe('olympic');
   });
 });

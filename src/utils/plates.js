@@ -1,3 +1,5 @@
+import { LB_IN_KG } from './weightUnit';
+
 // Dischi e bilancieri: dati fissi, lettura e scrittura di `plate_setup` e calcolo dei dischi per lato. File puro (nessun
 // import da i18n, React o dal browser, niente testi: restituisce dati, le parole le mettono i componenti). Condiviso tra
 // i client: stesso file e stesso test.
@@ -12,6 +14,20 @@ export const DEFAULT_PLATES = {
   kg: [20, 15, 10, 5, 2.5, 1.25],
   lb: [45, 35, 25, 10, 5, 2.5],
 };
+
+// Bilancieri del catalogo, nell'ordine in cui si mostrano, e il loro peso predefinito: kg e lb sono valori propri, senza conversione
+export const CATALOG_BARS = ['olympic', 'olympic_light', 'ez', 'trap', 'smith', 'none'];
+export const DEFAULT_BAR_WEIGHTS = {
+  kg: { olympic: 20, olympic_light: 15, ez: 10, trap: 25, smith: 15, none: 0 },
+  lb: { olympic: 45, olympic_light: 35, ez: 25, trap: 55, smith: 35, none: 0 },
+};
+
+// Limiti come quelli del server (backend/lib/plate_rules.php): peso del bilanciere da 0,25 a BAR_MAX a passi di 0,25,
+// fino a 4 personalizzati, nome da 1 a 30 caratteri
+export const BAR_MAX = { kg: 50, lb: 110 };
+export const CUSTOM_MAX = 4;
+export const CUSTOM_NAME_MAX = 30;
+const BAR_STEP = 0.25;
 
 const quarters = (n) => Math.round(n * 4);
 
@@ -47,4 +63,99 @@ export function platesPerSide(weight, barWeight, active) {
     plates,
     missing: Math.round((weight - barWeight - best / 2) * 100) / 100,
   };
+}
+
+const OTHER_UNIT = { kg: 'lb', lb: 'kg' };
+
+// Peso di un bilanciere nell'altra unità, al quarto di unità e dentro i limiti di quell'unità
+export function convertBarWeight(weight, from, to) {
+  const factor = from === 'kg' ? 1 / LB_IN_KG : LB_IN_KG;
+  return Math.min(BAR_MAX[to], Math.max(BAR_STEP, quarters(weight * factor) / 4));
+}
+
+// plate_setup dell'account (oggetto di sole differenze, o null) letto per un'unità: i dischi attivi, dal più grande, e i
+// bilancieri (catalogo e poi personalizzati) con `key`, `custom` e `weight`; il personalizzato ha anche `name` e
+// `converted` (vero se il suo peso è quello dell'altra unità convertito, perché in questa non è mai stato scritto)
+export function readPlateSetup(setup, unit) {
+  const mine = setup?.[unit];
+  const theirs = setup?.[OTHER_UNIT[unit]];
+  const plates = mine?.plates?.length ? [...mine.plates].sort((a, b) => b - a) : [...DEFAULT_PLATES[unit]];
+  const catalog = CATALOG_BARS.map((key) => ({ key, custom: false, weight: mine?.bars?.[key] ?? DEFAULT_BAR_WEIGHTS[unit][key] }));
+  const custom = (setup?.custom ?? []).map(({ id, name }) => {
+    const own = mine?.bars?.[id];
+    return {
+      key: id,
+      custom: true,
+      name,
+      weight: own ?? convertBarWeight(theirs?.bars?.[id], OTHER_UNIT[unit], unit),
+      converted: own === undefined,
+    };
+  });
+  return { plates, bars: [...catalog, ...custom] };
+}
+
+// Il contrario: dalla configurazione di un'unità (la forma di readPlateSetup, già modificata) all'oggetto di sole
+// differenze da mandare al server, o null se è tutto predefinito. `setup` è quello dell'account: l'altra unità resta
+// com'è (tolti i pesi dei personalizzati eliminati). Un personalizzato ancora convertito non scrive il peso in questa unità.
+export function writePlateSetup(setup, unit, config) {
+  const validBars = new Set([...CATALOG_BARS, ...config.bars.filter((bar) => bar.custom).map((bar) => bar.key)]);
+  const mine = {};
+  const defaultPlates = DEFAULT_PLATES[unit];
+  const plates = [...new Set(config.plates)].sort((a, b) => b - a);
+  if (plates.length !== defaultPlates.length || plates.some((plate) => !defaultPlates.includes(plate))) mine.plates = plates;
+  const bars = {};
+  config.bars.forEach(({ key, custom, weight, converted }) => {
+    if (key === 'none' || converted) return;
+    if (custom || weight !== DEFAULT_BAR_WEIGHTS[unit][key]) bars[key] = weight;
+  });
+  if (Object.keys(bars).length) mine.bars = bars;
+
+  const theirs = { ...setup?.[OTHER_UNIT[unit]] };
+  const theirBars = Object.fromEntries(Object.entries(theirs.bars ?? {}).filter(([key]) => validBars.has(key)));
+  if (Object.keys(theirBars).length) theirs.bars = theirBars;
+  else delete theirs.bars;
+
+  const next = { [unit]: mine, [OTHER_UNIT[unit]]: theirs };
+  const result = {};
+  ['kg', 'lb'].forEach((u) => { if (Object.keys(next[u]).length) result[u] = next[u]; });
+  const custom = config.bars.filter((bar) => bar.custom).map(({ key, name }) => ({ id: key, name }));
+  if (custom.length) result.custom = custom;
+  return Object.keys(result).length ? result : null;
+}
+
+// Il testo di un campo peso del bilanciere → numero (virgola o punto), o null se non è da 0,25 al massimo
+// dell'unità a passi di 0,25
+export function parseBarWeight(text, unit) {
+  const s = String(text ?? '').trim();
+  if (!/^\d+(?:[.,]\d+)?$/.test(s)) return null;
+  const n = Number(s.replace(',', '.'));
+  return n >= BAR_STEP && n <= BAR_MAX[unit] && Number.isInteger(n * 4) ? n : null;
+}
+
+// Il nome di un bilanciere personalizzato senza gli spazi attorno, o null se non è da 1 a 30 caratteri (o ha a capo e
+// altri caratteri di controllo)
+export function cleanBarName(text) {
+  const name = String(text ?? '').trim();
+  const length = [...name].length;
+  return length >= 1 && length <= CUSTOM_NAME_MAX && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(name) ? name : null;
+}
+
+// Id del prossimo bilanciere personalizzato (c1, c2...) dato quelli già usati: mai uno già usato
+export const nextCustomId = (ids) => `c${Math.max(0, ...ids.map((id) => Number(id.slice(1)))) + 1}`;
+
+// Bilanciere predefinito per attrezzo (gym_exercises.equipment). Senza attrezzo (null) e macchina: nessun bilanciere.
+// Manubri, cavi, corpo libero e kettlebell non hanno il calcolatore.
+const DEFAULT_BAR_BY_EQUIPMENT = { bilanciere: 'olympic', multipower: 'smith', macchina: 'none' };
+// La riga dei dischi in Focus c'è da subito per questi attrezzi; per gli altri solo dopo una scelta esplicita
+const SHOWN_FROM_START = ['bilanciere', 'multipower'];
+
+// Il bilanciere di un esercizio: { key, shown } o null se per quell'attrezzo non c'è il calcolatore. `exerciseBars` è la
+// mappa dell'account (id esercizio → bilanciere), `setup` il suo plate_setup: una voce che punta a un bilanciere che non
+// esiste si ignora. `shown`: la riga si vede da subito o c'è una scelta valida per questo esercizio.
+export function exerciseBar(equipment, exerciseId, exerciseBars, setup) {
+  const fallback = DEFAULT_BAR_BY_EQUIPMENT[equipment || 'macchina'];
+  if (fallback === undefined) return null;
+  const chosen = exerciseBars?.[exerciseId];
+  const exists = typeof chosen === 'string' && (CATALOG_BARS.includes(chosen) || (setup?.custom ?? []).some(({ id }) => id === chosen));
+  return { key: exists ? chosen : fallback, shown: exists || SHOWN_FROM_START.includes(equipment) };
 }
