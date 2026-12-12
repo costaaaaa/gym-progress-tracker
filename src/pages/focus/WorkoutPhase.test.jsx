@@ -1,6 +1,6 @@
 // Esercizio di Focus: chip "Ultima volta" (una serie senza peso, "8 rip" / "8 reps", segue la lingua) e barra in alto (contatore al centro)
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
@@ -253,5 +253,171 @@ describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', (
     const input = screen.getByLabelText('Ripetizioni');
     rerender(<ThemeModeProvider><WorkoutPhase {...props} {...failure(12)} /></ThemeModeProvider>);
     expect(screen.getByLabelText('Ripetizioni')).toBe(input);
+  });
+});
+
+// Il peso suggerito (#235): una riga di testo sotto i campi di peso e ripetizioni, non più un bottone nel riquadro «Ultima volta»
+describe('peso suggerito: riga sotto i campi', () => {
+  const NB = '\u00a0';
+  const MINUS = '\u2212';
+  const line = () => screen.getByRole('group', { name: /^(Peso suggerito|Suggested weight)$/ });
+  const renderLine = async (suggestion, extra = {}, lang = 'it') => {
+    await i18n.changeLanguage(lang);
+    return render(<ThemeModeProvider><WorkoutPhase {...props} exerciseTransition techniqueOn weightUnit="kg" suggestion={suggestion} {...extra} /></ThemeModeProvider>);
+  };
+  const up = { type: 'up', suggestedKg: 62.5, lastKg: 60 };
+
+  it.each([
+    ['sali con il numero', up, '62.5', `↑ +2,5${NB}kg rispetto all'ultima volta · Perché?`],
+    ['sali di uno scatto', { type: 'up_step', suggestedKg: null, lastKg: 40 }, '', '↑ Sali di uno scatto · Perché?'],
+    ['resta', { type: 'stay', suggestedKg: 60, lastKg: 60 }, '60', `= Stesso peso dell'ultima volta · Perché?`],
+    ['resta senza criterio', { type: 'stay_no_criterion', suggestedKg: 60, lastKg: 60 }, '60', `= Stesso peso dell'ultima volta · Perché?`],
+    ['torna a X', { type: 'back', suggestedKg: 100, lastKg: 90 }, '100', `↑ Torna a 100${NB}kg · Perché?`],
+    ['scarica a Y', { type: 'deload', suggestedKg: 90, lastKg: 100 }, '90', `↓ ${MINUS}10${NB}kg rispetto all'ultima volta · Perché?`],
+    ['scarica di uno o due scatti', { type: 'deload_step', suggestedKg: null, lastKg: 40 }, '', '↓ Scarica di uno o due scatti · Perché?'],
+  ])('%s: campo uguale al suggerito o vuoto', async (_name, suggestion, field, expected) => {
+    await renderLine(suggestion, { weightInput: field });
+    expect(line().textContent).toBe(expected);
+  });
+
+  it('i testi in inglese', async () => {
+    await renderLine(up, { weightInput: '62.5' }, 'en');
+    expect(line().textContent).toBe(`↑ +2.5${NB}kg vs last time · Why?`);
+    cleanup();
+    await renderLine({ type: 'up_step', suggestedKg: null, lastKg: 40 }, {}, 'en');
+    expect(line().textContent).toBe('↑ Go up a notch · Why?');
+    cleanup();
+    await renderLine({ type: 'stay', suggestedKg: 60, lastKg: 60 }, { weightInput: '60' }, 'en');
+    expect(line().textContent).toBe('= Same weight as last time · Why?');
+    cleanup();
+    await renderLine({ type: 'back', suggestedKg: 100, lastKg: 90 }, { weightInput: '100' }, 'en');
+    expect(line().textContent).toBe(`↑ Back to 100${NB}kg · Why?`);
+    cleanup();
+    await renderLine({ type: 'deload', suggestedKg: 90, lastKg: 100 }, { weightInput: '90' }, 'en');
+    expect(line().textContent).toBe(`↓ ${MINUS}10${NB}kg vs last time · Why?`);
+    cleanup();
+    await renderLine({ type: 'deload_step', suggestedKg: null, lastKg: 40 }, {}, 'en');
+    expect(line().textContent).toBe('↓ Deload one or two steps · Why?');
+    cleanup();
+    await renderLine(up, { weightInput: '60' }, 'en');
+    expect(line().textContent).toBe(`Suggested 62.5${NB}kg · Use · Why?`);
+  });
+
+  it('peso scritto diverso dal suggerito: «Suggerito 62,5 kg · Usa · Perché?»', async () => {
+    await renderLine(up, { weightInput: '60' });
+    expect(line().textContent).toBe(`Suggerito 62,5${NB}kg · Usa · Perché?`);
+  });
+
+  it('la forma «Suggerito» vale per ogni tipo con un numero: resta, torna a, scarica a', async () => {
+    await renderLine({ type: 'stay', suggestedKg: 60, lastKg: 60 }, { weightInput: '55' });
+    expect(line().textContent).toBe(`Suggerito 60${NB}kg · Usa · Perché?`);
+    cleanup();
+    await renderLine({ type: 'back', suggestedKg: 100, lastKg: 90 }, { weightInput: '95' });
+    expect(line().textContent).toBe(`Suggerito 100${NB}kg · Usa · Perché?`);
+    cleanup();
+    await renderLine({ type: 'deload', suggestedKg: 90, lastKg: 100 }, { weightInput: '100' });
+    expect(line().textContent).toBe(`Suggerito 90${NB}kg · Usa · Perché?`);
+  });
+
+  it('senza numero (sali o scarica di uno scatto) la riga resta nella prima forma anche se nel campo c\'è un peso', async () => {
+    await renderLine({ type: 'up_step', suggestedKg: null, lastKg: 40 }, { weightInput: '42' });
+    expect(line().textContent).toBe('↑ Sali di uno scatto · Perché?');
+    cleanup();
+    await renderLine({ type: 'deload_step', suggestedKg: null, lastKg: 40 }, { weightInput: '35' });
+    expect(line().textContent).toBe('↓ Scarica di uno o due scatti · Perché?');
+  });
+
+  it('campo vuoto o non valido: prima forma', async () => {
+    await renderLine(up, { weightInput: '' });
+    expect(line().textContent).toBe(`↑ +2,5${NB}kg rispetto all'ultima volta · Perché?`);
+    cleanup();
+    // In libbre un testo che non è un decimale semplice non è un peso
+    await renderLine({ type: 'up', suggestedKg: 102.06, lastKg: 99.79 }, { weightUnit: 'lb', weightInput: '12abc', weightValid: false });
+    expect(line().textContent).toBe(`↑ +5${NB}lb rispetto all'ultima volta · Perché?`);
+  });
+
+  it('«Usa» scrive nel campo il peso suggerito in kg (come stringa, il formato del precompilato)', async () => {
+    const onUseSuggested = vi.fn();
+    await renderLine(up, { weightInput: '60', onUseSuggested });
+    fireEvent.click(screen.getByRole('button', { name: 'Usa 62,5\u00a0kg' }));
+    expect(onUseSuggested).toHaveBeenCalledTimes(1);
+    expect(onUseSuggested).toHaveBeenCalledWith('62.5');
+  });
+
+  it('in libbre: la differenza e il peso suggerito sono in lb, il confronto col campo è in lb', async () => {
+    // 220 lb = 99,79 kg, 225 lb = 102,06 kg
+    const lb = { type: 'up', suggestedKg: 102.06, lastKg: 99.79 };
+    await renderLine(lb, { weightUnit: 'lb', weightInput: '225' });
+    expect(line().textContent).toBe(`↑ +5${NB}lb rispetto all'ultima volta · Perché?`);
+    cleanup();
+    await renderLine(lb, { weightUnit: 'lb', weightInput: '220' });
+    expect(line().textContent).toBe(`Suggerito 225${NB}lb · Usa · Perché?`);
+    cleanup();
+    await renderLine(lb, { weightUnit: 'lb', weightInput: '225,1' });
+    expect(line().textContent).toBe(`Suggerito 225${NB}lb · Usa · Perché?`);
+    cleanup();
+    await renderLine({ type: 'deload', suggestedKg: 90.72, lastKg: 99.79 }, { weightUnit: 'lb', weightInput: '200' });
+    expect(line().textContent).toBe(`↓ ${MINUS}20${NB}lb rispetto all'ultima volta · Perché?`);
+    cleanup();
+    await renderLine({ type: 'deload', suggestedKg: 90.72, lastKg: 99.79 }, { weightUnit: 'lb', weightInput: '205' });
+    expect(line().textContent).toBe(`Suggerito 200${NB}lb · Usa · Perché?`);
+  });
+
+  it('senza suggerimento (strumento spento, niente storico) la riga non c\'è', async () => {
+    await renderLine(null, { weightInput: '60' });
+    expect(screen.queryByRole('group', { name: 'Peso suggerito' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Perché/ })).toBeNull();
+  });
+
+  it('il riquadro «Ultima volta» non ha più il bottone: la riga sta fuori, dopo i campi e prima della riga delle tecniche', async () => {
+    const lastSession = { sets: [{ weight: 60, reps: 8 }] };
+    await renderLine(up, { weightInput: '62.5', lastSession });
+    const box = screen.getByRole('list').parentElement.parentElement;
+    expect(box.querySelector('button')).toBeNull();
+    expect(box.contains(line())).toBe(false);
+    const weightField = screen.getByLabelText('Peso (kg)').closest('.MuiTextField-root');
+    const technique = screen.getByRole('group', { name: 'Tecnica di intensità' });
+    expect(weightField.parentElement.compareDocumentPosition(line()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line().compareDocumentPosition(technique) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('«Perché?» apre la spiegazione di sempre, con titolo, testo e i due bottoni', async () => {
+    await renderLine(up, { weightInput: '62.5' });
+    const why = screen.getByRole('button', { name: /^Perché\?/ });
+    expect(why.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(why);
+    const dialog = await screen.findByRole('dialog', { name: 'Peso suggerito' });
+    within(dialog).getByText('L\'ultima volta hai raggiunto l\'obiettivo in tutte le serie a 60 kg. Prova 62,5 kg.');
+    within(dialog).getByRole('button', { name: 'Non suggerire più' });
+    within(dialog).getByRole('button', { name: 'Ok' });
+  });
+
+  it('«Usa» e «Perché?» sono bottoni veri con area di tocco di almeno 44 px, la freccia e i separatori sono muti', async () => {
+    await renderLine(up, { weightInput: '60' });
+    for (const name of [/^Usa /, /^Perché\?/]) {
+      const button = screen.getByRole('button', { name });
+      expect(button.tagName).toBe('BUTTON');
+      expect(parseInt(getComputedStyle(button).minHeight, 10)).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(button).textDecoration).toContain('underline');
+    }
+    cleanup();
+    await renderLine(up, { weightInput: '62.5' });
+    const hidden = [...line().querySelectorAll('[aria-hidden="true"]')].map((el) => el.textContent.trim());
+    expect(hidden).toContain('↑');
+    expect(hidden).toContain('·');
+  });
+
+  it('la riga cambia mentre si scrive il peso: non è una regione annunciata', async () => {
+    await renderLine(up, { weightInput: '60' });
+    expect(line().closest('[aria-live], [role="status"], [role="alert"], [role="log"]')).toBeNull();
+    expect(line().querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+  });
+
+  it('testo al 200% e 320 px: la riga va a capo, anche dentro una parola lunga, e non esce dallo schermo', async () => {
+    await renderLine(up, { weightInput: '60' });
+    expect(getComputedStyle(line()).whiteSpace).not.toMatch(/nowrap|pre/);
+    expect(getComputedStyle(line()).overflowWrap).toBe('anywhere');
+    // I due bottoni sono in riga con il testo: la riga non è un contenitore a larghezza fissa
+    expect(getComputedStyle(line()).display).toBe('block');
   });
 });

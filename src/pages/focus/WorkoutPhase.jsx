@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import { focusFieldSx, FOCUS_FIELD_PADDING } from './focusField';
-import { TABULAR, CHIP_FONT } from '../../utils/fonts';
+import { TABULAR } from '../../utils/fonts';
 import ElapsedClock from './ElapsedClock';
 import QuitDialog from './QuitDialog';
 import { slotLabel } from './slotLabel';
@@ -23,23 +23,24 @@ import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
+import SuggestedWeightLine from './SuggestedWeightLine';
 import { fieldInRow } from '../../theme/fieldInRow';
 import FieldFitToText from '../../components/FieldFitToText';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { SUGGESTION } from '../../utils/weightSuggestion';
 
-// Parole del suggerimento (#148): `button` per il bottone, `text` per la spiegazione. Sali con numero, sali di uno scatto
-// (senza numero), resta; «resta senza criterio» (cedimento, serie nuova) ha lo stesso bottone di «resta». Dopo uno stallo (#215):
-// scarica con numero, scarica di uno o due scatti (senza numero), torna al peso dello stallo.
+// Parole della spiegazione del suggerimento (#148): sali con numero, sali di uno scatto (senza numero), resta, «resta senza criterio»
+// (cedimento, serie nuova). Dopo uno stallo (#215): scarica con numero, scarica di uno o due scatti (senza numero), torna al peso
+// dello stallo. La riga sotto i campi (SuggestedWeightLine) ha le sue parole.
 const SUGGESTION_KEYS = {
-  [SUGGESTION.UP]: { button: 'focus.suggested.up', aria: 'focus.suggested.aria_up', text: 'focus.suggested.text_up' },
-  [SUGGESTION.UP_STEP]: { button: 'focus.suggested.up_step', aria: 'focus.suggested.aria_up_step', text: 'focus.suggested.text_up_step' },
-  [SUGGESTION.STAY]: { button: 'focus.suggested.stay', aria: 'focus.suggested.aria_stay', text: 'focus.suggested.text_stay' },
-  [SUGGESTION.STAY_NO_CRITERION]: { button: 'focus.suggested.stay', aria: 'focus.suggested.aria_stay', text: 'focus.suggested.text_stay_no_criterion' },
-  [SUGGESTION.DELOAD]: { button: 'focus.suggested.deload', aria: 'focus.suggested.aria_deload', text: 'focus.suggested.text_deload' },
-  [SUGGESTION.DELOAD_STEP]: { button: 'focus.suggested.deload_step', aria: 'focus.suggested.aria_deload_step', text: 'focus.suggested.text_deload_step' },
-  [SUGGESTION.BACK]: { button: 'focus.suggested.back', aria: 'focus.suggested.aria_back', text: 'focus.suggested.text_back' },
+  [SUGGESTION.UP]: { text: 'focus.suggested.text_up' },
+  [SUGGESTION.UP_STEP]: { text: 'focus.suggested.text_up_step' },
+  [SUGGESTION.STAY]: { text: 'focus.suggested.text_stay' },
+  [SUGGESTION.STAY_NO_CRITERION]: { text: 'focus.suggested.text_stay_no_criterion' },
+  [SUGGESTION.DELOAD]: { text: 'focus.suggested.text_deload' },
+  [SUGGESTION.DELOAD_STEP]: { text: 'focus.suggested.text_deload_step' },
+  [SUGGESTION.BACK]: { text: 'focus.suggested.text_back' },
 };
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
@@ -81,7 +82,7 @@ export default function WorkoutPhase({
   weightInput, weightUnit, weightValid, onWeightChange, repsInput, onRepsChange, intensityTechniqueInput, onIntensityChange,
   onConfirmSet, onSkipSet, onSkipWarmup, onSkipExercise, canEditSession, onOpenPicker, onQuit,
   quitDialogOpen, onCloseQuitDialog, onConfirmQuit, totalCompletedSets,
-  repsConfirmOpen, onCloseRepsConfirm, onConfirmReps, techniqueOn, suggestion, onDisableSuggested, onSuggestedOff, onEditSet
+  repsConfirmOpen, onCloseRepsConfirm, onConfirmReps, techniqueOn, suggestion, onUseSuggested, onDisableSuggested, onSuggestedOff, onEditSet
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
@@ -231,16 +232,6 @@ export default function WorkoutPhase({
                       );
                     })}
                   </Box>
-                  {suggestion && (
-                    <ButtonBase onClick={() => { setDisableError(false); setExplained(suggestion); setSuggestedOpen(true); }} aria-haspopup="dialog"
-                      aria-label={t(SUGGESTION_KEYS[suggestion.type].aria, { weight: formatWeightInUnit(suggestion.suggestedKg, weightUnit, intlLocale()) })}
-                      sx={{
-                        mt: 0.75, minHeight: 44, px: 1.25, borderRadius: radius.md, border: `1px solid ${colors.fieldBorder}`,
-                        ...CHIP_FONT, color: colors.text, fontWeight: 700, fontSize: '0.875rem', fontVariantNumeric: 'tabular-nums',
-                      }}>
-                      {t(SUGGESTION_KEYS[suggestion.type].button, { weight: formatWeightInUnit(suggestion.suggestedKg, weightUnit, intlLocale()) })}
-                    </ButtonBase>
-                  )}
                 </Box>
               </Box>
             );
@@ -264,6 +255,12 @@ export default function WorkoutPhase({
                 sx={focusFieldSx(colors, '1.2rem', failureTarget && FAILURE_PLACEHOLDER_SX)} />
             </FieldFitToText>
           </Box>
+
+          {/* Il peso suggerito: una riga di testo sotto i campi (il bottone di prima stava nel riquadro «Ultima volta») */}
+          {suggestion && (
+            <SuggestedWeightLine suggestion={suggestion} weightInput={weightInput} weightUnit={weightUnit} onUse={onUseSuggested}
+              onExplain={() => { setDisableError(false); setExplained(suggestion); setSuggestedOpen(true); }} />
+          )}
 
           {/* Il riscaldamento non ha tecnica di intensità; con lo strumento spento la riga non c'è */}
           {!currentSlot.isWarmup && techniqueOn && <TechniqueRow value={intensityTechniqueInput} onChange={onIntensityChange} />}
