@@ -1,18 +1,18 @@
 // Menu «Altre azioni» del Focus con il testo al 200% (WCAG 1.4.4): le voci vanno a capo, non escono dal menu.
 // jsdom non fa il layout: si controlla la struttura, la prova vera è la misura in browser
-import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import ActionsMenu from './ActionsMenu';
 
 const noop = () => {};
-const open = async (canEditSession) => {
+const open = async (canEditSession, extra = {}) => {
   await i18n.changeLanguage('it');
   render(
     <ThemeModeProvider>
       <ActionsMenu currentSlot={{ isWarmup: true, workingIndex: 0 }} canEditSession={canEditSession} canSwap
-        onSkipWarmup={noop} onSkipSet={noop} onSkipExercise={noop} onOpenPicker={noop} />
+        onSkipWarmup={noop} onSkipSet={noop} onSkipExercise={noop} onOpenPicker={noop} {...extra} />
     </ThemeModeProvider>
   );
   fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }));
@@ -37,5 +37,41 @@ describe('testo al 200%', () => {
     const tag = screen.getAllByText('Plus')[0];
     expect(item.contains(tag)).toBe(true);
     expect(getComputedStyle(tag).flexShrink).toBe('0');
+  });
+});
+
+describe('voce «Dischi»', () => {
+  it('senza calcolatore (canPlates falso) la voce non c\'è', async () => {
+    await open(true, { onOpenPlates: noop });
+    expect(screen.queryByRole('menuitem', { name: 'Dischi' })).toBeNull();
+  });
+
+  it('con il calcolatore sta dopo «Salta…» e «Correggi», prima di «Cambia» e «Aggiungi»', async () => {
+    await open(true, { canPlates: true, canCorrect: true, onCorrectSet: noop, onOpenPlates: noop });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Salta riscaldamento', 'Salta esercizio', 'Correggi una serie', 'Dischi', 'Cambia esercizio', 'Aggiungi esercizio',
+    ]);
+  });
+
+  it('si sceglie a menu chiuso: la finestra si apre dopo che il menu è uscito, così il fuoco torna su «⋯»', async () => {
+    const onOpenPlates = vi.fn();
+    await open(true, { canPlates: true, onOpenPlates });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Dischi' }));
+    expect(onOpenPlates).not.toHaveBeenCalled();
+    await waitFor(() => expect(onOpenPlates).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  });
+
+  it('in inglese si chiama «Plates»', async () => {
+    await i18n.changeLanguage('en');
+    render(
+      <ThemeModeProvider>
+        <ActionsMenu currentSlot={{ isWarmup: false, workingIndex: 1 }} canEditSession canSwap canPlates onOpenPlates={noop}
+          onSkipWarmup={noop} onSkipSet={noop} onSkipExercise={noop} onOpenPicker={noop} />
+      </ThemeModeProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Plates' })).toBeTruthy();
+    await i18n.changeLanguage('it');
   });
 });
