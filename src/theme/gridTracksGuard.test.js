@@ -1,6 +1,8 @@
-// Guardia: nessuna colonna `1fr` scritta a mano. `1fr` vale `minmax(auto, 1fr)`: il minimo è il contenuto, quindi una parola
-// lunga, un campo o il testo ingrandito al 200% (WCAG 1.4.4, 1.4.10) allargano la colonna oltre la pagina. `minmax(0, 1fr)` la
-// lascia restringersi. A 100% la griglia è identica finché il contenuto sta.
+// Guardia: nessuna colonna `fr` scritta a mano fuori da un `minmax(…)`. `1fr` vale `minmax(auto, 1fr)`: il minimo è il
+// contenuto, quindi una parola lunga, un campo o il testo ingrandito al 200% (WCAG 1.4.4, 1.4.10) allargano la colonna oltre
+// la pagina. Dentro un `minmax(…)` il minimo lo sceglie chi scrive: `minmax(0, 1fr)` o `minmax(min(9rem, 100%), 1fr)` la
+// lasciano restringersi. Limite: la guardia non controlla che quel minimo sia restringibile, accetta ogni `minmax(…)`,
+// anche `minmax(20rem, 1fr)`. A 100% la griglia è identica finché il contenuto sta.
 import { describe, it, expect } from 'vitest';
 import { sourceOffenders } from '../test/sourceFiles';
 import { parseSource, walkAst, keyNameOf, staticTextOf } from '../test/sourceAst';
