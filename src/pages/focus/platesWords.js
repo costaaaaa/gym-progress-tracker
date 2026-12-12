@@ -1,5 +1,5 @@
 import { platesPerSide, plateGroups, readPlateSetup } from '../../utils/plates';
-import { MAX_WEIGHT, fieldToKg, kgToDisplay, roundCents } from '../../utils/weightUnit';
+import { DEFAULT_WEIGHT_UNIT, MAX_WEIGHT, fieldToKg, isWeightUnit, kgToDisplay, roundCents } from '../../utils/weightUnit';
 
 // Le parole e i numeri dei dischi, uno solo per la finestra «Dischi», la riga sotto i campi e la riga del recupero.
 
@@ -15,6 +15,11 @@ const shownWeight = (kg, unit) => {
 };
 export const typedWeightShown = (weightInput, unit) => shownWeight(fieldToKg(weightInput, unit, MAX_WEIGHT), unit);
 export const kgWeightShown = shownWeight;
+
+// La riga dei dischi nel recupero c'è con la riga «mostrata» (`plates.shown`) e un peso della serie dopo che nell'unità mostrata è
+// maggiore di zero. Lo decide solo questa funzione: la pagina del recupero (per il margine) e la riga leggono da qui.
+export const restPlatesLineOn = (plates, nextWeightKg, weightUnit) =>
+  Boolean(plates?.shown) && kgWeightShown(nextWeightKg, isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT) !== null;
 
 // I dischi di un lato (dal più grande) come si leggono: da tre uguali in su «3×20», fino a due ognuno per conto suo
 export const plateTokens = (plates, number) => plateGroups(plates).map(({ plate, count }) => (count > 1 ? `${count}×${number(plate)}` : number(plate)));

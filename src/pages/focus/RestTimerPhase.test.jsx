@@ -152,6 +152,12 @@ describe('dischi nel recupero', () => {
     expect(screen.getByTestId('rest-next-set')).toBeTruthy();
   });
 
+  it('un peso che arrotondato a 0,01 kg è zero: né la riga né il margine che la riga prende al peso', async () => {
+    await renderRest(100, 0.004);
+    expect(line()).toBeNull();
+    expect(getComputedStyle(screen.getByTestId('rest-next-set')).marginBottom).toBe('32px');
+  });
+
   it('è una riga di testo centrata e che va a capo, non un controllo', async () => {
     await renderRest(110, 100);
     expect(line().querySelectorAll('button, a, [role="button"]')).toHaveLength(0);

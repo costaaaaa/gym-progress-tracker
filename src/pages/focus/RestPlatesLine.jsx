@@ -12,7 +12,8 @@ const NBSP = ' ';
 // La riga dei dischi nel recupero (#149), sotto il peso della serie dopo: cosa cambiare sul bilanciere rispetto alla serie appena fatta
 // («Togli 5 · resta 20 · 15 per lato»). Una riga di testo, non un controllo. Il confronto è fra i dischi per lato delle due serie,
 // nell'unità mostrata e col bilanciere dell'esercizio; se la serie appena fatta non ha dischi (solo bilanciere, sotto il bilanciere,
-// peso non calcolabile o nessuna serie) si scrivono i dischi della serie dopo.
+// peso non calcolabile o nessuna serie) si scrivono i dischi della serie dopo. Se la riga c'è lo decide la pagina con restPlatesLineOn:
+// qui il peso della serie dopo c'è sempre.
 export default function RestPlatesLine({ barKey, nextWeightKg, justDoneWeightKg, weightUnit }) {
   const { t, i18n } = useTranslation();
   const { colors } = useFocusColors();
@@ -21,7 +22,6 @@ export default function RestPlatesLine({ barKey, nextWeightKg, justDoneWeightKg,
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
   const next = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(nextWeightKg, unit)).result;
-  if (!next) return null;
   const before = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(justDoneWeightKg, unit)).result;
 
   const list = (plates) => plateTokens(plates, number).join(PLATE_LIST_JOIN);

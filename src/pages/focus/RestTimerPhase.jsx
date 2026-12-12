@@ -8,6 +8,7 @@ import { slotLabel } from './slotLabel';
 import { doneSetText } from './doneSetText';
 import SetsDoneDialog from './SetsDoneDialog';
 import RestPlatesLine from './RestPlatesLine';
+import { restPlatesLineOn } from './platesWords';
 import { radius } from '../../theme/radius';
 import { formatWeightInUnit } from '../../utils/weightUnit';
 import { clockText, restIsOver } from '../../utils/focusSession';
@@ -31,7 +32,7 @@ export default function RestTimerPhase({
   else if (nextWeight) nextLine = nextWeight;
   else if (nextTarget) nextLine = t('focus.next_target', { target: nextTarget });
   // I dischi da cambiare (#149): con lo strumento acceso, il bilanciere mostrato e un peso noto per la serie dopo
-  const platesLineOn = Boolean(plates?.shown) && nextWeightKg > 0;
+  const platesLineOn = restPlatesLineOn(plates, nextWeightKg, weightUnit);
   // Stile comune ai tre pulsanti sotto l'anello
   const buttonSx = {
     color: colors.text, borderColor: colors.border, borderRadius: radius.lg, fontSize: '1rem',
