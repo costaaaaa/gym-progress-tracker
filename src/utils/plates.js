@@ -1,4 +1,4 @@
-import { LB_IN_KG } from './weightUnit';
+import { LB_IN_KG, MAX_WEIGHT, maxWeightInUnit } from './weightUnit';
 
 // Dischi e bilancieri: dati fissi, lettura e scrittura di `plate_setup` e calcolo dei dischi per lato. File puro (nessun
 // import da i18n, React o dal browser, niente testi: restituisce dati, le parole le mettono i componenti). Condiviso tra
@@ -36,9 +36,9 @@ const quarters = (n) => Math.round(n * 4);
 // totale, la combinazione che usa i dischi più grandi (prima il più grande possibile, poi il secondo...).
 // `status`: 'below_bar' (peso sotto il bilanciere), 'bar_only' (nessun disco da mettere: peso uguale al bilanciere, o
 // più piccolo del disco più piccolo), 'plates'. `missing` è quanto manca al peso scritto (0 se è componibile).
-// Peso non numerico: null.
-export function platesPerSide(weight, barWeight, active) {
-  if (typeof weight !== 'number' || !Number.isFinite(weight)) return null;
+// Peso non numerico, o sopra il massimo di una serie nell'unità `unit` (il costo cresce col peso): null.
+export function platesPerSide(weight, barWeight, active, unit = 'kg') {
+  if (typeof weight !== 'number' || !Number.isFinite(weight) || weight > maxWeightInUnit(MAX_WEIGHT, unit)) return null;
   if (weight < barWeight) return { status: 'below_bar', plates: [], missing: 0 };
   const sizes = [...new Set(active.map(quarters))].sort((a, b) => b - a);
   // Quarti per lato che si possono caricare al massimo (il piccolo scarto copre l'errore di virgola mobile)
