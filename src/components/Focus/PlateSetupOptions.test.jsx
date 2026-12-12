@@ -71,18 +71,18 @@ describe('struttura', () => {
     mount({ id: 1, weight_unit: 'lb' });
     const buttons = within(screen.getByRole('group', { name: 'Dischi' })).getAllByRole('button');
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Disco da 55 lb', 'Disco da 45 lb', 'Disco da 35 lb', 'Disco da 25 lb', 'Disco da 10 lb', 'Disco da 5 lb', 'Disco da 2,5 lb', 'Disco da 1,25 lb']);
-    expect(field('Peso del bilanciere Olimpico').value).toBe('45');
-    expect(field('Peso del bilanciere Trap bar').value).toBe('55');
+    expect(field('Peso: Olimpico').value).toBe('45');
+    expect(field('Peso: Trap bar').value).toBe('55');
   });
 
   it('i bilancieri del catalogo con il loro peso, senza «Senza bilanciere»', () => {
     mount();
     expect(screen.getAllByRole('textbox').map((f) => [f.getAttribute('aria-label'), f.value])).toEqual([
-      ['Peso del bilanciere Olimpico', '20'],
-      ['Peso del bilanciere Olimpico leggero', '15'],
-      ['Peso del bilanciere EZ', '10'],
-      ['Peso del bilanciere Trap bar', '25'],
-      ['Peso del bilanciere Multipower', '15'],
+      ['Peso: Olimpico', '20'],
+      ['Peso: Olimpico leggero', '15'],
+      ['Peso: EZ', '10'],
+      ['Peso: Trap bar', '25'],
+      ['Peso: Multipower', '15'],
     ]);
     expect(screen.queryByText('Senza bilanciere')).toBeNull();
   });
@@ -92,7 +92,7 @@ describe('struttura', () => {
     expect(disc('Disco da 25 kg').getAttribute('aria-pressed')).toBe('true');
     expect(disc('Disco da 2 kg').getAttribute('aria-pressed')).toBe('true');
     expect(disc('Disco da 15 kg').getAttribute('aria-pressed')).toBe('false');
-    expect(field('Peso del bilanciere EZ').value).toBe('12,5');
+    expect(field('Peso: EZ').value).toBe('12,5');
   });
 
   it('senza personalizzati c\'è solo «Aggiungi bilanciere»', () => {
@@ -124,11 +124,11 @@ describe('dischi', () => {
 describe('pesi dei bilancieri', () => {
   it('un peso non valido si segnala accanto al campo e non si salva', async () => {
     mount();
-    type('Peso del bilanciere EZ', '12,3');
+    type('Peso: EZ', '12,3');
     await save();
     expect(outcome).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
-    const ez = field('Peso del bilanciere EZ');
+    const ez = field('Peso: EZ');
     expect(ez.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(ez.getAttribute('aria-describedby')).textContent).toBe('Da 0,25 a 50 kg, a passi di 0,25.');
     expect(document.activeElement).toBe(ez);
@@ -136,19 +136,19 @@ describe('pesi dei bilancieri', () => {
 
   it('l\'errore sparisce quando si riscrive il campo', async () => {
     mount();
-    type('Peso del bilanciere EZ', '60');
+    type('Peso: EZ', '60');
     await save();
-    expect(field('Peso del bilanciere EZ').getAttribute('aria-invalid')).toBe('true');
-    type('Peso del bilanciere EZ', '12');
-    expect(field('Peso del bilanciere EZ').getAttribute('aria-invalid')).not.toBe('true');
+    expect(field('Peso: EZ').getAttribute('aria-invalid')).toBe('true');
+    type('Peso: EZ', '12');
+    expect(field('Peso: EZ').getAttribute('aria-invalid')).not.toBe('true');
   });
 
   it('in lb il tetto è 110', async () => {
     mount({ id: 1, weight_unit: 'lb' });
-    type('Peso del bilanciere Olimpico', '111');
+    type('Peso: Olimpico', '111');
     await save();
-    expect(field('Peso del bilanciere Olimpico').getAttribute('aria-invalid')).toBe('true');
-    expect(document.getElementById(field('Peso del bilanciere Olimpico').getAttribute('aria-describedby')).textContent).toBe('Da 0,25 a 110 lb, a passi di 0,25.');
+    expect(field('Peso: Olimpico').getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(field('Peso: Olimpico').getAttribute('aria-describedby')).textContent).toBe('Da 0,25 a 110 lb, a passi di 0,25.');
   });
 });
 
@@ -178,8 +178,20 @@ describe('personalizzati', () => {
     const name = within(group).getByRole('textbox', { name: 'Nome' });
     expect(name.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(name.getAttribute('aria-describedby')).textContent).toBe('Da 1 a 30 caratteri.');
-    expect(within(group).getByRole('textbox', { name: /^Peso del bilanciere/ }).getAttribute('aria-invalid')).toBe('true');
+    expect(within(group).getByRole('textbox', { name: /^Peso: / }).getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(name);
+  });
+
+  it('il campo peso si chiama «Peso: » e il nome, intero, per un bilanciere del catalogo e per uno personalizzato', () => {
+    mount({ id: 1, plate_setup: { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Bilanciere di casa' }] } });
+    expect(field('Peso: Trap bar').value).toBe('25');
+    expect(field('Peso: Bilanciere di casa').value).toBe('8');
+  });
+
+  it('un bilanciere nuovo senza nome ha un nome accessibile che si legge intero', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi bilanciere' }));
+    expect(field('Peso: bilanciere nuovo')).toBeTruthy();
   });
 
   it('un nome oltre 30 caratteri non passa', async () => {
@@ -187,7 +199,7 @@ describe('personalizzati', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi bilanciere' }));
     const group = screen.getByRole('group', { name: /Bilanciere personalizzato/ });
     fireEvent.change(within(group).getByRole('textbox', { name: 'Nome' }), { target: { value: 'a'.repeat(31) } });
-    fireEvent.change(within(group).getByRole('textbox', { name: /^Peso del bilanciere/ }), { target: { value: '8' } });
+    fireEvent.change(within(group).getByRole('textbox', { name: /^Peso: / }), { target: { value: '8' } });
     await save();
     expect(outcome).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
@@ -198,7 +210,7 @@ describe('personalizzati', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi bilanciere' }));
     const group = screen.getByRole('group', { name: /Bilanciere personalizzato/ });
     fireEvent.change(within(group).getByRole('textbox', { name: 'Nome' }), { target: { value: '  Bilanciere di casa ' } });
-    fireEvent.change(within(group).getByRole('textbox', { name: /^Peso del bilanciere/ }), { target: { value: '8,5' } });
+    fireEvent.change(within(group).getByRole('textbox', { name: /^Peso: / }), { target: { value: '8,5' } });
     await save();
     expect(outcome).toBe(true);
     expect(sentBodies()).toEqual([{ plate_setup: { kg: { bars: { c1: 8.5 } }, custom: [{ id: 'c1', name: 'Bilanciere di casa' }] } }]);
@@ -211,7 +223,7 @@ describe('personalizzati', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aggiungi bilanciere' }));
     const group = screen.getByRole('group', { name: 'Bilanciere personalizzato: bilanciere nuovo' });
     fireEvent.change(within(group).getByRole('textbox', { name: 'Nome' }), { target: { value: 'Tre' } });
-    fireEvent.change(within(group).getByRole('textbox', { name: /^Peso del bilanciere/ }), { target: { value: '7' } });
+    fireEvent.change(within(group).getByRole('textbox', { name: /^Peso: / }), { target: { value: '7' } });
     await save();
     expect(sentBodies()[0].plate_setup.custom).toEqual([{ id: 'c1', name: 'Uno' }, { id: 'c3', name: 'Tre' }]);
   });
@@ -226,7 +238,7 @@ describe('personalizzati', () => {
     const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
     mount({ id: 1, weight_unit: 'lb', plate_setup: setup });
     const group = screen.getByRole('group', { name: 'Bilanciere personalizzato: Casa' });
-    const weight = within(group).getByRole('textbox', { name: /^Peso del bilanciere/ });
+    const weight = within(group).getByRole('textbox', { name: /^Peso: / });
     expect(weight.value).toBe('17,75');
     expect(document.getElementById(weight.getAttribute('aria-describedby')).textContent).toBe('Convertito da kg. Correggilo se serve.');
     await save();
@@ -236,7 +248,7 @@ describe('personalizzati', () => {
   it('corretto il peso, la nota sparisce e il peso si scrive in lb', async () => {
     const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
     mount({ id: 1, weight_unit: 'lb', plate_setup: setup });
-    const weight = within(screen.getByRole('group', { name: 'Bilanciere personalizzato: Casa' })).getByRole('textbox', { name: /^Peso del bilanciere/ });
+    const weight = within(screen.getByRole('group', { name: 'Bilanciere personalizzato: Casa' })).getByRole('textbox', { name: /^Peso: / });
     fireEvent.change(weight, { target: { value: '18' } });
     expect(weight.getAttribute('aria-describedby')).toBeNull();
     await save();
@@ -250,7 +262,7 @@ describe('ripristina predefiniti', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ripristina predefiniti' }));
     expect(disc('Disco da 25 kg').getAttribute('aria-pressed')).toBe('false');
     expect(disc('Disco da 20 kg').getAttribute('aria-pressed')).toBe('true');
-    expect(field('Peso del bilanciere EZ').value).toBe('10');
+    expect(field('Peso: EZ').value).toBe('10');
     expect(screen.getByRole('group', { name: 'Bilanciere personalizzato: Casa' })).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Dischi e pesi dei bilancieri riportati ai valori iniziali. Salva per confermare.');
     await save();
@@ -285,12 +297,12 @@ describe('salvataggio', () => {
   it('un salvataggio fallito si vede e non perde quello che l\'utente ha scritto', async () => {
     settings = () => json({ success: false, message: 'no' }, 500);
     mount();
-    type('Peso del bilanciere EZ', '12,5');
+    type('Peso: EZ', '12,5');
     fireEvent.click(disc('Disco da 2 kg'));
     await save();
     expect(outcome).toBe(false);
     expect(alerts()).toEqual(['Errore nel salvataggio. Quello che hai scritto è ancora qui: riprova.']);
-    expect(field('Peso del bilanciere EZ').value).toBe('12,5');
+    expect(field('Peso: EZ').value).toBe('12,5');
     expect(disc('Disco da 2 kg').getAttribute('aria-pressed')).toBe('true');
     expect(updated).not.toHaveBeenCalled();
   });
@@ -301,7 +313,7 @@ describe('salvataggio', () => {
     fireEvent.click(disc('Disco da 2 kg'));
     await save();
     expect(alerts()).toEqual(['Errore nel salvataggio. Quello che hai scritto è ancora qui: riprova.']);
-    type('Peso del bilanciere EZ', '99');
+    type('Peso: EZ', '99');
     outcome = null;
     await save();
     expect(outcome).toBe(false);
@@ -332,9 +344,10 @@ describe('inglese', () => {
     await i18n.changeLanguage('en');
     mount({ id: 1, plate_setup: { kg: { bars: { ez: 12.5 } } } });
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Plates', 'Bars', 'Custom']);
-    expect(field('Light Olympic bar weight').value).toBe('15');
-    expect(field('EZ bar weight').value).toBe('12.5');
-    expect(field('Smith machine bar weight')).toBeTruthy();
+    expect(field('Weight: Light Olympic').value).toBe('15');
+    expect(field('Weight: EZ').value).toBe('12.5');
+    expect(field('Weight: Smith machine')).toBeTruthy();
+    expect(field('Weight: Trap bar').value).toBe('25');
     expect(screen.getByRole('button', { name: '20 kg plate' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Restore defaults' })).toBeTruthy();
   });
@@ -355,7 +368,7 @@ describe('testo grande e schermi stretti', () => {
     expect(dialogReflows({ grown: true })).toBe(true);
     const discs = screen.getByRole('group', { name: 'Dischi' });
     expect(ownRulesOf(discs)).toMatch(/grid-template-columns:repeat\(auto-fill, minmax\(5\.5rem, 1fr\)\)/);
-    const bars = field('Peso del bilanciere Olimpico').closest('.MuiTextField-root').parentElement.parentElement;
+    const bars = field('Peso: Olimpico').closest('.MuiTextField-root').parentElement.parentElement;
     expect(ownRulesOf(bars)).toMatch(/grid-template-columns:repeat\(auto-fill, minmax\(9rem, 1fr\)\)/);
     const custom = screen.getByRole('group', { name: /Bilanciere personalizzato/ });
     expect(ownRulesOf(custom)).toMatch(/flex-wrap:wrap/);

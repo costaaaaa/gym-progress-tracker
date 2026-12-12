@@ -900,7 +900,7 @@
   "plates.discs.keep_one": "Keep at least one plate on.",
   "plates.bars.title": "Bars",
   "plates.bars.help": "The weight of each bar, from {{step}} to {{max}} {{unit}}.",
-  "plates.bars.weight_label": "{{name}} bar weight",
+  "plates.bars.weight_label": "Weight: {{name}}",
   "plates.bars.weight_error": "From {{step}} to {{max}} {{unit}}, in steps of {{step}}.",
   "plates.bar.olympic": "Olympic",
   "plates.bar.olympic_light": "Light Olympic",

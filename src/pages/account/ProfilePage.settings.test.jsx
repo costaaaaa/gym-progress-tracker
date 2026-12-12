@@ -767,7 +767,7 @@ describe('finestra «Bilancieri e dischi»', () => {
     expect(dialog.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Dischi', 'Bilancieri', 'Personalizzati']);
     expect(chip(dialog, 'Disco da 25 kg').getAttribute('aria-pressed')).toBe('true');
     expect(chip(dialog, 'Disco da 15 kg').getAttribute('aria-pressed')).toBe('false');
-    expect(weight(dialog, 'Peso del bilanciere EZ').value).toBe('12,5');
+    expect(weight(dialog, 'Peso: EZ').value).toBe('12,5');
     // La legenda del bordo ripete l'etichetta ma il tema la tiene larga 0,01 px: non si vede
     expect(textBelow(screen.getByRole('dialog'), 16, 'legend')).toEqual([]);
   });
@@ -788,9 +788,9 @@ describe('finestra «Bilancieri e dischi»', () => {
   it('un campo non valido non parte e la finestra resta aperta', async () => {
     await mount();
     const dialog = open('Bilancieri e dischi');
-    fireEvent.change(weight(dialog, 'Peso del bilanciere EZ'), { target: { value: '99' } });
+    fireEvent.change(weight(dialog, 'Peso: EZ'), { target: { value: '99' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Salva' }));
-    await waitFor(() => expect(weight(dialog, 'Peso del bilanciere EZ').getAttribute('aria-invalid')).toBe('true'));
+    await waitFor(() => expect(weight(dialog, 'Peso: EZ').getAttribute('aria-invalid')).toBe('true'));
     expect(settingsCalls()).toEqual([]);
     staysOpen();
   });
@@ -799,11 +799,11 @@ describe('finestra «Bilancieri e dischi»', () => {
     stubFetch({ settings: () => Promise.resolve(json({ success: false }, 500)) });
     await mount();
     const dialog = open('Bilancieri e dischi');
-    fireEvent.change(weight(dialog, 'Peso del bilanciere EZ'), { target: { value: '12' } });
+    fireEvent.change(weight(dialog, 'Peso: EZ'), { target: { value: '12' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Salva' }));
     await waitFor(() => expect(dialog.getAllByRole('alert').map((a) => a.textContent)).toContain('Errore nel salvataggio. Quello che hai scritto è ancora qui: riprova.'));
     staysOpen();
-    expect(weight(dialog, 'Peso del bilanciere EZ').value).toBe('12');
+    expect(weight(dialog, 'Peso: EZ').value).toBe('12');
     expect(describedBy(screen.getByRole('button', { name: 'Bilancieri e dischi', hidden: true }))).toBe('Predefiniti');
   });
 
@@ -820,12 +820,12 @@ describe('finestra «Bilancieri e dischi»', () => {
   it('«Annulla» butta la bozza: riaperta, la finestra mostra quello che ha l\'account', async () => {
     await mount();
     let dialog = open('Bilancieri e dischi');
-    fireEvent.change(weight(dialog, 'Peso del bilanciere EZ'), { target: { value: '12' } });
+    fireEvent.change(weight(dialog, 'Peso: EZ'), { target: { value: '12' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Annulla' }));
     await closed();
     expect(settingsCalls()).toEqual([]);
     dialog = open('Bilancieri e dischi');
-    expect(weight(dialog, 'Peso del bilanciere EZ').value).toBe('10');
+    expect(weight(dialog, 'Peso: EZ').value).toBe('10');
   });
 
   it('durante il salvataggio non si chiude', async () => {
@@ -848,7 +848,7 @@ describe('finestra «Bilancieri e dischi»', () => {
     await mount();
     const dialog = open('Bilancieri e dischi');
     expect(chip(dialog, 'Disco da 45 lb').getAttribute('aria-pressed')).toBe('true');
-    expect(weight(dialog, 'Peso del bilanciere Olimpico').value).toBe('45');
+    expect(weight(dialog, 'Peso: Olimpico').value).toBe('45');
   });
 
   it('in inglese titolo e valori sono inglesi', async () => {

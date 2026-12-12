@@ -900,7 +900,7 @@
   "plates.discs.keep_one": "Tieni acceso almeno un disco.",
   "plates.bars.title": "Bilancieri",
   "plates.bars.help": "Il peso di ogni bilanciere, da {{step}} a {{max}} {{unit}}.",
-  "plates.bars.weight_label": "Peso del bilanciere {{name}}",
+  "plates.bars.weight_label": "Peso: {{name}}",
   "plates.bars.weight_error": "Da {{step}} a {{max}} {{unit}}, a passi di {{step}}.",
   "plates.bar.olympic": "Olimpico",
   "plates.bar.olympic_light": "Olimpico leggero",
