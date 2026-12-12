@@ -162,6 +162,13 @@ describe('la coda', () => {
     expect(text()).toBe('Per lato 45 · 45 · ↑ +5 lb');
   });
 
+  it('in libbre il confronto è sul peso mostrato, non sui kg: 102,05 kg e il campo «225» sono lo stesso peso (225 lb)', () => {
+    // 102,05 kg sono 224,98 lb, cioè 225 al quarto di libbra; in kg sarebbe diverso dal 102,06 che il campo ha scritto
+    mount({ weightInput: '225', weightUnit: 'lb', suggestion: { type: 'up', suggestedKg: 102.05, lastKg: 99.79 } });
+    expect(text()).toBe('Per lato 45 · 45 · ↑ +5 lb');
+    expect(screen.queryByRole('button', { name: /^Usa/ })).toBeNull();
+  });
+
   it('in inglese: «Use 100 kg»', async () => {
     await i18n.changeLanguage('en');
     mount({ weightInput: '95', suggestion: UP });
@@ -197,6 +204,32 @@ describe('i controlli', () => {
     expect(use.contains(row())).toBe(false);
     expect(container.querySelectorAll('button button')).toHaveLength(0);
     expect(use.parentElement).toBe(row().parentElement);
+  });
+
+  it('il «·» prima di «Usa» sta dentro il bottone della riga, in fondo: fuori ci sono solo i due bottoni', () => {
+    mount({ weightInput: '95', suggestion: UP });
+    const use = screen.getByRole('button', { name: `Usa 100${NB}kg` });
+    expect(flat(row().textContent)).toBe('Per lato 20 · 15 · 2,5 ·');
+    // Il «·» è muto per il lettore di schermo
+    expect(flat([...row().querySelectorAll('[aria-hidden="true"]')].at(-1).textContent)).toBe(' ·');
+    expect([...row().parentElement.children]).toEqual([row(), use]);
+    // Il nome del bottone non cambia: ha l'aria-label
+    expect(row().getAttribute('aria-label')).toBe('Per lato: 1 da 20 kg, 1 da 15 kg, 1 da 2,5 kg');
+    // Fra il bottone della riga e «Usa» c'è uno spazio dove andare a capo
+    expect(row().nextSibling.textContent).toBe(' ');
+  });
+
+  it('con una coda a testo il «·» resta dentro il bottone, prima della coda', () => {
+    mount({ suggestion: UP });
+    expect(flat(row().textContent)).toBe('Per lato 20 · 20 · ↑ +2,5 kg');
+    expect([...row().parentElement.children]).toEqual([row()]);
+  });
+
+  it('il contorno del fuoco da tastiera sta fuori dalla riga, a 2 px, e non tocca il testo', () => {
+    mount();
+    const ring = pseudoRulesOf(row(), '.Mui-focusVisible::before');
+    expect(ring).toContain('outline:2px solid');
+    expect(ring.slice(ring.lastIndexOf('outline-offset'))).toMatch(/^outline-offset:2px/);
   });
 
   it('dopo «Usa» il fuoco va sul bottone della riga: «Usa» sparisce con il cambio di coda e il fuoco non cade sulla pagina', () => {
