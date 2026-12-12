@@ -2756,7 +2756,7 @@ describe('barra in alto e menu «⋯» (F3)', () => {
     withLegs();
     await startDay('Gambe');
     openMenu();
-    expect(itemNames()).toEqual(['Salta riscaldamento', 'Salta esercizio', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
+    expect(itemNames()).toEqual(['Salta riscaldamento', 'Salta esercizio', 'Dischi', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
   });
 
   it('alla prima serie allenante: niente «Salta serie» né «Salta riscaldamento»', async () => {
@@ -2764,7 +2764,7 @@ describe('barra in alto e menu «⋯» (F3)', () => {
     await startDay('Gambe');
     await chooseAction('Salta riscaldamento');
     openMenu();
-    expect(itemNames()).toEqual(['Salta esercizio', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
+    expect(itemNames()).toEqual(['Salta esercizio', 'Dischi', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
   });
 
   it('dalla seconda serie allenante c\'è «Salta serie» e fa quello che faceva il bottone', async () => {
@@ -2774,7 +2774,7 @@ describe('barra in alto e menu «⋯» (F3)', () => {
     doSet();
     click('Salta timer');
     openMenu();
-    expect(itemNames()).toEqual(['Salta serie', 'Salta esercizio', 'Correggi una serie', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
+    expect(itemNames()).toEqual(['Salta serie', 'Salta esercizio', 'Correggi una serie', 'Dischi', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
     fireEvent.click(menuItem('Salta serie'));
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.getByText('Serie 3 di 3')).toBeTruthy();
@@ -2843,7 +2843,7 @@ describe('barra in alto e menu «⋯» (F3)', () => {
     expect(swap.getAttribute('aria-disabled')).toBe('true');
     expect(swap.hasAttribute('disabled')).toBe(false);
     // Con le frecce la voce si raggiunge lo stesso: è da lì che si legge perché non è disponibile
-    const before = menuItem('Correggi una serie');
+    const before = menuItem('Dischi');
     before.focus();
     fireEvent.keyDown(before, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(swap);
@@ -4906,7 +4906,7 @@ describe('correggere una serie dal recupero e dal menu «⋯» (#230)', () => {
       click('Salta timer');
       openMenu();
       expect(screen.getAllByRole('menuitem').map((el) => el.getAttribute('aria-label') ?? el.textContent))
-        .toEqual(['Salta serie', 'Salta esercizio', 'Correggi una serie', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
+        .toEqual(['Salta serie', 'Salta esercizio', 'Correggi una serie', 'Dischi', 'Cambia esercizio (Plus)', 'Aggiungi esercizio (Plus)']);
       expect(correctItem().querySelector('[data-testid="EditOutlinedIcon"]')).toBeTruthy();
       expect(parseInt(getComputedStyle(correctItem()).minHeight, 10)).toBeGreaterThanOrEqual(44);
     });
@@ -4967,6 +4967,283 @@ describe('correggere una serie dal recupero e dal menu «⋯» (#230)', () => {
       await closeDialog();
       expect(weightField().value).toBe('77');
       expect(draft().completedSets[9][0].weight).toBe(62.5);
+    });
+  });
+});
+
+describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'esercizio (#149)', () => {
+  const NBSP = ' ';
+  const barbell = { ...bench, equipment: 'bilanciere' };
+  const machine = { ...fly, equipment: 'macchina' };
+  const withDay = (...exercises) => {
+    responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises }] }] });
+  };
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const platesDialog = () => within(screen.getByRole('dialog', { name: 'Dischi' }));
+  const openPlates = async () => { await chooseAction('Dischi'); };
+  const closePlates = async () => { fireEvent.click(platesDialog().getByRole('button', { name: 'Chiudi' })); await advance(0.5); };
+  const barSelect = () => platesDialog().getByRole('combobox', { name: 'Bilanciere' });
+  const barText = () => barSelect().textContent.replaceAll(NBSP, ' ');
+  const chooseBar = async (label) => {
+    fireEvent.mouseDown(barSelect());
+    fireEvent.click(screen.getByRole('option', { name: (name) => name.replaceAll(NBSP, ' ') === label }));
+    await advance(0.5);
+  };
+  const saveCalls = () => fetchMock.mock.calls.filter(([url]) => url.includes('record_workout.php')).map(([, init]) => JSON.parse(init.body));
+  const save = async () => { await act(async () => { click('Salva allenamento'); }); await advance(0); };
+  const hasMenuItem = (name) => {
+    openMenu();
+    const found = screen.queryByRole('menuitem', { name }) !== null;
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    return found;
+  };
+
+  describe('la voce «Dischi» del menu', () => {
+    it.each([['bilanciere'], ['multipower'], ['macchina'], [undefined]])('esercizio con attrezzo «%s»: la voce c\'è, dopo «Salta esercizio» e prima di «Cambia esercizio»', async (equipment) => {
+      withDay({ ...bench, equipment });
+      await startDay('Push');
+      openMenu();
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent.replace(/Plus$/, ''))).toEqual(['Salta esercizio', 'Dischi', 'Cambia esercizio', 'Aggiungi esercizio']);
+    });
+
+    it.each([['manubri'], ['cavi'], ['corpo_libero'], ['kettlebell']])('esercizio con attrezzo «%s»: la voce non c\'è', async (equipment) => {
+      withDay({ ...bench, equipment });
+      await startDay('Push');
+      expect(hasMenuItem('Dischi')).toBe(false);
+    });
+
+    it('con lo strumento «Dischi» spento la voce non c\'è', async () => {
+      account.user = { focus_tools: { plates: false } };
+      withDay(barbell);
+      await startDay('Push');
+      expect(hasMenuItem('Dischi')).toBe(false);
+    });
+
+    it('accende e spegne con l\'account: solo plates false la toglie', async () => {
+      account.user = { focus_tools: { technique: false, suggested_weight: false } };
+      withDay(barbell);
+      await startDay('Push');
+      expect(hasMenuItem('Dischi')).toBe(true);
+    });
+
+    it('si apre a menu chiuso, con il peso scritto nel campo, e alla chiusura il fuoco torna su «⋯»', async () => {
+      withDay(barbell);
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '100' } });
+      await openPlates();
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(platesDialog().getByText('100 kg')).toBeTruthy();
+      expect(platesDialog().getByRole('group', { name: 'Per lato: 2 da 20 kg' })).toBeTruthy();
+      await closePlates();
+      expect(screen.queryByRole('dialog', { name: 'Dischi' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre azioni' }));
+    });
+
+    it('il peso in libbre è quello del campo, con i dischi in libbre', async () => {
+      account.weightUnit = 'lb';
+      withDay(barbell);
+      await startDay('Push');
+      fireEvent.change(screen.getByLabelText('Peso (lb)'), { target: { value: '225' } });
+      await openPlates();
+      expect(platesDialog().getByText('225 lb')).toBeTruthy();
+      expect(platesDialog().getByRole('group', { name: 'Per lato: 2 da 45 lb' })).toBeTruthy();
+    });
+
+    it('macchina: parte da «Senza bilanciere»; il campo vuoto mostra l\'invito a scrivere un peso', async () => {
+      withDay(machine);
+      await startDay('Push');
+      await openPlates();
+      expect(barText()).toBe('Senza bilanciere');
+      expect(platesDialog().getAllByText('Scrivi un peso per vedere i dischi.')).toHaveLength(2);
+    });
+  });
+
+  describe('la scelta del bilanciere', () => {
+    it('resta per l\'esercizio durante la sessione e va nella bozza', async () => {
+      withDay(barbell);
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '100' } });
+      await openPlates();
+      expect(barText()).toBe('Olimpico 20 kg');
+      await chooseBar('EZ 10 kg');
+      expect(platesDialog().getByRole('group', { name: 'Per lato: 2 da 20 kg, 1 da 5 kg' })).toBeTruthy();
+      expect(draft().sessionBars).toEqual({ 3: 'ez' });
+      await closePlates();
+      await openPlates();
+      expect(barText()).toBe('EZ 10 kg');
+    });
+
+    it('senza scelte la bozza ha una mappa vuota', async () => {
+      withDay(barbell);
+      await startDay('Push');
+      doSet();
+      expect(draft().sessionBars).toEqual({});
+    });
+
+    it('ogni esercizio ha il suo: la scelta fatta per uno non cambia l\'altro', async () => {
+      withDay(barbell, machine);
+      await startDay('Push');
+      await openPlates();
+      await chooseBar('Trap bar 25 kg');
+      await closePlates();
+      await chooseAction('Salta esercizio');
+      await advance(1);
+      expect(screen.getByRole('heading', { name: 'Croci' })).toBeTruthy();
+      await openPlates();
+      expect(barText()).toBe('Senza bilanciere');
+    });
+
+    it('la scelta già ricordata nell\'account è quella di partenza; la scelta della sessione vince', async () => {
+      account.user = { exercise_bars: { 3: 'ez' } };
+      withDay(barbell);
+      await startDay('Push');
+      await openPlates();
+      expect(barText()).toBe('EZ 10 kg');
+      await chooseBar('Trap bar 25 kg');
+      await closePlates();
+      await openPlates();
+      expect(barText()).toBe('Trap bar 25 kg');
+    });
+
+    it('un bilanciere eliminato dalle preferenze: si torna al predefinito dell\'attrezzo', async () => {
+      account.user = { exercise_bars: { 3: 'c1' }, plate_setup: null };
+      withDay(barbell);
+      await startDay('Push');
+      await openPlates();
+      expect(barText()).toBe('Olimpico 20 kg');
+    });
+
+    it('riprendendo una bozza con la scelta, la scelta c\'è ancora', async () => {
+      const day = { id: 1, name: 'Push', exercises: [barbell] };
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        ...savedDraft, activePlan: { id: 5, name: 'Push Pull', days: [day] }, selectedDay: day, selectedDayId: 1, sessionBars: { 3: 'ez' },
+      }));
+      await mount();
+      click('Riprendi allenamento');
+      await openPlates();
+      expect(barText()).toBe('EZ 10 kg');
+    });
+
+    it('una bozza di prima, senza il campo, riprende lo stesso e vale la mappa vuota', async () => {
+      const day = { id: 1, name: 'Push', exercises: [barbell] };
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...savedDraft, activePlan: { id: 5, name: 'Push Pull', days: [day] }, selectedDay: day, selectedDayId: 1 }));
+      await mount();
+      expect(screen.getByText('Allenamento in sospeso')).toBeTruthy();
+      click('Riprendi allenamento');
+      expect(draft().sessionBars).toEqual({});
+      await openPlates();
+      expect(barText()).toBe('Olimpico 20 kg');
+      await chooseBar('EZ 10 kg');
+      expect(draft().sessionBars).toEqual({ 3: 'ez' });
+    });
+
+    it('abbandonando la sessione la scelta si perde con la bozza', async () => {
+      withDay(barbell);
+      await startDay('Push');
+      await openPlates();
+      await chooseBar('EZ 10 kg');
+      await closePlates();
+      click('Esci dall\'allenamento');
+      click('Esci');
+      expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    });
+  });
+
+  describe('il salvataggio dell\'allenamento', () => {
+    it('senza scelte il corpo non ha exercise_bars', async () => {
+      withDay(barbell);
+      await startDay('Push');
+      doSet();
+      click('Salta timer');
+      doSet();
+      await save();
+      expect(saveCalls()).toHaveLength(1);
+      expect('exercise_bars' in saveCalls()[0]).toBe(false);
+    });
+
+    it('con una scelta il corpo porta la mappa esercizio → bilanciere', async () => {
+      withDay(barbell);
+      await startDay('Push');
+      await openPlates();
+      await chooseBar('EZ 10 kg');
+      await closePlates();
+      doSet();
+      click('Salta timer');
+      doSet();
+      await save();
+      expect(saveCalls()[0].exercise_bars).toEqual({ 3: 'ez' });
+    });
+
+    it('un invio ripetuto dello stesso allenamento porta la stessa chiave e la stessa mappa', async () => {
+      withDay(barbell);
+      await startDay('Push');
+      await openPlates();
+      await chooseBar('EZ 10 kg');
+      await closePlates();
+      doSet();
+      click('Salta timer');
+      doSet();
+      let attempts = 0;
+      responses['record_workout.php'] = () => { attempts += 1; return attempts === 1 ? json({ message: 'no' }, 500) : json({ success: true, id: 77 }); };
+      await save();
+      await save();
+      const [first, second] = saveCalls();
+      expect(saveCalls()).toHaveLength(2);
+      expect(second.idempotency_key).toBe(first.idempotency_key);
+      expect(second.exercise_bars).toEqual({ 3: 'ez' });
+      expect(first.exercise_bars).toEqual(second.exercise_bars);
+    });
+
+    it('dopo il salvataggio l\'account in memoria ha la scelta, senza ricaricare e senza toccare le altre', async () => {
+      account.user = { exercise_bars: { 7: 'none' } };
+      withDay(barbell);
+      await startDay('Push');
+      await openPlates();
+      await chooseBar('EZ 10 kg');
+      await closePlates();
+      doSet();
+      click('Salta timer');
+      doSet();
+      await save();
+      expect(account.user.exercise_bars).toEqual({ 7: 'none', 3: 'ez' });
+    });
+
+    it('solo gli esercizi con almeno una serie salvata: la scelta per uno saltato non entra nell\'account', async () => {
+      withDay(barbell, machine);
+      await startDay('Push');
+      await openPlates();
+      await chooseBar('EZ 10 kg');
+      await closePlates();
+      doSet();
+      click('Salta timer');
+      doSet();
+      await advance(1);
+      expect(screen.getByRole('heading', { name: 'Croci' })).toBeTruthy();
+      await openPlates();
+      await chooseBar('Olimpico 20 kg');
+      await closePlates();
+      await chooseAction('Salta esercizio');
+      await advance(1);
+      await save();
+      // Il corpo manda tutta la mappa (il server tiene gli esercizi salvati); la memoria applica la stessa regola
+      expect(saveCalls()[0].exercise_bars).toEqual({ 3: 'ez', 4: 'olympic' });
+      expect(saveCalls()[0].workout_records.map((r) => r.exercise_id)).toEqual([3, 3]);
+      expect(account.user.exercise_bars).toEqual({ 3: 'ez' });
+    });
+
+    it('un salvataggio fallito non cambia l\'account in memoria', async () => {
+      account.user = { exercise_bars: {} };
+      responses['record_workout.php'] = () => json({ message: 'no' }, 500);
+      withDay(barbell);
+      await startDay('Push');
+      await openPlates();
+      await chooseBar('EZ 10 kg');
+      await closePlates();
+      doSet();
+      click('Salta timer');
+      doSet();
+      await save();
+      expect(account.user.exercise_bars).toEqual({});
     });
   });
 });

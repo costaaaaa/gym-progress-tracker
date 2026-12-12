@@ -21,6 +21,7 @@ import { muscleLabel, techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
 import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
+import PlatesDialog from './PlatesDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
 import SuggestedWeightLine from './SuggestedWeightLine';
@@ -69,7 +70,7 @@ export default function WorkoutPhase({
   weightInput, weightUnit, weightValid, onWeightChange, repsInput, onRepsChange, intensityTechniqueInput, onIntensityChange,
   onConfirmSet, onSkipSet, onSkipWarmup, onSkipExercise, canEditSession, onOpenPicker, onQuit,
   quitDialogOpen, onCloseQuitDialog, onConfirmQuit, totalCompletedSets,
-  repsConfirmOpen, onCloseRepsConfirm, onConfirmReps, techniqueOn, suggestion, onUseSuggested, onDisableSuggested, onSuggestedOff, onEditSet
+  repsConfirmOpen, onCloseRepsConfirm, onConfirmReps, techniqueOn, suggestion, onUseSuggested, onDisableSuggested, onSuggestedOff, onEditSet, plates
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
@@ -78,6 +79,7 @@ export default function WorkoutPhase({
   // Il suggerimento che la finestra sta spiegando: resta lo stesso mentre si chiude, anche se «Non suggerire più» l'ha tolto
   const [explained, setExplained] = useState(null);
   const [doneOpen, setDoneOpen] = useState(false);
+  const [platesOpen, setPlatesOpen] = useState(false);
   const [disabling, setDisabling] = useState(false);
   // Esito del salvataggio, letto dentro la finestra (la pagina dietro è nascosta ai lettori di schermo)
   const [disableError, setDisableError] = useState(false);
@@ -127,6 +129,7 @@ export default function WorkoutPhase({
           <Box component="span" sx={{ whiteSpace: 'nowrap' }}><ElapsedClock startTime={clockStart} /></Box>
         </Typography>
         <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap} canCorrect={currentExerciseSets.length > 0}
+          canPlates={Boolean(plates)} onOpenPlates={() => setPlatesOpen(true)}
           onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onCorrectSet={() => setDoneOpen(true)} onOpenPicker={onOpenPicker} />
       </Box>
 
@@ -264,6 +267,12 @@ export default function WorkoutPhase({
 
       <SetsDoneDialog open={doneOpen} onClose={() => setDoneOpen(false)} exercise={currentExercise} sets={currentExerciseSets}
         weightUnit={weightUnit} techniqueOn={techniqueOn} onEditSet={onEditSet} />
+
+      {/* Il peso è quello scritto nel campo adesso: la finestra è modale, il campo non cambia finché è aperta */}
+      {plates && (
+        <PlatesDialog open={platesOpen} onClose={() => setPlatesOpen(false)} weightInput={weightInput} weightUnit={weightUnit}
+          barKey={plates.barKey} onChooseBar={plates.onChooseBar} />
+      )}
 
       <QuitDialog open={quitDialogOpen} onClose={onCloseQuitDialog} onConfirm={onConfirmQuit}
         title={t('focus.quit_title')} text={t('focus.quit_text', { count: totalCompletedSets })}
