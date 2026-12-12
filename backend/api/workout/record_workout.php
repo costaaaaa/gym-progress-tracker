@@ -8,6 +8,7 @@ include_once '../../models/WorkoutSet.php';
 include_once '../../models/Exercise.php';
 require_once '../../lib/id_rules.php';
 require_once '../../lib/home_rules.php';
+require_once '../../lib/plate_rules.php';
 require_once '../../lib/workout_gamification.php';
 require_once '../../lib/workout_set_rules.php';
 
@@ -301,6 +302,19 @@ try {
                 $set_ids[] = (int) $workout_set->id;
             } else {
                 throw new Exception("Impossibile salvare il set per l'esercizio ID: {$record->exercise_id}");
+            }
+        }
+
+        // Bilanciere scelto in Focus per gli esercizi di questo allenamento (facoltativo): si aggiornano solo le chiavi arrivate, per
+        // gli esercizi salvati e i bilancieri che l'utente ha; il resto si ignora in silenzio (vedi exercise_bars_apply)
+        if (isset($data->exercise_bars) && is_object($data->exercise_bars)) {
+            $stmt_bars = $db->prepare("SELECT plate_setup, exercise_bars FROM gym_users WHERE id = ? FOR UPDATE");
+            $stmt_bars->execute(array($user_id));
+            $bars_row = $stmt_bars->fetch(PDO::FETCH_ASSOC);
+            $current_bars = exercise_bars_stored($bars_row['exercise_bars']);
+            $new_bars = exercise_bars_apply($current_bars, (array) $data->exercise_bars, array_keys($exercise_ids), plate_setup_stored($bars_row['plate_setup']));
+            if ($new_bars !== $current_bars) {
+                $db->prepare("UPDATE gym_users SET exercise_bars = ? WHERE id = ?")->execute(array(json_encode((object) $new_bars), $user_id));
             }
         }
 

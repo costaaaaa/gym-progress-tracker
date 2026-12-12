@@ -128,6 +128,7 @@ return array(
     'settings.modules_invalid' => 'Module not supported.',
     'settings.group_visibility_invalid' => 'Visibility option not supported.',
     'settings.focus_tools_invalid' => 'Workout set tool not supported.',
+    'settings.plate_setup_invalid' => 'Plate setup not supported.',
     'settings.home_layout_invalid' => 'Home layout not supported.',
     'settings.module_offer_invalid' => 'Module answer not supported.',
     'settings.weekly_goal_invalid' => 'Invalid weekly goal: 1 to 7 workouts.',

@@ -149,6 +149,18 @@ try {
         }
         $fields['home_layout'] = $layout;
     }
+    // Dischi e bilancieri: null = torna ai predefiniti, altrimenti l'oggetto intero (vedi plate_setup_valid); si sostituisce
+    // il precedente e da exercise_bars si tolgono le scelte che puntano a un bilanciere eliminato. exercise_bars non si
+    // scrive da qui: lo aggiorna record_workout.php
+    if (property_exists($data, 'plate_setup')) {
+        $setup = $data->plate_setup === null ? null : plate_setup_valid(json_decode(json_encode($data->plate_setup), true));
+        if ($setup === false) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => t_server('settings.plate_setup_invalid')]);
+            exit;
+        }
+        $fields['plate_setup'] = $setup;
+    }
     // Risposta alla proposta di un modulo: {key, accepted}
     if (property_exists($data, 'module_offer_answer')) {
         $answer = $data->module_offer_answer;
@@ -218,6 +230,8 @@ try {
             'group_visibility' => $user->group_visibility,
             'focus_tools' => $user->focus_tools,
             'home_layout' => $user->home_layout,
+            'plate_setup' => $user->plate_setup,
+            'exercise_bars' => (object) $user->exercise_bars,
             'module_offer' => $user->module_offer,
             'age' => $user->age,
             'experience_years' => $user->experience_years

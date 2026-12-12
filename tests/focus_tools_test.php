@@ -54,9 +54,10 @@ function setStored($name, $bits)
     $conn->prepare("UPDATE gym_users SET focus_tool_technique = ?, focus_tool_suggested_weight = ? WHERE username = ?")
         ->execute([(int)$bits[0], (int)$bits[1], $name]);
 }
+// «Dischi» (plates) ha le sue prove in plates_test.php: qui resta acceso
 function tools($technique, $weight)
 {
-    return ['technique' => $technique, 'suggested_weight' => $weight];
+    return ['technique' => $technique, 'suggested_weight' => $weight, 'plates' => true];
 }
 
 echo "Registrazione e lettura\n";

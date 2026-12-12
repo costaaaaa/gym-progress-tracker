@@ -3,6 +3,7 @@
 require_once __DIR__ . '/WorkoutPlan.php';
 // readById() calcola la proposta di un modulo con module_to_offer()
 require_once __DIR__ . '/../lib/home_rules.php';
+require_once __DIR__ . '/../lib/plate_rules.php';
 
 class User
 {
@@ -43,8 +44,11 @@ class User
     const GROUP_VISIBILITY = array('workouts', 'volume', 'streak', 'level');
     public $group_visibility = array('workouts' => true, 'volume' => true, 'streak' => true, 'level' => true);
     // Strumenti della serie del Focus (colonne focus_tool_<chiave>), valori salvati: chiave => acceso
-    const FOCUS_TOOLS = array('technique', 'suggested_weight');
-    public $focus_tools = array('technique' => true, 'suggested_weight' => true);
+    const FOCUS_TOOLS = array('technique', 'suggested_weight', 'plates');
+    public $focus_tools = array('technique' => true, 'suggested_weight' => true, 'plates' => true);
+    // Calcolatore dei dischi: preferenze salvate (null = tutto predefinito) e bilanciere scelto per esercizio (id => chiave)
+    public $plate_setup = null;
+    public $exercise_bars = array();
 
     // Helper per calcolare l'età dalla data di nascita
     public function calculateAge()
@@ -92,7 +96,7 @@ class User
         return implode(', ', array_map(function ($key) { return 'group_show_' . $key; }, self::GROUP_VISIBILITY));
     }
 
-    // Le colonne degli strumenti della serie per una SELECT: «focus_tool_technique, focus_tool_suggested_weight»
+    // Le colonne degli strumenti della serie per una SELECT: «focus_tool_technique, focus_tool_suggested_weight, focus_tool_plates»
     public static function focusToolColumns()
     {
         return implode(', ', array_map(function ($key) { return 'focus_tool_' . $key; }, self::FOCUS_TOOLS));
@@ -427,7 +431,7 @@ class User
     }
     public function readById($id)
     {
-        $query = "SELECT id, username, email, created_at, rest_timer_enabled, birth_date, gender, training_start_date, locale, weight_unit, " . self::moduleColumns() . ", modules_chosen_at, " . self::groupVisibilityColumns() . ", home_layout, module_offers_declined, module_offer_at, " . self::focusToolColumns() . ", NOW() AS db_now, password_changed_at FROM " . $this->table_name . " WHERE id = ? LIMIT 1";
+        $query = "SELECT id, username, email, created_at, rest_timer_enabled, birth_date, gender, training_start_date, locale, weight_unit, " . self::moduleColumns() . ", modules_chosen_at, " . self::groupVisibilityColumns() . ", home_layout, module_offers_declined, module_offer_at, " . self::focusToolColumns() . ", plate_setup, exercise_bars, NOW() AS db_now, password_changed_at FROM " . $this->table_name . " WHERE id = ? LIMIT 1";
         $stmt = $this->conn->prepare($query);
         $stmt->bindParam(1, $id);
         $stmt->execute();
@@ -453,6 +457,8 @@ class User
                 $this->focus_tools[$key] = (bool)$row['focus_tool_' . $key];
             }
             $this->home_layout = home_layout_stored($row['home_layout']);
+            $this->plate_setup = plate_setup_stored($row['plate_setup']);
+            $this->exercise_bars = exercise_bars_stored($row['exercise_bars']);
             $declined = json_decode((string) $row['module_offers_declined'], true);
             $this->module_offer = module_to_offer($this->modules, $row['modules_chosen_at'], is_array($declined) ? $declined : array(),
                 $row['module_offer_at'], $row['db_now']);
@@ -472,6 +478,8 @@ class User
     // 'home_layout' => elenco già validato (home_layout_valid) o null; 'module_offer_answer' => ['key' => una di MODULE_OFFERS,
     // 'accepted' => bool]: scrive module_offer_at = NOW() e attiva il modulo (accettato) o lo aggiunge ai rifiutati, senza doppioni.
     // 'modules_chosen' => true scrive modules_chosen_at = NOW() solo se è ancora NULL (nella stessa UPDATE dei moduli).
+    // 'plate_setup' => array già validato (plate_setup_valid) o null: sostituisce l'intero e toglie da exercise_bars le voci
+    // che puntano a un bilanciere che non esiste più (nella stessa UPDATE, con la riga bloccata).
     public function updateProfile(array $fields)
     {
         if (!$this->id) {
@@ -498,6 +506,17 @@ class User
         if (array_key_exists('home_layout', $fields)) {
             $sets[] = "home_layout = :home_layout";
             $values['home_layout'] = $fields['home_layout'] === null ? null : json_encode($fields['home_layout']);
+        }
+        $plate_lock = array_key_exists('plate_setup', $fields);
+        if ($plate_lock) {
+            $this->conn->beginTransaction();
+            $stmt = $this->conn->prepare("SELECT exercise_bars FROM " . $this->table_name . " WHERE id = ? FOR UPDATE");
+            $stmt->execute(array($this->id));
+            $bars = plate_bars_prune(exercise_bars_stored($stmt->fetchColumn() ?: null), $fields['plate_setup']);
+            $sets[] = "plate_setup = :plate_setup";
+            $values['plate_setup'] = $fields['plate_setup'] === null ? null : json_encode($fields['plate_setup']);
+            $sets[] = "exercise_bars = :exercise_bars";
+            $values['exercise_bars'] = empty($bars) ? null : json_encode((object) $bars);
         }
         // La chiave finisce nel testo SQL: si riscontra qui con MODULE_OFFERS (un valore diverso non scrive nulla)
         $answer = $fields['module_offer_answer'] ?? null;
@@ -534,10 +553,12 @@ class User
         $stmt->bindValue(':id', $this->id, PDO::PARAM_INT);
 
         if ($stmt->execute()) {
+            if ($plate_lock) $this->conn->commit();
             // Rilegge il profilo: rest_timer_enabled, data, sesso, eta' e anni di esperienza aggiornati
             return $this->readById($this->id);
         }
 
+        if ($plate_lock) $this->conn->rollBack();
         error_log("Update profile failed: Database error for user ID {$this->id}");
         return false;
     }
