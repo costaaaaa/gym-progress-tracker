@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus: peso suggerito e dischi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f2f0;color:#222;font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+body.dark{background:#1c1c1e;color:#eee}
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:#fff;border-bottom:1px solid #d4d4d0}
+.dark .bar{background:#2a2a2d;border-color:#444}
+.bar b{font-size:14px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.seg button{font:inherit;font-size:14px;padding:8px 12px;border:1px solid #bbb;border-radius:8px;background:transparent;color:inherit;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:#222;color:#fff;border-color:#222}
+.dark .seg button{border-color:#555}
+.dark .seg button[aria-pressed=true]{background:#eee;color:#111;border-color:#eee}
+main{max-width:430px;margin:0 auto;padding:0 14px 40px}
+section{padding-top:28px}
+h2{font-size:18px;margin:0 0 2px}
+.q{margin:0 0 10px;font-size:14px;color:#666}
+.dark .q{color:#aaa}
+.shot{margin-top:12px;border:1px solid #888;border-radius:6px;overflow:hidden;background:#fff;width:100%;max-width:392px;margin-left:auto;margin-right:auto;aspect-ratio:390/845;position:relative}
+.shot img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.cap{display:grid;margin-top:10px;font-size:14px}
+.cap p{grid-area:1/1;margin:0;visibility:hidden}
+.cap p.on{visibility:visible}
+.cap b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#777;margin-bottom:2px}
+.dark .cap b{color:#999}
+</style>
+</head>
+<body>
+<div class="bar"><b>Tema</b><div class="seg" id="theme"></div></div>
+<main id="main"></main>
+<script>
+const G=[
+['peso','Peso suggerito','Come si presenta il suggerimento (dischi nascosti).',[
+ ['oggi','Oggi','Pulsante con bordo dentro «Ultima volta». Toccarlo apre solo la spiegazione.'],
+ ['v1','V1','Riga di testo sotto i campi. «Perché?» apre la spiegazione.'],
+ ['v2','V2','Uguale a V1 finché il peso è quello suggerito.'],
+ ['v2cambiato','V2 con peso cambiato','Con 95 nel campo, la riga propone il peso suggerito: «Usa» lo rimette nel campo.']]],
+['dischi','Dischi nella schermata della serie','Se e come mostrare i dischi da caricare (suggerimento V2 a 100 kg).',[
+ ['senza','Senza dischi','Nessuna indicazione dei dischi.'],
+ ['a','A testo','Sotto la riga del suggerimento: «Per lato: 20 · 15 · 5». Toccarla apre la finestra dei dischi.'],
+ ['b','B disegno','Mezzo bilanciere disegnato, con il numero su ogni disco. Toccarlo apre la finestra dei dischi.'],
+ ['c','C icona','Nessuna riga: una piccola icona dentro il campo del peso apre la finestra dei dischi.']]],
+['nuove','2 bis. Dischi nella schermata della serie: nuove proposte','Quattro alternative alle versioni A e C (suggerimento V2 a 100 kg, 20 · 15 · 5 per lato).',[
+ ['d-100','D · Riga unica','Una sola riga, suggerimento e dischi insieme. Tutta la riga apre la finestra dei dischi, e «Perché» passa nella finestra.'],
+ ['d-95','D · peso cambiato (95)','Una sola riga, suggerimento e dischi insieme: con 95 nel campo, «Usa 100 kg» rimette il peso suggerito e il resto della riga apre la finestra.'],
+ ['d-101','D · peso non componibile (101)','Una sola riga, suggerimento e dischi insieme: con 101 mostra i dischi dei 100 kg e «manca 1 kg».'],
+ ['d-finestra','D · finestra','La finestra dei dischi con in fondo «Perché 100 kg», dove è finita la spiegazione.'],
+ ['e-100','E · Link Dischi','Nessuna riga sotto i campi: un link «Dischi» accanto all\u2019etichetta del peso. I dischi si vedono solo aprendo la finestra.'],
+ ['e-101','E · peso non componibile (101)','Nessuna riga dei dischi: con 101 la riga del suggerimento diventa «101 kg non si carica · più vicino 100 kg · Usa».'],
+ ['f-serie1','F · prima serie','La riga dei dischi compare solo quando il bilanciere va caricato o cambiato: alla prima serie c\u2019è.'],
+ ['f-serie2','F · seconda serie, stesso peso','La riga dei dischi compare solo quando il bilanciere va caricato o cambiato: alla seconda serie, con lo stesso peso, non c\u2019è.'],
+ ['f-serie2-95','F · seconda serie, peso cambiato','La riga dei dischi compare solo quando il bilanciere va caricato o cambiato: con 95 nel campo torna.'],
+ ['g-100','G · al posto di Serie 1 di 3','I dischi prendono il posto di «Serie 1 di 3»: i pallini dicono già a che serie sei. Nulla viene aggiunto sotto i campi.'],
+ ['g-101','G · peso non componibile (101)','I dischi prendono il posto di «Serie 1 di 3»: con 101 mostra i dischi dei 100 kg e «manca 1 kg».']]],
+['manca','Peso non componibile','Cosa succede se il peso scritto non si può caricare (101 kg, suggerimento V2).',[
+ ['a','A testo','Mostra i dischi del peso più vicino sotto: «Per lato: 20 · 15 · 5 · manca 1 kg».'],
+ ['b','B disegno','Il disegno è quello dei 100 kg, e accanto c’è «manca 1 kg».']]],
+['recupero','Riga nel recupero','Cosa dire dei dischi dopo la serie 2 a 100 kg, con la prossima a 90 kg.',[
+ ['oggi','Oggi','Nessuna riga sui dischi.'],
+ ['azione','Azione','«Togli 5 per lato». Dice solo cosa fare. Toccarla apre la finestra dei dischi.'],
+ ['ar','Azione + risultato','«Togli 5 · resta 20 · 15 per lato». Dice cosa fare e cosa resta sul bilanciere.'],
+ ['ris','Risultato','«Per lato: 20 · 15». Dice com’è il bilanciere, senza dire cosa togliere.'],
+ ['ardisegno','Azione + risultato con disegno','«Togli 5» in testo e, sotto, il disegno di quello che resta sul bilanciere.']]],
+['finestra','Finestra dei dischi','La finestra che si apre toccando la riga o l’icona.',[
+ ['100','100 kg','Peso totale, bilanciere, dischi per lato in disegno e testo, scelta del bilanciere.'],
+ ['101','101 kg (manca 1 kg)','Come sopra, con il peso caricabile (100 kg) e la nota «manca 1 kg».'],
+ ['recupero','Dal recupero','Aperta dal recupero: mostra i 90 kg della prossima serie e «Togli 5 per lato».']]]
+];
+let theme='chiaro',sel={};
+G.forEach(g=>sel[g[0]]=g[3][0][0]);
+const q=new URLSearchParams(location.hash.slice(1));
+if(q.get('t')==='scuro')theme='scuro';
+G.forEach(g=>{const v=q.get(g[0]);if(g[3].some(x=>x[0]===v))sel[g[0]]=v;});
+const src=(g,v)=>`img/${g}-${v}-${theme==='scuro'?'scuro':'chiaro'}.png`;
+const main=document.getElementById('main');
+main.innerHTML=G.map((g,i)=>`<section><h2>${i+1}. ${g[1]}</h2><p class="q">${g[2]}</p>
+<div class="seg" data-g="${g[0]}">${g[3].map(v=>`<button data-v="${v[0]}">${v[1]}</button>`).join('')}</div>
+<div class="shot"><img id="i-${g[0]}" alt=""></div>
+<div class="cap">${g[3].map(v=>`<p data-v="${v[0]}"><b>Cosa cambia</b>${v[2]}</p>`).join('')}</div></section>`).join('');
+const th=document.getElementById('theme');
+th.innerHTML='<button data-t="chiaro">Chiaro</button><button data-t="scuro">Scuro</button>';
+function draw(){
+  document.body.classList.toggle('dark',theme==='scuro');
+  th.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===theme));
+  G.forEach(g=>{
+    const im=document.getElementById('i-'+g[0]);im.src=src(g[0],sel[g[0]]);
+    const v=g[3].find(x=>x[0]===sel[g[0]]);im.alt=g[1]+': '+v[1];
+    main.querySelector(`.seg[data-g="${g[0]}"]`).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===sel[g[0]]));
+    main.querySelectorAll(`section:nth-of-type(${G.indexOf(g)+1}) .cap p`).forEach(p=>p.classList.toggle('on',p.dataset.v===sel[g[0]]));
+  });
+  const h=new URLSearchParams();h.set('t',theme);G.forEach(g=>h.set(g[0],sel[g[0]]));history.replaceState(null,'','#'+h);
+}
+function preload(){G.forEach(g=>g[3].forEach(v=>['chiaro','scuro'].forEach(t=>{new Image().src=`img/${g[0]}-${v[0]}-${t}.png`;})));}
+th.addEventListener('click',e=>{const b=e.target.closest('button');if(b){theme=b.dataset.t;draw();}});
+main.addEventListener('click',e=>{const b=e.target.closest('.seg button');if(b){sel[b.parentNode.dataset.g]=b.dataset.v;draw();}});
+draw();preload();
+</script>
+</body>
+</html>
