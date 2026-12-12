@@ -25,7 +25,7 @@ const DONE_SETS_SHOTS = {
   // La finestra «Serie fatte» aperta, con il modulo di correzione sulla prima serie (stessa scheda di `poche`)
   correggi: { shot: 'focus-serie-fatte-correggi', plans: 'serie-fatte' },
 };
-// Il bottone del peso suggerito del Focus, nei tre casi: sali con il numero, resta, sali di uno scatto (senza numero)
+// La riga del peso suggerito del Focus (#235), nei tre casi: sali con il numero, resta, sali di uno scatto (senza numero), più il peso scritto diverso dal suggerito
 const SUGGESTED_SHOTS = {
   sali: 'focus-peso-suggerito-sali',
   resta: 'focus-peso-suggerito-resta',
@@ -138,8 +138,8 @@ const PLAN_SETS_GRATIS = {
   elimina: [gratisPlan(1, 'Push Pull', gratisDays(10, 3))],
 };
 // Peso suggerito (#148): un giorno con la panca (bilanciere, 8-10) e le croci alla macchina (12). Con lo storico di `UTENTI.suggerito`:
-// panca 55 x 10, 60 x 10, 62,5 x 8 -> «Sali a 57,5», poi «Sali a 62,5», poi «Resta a 62,5»; croci 30 x 12 -> «Sali di uno scatto»;
-// rematore 50 x 10 due volte contro tre serie in scheda -> «Resta a 50» per le serie mancanti
+// panca 55 x 10, 60 x 10, 62,5 x 8 -> «+2,5 kg rispetto all'ultima volta» (57,5), poi 62,5, poi «Stesso peso dell'ultima volta» (62,5);
+// croci 30 x 12 -> «Sali di uno scatto»; rematore 50 x 10 due volte contro tre serie in scheda -> «Stesso peso» per le serie mancanti
 const SUGGERITO_PLAN = oneDayPlan([
   { ...exercise(1, 3, 'Panca piana', planned(0, times(3, { min: 8, max: 10 })), 'petto'), equipment: 'bilanciere' },
   { ...exercise(2, 4, 'Croci', planned(0, times(3, { min: 12, max: 12 })), 'petto'), equipment: 'macchina' },
@@ -661,7 +661,7 @@ for (const vp of viewports) {
       });
     }
 
-    // La riga del peso suggerito (#235) nei tre casi (#148): «+2,5 kg rispetto all'ultima volta», «Stesso peso dell'ultima volta» (panca, bilanciere) e «Sali di uno scatto» (croci, macchina), più il peso scritto diverso dal suggerito. Le attese accettano anche il vecchio bottone, per le schermate di riferimento da una build precedente
+    // La riga del peso suggerito (#235) nei tre casi (#148): «+2,5 kg rispetto all'ultima volta», «Stesso peso dell'ultima volta» (panca, bilanciere) e «Sali di uno scatto» (croci, macchina), più il peso scritto diverso dal suggerito. Le attese accettano anche il vecchio bottone («Sali a 57,5», «Resta a 62,5», «Peso suggerito: resta a 50»), per le schermate di riferimento da una build precedente: toglile, con il ramo `if` del peso cambiato, quando `main` contiene la riga nuova
     if (want(...Object.values(SUGGESTED_SHOTS))) await attempt(tag, 'focus-peso-suggerito', async () => {
       const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'suggerito', utente: 'suggerito' }, tag);
       try {
@@ -670,11 +670,13 @@ for (const vp of viewports) {
         await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
         await page.getByText(/Sali a 57|rispetto all.ultima volta/).first().waitFor();
         await snap(page, SUGGESTED_SHOTS.sali, tag);
-        await page.getByLabel('Peso (kg)').fill('60');
-        await page.waitForTimeout(300);
-        await snap(page, SUGGESTED_SHOTS.cambiato, tag);
-        await page.getByLabel('Peso (kg)').fill('57.5');
-        await page.waitForTimeout(300);
+        // Il peso scritto è diverso dal suggerito: «Suggerito 57,5 kg · Usa · Perché?». Una build senza la riga (il bottone di prima) non ha
+        // questo stato: lo scatto si salta
+        if (await page.getByRole('button', { name: /^Perché\?/ }).count() > 0) {
+          await page.getByLabel('Peso (kg)').fill('60');
+          await page.getByText(/Suggerito/).first().waitFor();
+          await snap(page, SUGGESTED_SHOTS.cambiato, tag);
+        }
         const confirmSet = async (weight, reps) => {
           await page.getByLabel('Peso (kg)').fill(weight);
           await page.getByLabel('Ripetizioni').fill(reps);
