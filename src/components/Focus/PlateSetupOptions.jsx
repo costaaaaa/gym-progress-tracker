@@ -18,6 +18,9 @@ const STEP = 0.25;
 // Un disco: da 44 px, in Lexend come le altre scelte che si premono
 const PLATE = { minHeight: 44, fontSize: '1rem', gap: 0.5, borderRadius: radius.md, ...CHIP_FONT };
 
+// L'etichetta del tema è da 14 px: nelle finestre delle preferenze nessun testo scende sotto i 16
+const LABEL = { fontSize: '1rem' };
+
 // Un blocco della finestra: il titolo (h3) e sotto il contenuto
 const Block = ({ title, titleId, children }) => (
   <Box component="section" aria-labelledby={titleId} sx={{ mt: 2.5, '&:first-of-type': { mt: 0 } }}>
@@ -56,6 +59,7 @@ const PlateSetupOptions = ({ form }) => {
         inputRef={form.fieldRef(`weight-${bar.key}`)}
         inputProps={{ inputMode: 'decimal', autoComplete: 'off', 'aria-label': ariaLabel }}
         InputProps={{ endAdornment: <InputAdornment position="end">{unit}</InputAdornment> }}
+        InputLabelProps={{ sx: LABEL }}
         FormHelperTextProps={{ sx: { fontSize: '1rem' } }}
         sx={sx}
       />
@@ -122,6 +126,7 @@ const PlateSetupOptions = ({ form }) => {
                 helperText={nameInvalid ? t('plates.custom.name_error', { max: CUSTOM_NAME_MAX }) : undefined}
                 inputRef={form.fieldRef(`name-${bar.key}`)}
                 inputProps={{ autoComplete: 'off' }}
+                InputLabelProps={{ sx: LABEL }}
                 FormHelperTextProps={{ sx: { fontSize: '1rem' } }}
                 sx={fieldInRow(10)}
               />
