@@ -31,14 +31,19 @@ export const BAR_STEP = 0.25;
 
 const quarters = (n) => Math.round(n * 4);
 
+// Tetto del calcolo dei dischi, uguale per kg e lb: il massimo più alto tra le due unità (2204,5). È solo una protezione
+// del calcolo, che costa di più al crescere del peso; il campo del peso ha già il suo massimo per ogni unità.
+const MAX_PLATES_WEIGHT = maxWeightInUnit(MAX_WEIGHT, 'lb');
+
 // Dischi per lato, dal più grande, per caricare `weight` (totale) su un bilanciere da `barWeight` con i dischi `active`
 // (nell'unità dell'utente, quantità senza limite). Il totale componibile più alto che non supera il peso; a parità di
 // totale, la combinazione che usa i dischi più grandi (prima il più grande possibile, poi il secondo...).
 // `status`: 'below_bar' (peso sotto il bilanciere), 'bar_only' (nessun disco da mettere: peso uguale al bilanciere, o
 // più piccolo del disco più piccolo), 'plates'. `missing` è quanto manca al peso scritto (0 se è componibile).
-// Peso non numerico, o sopra il massimo di una serie nell'unità `unit` (il costo cresce col peso): null.
-export function platesPerSide(weight, barWeight, active, unit = 'kg') {
-  if (typeof weight !== 'number' || !Number.isFinite(weight) || weight > maxWeightInUnit(MAX_WEIGHT, unit)) return null;
+// Peso o peso del bilanciere non numerici, o peso sopra il tetto del calcolo (il costo cresce col peso): null.
+export function platesPerSide(weight, barWeight, active) {
+  if (typeof weight !== 'number' || !Number.isFinite(weight) || weight > MAX_PLATES_WEIGHT) return null;
+  if (typeof barWeight !== 'number' || !Number.isFinite(barWeight)) return null;
   if (weight < barWeight) return { status: 'below_bar', plates: [], missing: 0 };
   const sizes = [...new Set(active.map(quarters))].sort((a, b) => b - a);
   // Quarti per lato che si possono caricare al massimo (il piccolo scarto copre l'errore di virgola mobile)
@@ -134,13 +139,14 @@ export function parseBarWeight(text, unit) {
 
 // Il nome di un bilanciere personalizzato senza gli spazi Unicode attorno, o null se non è valido: le stesse regole del
 // server (backend/lib/plate_rules.php). Da 1 a 30 punti di codice; rifiutati i caratteri di controllo, i separatori di
-// riga e di paragrafo e i caratteri di formato (larghezza zero, inversione del testo...) tranne il joiner U+200D delle
-// emoji composte; serve almeno un carattere visibile (non spazio, controllo, formato né segno combinante).
+// riga e di paragrafo, i surrogati isolati e i caratteri di formato (larghezza zero, inversione del testo...) tranne il
+// joiner U+200D delle emoji composte; serve almeno un carattere visibile (non spazio, controllo, formato né segno
+// combinante).
 export function cleanBarName(text) {
   const name = String(text ?? '').replace(/^\p{Z}+|\p{Z}+$/gu, '');
   const length = [...name].length;
   const valid = length >= 1 && length <= CUSTOM_NAME_MAX
-    && !/[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u.test(name)
+    && !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u.test(name)
     && /[^\p{Z}\p{Cc}\p{Cf}\p{M}]/u.test(name);
   return valid ? name : null;
 }

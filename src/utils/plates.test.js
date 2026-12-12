@@ -101,21 +101,30 @@ describe('platesPerSide: calcolo dei dischi per lato', () => {
     expect(platesPerSide(null, 20, KG)).toBeNull();
   });
 
-  it('un peso oltre il massimo dell\'unità non ha risultato, come uno non valido', () => {
+  it('un peso oltre il tetto del calcolo non ha risultato, uguale per kg e lb', () => {
+    // Il tetto è uno solo, il più alto tra le due unità (2204,5): 1000 si calcola anche chiedendo i dischi in kg
     expect(platesPerSide(999.99, 20, KG)).not.toBeNull();
-    expect(platesPerSide(1000, 20, KG)).toBeNull();
-    expect(platesPerSide(2204.5, 45, LB, 'lb')).not.toBeNull();
-    expect(platesPerSide(2204.75, 45, LB, 'lb')).toBeNull();
-    // 1000 sono sopra il massimo in kg ma non in lb
-    expect(platesPerSide(1000, 45, LB, 'lb')).not.toBeNull();
+    expect(platesPerSide(1000, 20, KG)).not.toBeNull();
+    expect(platesPerSide(1500, 45, LB)).not.toBeNull();
+    expect(platesPerSide(2204.5, 45, LB)).not.toBeNull();
+    expect(platesPerSide(2204.75, 45, LB)).toBeNull();
+    expect(platesPerSide(2204.75, 20, KG)).toBeNull();
   });
 
   it('un numero enorme esce subito, senza allocare né lanciare', () => {
     expect(platesPerSide(1e10, 20, KG)).toBeNull();
     expect(platesPerSide(5e7, 20, KG)).toBeNull();
-    expect(platesPerSide(1e300, 20, KG, 'lb')).toBeNull();
+    expect(platesPerSide(1e300, 20, KG)).toBeNull();
     expect(platesPerSide(Infinity, 20, KG)).toBeNull();
   });
+
+  it('un peso del bilanciere che non è un numero finito non ha risultato (e non resta nel ciclo)', () => {
+    expect(platesPerSide(100, NaN, KG)).toBeNull();
+    expect(platesPerSide(100, undefined, KG)).toBeNull();
+    expect(platesPerSide(100, null, KG)).toBeNull();
+    expect(platesPerSide(100, '20', KG)).toBeNull();
+    expect(platesPerSide(100, Infinity, KG)).toBeNull();
+  }, 500);
 
   it('dischi {25, 20, 15} con 30 per lato: 15 e 15', () => {
     // Il disco più grande che entra (25) lascerebbe 5 kg che non si caricano
@@ -123,7 +132,7 @@ describe('platesPerSide: calcolo dei dischi per lato', () => {
   });
 
   it('220,25 lb con i dischi predefiniti: 45, 35, 5 e 2,5 per lato, manca 0,25', () => {
-    expect(platesPerSide(220.25, 45, LB, 'lb')).toEqual({ status: 'plates', plates: [45, 35, 5, 2.5], missing: 0.25 });
+    expect(platesPerSide(220.25, 45, LB)).toEqual({ status: 'plates', plates: [45, 35, 5, 2.5], missing: 0.25 });
   });
 });
 
@@ -339,6 +348,8 @@ describe('regole dei campi', () => {
     expect(cleanBarName('\u0301')).toBeNull(); // solo un accento combinante
     expect(cleanBarName('a\u2028b')).toBeNull(); // separatore di riga
     expect(cleanBarName('a\u2029b')).toBeNull(); // separatore di paragrafo
+    expect(cleanBarName('\uD800')).toBeNull(); // surrogato isolato: il server lo rifiuta
+    expect(cleanBarName('ab\uDC00c')).toBeNull();
   });
 
   it('nome del personalizzato: emoji composte, accenti e spazi interni si accettano', () => {
