@@ -254,6 +254,20 @@ check('senza plate_setup un personalizzato non esiste', $r[0] === 201 && storedB
 $x = newUser('plbad');
 $r = record($x, [['exercise_id' => $e0, 'set_number' => 1, 'weight' => 50, 'reps' => '0']], ['exercise_bars' => [(string) $e0 => 'ez']]);
 check('un salvataggio rifiutato (400) non scrive la mappa', $r[0] === 400 && storedBars($x['id']) === null, $r[2]);
+// Un errore dopo l'aggiornamento di exercise_bars (qui un trigger sulla tabella delle ricompense, scritta dopo la mappa
+// da apply_workout_gamification) deve annullare anche la mappa: l'aggiornamento sta nella transazione del salvataggio
+$t = newUser('plroll');
+setBars($t['id'], [$e3 => 'trap']);
+sql("CREATE TRIGGER zz_rewards_fail BEFORE INSERT ON gym_workout_rewards FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'prova'");
+$r = record($t, [set($e0)], ['exercise_bars' => [(string) $e0 => 'ez']]);
+sql("DROP TRIGGER zz_rewards_fail");
+check('errore dopo l\'aggiornamento della mappa: risposta 500 di errore', $r[0] === 500 && ($r[1]['success'] ?? null) === false, $r[2]);
+check('errore dopo l\'aggiornamento della mappa: nessun allenamento né serie salvati',
+    (int) scalar("SELECT COUNT(*) FROM gym_workout_history WHERE user_id = ?", [$t['id']]) === 0
+    && (int) scalar("SELECT COUNT(*) FROM gym_workout_sets s JOIN gym_workout_history h ON h.id = s.workout_history_id WHERE h.user_id = ?", [$t['id']]) === 0);
+check('errore dopo l\'aggiornamento della mappa: exercise_bars com\'era', storedBars($t['id']) == [$e3 => 'trap'], json_encode(storedBars($t['id'])));
+$r = record($t, [set($e0)], ['exercise_bars' => [(string) $e0 => 'ez']]);
+check('tolto il trigger lo stesso salvataggio riesce e la scelta si applica', $r[0] === 201 && storedBars($t['id']) == [$e3 => 'trap', $e0 => 'ez'], $r[2]);
 
 echo "Due utenti\n";
 check('le scelte di un utente non sono arrivate all\'altro', storedBars($u['id']) == [$e1 => 'ez'] && storedBars($x['id']) === null);
