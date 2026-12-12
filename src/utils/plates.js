@@ -160,6 +160,9 @@ const DEFAULT_BAR_BY_EQUIPMENT = { bilanciere: 'olympic', multipower: 'smith', m
 // La riga dei dischi in Focus c'è da subito per questi attrezzi; per gli altri solo dopo una scelta esplicita
 const SHOWN_FROM_START = ['bilanciere', 'multipower'];
 
+// Il bilanciere `key` c'è: è uno del catalogo o un personalizzato del plate_setup `setup` dell'account
+export const barExists = (key, setup) => typeof key === 'string' && (CATALOG_BARS.includes(key) || (setup?.custom ?? []).some(({ id }) => id === key));
+
 // Il bilanciere di un esercizio: { key, shown } o null se per quell'attrezzo non c'è il calcolatore. `exerciseBars` è la
 // mappa dell'account (id esercizio → bilanciere), `setup` il suo plate_setup: una voce che punta a un bilanciere che non
 // esiste si ignora. `shown`: la riga si vede da subito o c'è una scelta valida per questo esercizio.
@@ -167,7 +170,7 @@ export function exerciseBar(equipment, exerciseId, exerciseBars, setup) {
   const fallback = DEFAULT_BAR_BY_EQUIPMENT[equipment || 'macchina'];
   if (fallback === undefined) return null;
   const chosen = exerciseBars?.[exerciseId];
-  const exists = typeof chosen === 'string' && (CATALOG_BARS.includes(chosen) || (setup?.custom ?? []).some(({ id }) => id === chosen));
+  const exists = barExists(chosen, setup);
   return { key: exists ? chosen : fallback, shown: exists || SHOWN_FROM_START.includes(equipment) };
 }
 

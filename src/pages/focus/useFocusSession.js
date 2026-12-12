@@ -22,7 +22,7 @@ import i18n from '../../i18n';
 import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
-import { CATALOG_BARS, exerciseBar } from '../../utils/plates';
+import { barExists, exerciseBar } from '../../utils/plates';
 import { isPlainObject } from '../../utils/isPlainObject';
 import { useSaveFocusTool } from '../../hooks/useSaveFocusTool';
 import { correctSavedSet } from '../../api/setCorrection';
@@ -833,8 +833,7 @@ export default function useFocusSession() {
   // eliminato nel frattempo, non entra)
   const rememberBars = (records) => {
     const saved = new Set(records.map((record) => String(record.exercise_id)));
-    const exists = (key) => CATALOG_BARS.includes(key) || (user?.plate_setup?.custom ?? []).some(({ id }) => id === key);
-    const kept = Object.fromEntries(Object.entries(sessionBars).filter(([id, key]) => saved.has(id) && exists(key)));
+    const kept = Object.fromEntries(Object.entries(sessionBars).filter(([id, key]) => saved.has(id) && barExists(key, user?.plate_setup)));
     if (Object.keys(kept).length > 0) updateUser({ exercise_bars: { ...user?.exercise_bars, ...kept } });
   };
 

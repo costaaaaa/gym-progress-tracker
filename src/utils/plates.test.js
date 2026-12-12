@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   PLATES_BY_UNIT, DEFAULT_PLATES, CATALOG_BARS, DEFAULT_BAR_WEIGHTS, BAR_MAX, CUSTOM_MAX, CUSTOM_NAME_MAX,
   platesPerSide, readPlateSetup, writePlateSetup, convertBarWeight, parseBarWeight, cleanBarName, nextCustomId,
-  exerciseBar, plateGroups,
+  barExists, exerciseBar, plateGroups,
 } from './plates';
 
 // Dischi attivi all'inizio e bilanciere olimpico, ognuno nella sua unità
@@ -375,6 +375,27 @@ describe('regole dei campi', () => {
     expect(nextCustomId(['c1'])).toBe('c2');
     expect(nextCustomId(['c1', 'c3'])).toBe('c4');
     expect(nextCustomId(['c9', 'c10'])).toBe('c11');
+  });
+});
+
+describe('barExists: il bilanciere c\'è', () => {
+  const setup = { custom: [{ id: 'c1', name: 'Casa' }] };
+
+  it('i bilancieri del catalogo ci sono sempre', () => {
+    for (const key of ['olympic', 'olympic_light', 'ez', 'trap', 'smith', 'none']) expect(barExists(key, null)).toBe(true);
+  });
+
+  it('un personalizzato c\'è solo se l\'account lo ha', () => {
+    expect(barExists('c1', setup)).toBe(true);
+    expect(barExists('c2', setup)).toBe(false);
+    expect(barExists('c1', null)).toBe(false);
+    expect(barExists('c1', {})).toBe(false);
+  });
+
+  it('una chiave che non è un testo o non è un bilanciere non c\'è', () => {
+    expect(barExists(undefined, setup)).toBe(false);
+    expect(barExists(3, setup)).toBe(false);
+    expect(barExists('xyz', setup)).toBe(false);
   });
 });
 
