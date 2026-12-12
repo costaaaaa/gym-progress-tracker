@@ -35,8 +35,13 @@ function plate_custom_valid($value) {
             || !is_string($item['name'])) {
             return false;
         }
-        $name = trim($item['name']);
-        if (mb_strlen($name, 'UTF-8') < 1 || mb_strlen($name, 'UTF-8') > PLATE_NAME_MAX) return false;
+        // Spazi Unicode in testa e in coda tolti (trim() toglie solo quelli ASCII); caratteri di controllo e di formato
+        // (a capo, larghezza zero, inversione del testo...) rifiutati, anche in testa o in coda; preg_* dà null/false se non è UTF-8 valido
+        $name = preg_replace('/^\p{Z}+|\p{Z}+$/u', '', $item['name']);
+        if (!is_string($name) || preg_match('/\p{C}/u', $name) !== 0
+            || mb_strlen($name, 'UTF-8') < 1 || mb_strlen($name, 'UTF-8') > PLATE_NAME_MAX) {
+            return false;
+        }
         $names[$item['id']] = $name;
     }
     return $names;

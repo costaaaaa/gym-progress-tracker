@@ -58,6 +58,10 @@ check('il nome si taglia agli spazi', array('kg' => array('bars' => array('c1' =
     plate_setup_valid(array('kg' => array('bars' => array('c1' => 8)), 'custom' => array(array('id' => 'c1', 'name' => '  Casa ')))));
 check('nome di 30 caratteri (multibyte)', array('kg' => array('bars' => array('c1' => 8)), 'custom' => array(array('id' => 'c1', 'name' => str_repeat('è', 30)))),
     plate_setup_valid(array('kg' => array('bars' => array('c1' => 8)), 'custom' => array(array('id' => 'c1', 'name' => str_repeat('è', 30))))));
+$named = function ($name) { return array('kg' => array('bars' => array('c1' => 8)), 'custom' => array(array('id' => 'c1', 'name' => $name))); };
+check('il nome si taglia anche dagli spazi Unicode (non separabile, ideografico, 2028)', $named('Casa'),
+    plate_setup_valid($named("\u{00A0}\u{3000}Casa\u{2028}\u{00A0}")));
+check('nome con accenti, emoji e spazi interni', $named('Bilanciere è più 🏋 di casa'), plate_setup_valid($named(' Bilanciere è più 🏋 di casa ')));
 $four = array();
 $bars = array();
 foreach (array(1, 2, 3, 4) as $i) { $four[] = array('id' => "c$i", 'name' => "B$i"); $bars["c$i"] = 5 + $i; }
@@ -108,6 +112,15 @@ $bad = array(
     'custom: nome mancante' => array('custom' => array(array('id' => 'c1')), 'kg' => array('bars' => array('c1' => 5))),
     'custom: nome vuoto' => array('custom' => array(array('id' => 'c1', 'name' => '')), 'kg' => array('bars' => array('c1' => 5))),
     'custom: nome di soli spazi' => array('custom' => array(array('id' => 'c1', 'name' => '   ')), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: nome di soli spazi non separabili' => array('custom' => array(array('id' => 'c1', 'name' => "\u{00A0}\u{00A0}")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: nome di soli caratteri a larghezza zero' => array('custom' => array(array('id' => 'c1', 'name' => "\u{200B}\u{200B}")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: carattere a larghezza zero dentro il nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\u{200B}sa")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: byte nullo nel nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\u{0000}sa")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: a capo nel nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\nsa")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: a capo in coda al nome' => array('custom' => array(array('id' => 'c1', 'name' => "Casa\n")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: campanella nel nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\u{0007}sa")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: inversione del testo nel nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\u{202E}sa")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: UTF-8 non valido nel nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\xC3sa")), 'kg' => array('bars' => array('c1' => 5))),
     'custom: nome di 31 caratteri' => array('custom' => array(array('id' => 'c1', 'name' => str_repeat('a', 31))), 'kg' => array('bars' => array('c1' => 5))),
     'custom: nome non stringa' => array('custom' => array(array('id' => 'c1', 'name' => 5)), 'kg' => array('bars' => array('c1' => 5))),
     'custom: chiave in più' => array('custom' => array(array('id' => 'c1', 'name' => 'A', 'kg' => 5)), 'kg' => array('bars' => array('c1' => 5))),
