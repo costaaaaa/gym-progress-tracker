@@ -4,7 +4,7 @@ import { ChevronRight as ChevronIcon } from '@mui/icons-material';
 import { Trans, useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { useFocusColors } from './useFocusColors';
-import { SUGGESTION_WORDS } from './suggestionWords';
+import { SUGGESTION_WORDS, suggestionDifference } from './suggestionWords';
 import { PLATE_LIST_JOIN, platesFor, platesSentence, plateTokens, typedWeightShown } from './platesWords';
 import { LINK_BUTTON } from '../../utils/buttonStyles';
 import { formatWeight } from '../../utils/weightFormat';
@@ -13,7 +13,6 @@ import { intlLocale } from '../../i18n/format';
 import { radius } from '../../theme/radius';
 
 const NBSP = ' ';
-const MINUS = '−';
 
 // Il «·» fra le parti: muto per i lettori di schermo; resta attaccato alla parte prima (spazio non separabile) e la riga si spezza
 // solo dopo di lui
@@ -60,8 +59,7 @@ export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey
       let aria;
       if (lineShows === 'difference') {
         // Nella riga solo la differenza («↑ +2,5 kg»); a parole, la frase intera
-        const diff = kgToDisplay(suggestion.suggestedKg, unit) - kgToDisplay(suggestion.lastKg, unit);
-        text = `${formatWeight(diff, i18n.language, { signed: true, unit: false }).replace('-', MINUS)}${NBSP}${unit}`;
+        text = suggestionDifference(suggestion, unit);
         aria = t(line, { delta: text });
       } else {
         text = t(line, lineShows === 'weight' ? { weight: formatWeightInUnit(suggestion.suggestedKg, unit, locale) } : undefined);

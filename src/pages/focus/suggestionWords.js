@@ -1,6 +1,10 @@
 import { SUGGESTION } from '../../utils/weightSuggestion';
-import { formatWeightInUnit } from '../../utils/weightUnit';
+import { formatWeight } from '../../utils/weightFormat';
+import { formatWeightInUnit, kgToDisplay, weightUnitLabel } from '../../utils/weightUnit';
 import { intlLocale } from '../../i18n/format';
+
+const NBSP = '\u00a0';
+const MINUS = '\u2212';
 
 // Le parole di ogni esito del suggerimento (#148, #215), una mappa sola per la riga sotto i campi e per la finestra che la spiega:
 // - `arrow`: la direzione (su, giù, uguale), senza colori per meglio o peggio;
@@ -25,3 +29,10 @@ export const explanationText = (t, suggestion, weightUnit) => t(suggestion.fewer
   last: formatWeightInUnit(suggestion.lastKg, weightUnit, intlLocale()),
   next: formatWeightInUnit(suggestion.suggestedKg, weightUnit, intlLocale()),
 });
+
+// Di quanto cambia il peso rispetto all'ultima volta, nell'unità mostrata e col segno («+2,5 kg», «−5 kg», con il segno meno vero):
+// uno solo per la riga del peso suggerito e per la coda della riga dei dischi
+export const suggestionDifference = (suggestion, weightUnit) => {
+  const diff = kgToDisplay(suggestion.suggestedKg, weightUnit) - kgToDisplay(suggestion.lastKg, weightUnit);
+  return `${formatWeight(diff, intlLocale(), { signed: true, unit: false }).replace('-', MINUS)}${NBSP}${weightUnitLabel(weightUnit)}`;
+};
