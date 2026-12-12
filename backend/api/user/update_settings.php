@@ -153,6 +153,8 @@ try {
     // il precedente e da exercise_bars si tolgono le scelte che puntano a un bilanciere eliminato. exercise_bars non si
     // scrive da qui: lo aggiorna record_workout.php
     if (property_exists($data, 'plate_setup')) {
+        // json_decode(..., true) porta oggetti e liste JSON allo stesso array: {} e [] valgono «nessuna differenza» e
+        // {"0": 20, "1": 10} passa come la lista [20, 10]. Non fa danni: plate_setup_valid salva sempre la forma pulita
         $setup = $data->plate_setup === null ? null : plate_setup_valid(json_decode(json_encode($data->plate_setup), true));
         if ($setup === false) {
             http_response_code(400);
