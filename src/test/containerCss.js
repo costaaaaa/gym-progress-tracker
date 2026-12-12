@@ -49,3 +49,11 @@ export const supportsRulesOf = (el) => {
   const text = css();
   return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`@supports (\\([^{]*\\))\\{(?:[^{}]*\\{[^}]*\\})*?\\.${c}\\{([^}]*)\\}`, 'g'))].map((m) => ({ query: m[1], body: m[2] })));
 };
+
+// Le dichiarazioni dello pseudo-elemento o della pseudo-classe dell'elemento (`.classe::after{...}`, `.classe.Mui-focusVisible{...}`),
+// nell'ordine in cui emotion le ha scritte (l'ultima vince a parità di selettore), fuori da ogni query
+export const pseudoRulesOf = (el, pseudo) => {
+  const text = css();
+  const escaped = pseudo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return classesOf(el).flatMap((c) => [...text.matchAll(new RegExp(`(?<!\\{)\\.${c}${escaped}\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
+};

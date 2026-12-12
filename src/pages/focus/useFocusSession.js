@@ -1003,6 +1003,8 @@ export default function useFocusSession() {
     techniqueOn,
     // Nelle serie allenanti, cosa suggerire per la serie in corso ({ type, suggestedKg, lastKg }): null se spento o senza storico
     suggestion: currentSuggestion,
+    // «Usa»: il peso suggerito (kg, stringa) nel campo, come il precompilato
+    onUseSuggested: prefillWeight,
     onDisableSuggested: disableSuggested,
     onSuggestedOff: () => setSnackbar({ open: true, message: t('focus.suggested.disabled', { tools: t('focus.tools.title') }), severity: 'success' }),
     currentExerciseIndex,

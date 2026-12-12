@@ -8,7 +8,7 @@ Il kit è separato dall'app: ha un suo `package.json` e non tocca quello di `gym
 
 ## Script
 
-- `shots.mjs <cartella> [porta]`: 87 schermate, di cui 17 del Focus (le 5 del flusso, quelle con un giorno solo, vuoto o con i nomi lunghi, le 4 del peso suggerito, le 2 di Plus, le 2 con le serie fatte sotto i pallini e quella con il modulo di correzione aperto), con 390 e 1440 px di larghezza e tema
+- `shots.mjs <cartella> [porta]`: 88 schermate, di cui 18 del Focus (le 5 del flusso, quelle con un giorno solo, vuoto o con i nomi lunghi, le 5 del peso suggerito, le 2 di Plus, le 2 con le serie fatte sotto i pallini e quella con il modulo di correzione aperto), con 390 e 1440 px di larghezza e tema
   chiaro/scuro. Ogni schermata usa un contesto browser nuovo con orologio fisso
   (2026-10-23 10:00, Europe/Rome), `reducedMotion: reduce`, animazioni CSS azzerate, font pronti
   e rete ferma.
@@ -32,7 +32,7 @@ Pagine (file `<nome>_<390|1440>_<light|dark>.png`): `landing` (ospite), `home`, 
 `storico-allenamento` (pagina di un allenamento), `storico-allenamento-elimina` (la stessa con la conferma aperta), `storico-correggi-serie` (la stessa con il modulo di correzione aperto sulla prima serie della panca),
 `storico-calendario` (vista «Calendario»: ottobre con tre giorni allenati e il 22 scelto, col suo allenamento), `storico-calendario-vuoto` (il giorno scelto, oggi, senza allenamenti), `admin` (utente con `is_admin`),
 `focus-scelta-giorno`, `focus-scelta-giorno-nomi-lunghi`, `focus-scelta-giorno-un-giorno` (scheda con un solo giorno, già scelto), `focus-scelta-giorno-vuoto` (un solo giorno senza esercizi), `focus-allenamento`, `focus-recupero`, `focus-riscaldamento`, `focus-riepilogo`,
-`focus-peso-suggerito-sali`, `focus-peso-suggerito-resta` e `focus-peso-suggerito-scatto` (il bottone del peso suggerito nei tre casi: «Sali a 57,5 kg», «Resta a 62,5 kg» sulla panca, «Sali di uno scatto» sulle croci alla macchina; scheda `plans: 'suggerito'`, utente `suggerito`), `focus-peso-suggerito-meno-serie` (la finestra del «Resta» sul rematore: la scheda ha più serie dell'ultima volta),
+`focus-peso-suggerito-sali`, `focus-peso-suggerito-resta` e `focus-peso-suggerito-scatto` (la riga del peso suggerito nei tre casi: «↑ +2,5 kg rispetto all'ultima volta», «= Stesso peso dell'ultima volta» sulla panca, «↑ Sali di uno scatto» sulle croci alla macchina; scheda `plans: 'suggerito'`, utente `suggerito`), `focus-peso-suggerito-cambiato` (il peso scritto è 60 e il suggerito 57,5: «Suggerito 57,5 kg · Usa · Perché?»), `focus-peso-suggerito-meno-serie` (la finestra del «Resta» sul rematore: la scheda ha più serie dell'ultima volta),
 `focus-serie-fatte` (peso e ripetizioni sotto i pallini: cinque serie allenanti, tre fatte con pesi diversi, una col decimale, una saltata, la quinta in corso; scheda `plans: 'serie-fatte'`), `focus-serie-fatte-molte` (due serie di riscaldamento e otto allenanti, tutte fatte tranne l'ultima, con un peso a tre cifre e il decimale; scheda `plans: 'serie-fatte-molte'`) e `focus-serie-fatte-correggi` (la finestra «Serie fatte» con il modulo di correzione aperto sulla prima serie),
 `email-striscia` (home con la striscia «Conferma la tua email», 5 giorni alla scadenza), `email-blocco` (home con la schermata di blocco, scadenza passata),
 `email-account-da-confermare`, `email-account-confermata` e `email-account-cambio-in-attesa` (la pagina «Profilo e preferenze» con la riga «Email» nei tre stati),
