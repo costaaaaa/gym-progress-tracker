@@ -423,13 +423,12 @@ describe('testo grande e schermi stretti', () => {
     });
   });
 
-  it('«Aggiungi bilanciere» e «Ripristina predefiniti» non sono mai più larghi del contenuto e spezzano una parola che non ci sta', () => {
+  it('«Aggiungi bilanciere» e «Ripristina predefiniti» non spezzano le parole a metà: restano intere e a sinistra', () => {
     render(<Wrapper />);
     ['Aggiungi bilanciere', 'Ripristina predefiniti'].forEach((name) => {
       const rules = ownRulesOf(screen.getByRole('button', { name }));
-      expect(rules).toMatch(/max-width:100%/);
-      expect(rules).toMatch(/min-width:0/);
-      expect(rules).toMatch(/overflow-wrap:anywhere/);
+      expect(rules).not.toMatch(/overflow-wrap:anywhere/);
+      expect(rules).toMatch(/text-align:left/);
     });
   });
 });

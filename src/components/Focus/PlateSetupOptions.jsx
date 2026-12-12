@@ -19,9 +19,10 @@ const NBSP = ' ';
 // scelta spenta ha il testo secondario, qui un disco spento resta a testo pieno perché non deve sembrare disattivato.
 const PLATE = { minHeight: 44, fontSize: '1rem', gap: 0.25, px: 0.5, whiteSpace: 'nowrap', color: 'text.primary', borderRadius: radius.md, ...CHIP_FONT };
 
-// Un pulsante con testo lungo: se va a capo resta allineato a sinistra, accanto all'icona; non è mai più largo del
-// contenuto (a 320 px con il testo al 200%) e una parola che non ci sta si spezza
-const WIDE_BUTTON = { minHeight: 44, fontSize: '1rem', textAlign: 'left', minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' };
+// Un pulsante con testo lungo: se va a capo resta allineato a sinistra, accanto all'icona. A 320 px con il testo al 200%
+// una parola che non sta nella colonna resta intera e il pulsante sporge di qualche pixel nel margine della finestra
+// (resta dentro la finestra, senza scorrimento orizzontale): meglio di una parola spezzata a metà.
+const WIDE_BUTTON = { minHeight: 44, fontSize: '1rem', textAlign: 'left' };
 
 // L'etichetta del tema è da 14 px: nelle finestre delle preferenze nessun testo scende sotto i 16
 const LABEL = { fontSize: '1rem' };
