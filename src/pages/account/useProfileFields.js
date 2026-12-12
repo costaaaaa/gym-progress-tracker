@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import useFocusField from '../../hooks/useFocusField';
 import { isInvalidBirthDate } from '../../utils/birthDate';
 import { saveSettings } from './saveSettings';
-import useSettingSave from './useSettingSave';
+import useSettingSave from '../../hooks/useSettingSave';
 
 const toDate = (iso) => (iso ? parseISO(iso) : null);
 

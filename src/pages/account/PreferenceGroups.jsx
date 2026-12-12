@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import FocusToolsOptions from '../../components/Focus/FocusToolsOptions';
+import PlateSetupOptions from '../../components/Focus/PlateSetupOptions';
+import usePlateSetupForm from '../../hooks/usePlateSetupForm';
 import { DEFAULT_WEIGHT_UNIT, isWeightUnit } from '../../utils/weightUnit';
 import { focusToolsSummary } from '../../utils/focusToolsSummary';
 import ChoiceSettingBody from './ChoiceSettingBody';
@@ -17,7 +19,7 @@ import useWeeklyGoalSetting from './useWeeklyGoalSetting';
 const LANGUAGES = [{ value: 'it', label: 'Italiano' }, { value: 'en', label: 'English' }];
 const THEME_PREFERENCES = ['system', 'light', 'dark'];
 
-// I gruppi «Allenamento» (obiettivo settimanale, unità di misura, strumenti della serie) e «App» (lingua, tema) della pagina
+// I gruppi «Allenamento» (obiettivo settimanale, unità di misura, strumenti della serie, bilancieri e dischi) e «App» (lingua, tema) della pagina
 // Profilo e preferenze: una riga col valore di adesso per impostazione e, cliccandola, la finestra col controllo. Una
 // sola finestra è aperta alla volta: `dialog` è useRowDialog della pagina, che la divide con il gruppo «Tu». Il valore
 // delle impostazioni dell'account viene da `account` (la cornice lo aggiorna con `patchAccount` dopo un salvataggio): la
@@ -46,6 +48,9 @@ const PreferenceGroups = ({ account, patchAccount, dialog }) => {
     patchAccount,
   });
 
+  // Bilancieri e dischi: una bozza da confermare con «Salva»; il valore della riga viene dall'utente di AuthContext
+  const plates = usePlateSetupForm();
+
   const openDialog = (key, setting) => dialog.open(key, setting?.clearOutcome);
 
   return (
@@ -54,6 +59,7 @@ const PreferenceGroups = ({ account, patchAccount, dialog }) => {
         <ValueRow title={t('account.weekly_goal.title')} value={goal.label} onClick={openDialog('goal', goal)} />
         <ValueRow title={t('account.weight_unit')} value={t(unit.value === 'lb' ? 'units.imperial_short' : 'units.metric_short')} onClick={openDialog('unit', unit)} />
         <ValueRow title={t('focus.tools.title')} value={focusToolsSummary(t, user)} onClick={openDialog('tools')} />
+        <ValueRow title={t('plates.title')} value={t(user?.plate_setup ? 'plates.summary_custom' : 'plates.summary_default')} onClick={openDialog('plates', plates)} />
       </SettingsGroup>
       <SettingsGroup title={t('account.profile.group.app')}>
         <ValueRow title={t('account.language')} value={LANGUAGES.find((l) => l.value === language.value).label} onClick={openDialog('language', language)} />
@@ -77,6 +83,9 @@ const PreferenceGroups = ({ account, patchAccount, dialog }) => {
       </SettingDialog>
       <SettingDialog open={openKey === 'tools'} title={t('focus.tools.title')} onClose={close} saving={toolsSaving}>
         <FocusToolsOptions idPrefix="account-focus-tools" onSavingChange={setToolsSaving} />
+      </SettingDialog>
+      <SettingDialog open={openKey === 'plates'} title={t('plates.title')} onClose={close} onSave={() => dialog.saved(plates.save(), t('plates.saved'))} saving={plates.saving}>
+        <PlateSetupOptions form={plates} />
       </SettingDialog>
       <SettingDialog open={openKey === 'language'} title={t('account.language')} onClose={close} saving={language.saving}>
         <ChoiceSettingBody

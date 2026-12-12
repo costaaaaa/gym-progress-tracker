@@ -291,7 +291,16 @@ const TIER_STATES = {
   missed: { tier: 'free', tier_until: null, tier_last_day: null, signup_code: { status: 'missed', tier: 'plus', duration_days: 90 } },
   gratis: { tier: 'free', tier_until: null, tier_last_day: null, signup_code: null },
 };
-const user = ({ admin, gratis, email, tierState, modules }) => ({
+// Preferenze dei dischi dei dati finti: «personalizzati» toglie l'1,25 e accende il 25 e il 2, l'EZ è a 12 kg, un bilanciere ha il peso
+// in kg e un altro solo in lb (nella finestra in kg si vede convertito)
+const PLATE_SETUPS = {
+  personalizzati: {
+    kg: { plates: [25, 20, 15, 10, 5, 2.5, 2], bars: { ez: 12, c1: 8 } },
+    lb: { bars: { c2: 35 } },
+    custom: [{ id: 'c1', name: 'Bilanciere di casa' }, { id: 'c2', name: 'Bar della palestra' }],
+  },
+};
+const user = ({ admin, gratis, email, tierState, modules, plates }) => ({
   ...(EMAIL_STATES[email ?? 'confermata']),
   success: true, id: 1, username: 'atleta_demo', email: 'atleta@example.com',
   created_at: stamp(-900, '10:00:00'), password_changed_at: stamp(-140, '09:00:00'),
@@ -301,6 +310,7 @@ const user = ({ admin, gratis, email, tierState, modules }) => ({
   ...(tierState ? TIER_STATES[tierState] : {}),
   limits: gratis ? LIMITS.gratis : LIMITS.pro,
   ...(modules ? { modules } : {}),
+  ...(plates ? { plate_setup: PLATE_SETUPS[plates], exercise_bars: {} } : {}),
 });
 
 // Codici di registrazione per la sezione admin (nomi e assegnatari inventati)
@@ -545,7 +555,7 @@ async function openPage(vp, theme, opts, tag) {
   await ctx.route('**/backend/**', (route) => {
     const url = route.request().url();
     const hit = fixtures.find(([key]) => url.includes(key));
-    const body = hit ? hit[1]({ admin: opts.admin === true, gratis: opts.gratis === true, email: opts.email, tierState: opts.tierState, codice: opts.codice, modules: opts.modules, url, plans: opts.plans, catalog: opts.catalog, sets: opts.sets === true, statsError: opts.statsError === true, u: UTENTI[opts.utente ?? 'attivo'] }) : fallback;
+    const body = hit ? hit[1]({ admin: opts.admin === true, gratis: opts.gratis === true, email: opts.email, tierState: opts.tierState, codice: opts.codice, modules: opts.modules, plates: opts.plates, url, plans: opts.plans, catalog: opts.catalog, sets: opts.sets === true, statsError: opts.statsError === true, u: UTENTI[opts.utente ?? 'attivo'] }) : fallback;
     const { __status: status = 200, ...payload } = body;
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
   });
@@ -924,13 +934,15 @@ for (const vp of viewports) {
         await ctx.close();
       }
     });
-    // «Profilo e preferenze» con la finestra di una riga aperta: l'obiettivo settimanale, l'unità di misura, l'email, la data di nascita e il tema
-    for (const [name, row] of [['account-profilo-obiettivo', 'Obiettivo settimanale'], ['account-profilo-unita', 'Unità di misura'], ['account-profilo-email', 'Email'], ['account-profilo-nascita', 'Data di nascita'], ['account-profilo-tema', 'Tema']]) {
+    // «Profilo e preferenze» con la finestra di una riga aperta: l'obiettivo settimanale, l'unità di misura, l'email, la data di nascita, il tema
+    // e «Bilancieri e dischi» (predefiniti, e con dischi e bilancieri personalizzati; finestra alta, per vederla intera anche a 320 px)
+    for (const [name, row, opts = {}] of [['account-profilo-obiettivo', 'Obiettivo settimanale'], ['account-profilo-unita', 'Unità di misura'], ['account-profilo-email', 'Email'], ['account-profilo-nascita', 'Data di nascita'], ['account-profilo-tema', 'Tema'], ['account-profilo-bilancieri', 'Bilancieri e dischi', { tall: true }], ['account-profilo-bilancieri-personalizzati', 'Bilancieri e dischi', { tall: true, plates: 'personalizzati' }]]) {
       if (!want(name)) continue;
       await attempt(tag, name, async () => {
-        const { ctx, page } = await openPage(vp, theme, { loggedIn: true }, tag);
+        const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plates: opts.plates }, tag);
         try {
           await page.goto(`${base}/account/profilo`, { waitUntil: 'domcontentloaded' });
+          if (opts.tall) await page.setViewportSize({ width: vp.w, height: 2400 });
           await page.getByRole('button', { name: row, exact: true }).click();
           const dialog = page.getByRole('dialog');
           await dialog.waitFor();

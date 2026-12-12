@@ -823,6 +823,85 @@ describe('AuthProvider: home_layout', () => {
   });
 });
 
+// Dischi: `plate_setup` (differenze o null) ed `exercise_bars` da user/read.php dentro `user`
+describe('AuthProvider: plate_setup ed exercise_bars', () => {
+  const Plates = () => {
+    const { user } = useAuth();
+    return <div data-testid="plates">{user ? JSON.stringify([user.plate_setup ?? null, user.exercise_bars ?? null]) : 'nessun utente'}</div>;
+  };
+  const Actions = () => {
+    const { refreshEmailState, updateUser } = useAuth();
+    return (
+      <>
+        <button onClick={refreshEmailState}>rileggi</button>
+        <button onClick={() => updateUser({ plate_setup: NEW, exercise_bars: { 5: 'ez' } })}>salva</button>
+      </>
+    );
+  };
+  const SETUP = { kg: { plates: [20, 10] } };
+  const BARS = { 5: 'olympic' };
+  const NEW = { lb: { plates: [45] } };
+  const text = () => screen.getByTestId('plates').textContent;
+
+  it('arrivano da user/read.php', async () => {
+    readReturns({ id: 1, username: 'a', plate_setup: SETUP, exercise_bars: BARS });
+    localStorage.setItem('isLoggedIn', 'true');
+    render(<AuthProvider><Plates /></AuthProvider>);
+    await waitFor(() => expect(text()).toBe(JSON.stringify([SETUP, BARS])));
+  });
+
+  it('dopo il login (che risponde senza) la rilettura li porta, anche nella copia locale', async () => {
+    readReturns({ id: 1, username: 'a', plate_setup: SETUP, exercise_bars: BARS });
+    const Login = () => {
+      const { login } = useAuth();
+      return <button onClick={() => login({ id: 1, username: 'a' })}>entra</button>;
+    };
+    render(<AuthProvider><Plates /><Login /></AuthProvider>);
+    fireEvent.click(screen.getByText('entra'));
+    await waitFor(() => expect(text()).toBe(JSON.stringify([SETUP, BARS])));
+    expect(JSON.parse(localStorage.getItem('user')).plate_setup).toEqual(SETUP);
+  });
+
+  it('plate_setup null (tutto predefinito) è un valore valido e si conserva', async () => {
+    readReturns({ id: 1, username: 'a', plate_setup: SETUP, exercise_bars: BARS });
+    localStorage.setItem('isLoggedIn', 'true');
+    render(<AuthProvider><Plates /><Actions /></AuthProvider>);
+    await waitFor(() => expect(text()).toBe(JSON.stringify([SETUP, BARS])));
+    readReturns({ id: 1, username: 'a', plate_setup: null, exercise_bars: {} });
+    fireEvent.click(screen.getByText('rileggi'));
+    await waitFor(() => expect(text()).toBe(JSON.stringify([null, {}])));
+  });
+
+  it('un valore rovinato non cambia quello che c\'è', async () => {
+    readReturns({ id: 1, username: 'a', plate_setup: SETUP, exercise_bars: BARS });
+    localStorage.setItem('isLoggedIn', 'true');
+    render(<AuthProvider><Plates /><Actions /></AuthProvider>);
+    await waitFor(() => expect(text()).toBe(JSON.stringify([SETUP, BARS])));
+    readReturns({ id: 1, username: 'a', plate_setup: 'no', exercise_bars: ['ez'] });
+    fireEvent.click(screen.getByText('rileggi'));
+    await waitFor(() => expect(backend.mock.calls.length).toBeGreaterThan(1));
+    await act(async () => {});
+    expect(text()).toBe(JSON.stringify([SETUP, BARS]));
+  });
+
+  it('una rilettura partita prima del salvataggio e arrivata dopo non riporta indietro i valori', async () => {
+    readReturns({ id: 1, username: 'a', plate_setup: SETUP, exercise_bars: BARS });
+    localStorage.setItem('isLoggedIn', 'true');
+    render(<AuthProvider><Plates /><Actions /></AuthProvider>);
+    await waitFor(() => expect(text()).toBe(JSON.stringify([SETUP, BARS])));
+    let release;
+    backend.mockImplementation(() => new Promise((resolve) => {
+      release = () => resolve(new Response(JSON.stringify({ success: true, id: 1, username: 'a', plate_setup: SETUP, exercise_bars: BARS }), { status: 200 }));
+    }));
+    fireEvent.click(screen.getByText('rileggi'));
+    fireEvent.click(screen.getByText('salva'));
+    await act(async () => { release(); });
+    await waitFor(() => expect(backend).toHaveBeenCalledTimes(2));
+    await act(async () => { await Promise.resolve(); });
+    expect(text()).toBe(JSON.stringify([NEW, { 5: 'ez' }]));
+  });
+});
+
 // Proposta di un modulo: da user/read.php dentro `user`, con la stessa tutela dei moduli
 describe('AuthProvider: module_offer', () => {
   const Offer = () => <div data-testid="offer">{JSON.stringify(useAuth().user?.module_offer ?? null)}</div>;

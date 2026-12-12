@@ -59,7 +59,7 @@ beforeEach(async () => {
   await i18n.changeLanguage('it');
   savedTheme('light');
   Object.assign(auth, {
-    user: { id: 1 }, isLoggedIn: true, loading: false, logout: vi.fn(),
+    user: { id: 1 }, weightUnit: 'kg', isLoggedIn: true, loading: false, logout: vi.fn(),
     updateUser: vi.fn((patch) => { auth.user = { ...auth.user, ...patch }; readers.forEach((redraw) => redraw()); }),
     emailState: { verified: true, email: 'mario@example.com', pendingEmail: null, blocked: false, daysLeft: null },
     openEmailDialog: vi.fn(), refreshEmailState: () => Promise.resolve(),
@@ -87,12 +87,12 @@ describe('la pagina', () => {
     expect(screen.getByRole('link', { name: 'Torna all\'Account' }).getAttribute('href')).toBe('/account');
   });
 
-  it('il gruppo «Allenamento» (obiettivo, unità, strumenti) viene prima del gruppo «App» (lingua, tema)', async () => {
+  it('il gruppo «Allenamento» (obiettivo, unità, strumenti, bilancieri) viene prima del gruppo «App» (lingua, tema)', async () => {
     await mount();
     const headings = screen.getAllByRole('heading', { level: 2 }).filter((h) => ['Allenamento', 'App'].includes(h.textContent));
     expect(headings.map((h) => h.textContent)).toEqual(['Allenamento', 'App']);
     const rowsAfter = (heading) => within(heading.nextElementSibling).getAllByRole('button').map((b) => b.textContent);
-    expect(rowsAfter(headings[0])).toEqual(['Obiettivo settimanaleDefault (3)', 'Unità di misurakg, cm', 'Strumenti della serie3 accesi su 3']);
+    expect(rowsAfter(headings[0])).toEqual(['Obiettivo settimanaleDefault (3)', 'Unità di misurakg, cm', 'Strumenti della serie3 accesi su 3', 'Bilancieri e dischiPredefiniti']);
     expect(rowsAfter(headings[1])).toEqual(['LinguaItaliano', 'TemaChiaro']);
     expect(headings[0].compareDocumentPosition(headings[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -114,9 +114,9 @@ describe('la pagina', () => {
   it('le righe di un gruppo sono separate da una linea; la prima non ha la linea sopra', async () => {
     await mount();
     const items = within(screen.getByRole('heading', { level: 2, name: 'Allenamento' }).nextElementSibling).getAllByRole('listitem');
-    expect(items).toHaveLength(3);
+    expect(items).toHaveLength(4);
     const top = (li) => parseInt(getComputedStyle(li).borderTopWidth, 10) || 0;
-    expect(items.map(top)).toEqual([0, 1, 1]);
+    expect(items.map(top)).toEqual([0, 1, 1, 1]);
   });
 
   it('la card dell\'unità di misura di una volta non c\'è più: niente selettore, solo la riga', async () => {
@@ -137,7 +137,7 @@ describe('la pagina', () => {
 describe('le righe', () => {
   it('ogni riga è un pulsante: nome = titolo, descrizione = valore di adesso', async () => {
     await mount();
-    for (const [name, value] of [['Obiettivo settimanale', 'Default (3)'], ['Unità di misura', 'kg, cm'], ['Strumenti della serie', '3 accesi su 3'], ['Lingua', 'Italiano'], ['Tema', 'Chiaro']]) {
+    for (const [name, value] of [['Obiettivo settimanale', 'Default (3)'], ['Unità di misura', 'kg, cm'], ['Strumenti della serie', '3 accesi su 3'], ['Bilancieri e dischi', 'Predefiniti'], ['Lingua', 'Italiano'], ['Tema', 'Chiaro']]) {
       const button = row(name);
       expect(button.getAttribute('aria-haspopup')).toBe('dialog');
       expect(describedBy(button)).toBe(value);
@@ -746,5 +746,118 @@ describe('una rilettura dei dati', () => {
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(within(dialog.getByRole('group', { name: 'Obiettivo settimanale' })).getByRole('button', { name: '5' }).getAttribute('aria-pressed')).toBe('true');
     expect(dialog.getByRole('status').textContent).toBe('Obiettivo settimanale aggiornato');
+  });
+});
+
+describe('finestra «Bilancieri e dischi»', () => {
+  const plateSettings = (over = {}) => (body) => Promise.resolve(json({ success: true, plate_setup: body.plate_setup, exercise_bars: {}, ...over }));
+  const chip = (dialog, name) => dialog.getByRole('button', { name });
+  const weight = (dialog, name) => dialog.getByRole('textbox', { name });
+
+  it('la riga dice «Personalizzati» se l\'account ha delle differenze', async () => {
+    auth.user = { id: 1, plate_setup: { kg: { plates: [20] } } };
+    await mount();
+    expect(describedBy(row('Bilancieri e dischi'))).toBe('Personalizzati');
+  });
+
+  it('apre i tre blocchi con le preferenze dell\'account, nell\'unità dell\'account', async () => {
+    auth.user = { id: 1, plate_setup: { kg: { plates: [25, 20, 2], bars: { ez: 12.5 } } } };
+    await mount();
+    const dialog = open('Bilancieri e dischi');
+    expect(dialog.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Dischi', 'Bilancieri', 'Personalizzati']);
+    expect(chip(dialog, 'Disco da 25 kg').getAttribute('aria-pressed')).toBe('true');
+    expect(chip(dialog, 'Disco da 15 kg').getAttribute('aria-pressed')).toBe('false');
+    expect(weight(dialog, 'Peso: EZ').value).toBe('12,5');
+    // La legenda del bordo ripete l'etichetta ma il tema la tiene larga 0,01 px: non si vede
+    expect(textBelow(screen.getByRole('dialog'), 16, 'legend')).toEqual([]);
+  });
+
+  it('«Salva» manda plate_setup, chiude la finestra, avvisa e aggiorna riga e account', async () => {
+    stubFetch({ settings: plateSettings() });
+    await mount();
+    const dialog = open('Bilancieri e dischi');
+    fireEvent.click(chip(dialog, 'Disco da 2 kg'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Salva' }));
+    await closed();
+    expect(settingsCalls()).toEqual([{ plate_setup: { kg: { plates: [20, 15, 10, 5, 2.5, 2, 1.25] } } }]);
+    expect(await screen.findByText('Bilancieri e dischi salvati')).toBeTruthy();
+    expect(auth.updateUser).toHaveBeenCalledWith({ plate_setup: { kg: { plates: [20, 15, 10, 5, 2.5, 2, 1.25] } }, exercise_bars: {} });
+    expect(describedBy(row('Bilancieri e dischi'))).toBe('Personalizzati');
+  });
+
+  it('un campo non valido non parte e la finestra resta aperta', async () => {
+    await mount();
+    const dialog = open('Bilancieri e dischi');
+    fireEvent.change(weight(dialog, 'Peso: EZ'), { target: { value: '99' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => expect(weight(dialog, 'Peso: EZ').getAttribute('aria-invalid')).toBe('true'));
+    expect(settingsCalls()).toEqual([]);
+    staysOpen();
+  });
+
+  it('un salvataggio fallito resta nella finestra con l\'errore e quello che era scritto', async () => {
+    stubFetch({ settings: () => Promise.resolve(json({ success: false }, 500)) });
+    await mount();
+    const dialog = open('Bilancieri e dischi');
+    fireEvent.change(weight(dialog, 'Peso: EZ'), { target: { value: '12' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => expect(dialog.getAllByRole('alert').map((a) => a.textContent)).toContain('Errore nel salvataggio. Quello che hai scritto è ancora qui: riprova.'));
+    staysOpen();
+    expect(weight(dialog, 'Peso: EZ').value).toBe('12');
+    expect(describedBy(screen.getByRole('button', { name: 'Bilancieri e dischi', hidden: true }))).toBe('Predefiniti');
+  });
+
+  it('il titolo sta una volta sola e, chiusa con «Annulla», il fuoco torna sulla riga', async () => {
+    await mount();
+    const dialog = open('Bilancieri e dischi');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(dialog.getAllByText('Bilancieri e dischi')).toHaveLength(1);
+    fireEvent.click(dialog.getByRole('button', { name: 'Annulla' }));
+    await closed();
+    expect(document.activeElement).toBe(row('Bilancieri e dischi'));
+  });
+
+  it('«Annulla» butta la bozza: riaperta, la finestra mostra quello che ha l\'account', async () => {
+    await mount();
+    let dialog = open('Bilancieri e dischi');
+    fireEvent.change(weight(dialog, 'Peso: EZ'), { target: { value: '12' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Annulla' }));
+    await closed();
+    expect(settingsCalls()).toEqual([]);
+    dialog = open('Bilancieri e dischi');
+    expect(weight(dialog, 'Peso: EZ').value).toBe('10');
+  });
+
+  it('durante il salvataggio non si chiude', async () => {
+    const pending = deferred();
+    stubFetch({ settings: () => pending.promise });
+    await mount();
+    const dialog = open('Bilancieri e dischi');
+    fireEvent.click(chip(dialog, 'Disco da 2 kg'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => expect(settingsCalls()).toHaveLength(1));
+    fireEvent.click(dialog.getByRole('button', { name: 'Annulla' }));
+    staysOpen();
+    pending.resolve(json({ success: true, plate_setup: { kg: { plates: [20, 15, 10, 5, 2.5, 2, 1.25] } }, exercise_bars: {} }));
+    await closed();
+  });
+
+  it('in lb mostra dischi e pesi in libbre', async () => {
+    auth.user = { id: 1 };
+    auth.weightUnit = 'lb';
+    await mount();
+    const dialog = open('Bilancieri e dischi');
+    expect(chip(dialog, 'Disco da 45 lb').getAttribute('aria-pressed')).toBe('true');
+    expect(weight(dialog, 'Peso: Olimpico').value).toBe('45');
+  });
+
+  it('in inglese titolo e valori sono inglesi', async () => {
+    await i18n.changeLanguage('en');
+    stubFetch({ account: serverAccount({ locale: 'en' }) });
+    renderAccount('/account/profilo');
+    await screen.findByRole('button', { name: 'Language' });
+    expect(describedBy(row('Bars and plates'))).toBe('Default');
+    const dialog = open('Bars and plates');
+    expect(dialog.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Plates', 'Bars', 'Custom']);
   });
 });
