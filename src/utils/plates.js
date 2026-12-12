@@ -188,3 +188,20 @@ export function plateGroups(plates) {
   }
   return groups;
 }
+
+// Cosa cambia sul bilanciere tra due carichi (due liste di dischi per lato, come le dà platesPerSide): `remove` i dischi da
+// togliere dal primo, `add` quelli da mettere per arrivare al secondo, ognuno dal disco più grande. Le ripetizioni si contano:
+// da [20, 20] a [20, 15, 5] si toglie un 20 e si aggiungono 15 e 5.
+export function plateChange(from, to) {
+  const take = (list, other) => {
+    const rest = [...other];
+    return list.filter((plate) => {
+      const at = rest.indexOf(plate);
+      if (at === -1) return true;
+      rest.splice(at, 1);
+      return false;
+    });
+  };
+  const byLargest = (list) => list.sort((a, b) => b - a);
+  return { remove: byLargest(take(from, to)), add: byLargest(take(to, from)) };
+}

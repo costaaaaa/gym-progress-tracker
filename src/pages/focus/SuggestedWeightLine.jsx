@@ -2,15 +2,11 @@ import { useRef } from 'react';
 import { Box, ButtonBase } from '@mui/material';
 import { Trans, useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
-import { SUGGESTION_WORDS } from './suggestionWords';
+import { SUGGESTION_WORDS, suggestionDifference } from './suggestionWords';
 import { LINK_BUTTON } from '../../utils/buttonStyles';
-import { formatWeight } from '../../utils/weightFormat';
-import { MAX_WEIGHT, fieldToKg, formatWeightInUnit, kgToDisplay, roundCents, weightUnitLabel } from '../../utils/weightUnit';
+import { MAX_WEIGHT, fieldToKg, formatWeightInUnit, kgToDisplay, roundCents } from '../../utils/weightUnit';
 import { intlLocale } from '../../i18n/format';
 import { radius } from '../../theme/radius';
-
-const NBSP = '\u00a0';
-const MINUS = '\u2212';
 
 // Il «·» fra le parti: muto per i lettori di schermo; spazi dentro un elemento che non va a capo, così il «·» resta attaccato alla parte
 // prima e la riga si spezza solo dopo di lui
@@ -34,11 +30,6 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
   const typedKg = fieldToKg(weightInput, weightUnit, MAX_WEIGHT);
   const typedShown = typedKg === null ? null : kgToDisplay(roundCents(typedKg), weightUnit);
   const changed = suggestedShown !== null && typedShown !== null && typedShown !== suggestedShown;
-
-  const difference = () => {
-    const diff = kgToDisplay(suggestion.suggestedKg, weightUnit) - kgToDisplay(suggestion.lastKg, weightUnit);
-    return `${formatWeight(diff, locale, { signed: true, unit: false }).replace('-', MINUS)}${NBSP}${weightUnitLabel(weightUnit)}`;
-  };
 
   // Come gli altri comandi in forma di link (LINK_BUTTON), nel corpo della riga: carattere e interlinea della riga (un <button> nativo non
   // li eredita), la parola intera. Il bottone è largo quanto la sua parola, senza padding: gli spazi a vista attorno ai «·» sono quelli dei
@@ -70,7 +61,7 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
       ) : (
         <>
           <Box component="span" aria-hidden="true">{arrow}</Box>{' '}
-          {t(line, lineShows === 'difference' ? { delta: difference() } : lineShows === 'weight' ? { weight: shown(suggestion.suggestedKg) } : undefined)}
+          {t(line, lineShows === 'difference' ? { delta: suggestionDifference(suggestion, weightUnit) } : lineShows === 'weight' ? { weight: shown(suggestion.suggestedKg) } : undefined)}
         </>
       )}
       <Separator />

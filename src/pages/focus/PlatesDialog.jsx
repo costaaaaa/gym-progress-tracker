@@ -7,11 +7,15 @@ import { useFocusColors } from './useFocusColors';
 import SettingDialog from '../../components/SettingDialog';
 import PlateSetupOptions from '../../components/Focus/PlateSetupOptions';
 import usePlateSetupForm from '../../hooks/usePlateSetupForm';
-import { PLATES_BY_UNIT, platesPerSide, plateGroups, readPlateSetup } from '../../utils/plates';
-import { DEFAULT_WEIGHT_UNIT, MAX_WEIGHT, fieldToKg, isWeightUnit, kgToDisplay, roundCents } from '../../utils/weightUnit';
+import { PLATES_BY_UNIT, readPlateSetup } from '../../utils/plates';
+import { DEFAULT_WEIGHT_UNIT, formatWeightInUnit, isWeightUnit } from '../../utils/weightUnit';
 import { formatWeight } from '../../utils/weightFormat';
+import { intlLocale } from '../../i18n/format';
+import { explanationText } from './suggestionWords';
+import { platesFor, platesSentence, plateTokens, typedWeightShown } from './platesWords';
+import useDisableSuggested from './useDisableSuggested';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
-import { LINK_BUTTON } from '../../utils/buttonStyles';
+import { LINK_BUTTON, flushTextButton } from '../../utils/buttonStyles';
 import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
 import { radius } from '../../theme/radius';
 
@@ -61,45 +65,51 @@ function BarDrawing({ plates, unit, label, colors }) {
   );
 }
 
-// La finestra «Dischi» (menu «⋯» di Focus): i dischi da caricare per lato per il peso scritto nel campo della serie, col bilanciere di
-// questo esercizio (`barKey`, già deciso da chi la apre: la scelta dell'esercizio o il predefinito dell'attrezzo). Si può cambiare bilanciere
-// (`onChooseBar(chiave)`) e aprire «Bilancieri e dischi», le stesse preferenze dell'Account, con «Annulla» e «Salva».
+// La finestra «Dischi» (si apre dalla riga sotto i campi della serie e dal menu «⋯» di Focus): i dischi da caricare per lato per il peso
+// scritto nel campo della serie, col bilanciere di questo esercizio (`barKey`, già deciso da chi la apre: la scelta dell'esercizio o il
+// predefinito dell'attrezzo). Si può cambiare bilanciere (`onChooseBar(chiave)`) e aprire «Bilancieri e dischi», le stesse preferenze
+// dell'Account, con «Annulla» e «Salva». Se la serie in corso ha un suggerimento (`suggestion`), sotto c'è la sezione «Perché», con
+// «Non suggerire più» (`onDisableSuggested` dice se è riuscito; l'avviso `onSuggestedOff` parte a finestra uscita). `onExited`, se c'è,
+// parte a finestra uscita, prima dell'avviso.
 // La finestra segue il campo: il peso (`weightInput`) si rilegge a ogni render, quindi se il campo cambia a finestra aperta (arriva lo
 // storico dopo una bozza ripresa) i dischi si ricalcolano. Il riquadro «Per lato» è una regione live: chi usa il lettore di schermo
 // sente il cambio con la scelta del bilanciere, il salvataggio delle preferenze o il campo che cambia; nessuno scrive nel campo mentre
 // la finestra, modale, è aperta. Il nome del riquadro è la frase a parole («Per lato: 3 da 20 kg, 1 da 5 kg»): è anche la descrizione
 // della finestra, così all'apertura si sentono i dischi e non solo il titolo. L'elenco scritto con i «·» e il disegno sono muti.
-export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, onChooseBar }) {
+export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, onChooseBar, suggestion, onDisableSuggested, onSuggestedOff, onExited }) {
   const { t, i18n } = useTranslation();
   const { colors } = useFocusColors();
   const { user } = useAuth();
   const form = usePlateSetupForm();
   const ids = useId();
   const [editing, setEditing] = useState(false);
+  const stopSuggesting = useDisableSuggested({ open, onDisable: onDisableSuggested, onClose, onSuggestedOff });
+  // Il suggerimento che la sezione spiega: resta lo stesso mentre la finestra si chiude, anche se «Non suggerire più» l'ha tolto.
+  // Alla riapertura riparte da quello della serie (nessuno, se la serie non ne ha: uscendo non si vede quello di una precedente).
+  // Stesso schema dell'hook: lo stato si aggiorna durante il render, senza ref letti e scritti
+  const [wasOpen, setWasOpen] = useState(open);
+  const [lastSuggestion, setLastSuggestion] = useState(null);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setLastSuggestion(suggestion ?? null);
+  } else if (suggestion && suggestion !== lastSuggestion) {
+    setLastSuggestion(suggestion);
+  }
+  const explained = suggestion ?? (open ? null : lastSuggestion);
 
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
   const withUnit = (n) => `${number(n)}${NBSP}${unit}`;
-  const { plates: active, bars } = readPlateSetup(user?.plate_setup, unit);
+  const { bars } = readPlateSetup(user?.plate_setup, unit);
   const barName = (bar) => (bar.custom ? bar.name : t(`plates.bar.${bar.key}`));
-  // Il ripiego su «Senza bilanciere» non si raggiunge (chi apre la finestra passa un `barKey` già risolto con exerciseBar): resta come protezione
-  const bar = bars.find(({ key }) => key === barKey) ?? bars.find(({ key }) => key === 'none');
+  // Il peso del campo, nell'unità mostrata. Vuoto, non valido o zero: non c'è un peso da caricare. Il ripiego di platesFor su «Senza
+  // bilanciere» non si raggiunge (chi apre la finestra passa un `barKey` già risolto con exerciseBar): resta come protezione
+  const weight = typedWeightShown(weightInput, unit);
+  const { bar, result } = platesFor(user?.plate_setup, unit, barKey, weight);
   const noBar = bar.key === 'none';
 
-  // Il peso del campo, nell'unità mostrata. Vuoto, non valido o zero: non c'è un peso da caricare
-  const typedKg = fieldToKg(weightInput, unit, MAX_WEIGHT);
-  const typed = typedKg === null ? null : kgToDisplay(roundCents(typedKg), unit);
-  const weight = typed === null || typed <= 0 ? null : typed;
-  const result = weight === null ? null : platesPerSide(weight, bar.weight, active);
-
-  const counts = result ? [...new Set(result.plates)].map((plate) => [plate, result.plates.filter((p) => p === plate).length]) : [];
-  let sentence = t('focus.plates.empty');
-  if (result?.status === 'plates') {
-    sentence = t('focus.plates.per_side_aria', { list: counts.map(([plate, n]) => t('focus.plates.aria_item', { n, weight: `${number(plate)} ${unit}` })).join(', ') });
-  } else if (result) {
-    sentence = t(result.status === 'below_bar' ? 'focus.plates.below_bar' : 'focus.plates.bar_only');
-  }
-  const written = plateGroups(result?.plates ?? []).map(({ plate, count }) => (count > 1 ? `${count}×${number(plate)}` : number(plate)));
+  const sentence = platesSentence(t, result, number, unit);
+  const written = plateTokens(result?.plates ?? [], number);
 
   const BOLD = { fontWeight: 700, color: colors.text, fontSize: '1.125rem', overflowWrap: 'anywhere' };
   const openEditor = (event) => {
@@ -114,7 +124,8 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
+      <Dialog open={open} onClose={stopSuggesting.close} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
+        TransitionProps={{ onExited: () => { onExited?.(); stopSuggesting.afterExit(); } }}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
         <DialogTitle id={`${ids}-title`} sx={{ color: colors.text }}>{t('focus.plates.title')}</DialogTitle>
         <DialogContent>
@@ -167,9 +178,23 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
           <ButtonBase onClick={openEditor} aria-haspopup="dialog" sx={[LINK_BUTTON, { mt: 1, borderRadius: radius.sm, textAlign: 'left', color: colors.text }]}>
             {t('plates.title')}
           </ButtonBase>
+
+          {/* Con la riga unica «Perché?» non è più nella schermata: la spiegazione del suggerimento sta qui */}
+          {explained && (
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="h3" sx={{ fontSize: '1rem', fontWeight: 700, color: colors.text }}>
+                {explained.suggestedKg === null ? t('focus.tools.suggested_weight.name') : t('focus.plates.why_title', { weight: formatWeightInUnit(explained.suggestedKg, unit, intlLocale()) })}
+              </Typography>
+              <Typography sx={{ fontSize: '1rem', color: colors.textSecondary, mt: 0.5 }}>{explanationText(t, explained, unit)}</Typography>
+              <Typography role="alert" sx={{ color: 'error.main', mt: stopSuggesting.error ? 1 : 0 }}>{stopSuggesting.error ? t('focus.tools.save_error') : ''}</Typography>
+              {/* Occupato ma non disabilitato: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
+              <Button onClick={stopSuggesting.disable} aria-disabled={stopSuggesting.busy} aria-busy={stopSuggesting.busy}
+                sx={{ color: colors.textSecondary, ...flushTextButton('left'), '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
+            </Box>
+          )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
+          <Button onClick={stopSuggesting.close} disabled={stopSuggesting.busy} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
         </DialogActions>
       </Dialog>
 

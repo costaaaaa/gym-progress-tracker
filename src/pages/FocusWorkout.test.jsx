@@ -1873,6 +1873,9 @@ describe('strumenti della serie', () => {
   });
 
   describe('peso suggerito acceso', () => {
+    // Con lo strumento «Dischi» acceso, su un bilanciere la riga dei dischi prende il posto di quella di #235 (vedi «la riga sotto i campi»
+    // in WorkoutPhase.test.jsx): qui lo strumento è spento, così la riga di #235 e la sua spiegazione si provano come prima
+    beforeEach(() => { account.user = { focus_tools: { plates: false } }; });
     const rows = [{ min: 8, max: 8 }, { min: 8, max: 8 }];
     const haveLastTime = () => { withDay(pressDay(press(rows))); lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }]); };
     const nextSet = () => { click('Salta timer'); };
@@ -2669,6 +2672,7 @@ describe('strumenti della serie', () => {
   });
 
   describe('«Non suggerire più» in volo', () => {
+    beforeEach(() => { account.user = { focus_tools: { plates: false } }; });
     it('la finestra non si chiude (Esc, «Ok») e il bottone è occupato; a salvataggio finito si chiude', async () => {
       withDay(pressDay(press([{ min: 8, max: 8 }])));
       lastTimePress([{ weight: 60, reps: '8' }]);
@@ -4695,6 +4699,7 @@ describe('correggere una serie dal recupero e dal menu «⋯» (#230)', () => {
       const rows = [{ min: 8, max: 8 }, { min: 8, max: 8 }];
 
       it('con un suggerimento (stesso blocco): peso nel campo e riga «prossima» seguono il valore corretto', async () => {
+        account.user = { focus_tools: { plates: false } };
         withDay(pressDay(press(rows)));
         lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
         await startDay('Pressa');
@@ -5064,6 +5069,95 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
       await openPlates();
       expect(barText()).toBe('Senza bilanciere');
       expect(platesDialog().getAllByText('Scrivi un peso per vedere i dischi.')).toHaveLength(2);
+    });
+  });
+
+  describe('la riga dei dischi (#149): sotto i campi e nel recupero', () => {
+    const topBackoff = { ...barbell, planned_sets: plannedSets(0, [{ min: 5, max: 5 }, { min: 8, max: 8 }]) };
+    const topBackoffHistory = () => {
+      responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] });
+    };
+    const plain = (node) => node.textContent.replaceAll(NBSP, ' ');
+
+    it('bilanciere con un peso nel campo: la riga dei dischi sta al posto di quella del peso suggerito, con la differenza', async () => {
+      withDay(topBackoff);
+      topBackoffHistory();
+      await startDay('Push');
+      expect(weightField().value).toBe('102.5');
+      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 20 · 1,25 · ↑ +2,5 kg');
+      expect(screen.queryByRole('group', { name: 'Peso suggerito' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^(Perché|Why)\?/ })).toBeNull();
+    });
+
+    it('un peso scritto diverso dal suggerito: «Usa» lo riscrive nel campo e la riga torna a dire la differenza', async () => {
+      withDay(topBackoff);
+      topBackoffHistory();
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '100' } });
+      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 20 · Usa 102,5 kg');
+      click(`Usa 102,5${NBSP}kg`);
+      expect(weightField().value).toBe('102.5');
+      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 20 · 1,25 · ↑ +2,5 kg');
+    });
+
+    it('un tocco sulla riga apre «Dischi» con la spiegazione del suggerimento, e alla chiusura il fuoco torna sulla riga', async () => {
+      withDay(topBackoff);
+      topBackoffHistory();
+      await startDay('Push');
+      const row = within(screen.getByTestId('plates-line')).getAllByRole('button')[0];
+      fireEvent.click(row);
+      await advance(0.5);
+      expect(platesDialog().getByRole('heading', { name: /^Perché 102,5/ })).toBeTruthy();
+      await closePlates();
+      expect(document.activeElement).toBe(row);
+    });
+
+    it('con lo strumento «Dischi» spento, o senza bilanciere, la riga dei dischi non c\'è e resta quella del peso suggerito', async () => {
+      account.user = { focus_tools: { plates: false } };
+      withDay(topBackoff);
+      topBackoffHistory();
+      await startDay('Push');
+      expect(screen.queryByTestId('plates-line')).toBeNull();
+      expect(screen.getByRole('group', { name: 'Peso suggerito' })).toBeTruthy();
+      doSet('100', '5');
+      expect(screen.queryByTestId('rest-plates')).toBeNull();
+    });
+
+    it('manubri con «Dischi» acceso, un peso scritto e un suggerimento: la riga del peso suggerito con «Perché?», nessuna riga dei dischi e nessuna voce «Dischi» in «⋯»', async () => {
+      withDay({ ...bench, equipment: 'manubri', planned_sets: plannedSets(0, [{ min: 8, max: 8 }, { min: 8, max: 8 }]) });
+      responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 20, reps: '8' }, { weight: 20, reps: '8' }] }] }] });
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '15' } });
+      expect(screen.queryByTestId('plates-line')).toBeNull();
+      expect(plain(screen.getByRole('group', { name: 'Peso suggerito' }))).toBe('Suggerito 22 kg · Usa · Perché?');
+      expect(screen.getByRole('button', { name: /^Perché\?/ })).toBeTruthy();
+      expect(hasMenuItem('Dischi')).toBe(false);
+    });
+
+    it('macchina senza bilanciere scelto: niente riga dei dischi né sotto i campi né nel recupero', async () => {
+      withDay(machine);
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '40' } });
+      expect(screen.queryByTestId('plates-line')).toBeNull();
+      doSet('40', '12');
+      expect(screen.queryByTestId('rest-plates')).toBeNull();
+    });
+
+    it('nel recupero: dopo il top set a 100 kg e prima del back-off a 87,5 dice cosa togliere e aggiungere', async () => {
+      withDay(topBackoff);
+      topBackoffHistory();
+      await startDay('Push');
+      doSet('100', '5');
+      expect(plain(screen.getByTestId('rest-next-set'))).toBe('87,5 kg × 8');
+      expect(plain(screen.getByTestId('rest-plates'))).toBe('Togli 20 · aggiungi 10 · 2,5 · 1,25 · diventa 20 · 10 · 2,5 · 1,25 per lato');
+    });
+
+    it('nel recupero, con lo stesso peso: «Stessi dischi»', async () => {
+      withDay(barbell);
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '100' } });
+      doSet('100', '8');
+      expect(plain(screen.getByTestId('rest-plates'))).toBe('Stessi dischi');
     });
   });
 

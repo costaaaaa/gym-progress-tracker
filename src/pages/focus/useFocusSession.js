@@ -1000,6 +1000,12 @@ export default function useFocusSession() {
   const lastDoneSet = currentExercise ? (completedSets[currentExercise.id] || []).at(-1) : undefined;
   // Suggerimento per la serie in corso (null in riscaldamento, spento o senza storico)
   const currentSuggestion = currentSlot && !currentSlot.isWarmup ? getSuggestions(currentExercise)[currentSlot.workingIndex] ?? null : null;
+  // La finestra «Dischi» dell'esercizio in corso: c'è con lo strumento acceso e un attrezzo che ha il calcolatore. `barKey` è il bilanciere
+  // effettivo (la scelta di questa sessione, poi quella dell'account, poi il predefinito dell'attrezzo); `shown`, la riga dei dischi
+  // si vede (bilanciere e multipower da subito, gli altri dopo una scelta): lo stesso per la schermata della serie e per il recupero
+  const currentBar = platesOn && currentExercise
+    ? exerciseBar(currentExercise.equipment, currentExercise.exercise_id, { ...user?.exercise_bars, ...sessionBars }, user?.plate_setup)
+    : null;
   const restTimer = {
     timerDuration,
     timerRemaining,
@@ -1020,6 +1026,8 @@ export default function useFocusSession() {
       fallbackToPrevious: !currentSuggestion,
     }) : null,
     nextTarget: phase === 'rest_timer' && currentExercise ? slotTarget(currentExercise, currentSetIndex) : '',
+    // I dischi da cambiare per la serie dopo: lo stesso bilanciere della schermata della serie
+    plates: currentBar && { barKey: currentBar.key, shown: currentBar.shown },
     weightUnit,
     restLeftAtTap,
     onAdjust: handleAdjustTimer,
@@ -1028,16 +1036,12 @@ export default function useFocusSession() {
   // «Non suggerire più»: spegne lo strumento per l'account e dice se è riuscito; se non riesce resta acceso (l'errore lo mostra
   // la spiegazione). L'avviso di dove si riaccende lo manda la spiegazione a finestra uscita (`onSuggestedOff`).
   const disableSuggested = async () => (await saveFocusTool('suggested_weight', false)).ok;
-  // La finestra «Dischi» dell'esercizio in corso: c'è con lo strumento acceso e un attrezzo che ha il calcolatore. `barKey` è il bilanciere
-  // effettivo (la scelta di questa sessione, poi quella dell'account, poi il predefinito dell'attrezzo)
-  const currentBar = platesOn && currentExercise
-    ? exerciseBar(currentExercise.equipment, currentExercise.exercise_id, { ...user?.exercise_bars, ...sessionBars }, user?.plate_setup)
-    : null;
   const workout = {
     currentExercise,
     techniqueOn,
     plates: currentBar && {
       barKey: currentBar.key,
+      shown: currentBar.shown,
       onChooseBar: (key) => setSessionBars((bars) => ({ ...bars, [currentExercise.exercise_id]: key })),
     },
     // Nelle serie allenanti, cosa suggerire per la serie in corso ({ type, suggestedKg, lastKg }): null se spento o senza storico

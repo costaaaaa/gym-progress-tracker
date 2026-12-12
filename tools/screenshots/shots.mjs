@@ -36,6 +36,15 @@ const SUGGESTED_SHOTS = {
 // La finestra «Dischi» del menu «⋯» di Focus (#149), sulla panca (bilanciere, Olimpico): 100 kg si compone con i dischi attivi, 101 no
 // («manca 1 kg»); l'editor «Bilancieri e dischi» si apre dalla finestra
 const PLATES_SHOTS = { cento: 'focus-dischi-100', centouno: 'focus-dischi-101', editor: 'focus-dischi-editor' };
+// La riga dei dischi sotto i campi e nel recupero (#149), sulla panca (bilanciere): con il peso suggerito, con un peso scritto diverso («Usa»),
+// con un peso che non si compone («manca 1 kg»), la finestra «Dischi» con la sezione «Perché» e il recupero con i dischi da togliere
+const PLATES_LINE_SHOTS = {
+  suggerito: 'focus-dischi-riga-suggerito',
+  usa: 'focus-dischi-riga-usa',
+  manca: 'focus-dischi-riga-manca',
+  perche: 'focus-dischi-perche',
+  recupero: 'focus-dischi-recupero',
+};
 // `giorni` è la pagina di una scheda in modifica (tutti i comandi); gli altri sono i dialog aperti da lì
 const PLAN_EDITOR_SHOTS = {
   giorni: 'allenamenti-piani-giorni',
@@ -681,13 +690,13 @@ for (const vp of viewports) {
         await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
         await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
-        await page.getByText(/Sali a 57|rispetto all.ultima volta/).first().waitFor();
+        await page.getByText(/Sali a 57|rispetto all.ultima volta|Per lato/).first().waitFor();
         await snap(page, SUGGESTED_SHOTS.sali, tag);
-        // Il peso scritto è diverso dal suggerito: «Suggerito 57,5 kg · Usa · Perché?». Una build senza la riga (il bottone di prima) non ha
-        // questo stato: lo scatto si salta
-        if (await page.getByRole('button', { name: /^Perché\?/ }).count() > 0) {
+        // Il peso scritto è diverso dal suggerito: «Suggerito 57,5 kg · Usa · Perché?» (esercizi senza calcolatore) o «Per lato … · Usa 57,5 kg»
+        // (bilanciere). Una build senza la riga (il bottone di prima) non ha questo stato: lo scatto si salta
+        if (await page.getByRole('button', { name: /^(Perché\?|Per lato)/ }).count() > 0) {
           await page.getByLabel('Peso (kg)').fill('60');
-          await page.getByText(/Suggerito/).first().waitFor();
+          await page.getByText(/Suggerito|Usa 57,5/).first().waitFor();
           await snap(page, SUGGESTED_SHOTS.cambiato, tag);
         }
         const confirmSet = async (weight, reps) => {
@@ -709,7 +718,7 @@ for (const vp of viewports) {
         await confirmSet('30', '12');
         await confirmSet('30', '12');
         await page.getByRole('heading', { name: 'Rematore con bilanciere' }).waitFor();
-        await page.getByRole('button', { name: /^Peso suggerito: resta a 50/ }).or(page.getByRole('button', { name: /^Perché\?/ })).first().click();
+        await page.getByRole('button', { name: /^Peso suggerito: resta a 50/ }).or(page.getByRole('button', { name: /^Perché\?/ })).or(page.getByRole('button', { name: /^Per lato/ })).first().click();
         await page.getByText('hai fatto meno serie di quelle in scheda').waitFor();
         await snap(page, SUGGESTED_SHOTS.menoSerie, tag, page.getByRole('dialog'));
       } finally {
@@ -741,6 +750,41 @@ for (const vp of viewports) {
         const editor = page.getByRole('dialog', { name: 'Bilancieri e dischi' });
         await editor.waitFor();
         await snap(page, PLATES_SHOTS.editor, tag, editor);
+      } finally {
+        await ctx.close();
+      }
+    });
+
+    // La riga dei dischi (#149): stessa scheda e stesso utente del peso suggerito. La panca parte da 57,5 kg (suggerito, «↑ +2,5 kg»)
+    if (want(...Object.values(PLATES_LINE_SHOTS))) await attempt(tag, 'focus-dischi-riga', async () => {
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'suggerito', utente: 'suggerito' }, tag);
+      try {
+        await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
+        await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
+        const line = page.getByTestId('plates-line');
+        await line.waitFor();
+        await snap(page, PLATES_LINE_SHOTS.suggerito, tag);
+        // 187,5 kg sono quattro gruppi di dischi per lato (4×20 · 2,5 · 1,25): a 320 px il testo dei dischi e «Usa 57,5 kg» vanno a capo
+        await page.getByLabel('Peso (kg)').fill('187.5');
+        await page.getByRole('button', { name: /^Usa 57,5/ }).waitFor();
+        await snap(page, PLATES_LINE_SHOTS.usa, tag);
+        await page.getByLabel('Peso (kg)').fill('101');
+        await line.getByText(/manca 1/).waitFor();
+        await snap(page, PLATES_LINE_SHOTS.manca, tag);
+        await page.getByLabel('Peso (kg)').fill('57.5');
+        await line.getByRole('button', { name: /^Per lato/ }).first().click();
+        const dialog = page.getByRole('dialog', { name: 'Dischi' });
+        await dialog.getByText(/^Perché/).first().waitFor();
+        await snap(page, PLATES_LINE_SHOTS.perche, tag, dialog);
+        await dialog.getByRole('button', { name: 'Chiudi', exact: true }).click();
+        await dialog.waitFor({ state: 'detached' });
+        // Il recupero: la prima serie a 67,5 kg, la seconda parte da 62,5 kg (il suggerito): si toglie un disco da 2,5
+        await page.getByLabel('Peso (kg)').fill('67.5');
+        await page.getByLabel('Ripetizioni').fill('10');
+        await page.getByRole('button', { name: 'Conferma serie', exact: true }).click();
+        await page.getByTestId('rest-plates').waitFor();
+        await snap(page, PLATES_LINE_SHOTS.recupero, tag);
       } finally {
         await ctx.close();
       }
