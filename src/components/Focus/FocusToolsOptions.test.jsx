@@ -53,7 +53,7 @@ describe('stato', () => {
     expect(describedBy(sw('Timer di recupero'))).toBe('Disattiva se usi un timer dedicato o l\'orologio della palestra');
     expect(describedBy(sw('Tecnica di intensità'))).toBe('La riga per segnare drop set, rest pause, myo-reps e negative');
     expect(describedBy(sw('Peso suggerito'))).toBe('Ti dice se salire, restare o scaricare, serie per serie, in base alle ultime volte');
-    expect(describedBy(sw('Dischi'))).toBe('I dischi da caricare per lato, dal menu ⋯ della serie.');
+    expect(describedBy(sw('Dischi'))).toBe('I dischi da caricare per lato, dal menu ⋯ della serie');
     screen.getAllByRole('switch').forEach((s) => expect(parseInt(getComputedStyle(s.closest('label')).minHeight, 10)).toBeGreaterThanOrEqual(44));
   });
 });

@@ -888,7 +888,7 @@
   "focus.tools.suggested_weight.name": "Peso suggerito",
   "focus.tools.suggested_weight.help": "Ti dice se salire, restare o scaricare, serie per serie, in base alle ultime volte",
   "focus.tools.plates.name": "Dischi",
-  "focus.tools.plates.help": "I dischi da caricare per lato, dal menu ⋯ della serie.",
+  "focus.tools.plates.help": "I dischi da caricare per lato, dal menu ⋯ della serie",
   "focus.tools.on": "acceso",
   "focus.tools.off": "spento",
   "focus.tools.changed": "{{name}}: {{state}}",
