@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   PLATES_BY_UNIT, DEFAULT_PLATES, CATALOG_BARS, DEFAULT_BAR_WEIGHTS, BAR_MAX, CUSTOM_MAX, CUSTOM_NAME_MAX,
   platesPerSide, readPlateSetup, writePlateSetup, convertBarWeight, parseBarWeight, cleanBarName, nextCustomId,
-  barExists, exerciseBar, plateGroups,
+  barExists, exerciseBar, plateGroups, plateChange,
 } from './plates';
 
 // Dischi attivi all'inizio e bilanciere olimpico, ognuno nella sua unità
@@ -473,5 +473,49 @@ describe('plateGroups: i dischi di un lato raggruppati', () => {
   it('con i dischi di platesPerSide: 180 kg con i predefiniti sono 4×20', () => {
     const { plates } = platesPerSide(180, 20, KG);
     expect(plateGroups(plates)).toEqual([{ plate: 20, count: 4 }]);
+  });
+});
+
+describe('plateChange: cosa cambia tra due carichi', () => {
+  it('liste uguali: niente da togliere né da aggiungere', () => {
+    expect(plateChange([20, 15, 5], [20, 15, 5])).toEqual({ remove: [], add: [] });
+    expect(plateChange([20, 20], [20, 20])).toEqual({ remove: [], add: [] });
+  });
+
+  it('due liste vuote (due volte il solo bilanciere): niente', () => {
+    expect(plateChange([], [])).toEqual({ remove: [], add: [] });
+  });
+
+  it('solo da togliere: [20, 15, 5] → [20, 15] toglie il 5', () => {
+    expect(plateChange([20, 15, 5], [20, 15])).toEqual({ remove: [5], add: [] });
+  });
+
+  it('solo da aggiungere: [20] → [20, 15, 5] aggiunge 15 e 5, dal più grande', () => {
+    expect(plateChange([20], [20, 15, 5])).toEqual({ remove: [], add: [15, 5] });
+  });
+
+  it('tutti e due: [20, 15] → [15, 5, 5] toglie 20 e aggiunge 5 e 5', () => {
+    expect(plateChange([20, 15], [15, 5, 5])).toEqual({ remove: [20], add: [5, 5] });
+  });
+
+  it('le ripetizioni si contano: [20, 20] → [20, 15, 5] toglie un solo 20', () => {
+    expect(plateChange([20, 20], [20, 15, 5])).toEqual({ remove: [20], add: [15, 5] });
+  });
+
+  it('le ripetizioni si contano anche in aggiunta: [20] → [20, 20, 20] aggiunge due 20', () => {
+    expect(plateChange([20], [20, 20, 20])).toEqual({ remove: [], add: [20, 20] });
+  });
+
+  it('una lista vuota da una parte: tutto da togliere, o tutto da aggiungere', () => {
+    expect(plateChange([20, 5], [])).toEqual({ remove: [20, 5], add: [] });
+    expect(plateChange([], [20, 5])).toEqual({ remove: [], add: [20, 5] });
+  });
+
+  it('non modifica le liste che riceve', () => {
+    const from = [20, 20, 5];
+    const to = [20, 15];
+    plateChange(from, to);
+    expect(from).toEqual([20, 20, 5]);
+    expect(to).toEqual([20, 15]);
   });
 });
