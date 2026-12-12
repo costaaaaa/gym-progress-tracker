@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   PLATES_BY_UNIT, DEFAULT_PLATES, CATALOG_BARS, DEFAULT_BAR_WEIGHTS, BAR_MAX, CUSTOM_MAX, CUSTOM_NAME_MAX,
   platesPerSide, readPlateSetup, writePlateSetup, convertBarWeight, parseBarWeight, cleanBarName, nextCustomId,
-  exerciseBar,
+  exerciseBar, plateGroups,
 } from './plates';
 
 // Dischi attivi all'inizio e bilanciere olimpico, ognuno nella sua unità
@@ -418,5 +418,39 @@ describe('exerciseBar: il bilanciere di un esercizio', () => {
     expect(exerciseBar('bilanciere', '7', { 7: 'ez' }, null).key).toBe('ez');
     expect(exerciseBar('bilanciere', 7, { 7: 'ez' }, null).key).toBe('ez');
     expect(exerciseBar('bilanciere', 7, undefined, null).key).toBe('olympic');
+  });
+});
+
+describe('plateGroups: i dischi di un lato raggruppati', () => {
+  it('senza dischi non c\'è nessun gruppo', () => {
+    expect(plateGroups([])).toEqual([]);
+  });
+
+  it('dischi tutti diversi: uno per gruppo, nello stesso ordine', () => {
+    expect(plateGroups([20, 15, 5])).toEqual([{ plate: 20, count: 1 }, { plate: 15, count: 1 }, { plate: 5, count: 1 }]);
+  });
+
+  it('fino a due uguali restano separati (si ripetono)', () => {
+    expect(plateGroups([20, 20, 5])).toEqual([{ plate: 20, count: 1 }, { plate: 20, count: 1 }, { plate: 5, count: 1 }]);
+    expect(plateGroups([2.5, 2.5])).toEqual([{ plate: 2.5, count: 1 }, { plate: 2.5, count: 1 }]);
+  });
+
+  it('da tre uguali in su si raggruppano', () => {
+    expect(plateGroups([20, 20, 20])).toEqual([{ plate: 20, count: 3 }]);
+    expect(plateGroups([20, 20, 20, 20])).toEqual([{ plate: 20, count: 4 }]);
+  });
+
+  it('gruppi misti: ogni disco decide per conto suo', () => {
+    expect(plateGroups([20, 20, 20, 5, 5, 1.25])).toEqual([
+      { plate: 20, count: 3 }, { plate: 5, count: 1 }, { plate: 5, count: 1 }, { plate: 1.25, count: 1 },
+    ]);
+    expect(plateGroups([25, 25, 10, 10, 10])).toEqual([
+      { plate: 25, count: 1 }, { plate: 25, count: 1 }, { plate: 10, count: 3 },
+    ]);
+  });
+
+  it('con i dischi di platesPerSide: 180 kg con i predefiniti sono 4×20', () => {
+    const { plates } = platesPerSide(180, 20, KG);
+    expect(plateGroups(plates)).toEqual([{ plate: 20, count: 4 }]);
   });
 });

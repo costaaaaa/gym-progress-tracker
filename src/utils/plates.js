@@ -170,3 +170,18 @@ export function exerciseBar(equipment, exerciseId, exerciseBars, setup) {
   const exists = typeof chosen === 'string' && (CATALOG_BARS.includes(chosen) || (setup?.custom ?? []).some(({ id }) => id === chosen));
   return { key: exists ? chosen : fallback, shown: exists || SHOWN_FROM_START.includes(equipment) };
 }
+
+// I dischi di un lato (come li dà platesPerSide, dal più grande) raggruppati per la lettura: da tre uguali in su un solo
+// gruppo { plate, count } («3×20»); fino a due si ripetono, ognuno con count 1 («20 · 20»).
+export function plateGroups(plates) {
+  const groups = [];
+  for (let i = 0; i < plates.length;) {
+    let end = i;
+    while (end < plates.length && plates[end] === plates[i]) end += 1;
+    const run = end - i;
+    if (run >= 3) groups.push({ plate: plates[i], count: run });
+    else for (let n = 0; n < run; n += 1) groups.push({ plate: plates[i], count: 1 });
+    i = end;
+  }
+  return groups;
+}
