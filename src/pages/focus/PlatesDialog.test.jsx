@@ -436,6 +436,12 @@ describe('il perché del suggerimento', () => {
     expect(heading.compareDocumentPosition(disable()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('«Non suggerire più» sta a filo del testo: toglie il rientro intero del bottone (18 px) e resta alto 44 px', () => {
+    render(<Page />);
+    expect(getComputedStyle(disable()).marginLeft).toBe('-18px');
+    expect(getComputedStyle(disable()).minHeight).toBe('44px');
+  });
+
   it('«Non suggerire più» riuscito: la finestra si chiude e solo a finestra uscita parte l\'avviso', async () => {
     onDisableSuggested.mockResolvedValue(true);
     render(<Page />);

@@ -7,15 +7,15 @@ import { useFocusColors } from './useFocusColors';
 import SettingDialog from '../../components/SettingDialog';
 import PlateSetupOptions from '../../components/Focus/PlateSetupOptions';
 import usePlateSetupForm from '../../hooks/usePlateSetupForm';
-import { PLATES_BY_UNIT, platesPerSide, readPlateSetup } from '../../utils/plates';
+import { PLATES_BY_UNIT, readPlateSetup } from '../../utils/plates';
 import { DEFAULT_WEIGHT_UNIT, formatWeightInUnit, isWeightUnit } from '../../utils/weightUnit';
 import { formatWeight } from '../../utils/weightFormat';
 import { intlLocale } from '../../i18n/format';
 import { explanationText } from './suggestionWords';
-import { platesSentence, plateTokens, typedWeightShown } from './platesWords';
+import { platesFor, platesSentence, plateTokens, typedWeightShown } from './platesWords';
 import useDisableSuggested from './useDisableSuggested';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
-import { LINK_BUTTON } from '../../utils/buttonStyles';
+import { LINK_BUTTON, flushTextButton } from '../../utils/buttonStyles';
 import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
 import { radius } from '../../theme/radius';
 
@@ -65,9 +65,11 @@ function BarDrawing({ plates, unit, label, colors }) {
   );
 }
 
-// La finestra «Dischi» (menu «⋯» di Focus): i dischi da caricare per lato per il peso scritto nel campo della serie, col bilanciere di
-// questo esercizio (`barKey`, già deciso da chi la apre: la scelta dell'esercizio o il predefinito dell'attrezzo). Si può cambiare bilanciere
-// (`onChooseBar(chiave)`) e aprire «Bilancieri e dischi», le stesse preferenze dell'Account, con «Annulla» e «Salva».
+// La finestra «Dischi» (si apre dalla riga sotto i campi della serie e dal menu «⋯» di Focus): i dischi da caricare per lato per il peso
+// scritto nel campo della serie, col bilanciere di questo esercizio (`barKey`, già deciso da chi la apre: la scelta dell'esercizio o il
+// predefinito dell'attrezzo). Si può cambiare bilanciere (`onChooseBar(chiave)`) e aprire «Bilancieri e dischi», le stesse preferenze
+// dell'Account, con «Annulla» e «Salva». Se la serie in corso ha un suggerimento (`suggestion`), sotto c'è la sezione «Perché», con
+// «Non suggerire più» (`onDisableSuggested` dice se è riuscito; l'avviso `onSuggestedOff` parte a finestra uscita).
 // La finestra segue il campo: il peso (`weightInput`) si rilegge a ogni render, quindi se il campo cambia a finestra aperta (arriva lo
 // storico dopo una bozza ripresa) i dischi si ricalcolano. Il riquadro «Per lato» è una regione live: chi usa il lettore di schermo
 // sente il cambio con la scelta del bilanciere, il salvataggio delle preferenze o il campo che cambia; nessuno scrive nel campo mentre
@@ -93,15 +95,13 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
   const withUnit = (n) => `${number(n)}${NBSP}${unit}`;
-  const { plates: active, bars } = readPlateSetup(user?.plate_setup, unit);
+  const { bars } = readPlateSetup(user?.plate_setup, unit);
   const barName = (bar) => (bar.custom ? bar.name : t(`plates.bar.${bar.key}`));
-  // Il ripiego su «Senza bilanciere» non si raggiunge (chi apre la finestra passa un `barKey` già risolto con exerciseBar): resta come protezione
-  const bar = bars.find(({ key }) => key === barKey) ?? bars.find(({ key }) => key === 'none');
-  const noBar = bar.key === 'none';
-
-  // Il peso del campo, nell'unità mostrata. Vuoto, non valido o zero: non c'è un peso da caricare
+  // Il peso del campo, nell'unità mostrata. Vuoto, non valido o zero: non c'è un peso da caricare. Il ripiego di platesFor su «Senza
+  // bilanciere» non si raggiunge (chi apre la finestra passa un `barKey` già risolto con exerciseBar): resta come protezione
   const weight = typedWeightShown(weightInput, unit);
-  const result = weight === null ? null : platesPerSide(weight, bar.weight, active);
+  const { bar, result } = platesFor(user?.plate_setup, unit, barKey, weight);
+  const noBar = bar.key === 'none';
 
   const sentence = platesSentence(t, result, number, unit);
   const written = plateTokens(result?.plates ?? [], number);
@@ -184,7 +184,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
               <Typography role="alert" sx={{ color: 'error.main', mt: off.error ? 1 : 0 }}>{off.error ? t('focus.tools.save_error') : ''}</Typography>
               {/* Occupato ma non disabilitato: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
               <Button onClick={off.disable} aria-disabled={off.busy} aria-busy={off.busy}
-                sx={{ color: colors.textSecondary, minHeight: 44, ml: -1, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
+                sx={{ color: colors.textSecondary, ...flushTextButton('left'), '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
             </Box>
           )}
         </DialogContent>
