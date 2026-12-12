@@ -12,7 +12,7 @@ import { DEFAULT_WEIGHT_UNIT, MAX_WEIGHT, fieldToKg, isWeightUnit, kgToDisplay, 
 import { formatWeight } from '../../utils/weightFormat';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { LINK_BUTTON } from '../../utils/buttonStyles';
-import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
+import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
 import { radius } from '../../theme/radius';
 
 const NBSP = ' ';
@@ -64,9 +64,11 @@ function BarDrawing({ plates, unit, label, colors }) {
 // La finestra «Dischi» (menu «⋯» di Focus): i dischi da caricare per lato per il peso scritto nel campo della serie, col bilanciere di
 // questo esercizio (`barKey`, già deciso da chi la apre: la scelta dell'esercizio o il predefinito dell'attrezzo). Si può cambiare bilanciere
 // (`onChooseBar(chiave)`) e aprire «Bilancieri e dischi», le stesse preferenze dell'Account, con «Annulla» e «Salva».
-// Il peso si legge una volta dal campo: la finestra è modale, il campo non cambia mentre è aperta. Il riquadro «Per lato» è una regione
-// live: cambia solo con la scelta del bilanciere o con il salvataggio delle preferenze, mai mentre si scrive. Il suo nome è la frase a
-// parole («Per lato: 3 da 20 kg, 1 da 5 kg»); l'elenco scritto con i «·» e il disegno sono muti per il lettore di schermo.
+// La finestra segue il campo: il peso (`weightInput`) si rilegge a ogni render, quindi se il campo cambia a finestra aperta (arriva lo
+// storico dopo una bozza ripresa) i dischi si ricalcolano. Il riquadro «Per lato» è una regione live: chi usa il lettore di schermo
+// sente il cambio con la scelta del bilanciere, il salvataggio delle preferenze o il campo che cambia; nessuno scrive nel campo mentre
+// la finestra, modale, è aperta. Il nome del riquadro è la frase a parole («Per lato: 3 da 20 kg, 1 da 5 kg»): è anche la descrizione
+// della finestra, così all'apertura si sentono i dischi e non solo il titolo. L'elenco scritto con i «·» e il disegno sono muti.
 export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, onChooseBar }) {
   const { t, i18n } = useTranslation();
   const { colors } = useFocusColors();
@@ -80,6 +82,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   const withUnit = (n) => `${number(n)}${NBSP}${unit}`;
   const { plates: active, bars } = readPlateSetup(user?.plate_setup, unit);
   const barName = (bar) => (bar.custom ? bar.name : t(`plates.bar.${bar.key}`));
+  // Il ripiego su «Senza bilanciere» non si raggiunge (chi apre la finestra passa un `barKey` già risolto con exerciseBar): resta come protezione
   const bar = bars.find(({ key }) => key === barKey) ?? bars.find(({ key }) => key === 'none');
   const noBar = bar.key === 'none';
 
@@ -111,8 +114,8 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} aria-labelledby={`${ids}-title`} sx={SHRINK_DIALOG_WRAP.rootSx} fullWidth maxWidth="xs"
-        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
+      <Dialog open={open} onClose={onClose} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
+        PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
         <DialogTitle id={`${ids}-title`} sx={{ color: colors.text }}>{t('focus.plates.title')}</DialogTitle>
         <DialogContent>
           {weight !== null && (
@@ -165,7 +168,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
             {t('plates.title')}
           </ButtonBase>
         </DialogContent>
-        <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
+        <DialogActions>
           <Button onClick={onClose} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
         </DialogActions>
       </Dialog>

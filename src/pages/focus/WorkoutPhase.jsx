@@ -268,7 +268,8 @@ export default function WorkoutPhase({
       <SetsDoneDialog open={doneOpen} onClose={() => setDoneOpen(false)} exercise={currentExercise} sets={currentExerciseSets}
         weightUnit={weightUnit} techniqueOn={techniqueOn} onEditSet={onEditSet} />
 
-      {/* Il peso è quello scritto nel campo adesso: la finestra è modale, il campo non cambia finché è aperta */}
+      {/* Il peso è quello scritto nel campo: la finestra lo rilegge a ogni render e segue il campo, che può cambiare da solo a finestra
+          aperta (arriva lo storico dopo una bozza ripresa) */}
       {plates && (
         <PlatesDialog open={platesOpen} onClose={() => setPlatesOpen(false)} weightInput={weightInput} weightUnit={weightUnit}
           barKey={plates.barKey} onChooseBar={plates.onChooseBar} />

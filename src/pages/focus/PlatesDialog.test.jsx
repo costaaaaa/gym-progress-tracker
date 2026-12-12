@@ -7,7 +7,6 @@ import PlatesDialog from './PlatesDialog';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import { json } from '../../test/dom';
-import { dialogReflows } from '../../test/dialogWrap';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -44,6 +43,23 @@ const perSide = (name) => screen.getByRole('group', { name });
 const NBSP = '\u00a0';
 
 describe('contenuto', () => {
+  it('la frase a parole è anche la descrizione della finestra, così all\'apertura si sentono i dischi', () => {
+    mount();
+    const dialog = screen.getByRole('dialog', { name: 'Dischi' });
+    const description = document.getElementById(dialog.getAttribute('aria-describedby'));
+    expect(description.textContent).toBe('Per lato: 2 da 20 kg');
+    expect(perSide('Per lato: 2 da 20 kg').contains(description)).toBe(true);
+  });
+
+  it('la descrizione segue il riquadro: peso non componibile e campo vuoto', () => {
+    const { unmount } = mount({ weight: '101' });
+    const describedBy = () => document.getElementById(screen.getByRole('dialog').getAttribute('aria-describedby')).textContent;
+    expect(describedBy()).toBe('Per lato: 2 da 20 kg');
+    unmount();
+    mount({ weight: '' });
+    expect(describedBy()).toBe('Scrivi un peso per vedere i dischi.');
+  });
+
   it('titolo, peso scritto nel campo con la sua unità e nome e peso del bilanciere', () => {
     mount();
     expect(screen.getByRole('dialog', { name: 'Dischi' })).toBeTruthy();
@@ -339,8 +355,8 @@ describe('inglese, chiusura e testo ingrandito', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('la finestra si adatta al testo ingrandito, come le altre di Focus', () => {
+  it('la finestra a tutta larghezza con un solo pulsante spezza il testo lungo, come «Serie fatte»', () => {
     mount();
-    expect(dialogReflows({ shrink: true })).toBe(true);
+    expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });
 });
