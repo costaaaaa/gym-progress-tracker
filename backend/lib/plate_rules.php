@@ -5,7 +5,7 @@
 require_once __DIR__ . '/id_rules.php';
 
 // Dischi ammessi per unità
-const PLATE_UNITS = array(
+const PLATES_BY_UNIT = array(
     'kg' => array(25, 20, 15, 10, 5, 2.5, 2, 1.25, 1, 0.5),
     'lb' => array(55, 45, 35, 25, 10, 5, 2.5, 1.25),
 );
@@ -25,13 +25,9 @@ function plate_number($value) {
     return $value == (int) $value ? (int) $value : (float) $value;
 }
 
-function plate_is_list(array $value): bool {
-    return array_keys($value) === array_keys(array_values($value));
-}
-
 // Bilancieri personalizzati ($value: elenco di {id, name}): id => nome pulito, oppure false
 function plate_custom_valid($value) {
-    if (!is_array($value) || !plate_is_list($value) || count($value) > PLATE_CUSTOM_MAX) return false;
+    if (!is_array($value) || !array_is_list($value) || count($value) > PLATE_CUSTOM_MAX) return false;
     $names = array();
     foreach ($value as $item) {
         if (!is_array($item) || (array_keys($item) !== array('id', 'name') && array_keys($item) !== array('name', 'id'))
@@ -52,10 +48,10 @@ function plate_unit_valid($part, string $unit, array $custom_names) {
     $clean = array();
     if (array_key_exists('plates', $part)) {
         $plates = $part['plates'];
-        if (!is_array($plates) || empty($plates) || !plate_is_list($plates)) return false;
+        if (!is_array($plates) || empty($plates) || !array_is_list($plates)) return false;
         $seen = array();
         foreach ($plates as $plate) {
-            if (!plate_is_number($plate) || !in_array($plate, PLATE_UNITS[$unit]) || isset($seen[(string) (float) $plate])) return false;
+            if (!plate_is_number($plate) || !in_array($plate, PLATES_BY_UNIT[$unit]) || isset($seen[(string) (float) $plate])) return false;
             $seen[(string) (float) $plate] = (float) $plate;
         }
         rsort($seen);
@@ -80,7 +76,7 @@ function plate_unit_valid($part, string $unit, array $custom_names) {
 // salvano solo le differenze dai predefiniti. Ritorna la versione pulita, null se non contiene nessuna differenza
 // (si salva NULL), o false se qualcosa non va. $value è un array (JSON decodificato come array).
 function plate_setup_valid($value) {
-    if (!is_array($value) || (!empty($value) && plate_is_list($value)) || array_diff_key($value, array('kg' => 1, 'lb' => 1, 'custom' => 1))) {
+    if (!is_array($value) || (!empty($value) && array_is_list($value)) || array_diff_key($value, array('kg' => 1, 'lb' => 1, 'custom' => 1))) {
         return false;
     }
     $custom = plate_custom_valid($value['custom'] ?? array());
