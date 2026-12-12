@@ -765,8 +765,8 @@ for (const vp of viewports) {
         const line = page.getByTestId('plates-line');
         await line.waitFor();
         await snap(page, PLATES_LINE_SHOTS.suggerito, tag);
-        // 67,5 kg sono tre dischi per lato (20 · 2,5 · 1,25): a 320 px il testo dei dischi e «Usa 57,5 kg» vanno a capo
-        await page.getByLabel('Peso (kg)').fill('67.5');
+        // 187,5 kg sono quattro gruppi di dischi per lato (4×20 · 2,5 · 1,25): a 320 px il testo dei dischi e «Usa 57,5 kg» vanno a capo
+        await page.getByLabel('Peso (kg)').fill('187.5');
         await page.getByRole('button', { name: /^Usa 57,5/ }).waitFor();
         await snap(page, PLATES_LINE_SHOTS.usa, tag);
         await page.getByLabel('Peso (kg)').fill('101');
