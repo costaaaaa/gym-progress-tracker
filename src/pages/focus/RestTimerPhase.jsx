@@ -7,6 +7,7 @@ import { TABULAR } from '../../utils/fonts';
 import { slotLabel } from './slotLabel';
 import { doneSetText } from './doneSetText';
 import SetsDoneDialog from './SetsDoneDialog';
+import RestPlatesLine from './RestPlatesLine';
 import { radius } from '../../theme/radius';
 import { formatWeightInUnit } from '../../utils/weightUnit';
 import { clockText, restIsOver } from '../../utils/focusSession';
@@ -14,7 +15,7 @@ import { intlLocale } from '../../i18n/format';
 
 export default function RestTimerPhase({
   timerDuration, timerRemaining, currentExerciseName, currentExercise, currentExerciseSets, justDoneSet, techniqueOn, onEditSet,
-  nextSet, nextWeightKg, nextTarget, weightUnit, onAdjust, onSkip
+  nextSet, nextWeightKg, nextTarget, weightUnit, onAdjust, onSkip, plates
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
@@ -29,6 +30,8 @@ export default function RestTimerPhase({
   if (nextWeight && nextTarget) nextLine = t('focus.next_weight_target', { weight: nextWeight, target: nextTarget });
   else if (nextWeight) nextLine = nextWeight;
   else if (nextTarget) nextLine = t('focus.next_target', { target: nextTarget });
+  // I dischi da cambiare (#149): con lo strumento acceso, il bilanciere mostrato e un peso noto per la serie dopo
+  const platesLineOn = Boolean(plates?.shown) && nextWeightKg > 0;
   // Stile comune ai tre pulsanti sotto l'anello
   const buttonSx = {
     color: colors.text, borderColor: colors.border, borderRadius: radius.lg, fontSize: '1rem',
@@ -72,7 +75,8 @@ export default function RestTimerPhase({
         </ButtonBase>
       )}
       <Typography variant="body2" sx={{ color: colors.textSecondary, mb: nextLine ? 0.5 : 4 }}>{nextSet && slotLabel(t, nextSet, 'next')}</Typography>
-      {nextLine && <Typography variant="body1" data-testid="rest-next-set" sx={{ color: colors.text, fontWeight: 600, mb: 4, textAlign: 'center' }}>{nextLine}</Typography>}
+      {nextLine && <Typography variant="body1" data-testid="rest-next-set" sx={{ color: colors.text, fontWeight: 600, mb: platesLineOn ? 0.5 : 4, textAlign: 'center' }}>{nextLine}</Typography>}
+      {platesLineOn && <RestPlatesLine barKey={plates.barKey} nextWeightKg={nextWeightKg} justDoneWeightKg={justDoneSet?.weight} weightUnit={weightUnit} />}
       <Button variant="outlined" size="large" startIcon={<SkipNextIcon />} onClick={onSkip}
         sx={{ ...buttonSx, px: 4, py: 1.5 }}>
         {t('focus.skip_timer')}
