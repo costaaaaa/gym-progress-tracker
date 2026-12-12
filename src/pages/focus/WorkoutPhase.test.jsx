@@ -5,7 +5,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
-import { isInlineContainer, containerRulesOf, inputRulesOf, ownRulesOf } from '../../test/containerCss';
+import { isInlineContainer, containerRulesOf, inputRulesOf, ownRulesOf, pseudoRulesOf } from '../../test/containerCss';
 
 const noop = () => {};
 const props = {
@@ -259,8 +259,6 @@ describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', (
 // Il peso suggerito (#235): una riga di testo sotto i campi di peso e ripetizioni, non più un bottone nel riquadro «Ultima volta»
 describe('peso suggerito: riga sotto i campi', () => {
   const NB = '\u00a0';
-  // Le regole del ::after di un elemento (emotion le scrive nel documento)
-  const afterRulesOf = (el) => [...el.classList].flatMap((c) => [...[...document.querySelectorAll('style')].map((e) => e.textContent).join('').matchAll(new RegExp(`\\.${c}::after\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
   const MINUS = '\u2212';
   const line = () => screen.getByRole('group', { name: /^(Peso suggerito|Suggested weight)$/ });
   const renderLine = async (suggestion, extra = {}, lang = 'it') => {
@@ -330,6 +328,13 @@ describe('peso suggerito: riga sotto i campi', () => {
     cleanup();
     await renderLine(up, { weightInput: '62.51' });
     expect(line().textContent).toBe(`Suggerito 62,5${NB}kg · Usa · Perché?`);
+    // Il mezzo centesimo arrotonda per eccesso: 62,505 è 62,51 (un altro peso), 62,495 è 62,5
+    cleanup();
+    await renderLine(up, { weightInput: '62.505' });
+    expect(line().textContent).toBe(`Suggerito 62,5${NB}kg · Usa · Perché?`);
+    cleanup();
+    await renderLine(up, { weightInput: '62.495' });
+    expect(line().textContent).toBe(`↑ +2,5${NB}kg rispetto all'ultima volta · Perché?`);
   });
 
   it('senza numero (sali o scarica di uno scatto) la riga resta nella prima forma anche se nel campo c\'è un peso', async () => {
@@ -437,8 +442,8 @@ describe('peso suggerito: riga sotto i campi', () => {
       // è un ::after centrato, così gli spazi attorno ai «·» sono quelli dei separatori e uguali per ogni parte
       expect(getComputedStyle(button).paddingLeft).toBe('0px');
       expect(getComputedStyle(button).paddingRight).toBe('0px');
-      expect(afterRulesOf(button)).toContain('width:max(100%, 44px)');
-      expect(afterRulesOf(button)).toContain('left:50%');
+      expect(pseudoRulesOf(button, '::after')).toContain('width:max(100%, 44px)');
+      expect(pseudoRulesOf(button, '::after')).toContain('left:50%');
       // Il carattere è quello della riga (un <button> nativo non lo eredita da solo): `font: inherit` e poi il peso 600
       const rules = ownRulesOf(button);
       expect(rules).toContain('font:inherit');
@@ -447,6 +452,12 @@ describe('peso suggerito: riga sotto i campi', () => {
       // Come gli altri link-bottone: angoli del contorno del fuoco arrotondati e sottolineatura staccata
       expect(rules).toMatch(/border-radius:/);
       expect(rules).toContain('text-underline-offset:3px');
+      // Il contorno del fuoco da tastiera (2 px a distanza 2 px) tocca i «·» a 4 px: nella riga si avvicina di un pixel
+      // (la regola del tema è `.Mui-focusVisible{outline-offset:2px}`: quella della riga viene dopo e vince)
+      const focus = pseudoRulesOf(button, '.Mui-focusVisible');
+      expect(focus.slice(focus.lastIndexOf('outline-offset'))).toMatch(/^outline-offset:1px/);
+      // Il bottone alto 44 px sta sulla linea di base della riga, non al centro
+      expect(rules).toContain('vertical-align:baseline');
       expect(getComputedStyle(button).textDecoration).toContain('underline');
       // La parola di un bottone resta intera, anche se il testo della riga si spezza dentro le parole lunghe
       expect(getComputedStyle(button).overflowWrap).toBe('normal');

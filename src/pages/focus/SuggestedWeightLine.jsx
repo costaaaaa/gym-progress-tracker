@@ -44,8 +44,9 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
   // li eredita), la parola intera. Il bottone è largo quanto la sua parola, senza padding: gli spazi a vista attorno ai «·» sono quelli dei
   // separatori, uguali per ogni parte. L'area di tocco di 44 x 44 è l'altezza minima del bottone e un ::after centrato largo almeno 44 px.
   const linkSx = [LINK_BUTTON, {
-    font: 'inherit', fontWeight: 600, minWidth: 0, px: 0, position: 'relative', verticalAlign: 'middle', overflowWrap: 'normal',
+    font: 'inherit', fontWeight: 600, minWidth: 0, position: 'relative', verticalAlign: 'baseline', overflowWrap: 'normal',
     borderRadius: radius.sm, textUnderlineOffset: '3px',
+    '&.Mui-focusVisible': { outlineOffset: '1px' },
     '&::after': { content: '""', position: 'absolute', top: 0, bottom: 0, left: '50%', width: 'max(100%, 44px)', transform: 'translateX(-50%)' },
   }];
   const use = () => {
