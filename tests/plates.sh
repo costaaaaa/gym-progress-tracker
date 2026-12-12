@@ -4,7 +4,8 @@
 # plate_setup ed exercise_bars: su un database con utenti, rilanciata anche a metà), default degli account nuovi,
 # focus_tools.plates, plate_setup ed exercise_bars in user/read.php e user/update_settings.php (valori validi e non
 # validi, ritorno ai predefiniti, pulizia delle scelte che puntano a un bilanciere eliminato), le scelte del bilanciere
-# salvate con l'allenamento (workout/record_workout.php) e user/export.php. Le prove sono in tests/plates_test.php; le
+# salvate con l'allenamento (workout/record_workout.php; un errore a metà annulla tutto, mappa compresa) e
+# user/export.php. Le prove sono in tests/plates_test.php; le
 # regole pure sono in tests/plate_rules.sh.
 #
 #   tests/plates.sh
