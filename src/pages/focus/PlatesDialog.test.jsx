@@ -108,6 +108,13 @@ describe('peso non componibile e casi limite', () => {
     expect(box().contains(missing)).toBe(true);
   });
 
+  it.each([['light', 'rgb(168, 80, 7)'], ['dark', 'rgb(245, 158, 11)']])('«manca» ha il colore di avviso del tema %s, non quello del testo', (mode, warning) => {
+    localStorage.setItem('themeMode', mode);
+    mount({ weight: '101' });
+    expect(getComputedStyle(screen.getByText('manca 1 kg')).color).toBe(warning);
+    expect(getComputedStyle(screen.getByText('Con questi dischi: 100 kg')).color).not.toBe(warning);
+  });
+
   it('un peso componibile non ha le due righe', () => {
     mount();
     expect(screen.queryByText(/Con questi dischi/)).toBeNull();

@@ -53,7 +53,7 @@ describe('voce «Dischi»', () => {
     ]);
   });
 
-  it('si sceglie a menu chiuso: la finestra si apre dopo che il menu è uscito, così il fuoco torna su «⋯»', async () => {
+  it('la finestra si apre a menu chiuso: la voce chiama `onOpenPlates` solo dopo la chiusura del menu', async () => {
     const onOpenPlates = vi.fn();
     await open(true, { canPlates: true, onOpenPlates });
     fireEvent.click(screen.getByRole('menuitem', { name: 'Dischi' }));

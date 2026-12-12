@@ -5278,6 +5278,20 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
       expect(account.user.exercise_bars).toEqual({ 3: 'ez' });
     });
 
+    it('una scelta per un bilanciere che l\'account non ha (bozza ripresa) non entra nell\'account in memoria', async () => {
+      const day = { id: 1, name: 'Push', exercises: [barbell] };
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        ...savedDraft, activePlan: { id: 5, name: 'Push Pull', days: [day] }, selectedDay: day, selectedDayId: 1, sessionBars: { 3: 'c9' },
+      }));
+      await mount();
+      click('Riprendi allenamento');
+      doSet();
+      await save();
+      expect(saveCalls()).toHaveLength(1);
+      expect(saveCalls()[0].workout_records.map((r) => r.exercise_id)).toEqual([3, 3]);
+      expect(account.user?.exercise_bars?.[3]).toBeUndefined();
+    });
+
     it('un salvataggio fallito non cambia l\'account in memoria', async () => {
       account.user = { exercise_bars: {} };
       responses['record_workout.php'] = () => json({ message: 'no' }, 500);
