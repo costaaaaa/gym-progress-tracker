@@ -5123,6 +5123,17 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
       expect(screen.queryByTestId('rest-plates')).toBeNull();
     });
 
+    it('manubri con «Dischi» acceso, un peso scritto e un suggerimento: la riga del peso suggerito con «Perché?», nessuna riga dei dischi e nessuna voce «Dischi» in «⋯»', async () => {
+      withDay({ ...bench, equipment: 'manubri', planned_sets: plannedSets(0, [{ min: 8, max: 8 }, { min: 8, max: 8 }]) });
+      responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 20, reps: '8' }, { weight: 20, reps: '8' }] }] }] });
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '15' } });
+      expect(screen.queryByTestId('plates-line')).toBeNull();
+      expect(plain(screen.getByRole('group', { name: 'Peso suggerito' }))).toBe('Suggerito 22 kg · Usa · Perché?');
+      expect(screen.getByRole('button', { name: /^Perché\?/ })).toBeTruthy();
+      expect(hasMenuItem('Dischi')).toBe(false);
+    });
+
     it('macchina senza bilanciere scelto: niente riga dei dischi né sotto i campi né nel recupero', async () => {
       withDay(machine);
       await startDay('Push');
