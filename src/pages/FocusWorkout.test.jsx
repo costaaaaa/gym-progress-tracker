@@ -1911,6 +1911,8 @@ describe('strumenti della serie', () => {
       expect(weightField().value).toBe('62.5');
       expect(suggestedLine().textContent).toBe('↑ +2,5\u00a0kg rispetto all\'ultima volta · Perché?');
       expect(screen.queryByRole('button', { name: /^Usa / })).toBeNull();
+      // «Usa» è sparito: il fuoco è su «Perché?», non sulla pagina
+      expect(document.activeElement).toBe(suggestedButton());
     });
 
     it('«Usa» dopo un peso scritto a mano: la serie si salva con il peso suggerito', async () => {
@@ -4696,7 +4698,8 @@ describe('correggere una serie dal recupero e dal menu «⋯» (#230)', () => {
         expect(nextLine()).toBe('62,5 kg × 8');
         click('Salta timer');
         expect(weightField().value).toBe('62.5');
-        expect(screen.getByRole('button', { name: /^Perché\?/ })).toBeTruthy();
+        // Il campo è a 62,5, il suggerimento «resta a 60» è quello di prima della correzione
+        expect(screen.getByRole('group', { name: 'Peso suggerito' }).textContent).toBe('Suggerito 60\u00a0kg · Usa · Perché?');
       });
 
       it('senza suggerimento, corpo libero con zavorra: la serie dopo riparte dal peso corretto', async () => {

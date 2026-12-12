@@ -28,20 +28,7 @@ import { fieldInRow } from '../../theme/fieldInRow';
 import FieldFitToText from '../../components/FieldFitToText';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
-import { SUGGESTION } from '../../utils/weightSuggestion';
-
-// Parole della spiegazione del suggerimento (#148): sali con numero, sali di uno scatto (senza numero), resta, «resta senza criterio»
-// (cedimento, serie nuova). Dopo uno stallo (#215): scarica con numero, scarica di uno o due scatti (senza numero), torna al peso
-// dello stallo. La riga sotto i campi (SuggestedWeightLine) ha le sue parole.
-const SUGGESTION_KEYS = {
-  [SUGGESTION.UP]: { text: 'focus.suggested.text_up' },
-  [SUGGESTION.UP_STEP]: { text: 'focus.suggested.text_up_step' },
-  [SUGGESTION.STAY]: { text: 'focus.suggested.text_stay' },
-  [SUGGESTION.STAY_NO_CRITERION]: { text: 'focus.suggested.text_stay_no_criterion' },
-  [SUGGESTION.DELOAD]: { text: 'focus.suggested.text_deload' },
-  [SUGGESTION.DELOAD_STEP]: { text: 'focus.suggested.text_deload_step' },
-  [SUGGESTION.BACK]: { text: 'focus.suggested.text_back' },
-};
+import { SUGGESTION_WORDS } from './suggestionWords';
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
 const FIELD_BASIS_REM = 7.5;
@@ -295,7 +282,7 @@ export default function WorkoutPhase({
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>
-            {explained && t(explained.fewerSets ? 'focus.suggested.text_stay_fewer' : SUGGESTION_KEYS[explained.type].text, {
+            {explained && t(explained.fewerSets ? 'focus.suggested.text_stay_fewer' : SUGGESTION_WORDS[explained.type].explanation, {
               last: formatWeightInUnit(explained.lastKg, weightUnit, intlLocale()),
               next: formatWeightInUnit(explained.suggestedKg, weightUnit, intlLocale()),
             })}

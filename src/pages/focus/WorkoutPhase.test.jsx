@@ -336,6 +336,24 @@ describe('peso suggerito: riga sotto i campi', () => {
     expect(line().textContent).toBe(`↑ +5${NB}lb rispetto all'ultima volta · Perché?`);
   });
 
+  it('«Usa» sposta il fuoco su «Perché?»: il bottone sparisce con il cambio di forma e il fuoco non cade sulla pagina', async () => {
+    await renderLine(up, { weightInput: '60', onUseSuggested: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: 'Usa 62,5\u00a0kg' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Perché\?/ }));
+  });
+
+  it('«Suggerito 62,5 kg»: il peso è in grassetto e nel colore del testo principale, il resto in colore secondario', async () => {
+    await renderLine(up, { weightInput: '60' });
+    const weight = within(line()).getByText('62,5 kg');
+    expect(weight.tagName).toBe('B');
+    expect(getComputedStyle(weight).fontWeight).toBe('700');
+    expect(getComputedStyle(weight).color).not.toBe(getComputedStyle(line()).color);
+    cleanup();
+    // La prima forma non ha grassetti
+    await renderLine(up, { weightInput: '62.5' });
+    expect(line().querySelector('b')).toBeNull();
+  });
+
   it('«Usa» scrive nel campo il peso suggerito in kg (come stringa, il formato del precompilato)', async () => {
     const onUseSuggested = vi.fn();
     await renderLine(up, { weightInput: '60', onUseSuggested });
@@ -353,7 +371,11 @@ describe('peso suggerito: riga sotto i campi', () => {
     await renderLine(lb, { weightUnit: 'lb', weightInput: '220' });
     expect(line().textContent).toBe(`Suggerito 225${NB}lb · Usa · Perché?`);
     cleanup();
+    // Il campo si salva e si rilegge al quarto di libbra: 225,1 è 225
     await renderLine(lb, { weightUnit: 'lb', weightInput: '225,1' });
+    expect(line().textContent).toBe(`↑ +5${NB}lb rispetto all'ultima volta · Perché?`);
+    cleanup();
+    await renderLine(lb, { weightUnit: 'lb', weightInput: '225,5' });
     expect(line().textContent).toBe(`Suggerito 225${NB}lb · Usa · Perché?`);
     cleanup();
     await renderLine({ type: 'deload', suggestedKg: 90.72, lastKg: 99.79 }, { weightUnit: 'lb', weightInput: '200' });
@@ -398,7 +420,10 @@ describe('peso suggerito: riga sotto i campi', () => {
       const button = screen.getByRole('button', { name });
       expect(button.tagName).toBe('BUTTON');
       expect(parseInt(getComputedStyle(button).minHeight, 10)).toBeGreaterThanOrEqual(44);
+      expect(parseInt(getComputedStyle(button).minWidth, 10)).toBeGreaterThanOrEqual(44);
       expect(getComputedStyle(button).textDecoration).toContain('underline');
+      // La parola di un bottone resta intera, anche se il testo della riga si spezza dentro le parole lunghe
+      expect(getComputedStyle(button).overflowWrap).toBe('normal');
     }
     cleanup();
     await renderLine(up, { weightInput: '62.5' });
@@ -419,5 +444,7 @@ describe('peso suggerito: riga sotto i campi', () => {
     expect(getComputedStyle(line()).overflowWrap).toBe('anywhere');
     // I due bottoni sono in riga con il testo: la riga non è un contenitore a larghezza fissa
     expect(getComputedStyle(line()).display).toBe('block');
+    // A 320 px la prima forma va a capo in due righe: «balance» le divide pari
+    expect(ownRulesOf(line())).toContain('text-wrap:balance');
   });
 });

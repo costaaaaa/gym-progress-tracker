@@ -1,27 +1,15 @@
 import { useRef } from 'react';
 import { Box, ButtonBase } from '@mui/material';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
-import { SUGGESTION } from '../../utils/weightSuggestion';
+import { SUGGESTION_WORDS } from './suggestionWords';
+import { LINK_BUTTON } from '../../utils/buttonStyles';
 import { formatWeight } from '../../utils/weightFormat';
-import { MAX_WEIGHT, fieldToKg, formatWeightInUnit, kgToDisplay, parseDecimalText, weightUnitLabel } from '../../utils/weightUnit';
+import { MAX_WEIGHT, fieldToKg, formatWeightInUnit, kgToDisplay, weightUnitLabel } from '../../utils/weightUnit';
 import { intlLocale } from '../../i18n/format';
-import { radius } from '../../theme/radius';
 
-const NBSP = ' ';
-const MINUS = '−';
-
-// Freccia e testo di ogni esito (#148, #215). La freccia dice solo la direzione (su, giù, uguale): nessun colore per meglio o peggio.
-// `delta`: il testo dice di quanto cambia rispetto all'ultima volta; `number`: dice il peso con il numero.
-const LINE = {
-  [SUGGESTION.UP]: { arrow: '↑', key: 'focus.suggested.line_delta', delta: true },
-  [SUGGESTION.UP_STEP]: { arrow: '↑', key: 'focus.suggested.line_up_step' },
-  [SUGGESTION.STAY]: { arrow: '=', key: 'focus.suggested.line_stay' },
-  [SUGGESTION.STAY_NO_CRITERION]: { arrow: '=', key: 'focus.suggested.line_stay' },
-  [SUGGESTION.BACK]: { arrow: '↑', key: 'focus.suggested.line_back', number: true },
-  [SUGGESTION.DELOAD]: { arrow: '↓', key: 'focus.suggested.line_delta', delta: true },
-  [SUGGESTION.DELOAD_STEP]: { arrow: '↓', key: 'focus.suggested.line_deload_step' },
-};
+const NBSP = '\u00a0';
+const MINUS = '\u2212';
 
 // Il «·» fra le parti: muto per i lettori di schermo; spazi dentro un elemento che non va a capo, così il «·» resta attaccato alla parte
 // prima e la riga si spezza solo dopo di lui
@@ -37,23 +25,21 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
   const whyRef = useRef(null);
   const locale = intlLocale();
   const shown = (kg) => formatWeightInUnit(kg, weightUnit, locale);
-  const { arrow, key, delta, number } = LINE[suggestion.type];
+  const { arrow, line, lineShows } = SUGGESTION_WORDS[suggestion.type];
 
-  // Il confronto è nell'unità mostrata: il suggerito come lo vede l'utente contro il numero scritto nel campo
+  // Il confronto è nell'unità mostrata: il suggerito e il campo come li vede l'utente (in lb al quarto di libbra, come si salvano e si
+  // rileggono). Un solo passaggio dal campo ai kg; vuoto o non valido (`null`) vale prima forma.
   const suggestedShown = suggestion.suggestedKg === null ? null : kgToDisplay(suggestion.suggestedKg, weightUnit);
-  const typedValid = fieldToKg(weightInput, weightUnit, MAX_WEIGHT) !== null;
-  const typed = !typedValid ? null : weightUnit === 'lb' ? parseDecimalText(weightInput) : parseFloat(weightInput);
-  const changed = suggestedShown !== null && typed !== null && typed !== suggestedShown;
+  const typedShown = kgToDisplay(fieldToKg(weightInput, weightUnit, MAX_WEIGHT), weightUnit);
+  const changed = suggestedShown !== null && typedShown !== null && typedShown !== suggestedShown;
 
   const difference = () => {
     const diff = kgToDisplay(suggestion.suggestedKg, weightUnit) - kgToDisplay(suggestion.lastKg, weightUnit);
     return `${formatWeight(diff, locale, { signed: true, unit: false }).replace('-', MINUS)}${NBSP}${weightUnitLabel(weightUnit)}`;
   };
 
-  const linkSx = {
-    minHeight: 44, px: 0.5, verticalAlign: 'middle', font: 'inherit', fontWeight: 600, color: colors.text,
-    textDecoration: 'underline', textUnderlineOffset: '3px', borderRadius: radius.sm,
-  };
+  // Come gli altri comandi in forma di link (area di tocco 44 x 44), nel corpo della riga; la parola del bottone non si spezza
+  const linkSx = { ...LINK_BUTTON, px: 0.5, fontSize: 'inherit', verticalAlign: 'middle', overflowWrap: 'normal' };
   const use = () => {
     onUse(String(suggestion.suggestedKg));
     // «Usa» sparisce: il fuoco resta nella riga, non cade sulla pagina
@@ -62,10 +48,11 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
 
   return (
     <Box role="group" aria-label={t('focus.tools.suggested_weight.name')}
-      sx={{ mt: -1.5, mb: 1, fontSize: '0.9375rem', color: colors.textSecondary, overflowWrap: 'anywhere' }}>
+      sx={{ mt: -1.5, mb: 1, fontSize: '0.9375rem', color: colors.textSecondary, overflowWrap: 'anywhere', textWrap: 'balance' }}>
       {changed ? (
         <>
-          {t('focus.suggested.line_changed', { weight: shown(suggestion.suggestedKg) })}
+          <Trans i18nKey="focus.suggested.line_changed" values={{ weight: shown(suggestion.suggestedKg) }}
+            components={{ b: <Box component="b" sx={{ fontWeight: 700, color: colors.text }} /> }} />
           <Separator />
           <ButtonBase onClick={use} aria-label={t('focus.suggested.use_aria', { weight: shown(suggestion.suggestedKg) })} sx={linkSx}>
             {t('focus.suggested.use')}
@@ -74,7 +61,7 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
       ) : (
         <>
           <Box component="span" aria-hidden="true">{arrow}</Box>{' '}
-          {t(key, delta ? { delta: difference() } : number ? { weight: shown(suggestion.suggestedKg) } : undefined)}
+          {t(line, lineShows === 'difference' ? { delta: difference() } : lineShows === 'weight' ? { weight: shown(suggestion.suggestedKg) } : undefined)}
         </>
       )}
       <Separator />

@@ -896,7 +896,7 @@
   "focus.suggested.line_stay": "Stesso peso dell'ultima volta",
   "focus.suggested.line_back": "Torna a {{weight}}",
   "focus.suggested.line_deload_step": "Scarica di uno o due scatti",
-  "focus.suggested.line_changed": "Suggerito {{weight}}",
+  "focus.suggested.line_changed": "Suggerito <b>{{weight}}</b>",
   "focus.suggested.use": "Usa",
   "focus.suggested.use_aria": "Usa {{weight}}",
   "focus.suggested.why": "Perché?",
