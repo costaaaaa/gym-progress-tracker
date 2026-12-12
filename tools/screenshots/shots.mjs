@@ -30,6 +30,7 @@ const SUGGESTED_SHOTS = {
   sali: 'focus-peso-suggerito-sali',
   resta: 'focus-peso-suggerito-resta',
   scatto: 'focus-peso-suggerito-scatto',
+  cambiato: 'focus-peso-suggerito-cambiato', // il peso scritto è diverso dal suggerito: «Suggerito 57,5 kg · Usa · Perché?»
   menoSerie: 'focus-peso-suggerito-meno-serie', // la finestra aperta: il «resta» c'è solo perché la scheda ha più serie
 };
 // `giorni` è la pagina di una scheda in modifica (tutti i comandi); gli altri sono i dialog aperti da lì
@@ -660,15 +661,20 @@ for (const vp of viewports) {
       });
     }
 
-    // Il bottone del peso suggerito nei tre casi (#148): «Sali a», «Resta a» (panca, bilanciere) e «Sali di uno scatto» (croci, macchina)
+    // La riga del peso suggerito (#235) nei tre casi (#148): «+2,5 kg rispetto all'ultima volta», «Stesso peso dell'ultima volta» (panca, bilanciere) e «Sali di uno scatto» (croci, macchina), più il peso scritto diverso dal suggerito. Le attese accettano anche il vecchio bottone, per le schermate di riferimento da una build precedente
     if (want(...Object.values(SUGGESTED_SHOTS))) await attempt(tag, 'focus-peso-suggerito', async () => {
       const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'suggerito', utente: 'suggerito' }, tag);
       try {
         await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
         await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
-        await page.getByRole('button', { name: /^Peso suggerito: sali a 57,5/ }).waitFor();
+        await page.getByText(/Sali a 57|rispetto all.ultima volta/).first().waitFor();
         await snap(page, SUGGESTED_SHOTS.sali, tag);
+        await page.getByLabel('Peso (kg)').fill('60');
+        await page.waitForTimeout(300);
+        await snap(page, SUGGESTED_SHOTS.cambiato, tag);
+        await page.getByLabel('Peso (kg)').fill('57.5');
+        await page.waitForTimeout(300);
         const confirmSet = async (weight, reps) => {
           await page.getByLabel('Peso (kg)').fill(weight);
           await page.getByLabel('Ripetizioni').fill(reps);
@@ -678,17 +684,17 @@ for (const vp of viewports) {
         };
         await confirmSet('57.5', '10');
         await confirmSet('62.5', '10');
-        await page.getByRole('button', { name: /^Peso suggerito: resta a 62,5/ }).waitFor();
+        await page.getByText(/Resta a 62,5|Stesso peso dell.ultima volta/).first().waitFor();
         await snap(page, SUGGESTED_SHOTS.resta, tag);
         await confirmSet('62.5', '8');
         await page.getByRole('heading', { name: 'Croci' }).waitFor();
-        await page.getByRole('button', { name: /^Peso suggerito: sali di uno scatto/ }).waitFor();
+        await page.getByText(/Sali di uno scatto/).first().waitFor();
         await snap(page, SUGGESTED_SHOTS.scatto, tag);
         await confirmSet('30', '12');
         await confirmSet('30', '12');
         await confirmSet('30', '12');
         await page.getByRole('heading', { name: 'Rematore con bilanciere' }).waitFor();
-        await page.getByRole('button', { name: /^Peso suggerito: resta a 50/ }).click();
+        await page.getByRole('button', { name: /^Peso suggerito: resta a 50/ }).or(page.getByRole('button', { name: /^Perché\?/ })).first().click();
         await page.getByText('hai fatto meno serie di quelle in scheda').waitFor();
         await snap(page, SUGGESTED_SHOTS.menoSerie, tag, page.getByRole('dialog'));
       } finally {
