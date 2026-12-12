@@ -27,14 +27,14 @@ const bareFractions = (text, fileName) => {
 };
 
 describe('guardia delle colonne fr', () => {
-  it('trova `1fr` e lascia stare minmax(0, 1fr)', () => {
+  it('trova le colonne `fr` fuori da un minmax(…) e lascia stare quelle dentro', () => {
     expect(bareFractions("const o = { gridTemplateColumns: '1fr auto' };")).toEqual(['1fr']);
     expect(bareFractions("const o = { gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 2fr' } };")).toEqual(['1fr', '2fr']);
     expect(bareFractions("const o = { gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' };")).toEqual([]);
     expect(bareFractions("const o = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(9rem, 100%), 1fr))' };")).toEqual([]);
   });
 
-  it('nei sorgenti ogni colonna `fr` ha il minimo a 0', () => {
+  it('nei sorgenti ogni colonna `fr` sta dentro un minmax(…)', () => {
     expect(sourceOffenders(bareFractions, SKIPPED_FILES)).toEqual([]);
   });
 });
