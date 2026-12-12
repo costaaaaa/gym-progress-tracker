@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { visuallyHidden } from '@mui/utils';
 import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -85,13 +85,17 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   const [editing, setEditing] = useState(false);
   const stopSuggesting = useDisableSuggested({ open, onDisable: onDisableSuggested, onClose, onSuggestedOff });
   // Il suggerimento che la sezione spiega: resta lo stesso mentre la finestra si chiude, anche se «Non suggerire più» l'ha tolto.
-  // Si azzera a ogni apertura e si aggiorna solo a finestra aperta: una serie senza suggerimento non mostra, uscendo, quello di una precedente
-  const lastSuggestion = useRef(null);
-  const wasOpen = useRef(open);
-  if (open && !wasOpen.current) lastSuggestion.current = null;
-  wasOpen.current = open;
-  if (open && suggestion) lastSuggestion.current = suggestion;
-  const explained = suggestion ?? (open ? null : lastSuggestion.current);
+  // Alla riapertura riparte da quello della serie (nessuno, se la serie non ne ha: uscendo non si vede quello di una precedente).
+  // Stesso schema dell'hook: lo stato si aggiorna durante il render, senza ref letti e scritti
+  const [wasOpen, setWasOpen] = useState(open);
+  const [lastSuggestion, setLastSuggestion] = useState(null);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setLastSuggestion(suggestion ?? null);
+  } else if (suggestion && suggestion !== lastSuggestion) {
+    setLastSuggestion(suggestion);
+  }
+  const explained = suggestion ?? (open ? null : lastSuggestion);
 
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
