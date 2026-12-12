@@ -77,6 +77,13 @@ function setBars($id, array $bars)
 {
     sql("UPDATE gym_users SET exercise_bars = ? WHERE id = ?", [json_encode((object) $bars), $id]);
 }
+// Un trigger che fa fallire ogni UPDATE di gym_users che cambia plate_setup o exercise_bars (da togliere con DROP TRIGGER zz_users_fail)
+function failOnPlateUpdate()
+{
+    sql("CREATE TRIGGER zz_users_fail BEFORE UPDATE ON gym_users FOR EACH ROW BEGIN "
+        . "IF NOT (NEW.exercise_bars <=> OLD.exercise_bars) OR NOT (NEW.plate_setup <=> OLD.plate_setup) THEN "
+        . "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'prova'; END IF; END");
+}
 function tools($technique, $weight, $plates)
 {
     return ['technique' => $technique, 'suggested_weight' => $weight, 'plates' => $plates];
@@ -268,6 +275,38 @@ check('errore dopo l\'aggiornamento della mappa: nessun allenamento né serie sa
 check('errore dopo l\'aggiornamento della mappa: exercise_bars com\'era', storedBars($t['id']) == [$e3 => 'trap'], json_encode(storedBars($t['id'])));
 $r = record($t, [set($e0)], ['exercise_bars' => [(string) $e0 => 'ez']]);
 check('tolto il trigger lo stesso salvataggio riesce e la scelta si applica', $r[0] === 201 && storedBars($t['id']) == [$e3 => 'trap', $e0 => 'ez'], $r[2]);
+// L'altro verso: se è l'aggiornamento di exercise_bars a fallire, il salvataggio non scrive nulla. Con l'aggiornamento
+// dopo il commit() l'allenamento sarebbe già salvato
+$f = newUser('plfail');
+setBars($f['id'], [$e3 => 'trap']);
+failOnPlateUpdate();
+$r = record($f, [set($e0)], ['exercise_bars' => [(string) $e0 => 'ez']]);
+sql("DROP TRIGGER zz_users_fail");
+check('fallisce l\'aggiornamento della mappa: risposta 500 di errore', $r[0] === 500 && ($r[1]['success'] ?? null) === false, $r[2]);
+check('fallisce l\'aggiornamento della mappa: nessun allenamento né serie salvati',
+    (int) scalar("SELECT COUNT(*) FROM gym_workout_history WHERE user_id = ?", [$f['id']]) === 0
+    && (int) scalar("SELECT COUNT(*) FROM gym_workout_sets s JOIN gym_workout_history h ON h.id = s.workout_history_id WHERE h.user_id = ?", [$f['id']]) === 0);
+check('fallisce l\'aggiornamento della mappa: exercise_bars com\'era', storedBars($f['id']) == [$e3 => 'trap'], json_encode(storedBars($f['id'])));
+
+echo "Modello: un errore del database in updateProfile annulla la transazione di plate_setup\n";
+require $backend . '/models/User.php';
+$m = newUser('plmodel');
+sql("UPDATE gym_users SET plate_setup = ? WHERE id = ?", [json_encode(['kg' => ['plates' => [25, 20]]]), $m['id']]);
+$model = new User($conn);
+$model->id = $m['id'];
+failOnPlateUpdate();
+try {
+    $result = $model->updateProfile(['plate_setup' => null]);
+} catch (Throwable $e) {
+    $result = 'eccezione';
+}
+// Prima di togliere il trigger: DROP TRIGGER chiude (commit implicito) un'eventuale transazione rimasta aperta
+$open = $conn->inTransaction();
+if ($open) $conn->rollBack();
+sql("DROP TRIGGER zz_users_fail");
+check('restituisce false, senza eccezione', $result === false, var_export($result, true));
+check('la transazione non resta aperta', $open === false);
+check('plate_setup com\'era', storedSetup($m['id']) === ['kg' => ['plates' => [25, 20]]], json_encode(storedSetup($m['id'])));
 
 echo "Due utenti\n";
 check('le scelte di un utente non sono arrivate all\'altro', storedBars($u['id']) == [$e1 => 'ez'] && storedBars($x['id']) === null);
