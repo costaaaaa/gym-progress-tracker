@@ -896,7 +896,7 @@
   "focus.suggested.line_stay": "Same weight as last time",
   "focus.suggested.line_back": "Back to {{weight}}",
   "focus.suggested.line_deload_step": "Deload one or two steps",
-  "focus.suggested.line_changed": "Suggested <b>{{weight}}</b>",
+  "focus.suggested.line_changed": "Suggested <strong>{{weight}}</strong>",
   "focus.suggested.use": "Use",
   "focus.suggested.use_aria": "Use {{weight}}",
   "focus.suggested.why": "Why?",

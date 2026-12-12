@@ -5,8 +5,9 @@ import { useFocusColors } from './useFocusColors';
 import { SUGGESTION_WORDS } from './suggestionWords';
 import { LINK_BUTTON } from '../../utils/buttonStyles';
 import { formatWeight } from '../../utils/weightFormat';
-import { MAX_WEIGHT, fieldToKg, formatWeightInUnit, kgToDisplay, weightUnitLabel } from '../../utils/weightUnit';
+import { MAX_WEIGHT, fieldToKg, formatWeightInUnit, kgToDisplay, roundCents, weightUnitLabel } from '../../utils/weightUnit';
 import { intlLocale } from '../../i18n/format';
+import { radius } from '../../theme/radius';
 
 const NBSP = '\u00a0';
 const MINUS = '\u2212';
@@ -27,10 +28,11 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
   const shown = (kg) => formatWeightInUnit(kg, weightUnit, locale);
   const { arrow, line, lineShows } = SUGGESTION_WORDS[suggestion.type];
 
-  // Il confronto è nell'unità mostrata: il suggerito e il campo come li vede l'utente (in lb al quarto di libbra, come si salvano e si
-  // rileggono). Un solo passaggio dal campo ai kg; vuoto o non valido (`null`) vale prima forma.
+  // Il confronto è nell'unità mostrata, sul peso come si salva: kg a 0,01 (62,504 è 62,5), poi mostrato come lo vede l'utente (in lb il
+  // quarto di libbra). Un solo passaggio dal campo ai kg; vuoto o non valido (`null`) vale prima forma.
   const suggestedShown = suggestion.suggestedKg === null ? null : kgToDisplay(suggestion.suggestedKg, weightUnit);
-  const typedShown = kgToDisplay(fieldToKg(weightInput, weightUnit, MAX_WEIGHT), weightUnit);
+  const typedKg = fieldToKg(weightInput, weightUnit, MAX_WEIGHT);
+  const typedShown = typedKg === null ? null : kgToDisplay(roundCents(typedKg), weightUnit);
   const changed = suggestedShown !== null && typedShown !== null && typedShown !== suggestedShown;
 
   const difference = () => {
@@ -38,8 +40,14 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
     return `${formatWeight(diff, locale, { signed: true, unit: false }).replace('-', MINUS)}${NBSP}${weightUnitLabel(weightUnit)}`;
   };
 
-  // Come gli altri comandi in forma di link (area di tocco 44 x 44), nel corpo della riga; la parola del bottone non si spezza
-  const linkSx = { ...LINK_BUTTON, px: 0.5, fontSize: 'inherit', verticalAlign: 'middle', overflowWrap: 'normal' };
+  // Come gli altri comandi in forma di link (LINK_BUTTON), nel corpo della riga: carattere e interlinea della riga (un <button> nativo non
+  // li eredita), la parola intera. Il bottone è largo quanto la sua parola, senza padding: gli spazi a vista attorno ai «·» sono quelli dei
+  // separatori, uguali per ogni parte. L'area di tocco di 44 x 44 è l'altezza minima del bottone e un ::after centrato largo almeno 44 px.
+  const linkSx = [LINK_BUTTON, {
+    font: 'inherit', fontWeight: 600, minWidth: 0, px: 0, position: 'relative', verticalAlign: 'middle', overflowWrap: 'normal',
+    borderRadius: radius.sm, textUnderlineOffset: '3px',
+    '&::after': { content: '""', position: 'absolute', top: 0, bottom: 0, left: '50%', width: 'max(100%, 44px)', transform: 'translateX(-50%)' },
+  }];
   const use = () => {
     onUse(String(suggestion.suggestedKg));
     // «Usa» sparisce: il fuoco resta nella riga, non cade sulla pagina
@@ -52,7 +60,7 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
       {changed ? (
         <>
           <Trans i18nKey="focus.suggested.line_changed" values={{ weight: shown(suggestion.suggestedKg) }}
-            components={{ b: <Box component="b" sx={{ fontWeight: 700, color: colors.text }} /> }} />
+            components={{ strong: <Box component="strong" sx={{ fontWeight: 700, color: colors.text }} /> }} />
           <Separator />
           <ButtonBase onClick={use} aria-label={t('focus.suggested.use_aria', { weight: shown(suggestion.suggestedKg) })} sx={linkSx}>
             {t('focus.suggested.use')}

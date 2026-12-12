@@ -259,6 +259,8 @@ describe('segnaposto «a cedimento»: la larghezza minima segue il suo testo', (
 // Il peso suggerito (#235): una riga di testo sotto i campi di peso e ripetizioni, non più un bottone nel riquadro «Ultima volta»
 describe('peso suggerito: riga sotto i campi', () => {
   const NB = '\u00a0';
+  // Le regole del ::after di un elemento (emotion le scrive nel documento)
+  const afterRulesOf = (el) => [...el.classList].flatMap((c) => [...[...document.querySelectorAll('style')].map((e) => e.textContent).join('').matchAll(new RegExp(`\\.${c}::after\\{([^}]*)\\}`, 'g'))].map((m) => m[1])).join(';');
   const MINUS = '\u2212';
   const line = () => screen.getByRole('group', { name: /^(Peso suggerito|Suggested weight)$/ });
   const renderLine = async (suggestion, extra = {}, lang = 'it') => {
@@ -319,6 +321,17 @@ describe('peso suggerito: riga sotto i campi', () => {
     expect(line().textContent).toBe(`Suggerito 90${NB}kg · Usa · Perché?`);
   });
 
+  it('in kg il confronto è al centesimo, come si salva: 62,504 è 62,5, 62,51 è un altro peso', async () => {
+    await renderLine(up, { weightInput: '62.504' });
+    expect(line().textContent).toBe(`↑ +2,5${NB}kg rispetto all'ultima volta · Perché?`);
+    cleanup();
+    await renderLine(up, { weightInput: '62.501' });
+    expect(line().textContent).toBe(`↑ +2,5${NB}kg rispetto all'ultima volta · Perché?`);
+    cleanup();
+    await renderLine(up, { weightInput: '62.51' });
+    expect(line().textContent).toBe(`Suggerito 62,5${NB}kg · Usa · Perché?`);
+  });
+
   it('senza numero (sali o scarica di uno scatto) la riga resta nella prima forma anche se nel campo c\'è un peso', async () => {
     await renderLine({ type: 'up_step', suggestedKg: null, lastKg: 40 }, { weightInput: '42' });
     expect(line().textContent).toBe('↑ Sali di uno scatto · Perché?');
@@ -345,13 +358,13 @@ describe('peso suggerito: riga sotto i campi', () => {
   it('«Suggerito 62,5 kg»: il peso è in grassetto e nel colore del testo principale, il resto in colore secondario', async () => {
     await renderLine(up, { weightInput: '60' });
     const weight = within(line()).getByText('62,5 kg');
-    expect(weight.tagName).toBe('B');
+    expect(weight.tagName).toBe('STRONG');
     expect(getComputedStyle(weight).fontWeight).toBe('700');
     expect(getComputedStyle(weight).color).not.toBe(getComputedStyle(line()).color);
     cleanup();
     // La prima forma non ha grassetti
     await renderLine(up, { weightInput: '62.5' });
-    expect(line().querySelector('b')).toBeNull();
+    expect(line().querySelector('strong')).toBeNull();
   });
 
   it('«Usa» scrive nel campo il peso suggerito in kg (come stringa, il formato del precompilato)', async () => {
@@ -420,7 +433,20 @@ describe('peso suggerito: riga sotto i campi', () => {
       const button = screen.getByRole('button', { name });
       expect(button.tagName).toBe('BUTTON');
       expect(parseInt(getComputedStyle(button).minHeight, 10)).toBeGreaterThanOrEqual(44);
-      expect(parseInt(getComputedStyle(button).minWidth, 10)).toBeGreaterThanOrEqual(44);
+      // Area di tocco 44 x 44 senza spazio vuoto a vista: il bottone è largo quanto la sua parola (niente padding), la larghezza in più
+      // è un ::after centrato, così gli spazi attorno ai «·» sono quelli dei separatori e uguali per ogni parte
+      expect(getComputedStyle(button).paddingLeft).toBe('0px');
+      expect(getComputedStyle(button).paddingRight).toBe('0px');
+      expect(afterRulesOf(button)).toContain('width:max(100%, 44px)');
+      expect(afterRulesOf(button)).toContain('left:50%');
+      // Il carattere è quello della riga (un <button> nativo non lo eredita da solo): `font: inherit` e poi il peso 600
+      const rules = ownRulesOf(button);
+      expect(rules).toContain('font:inherit');
+      expect(rules.lastIndexOf('font-size')).toBeLessThan(rules.lastIndexOf('font:inherit'));
+      expect(rules.lastIndexOf('font-weight:600')).toBeGreaterThan(rules.lastIndexOf('font:inherit'));
+      // Come gli altri link-bottone: angoli del contorno del fuoco arrotondati e sottolineatura staccata
+      expect(rules).toMatch(/border-radius:/);
+      expect(rules).toContain('text-underline-offset:3px');
       expect(getComputedStyle(button).textDecoration).toContain('underline');
       // La parola di un bottone resta intera, anche se il testo della riga si spezza dentro le parole lunghe
       expect(getComputedStyle(button).overflowWrap).toBe('normal');
