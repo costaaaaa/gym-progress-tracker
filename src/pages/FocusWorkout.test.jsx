@@ -18,8 +18,13 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal()), useNavigate: () => mockNavigate, useLocation: () => ({ pathname: '/focus', search: '', hash: '', state: mockLocation.state }),
 }));
 // Unità di peso dell'utente: kg salvo i test che la cambiano
-const account = vi.hoisted(() => ({ isLoggedIn: true, loading: false, weightUnit: 'kg', user: undefined, updateUser: undefined }));
-vi.mock('../context/AuthContext', () => ({ useAuth: () => account }));
+// `updateUser` rimette in scena chi legge l'account, come fa il contesto vero (`version` è lo stato che cambia)
+const account = vi.hoisted(() => ({ isLoggedIn: true, loading: false, weightUnit: 'kg', user: undefined, updateUser: undefined, version: 0, listeners: new Set() }));
+vi.mock('../context/AuthContext', async () => {
+  const { useSyncExternalStore } = await import('react');
+  const subscribe = (listener) => { account.listeners.add(listener); return () => account.listeners.delete(listener); };
+  return { useAuth: () => { useSyncExternalStore(subscribe, () => account.version); return account; } };
+});
 vi.mock('../utils/celebrate', () => ({
   celebrate: () => {}, celebratePR: () => {}, celebrateStreak: () => {}, celebrateLevelUp: () => {},
 }));
@@ -122,7 +127,11 @@ beforeEach(() => {
   currentTimeZone.mockReturnValue(BROWSER_ZONE);
   localStorage.setItem('themeMode', 'light');
   vi.stubGlobal('fetch', fetchMock);
-  account.updateUser = (patch) => { account.user = { ...account.user, ...patch }; };
+  account.updateUser = (patch) => {
+    account.user = { ...account.user, ...patch };
+    account.version += 1;
+    account.listeners.forEach((listener) => listener());
+  };
   responses = {
     'read_plans.php': () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [pushDay, fullDay] }] }),
     'user/read.php': () => json({ email_verified: true, email_verification: null, pending_email: null, tier: 'free', tier_until: null, tier_last_day: null, signup_code: null, rest_timer_enabled: true, features: [] }),
@@ -5136,6 +5145,44 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
       await chooseBar('EZ 10 kg');
       expect(draft().sessionBars).toEqual({ 3: 'ez' });
     });
+
+    it('un personalizzato eliminato dalle preferenze e ricreato con lo stesso id non si riprende la scelta della sessione', async () => {
+      account.user = { plate_setup: { kg: { bars: { c1: 16 } }, custom: [{ id: 'c1', name: 'Casa' }] } };
+      responses['update_settings.php'] = () => {
+        const [, init] = fetchMock.mock.calls.filter(([url]) => url.includes('update_settings.php')).at(-1);
+        return json({ success: true, plate_setup: JSON.parse(init.body).plate_setup, exercise_bars: {} });
+      };
+      const editor = () => within(screen.getByRole('dialog', { name: 'Bilancieri e dischi' }));
+      const editAndSave = async (edit) => {
+        fireEvent.click(platesDialog().getByRole('button', { name: 'Bilancieri e dischi' }));
+        await advance(0.5);
+        edit();
+        await act(async () => { fireEvent.click(editor().getByRole('button', { name: 'Salva' })); });
+        await advance(0.5);
+      };
+      withDay(barbell);
+      await startDay('Push');
+      await openPlates();
+      await chooseBar('Casa 16 kg');
+      expect(draft().sessionBars).toEqual({ 3: 'c1' });
+      await editAndSave(() => fireEvent.click(editor().getByRole('button', { name: 'Elimina Casa' })));
+      expect(barText()).toBe('Olimpico 20 kg');
+      await editAndSave(() => {
+        fireEvent.click(editor().getByRole('button', { name: 'Aggiungi bilanciere' }));
+        fireEvent.change(editor().getByRole('textbox', { name: 'Nome' }), { target: { value: 'Trap di casa' } });
+        fireEvent.change(editor().getByRole('textbox', { name: 'Peso: Trap di casa' }), { target: { value: '25' } });
+      });
+      expect(account.user.plate_setup.custom).toEqual([{ id: 'c1', name: 'Trap di casa' }]);
+      expect(barText()).toBe('Olimpico 20 kg');
+      expect(draft().sessionBars).toEqual({});
+      await closePlates();
+      doSet();
+      click('Salta timer');
+      doSet();
+      await save();
+      expect('exercise_bars' in saveCalls()[0]).toBe(false);
+      expect(account.user.exercise_bars).toEqual({});
+    }, 15000);
 
     it('abbandonando la sessione la scelta si perde con la bozza', async () => {
       withDay(barbell);

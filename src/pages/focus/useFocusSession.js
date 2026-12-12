@@ -91,6 +91,15 @@ export default function useFocusSession() {
   // Il bilanciere scelto in questa sessione per gli esercizi (id esercizio → chiave del bilanciere): vince su quello ricordato
   // nell'account, va nella bozza e parte con il salvataggio dell'allenamento
   const [sessionBars, setSessionBars] = useState({});
+  // Quando cambiano i bilancieri dell'account, le scelte della sessione per un bilanciere che non c'è più escono (come fa il server con
+  // quelle dell'account): un nuovo personalizzato che riceve lo stesso id non deve ritrovarsi gli esercizi scelti per quello eliminato
+  const plateSetup = user?.plate_setup;
+  useEffect(() => {
+    setSessionBars((bars) => {
+      const kept = Object.entries(bars).filter(([, key]) => barExists(key, plateSetup));
+      return kept.length === Object.keys(bars).length ? bars : Object.fromEntries(kept);
+    });
+  }, [plateSetup]);
   // Funzioni Plus e Pro abilitate (user/read.php → features): qui solo per mostrare i comandi,
   // il salvataggio lo controlla record_workout.php
   const [features, setFeatures] = useState([]);
