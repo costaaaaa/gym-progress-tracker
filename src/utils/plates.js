@@ -1,4 +1,4 @@
-import { LB_IN_KG, MAX_WEIGHT, maxWeightInUnit } from './weightUnit';
+import { LB_IN_KG, MAX_WEIGHT, kgToDisplay, maxWeightInUnit } from './weightUnit';
 
 // Dischi e bilancieri: dati fissi, lettura e scrittura di `plate_setup` e calcolo dei dischi per lato. File puro (nessun
 // import da i18n, React o dal browser, niente testi: restituisce dati, le parole le mettono i componenti). Condiviso tra
@@ -27,7 +27,7 @@ export const DEFAULT_BAR_WEIGHTS = {
 export const BAR_MAX = { kg: 50, lb: 110 };
 export const CUSTOM_MAX = 4;
 export const CUSTOM_NAME_MAX = 30;
-const BAR_STEP = 0.25;
+export const BAR_STEP = 0.25;
 
 const quarters = (n) => Math.round(n * 4);
 
@@ -69,8 +69,8 @@ const OTHER_UNIT = { kg: 'lb', lb: 'kg' };
 
 // Peso di un bilanciere nell'altra unità, al quarto di unità e dentro i limiti di quell'unità
 export function convertBarWeight(weight, from, to) {
-  const factor = from === 'kg' ? 1 / LB_IN_KG : LB_IN_KG;
-  return Math.min(BAR_MAX[to], Math.max(BAR_STEP, quarters(weight * factor) / 4));
+  const converted = from === 'kg' ? kgToDisplay(weight, 'lb') : quarters(weight * LB_IN_KG) / 4;
+  return Math.min(BAR_MAX[to], Math.max(BAR_STEP, converted));
 }
 
 // plate_setup dell'account (oggetto di sole differenze, o null) letto per un'unità: i dischi attivi, dal più grande, e i

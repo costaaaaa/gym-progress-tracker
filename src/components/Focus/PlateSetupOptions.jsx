@@ -8,12 +8,11 @@ import { useTranslation } from 'react-i18next';
 import SettingOutcome from '../../pages/account/SettingOutcome';
 import { fieldInRow } from '../../theme/fieldInRow';
 import { radius } from '../../theme/radius';
-import { BAR_MAX, CUSTOM_MAX, CUSTOM_NAME_MAX, PLATES_BY_UNIT } from '../../utils/plates';
+import { BAR_MAX, BAR_STEP, CUSTOM_MAX, CUSTOM_NAME_MAX, PLATES_BY_UNIT } from '../../utils/plates';
 import { CHIP_FONT, TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { formatWeight } from '../../utils/weightFormat';
 
 const NBSP = ' ';
-const STEP = 0.25;
 
 // Un disco: da 44 px, in Lexend come le altre scelte che si premono
 const PLATE = { minHeight: 44, fontSize: '1rem', gap: 0.5, borderRadius: radius.md, ...CHIP_FONT };
@@ -41,7 +40,7 @@ const PlateSetupOptions = ({ form }) => {
   const { unit, draft, errors, platesError, error, status } = form;
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
   const max = number(BAR_MAX[unit]);
-  const step = number(STEP);
+  const step = number(BAR_STEP);
   const catalog = draft.bars.filter((bar) => !bar.custom);
   const custom = draft.bars.filter((bar) => bar.custom);
 
