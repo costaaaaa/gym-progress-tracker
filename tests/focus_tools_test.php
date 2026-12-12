@@ -2,8 +2,8 @@
 // Eseguito da tests/focus_tools.sh (serve un database con lo schema del repo).
 // Argomenti: cartella backend da provare, fase.
 //
-// Strumenti della serie del Focus, lato server: le due opzioni dell'account (focus_tool_technique,
-// focus_tool_suggested_weight), user/read.php, user/update_settings.php e user/export.php.
+// Strumenti della serie del Focus, lato server: le tre opzioni dell'account (focus_tool_technique,
+// focus_tool_suggested_weight, focus_tool_plates), user/read.php, user/update_settings.php e user/export.php.
 $backend = $argv[1];
 require $backend . '/config/database.php';
 require __DIR__ . '/lib/http_test.php';
@@ -54,9 +54,10 @@ function setStored($name, $bits)
     $conn->prepare("UPDATE gym_users SET focus_tool_technique = ?, focus_tool_suggested_weight = ? WHERE username = ?")
         ->execute([(int)$bits[0], (int)$bits[1], $name]);
 }
+// «Dischi» (plates) ha le sue prove in plates_test.php: qui resta acceso
 function tools($technique, $weight)
 {
-    return ['technique' => $technique, 'suggested_weight' => $weight];
+    return ['technique' => $technique, 'suggested_weight' => $weight, 'plates' => true];
 }
 
 echo "Registrazione e lettura\n";
@@ -65,7 +66,7 @@ check('registrazione: 201', $r[0] === 201, $r[2]);
 check('un account nuovo ha le due colonne a 1', stored('ftnew') === '11');
 $n = bearer('ftnew');
 $r = api('GET', '/api/user/read.php', $n);
-check('read.php: focus_tools con le due chiavi booleane, entrambe true', $r[0] === 200 && ($r[1]['focus_tools'] ?? null) === tools(true, true), $r[2]);
+check('read.php: focus_tools con le tre chiavi booleane, tutte true', $r[0] === 200 && ($r[1]['focus_tools'] ?? null) === tools(true, true), $r[2]);
 setStored('ftnew', '10');
 $r = api('GET', '/api/user/read.php', $n);
 check('read.php riporta i valori salvati', ($r[1]['focus_tools'] ?? null) === tools(true, false), $r[2]);
@@ -79,7 +80,7 @@ setStored('ftnew', '11');
 
 echo "Impostazioni\n";
 $r = api('POST', '/api/user/update_settings.php', $n, ['focus_tools' => ['technique' => false]]);
-check('update_settings: una sola chiave → 200 e focus_tools aggiornato (l\'altra resta)',
+check('update_settings: una sola chiave → 200 e focus_tools aggiornato (le altre restano)',
     $r[0] === 200 && ($r[1]['focus_tools'] ?? null) === tools(false, true) && stored('ftnew') === '01', $r[2]);
 check('read.php la rilegge', (api('GET', '/api/user/read.php', $n)[1]['focus_tools']['technique'] ?? null) === false);
 $r = api('POST', '/api/user/update_settings.php', $n, ['focus_tools' => ['suggested_weight' => false]]);
@@ -109,8 +110,9 @@ check('focus_tools vuoto con un\'altra impostazione valida: 200, l\'altra salvat
 setStored('ftnew', '10');
 $r = api('GET', '/api/user/export.php', $n);
 $profile = $r[1]['profile'] ?? [];
-check('export: il profilo ha le due colonne focus_tool_* con i valori salvati',
-    $r[0] === 200 && (string)($profile['focus_tool_technique'] ?? '') === '1' && (string)($profile['focus_tool_suggested_weight'] ?? '') === '0', $r[2]);
+check('export: il profilo ha le tre colonne focus_tool_* con i valori salvati (plates resta al predefinito)',
+    $r[0] === 200 && (string)($profile['focus_tool_technique'] ?? '') === '1' && (string)($profile['focus_tool_suggested_weight'] ?? '') === '0'
+    && (string)($profile['focus_tool_plates'] ?? '') === '1', $r[2]);
 setStored('ftnew', '11');
 
 $bads = [

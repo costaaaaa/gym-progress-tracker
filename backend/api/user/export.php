@@ -49,7 +49,7 @@ try {
     $profile = export_rows($db,
         "SELECT weight_unit, username, email, email_verified_at, pending_email, birth_date, gender, training_start_date, rest_timer_enabled, time_zone,
                 " . User::moduleColumns() . ", modules_chosen_at, " . User::groupVisibilityColumns() . ",
-                home_layout, module_offers_declined, module_offer_at, " . User::focusToolColumns() . ",
+                home_layout, module_offers_declined, module_offer_at, " . User::focusToolColumns() . ", plate_setup, exercise_bars,
                 created_at, password_changed_at, last_login_at
          FROM gym_users WHERE id = ?", array($user_id));
     if (!$profile) {
@@ -65,6 +65,21 @@ try {
     $profile[0]['home_layout'] = home_layout_stored($profile[0]['home_layout']);
     if ($profile[0]['module_offers_declined'] !== null) {
         $profile[0]['module_offers_declined'] = json_decode($profile[0]['module_offers_declined'], true);
+    }
+
+    // Dischi: le preferenze come oggetto e le scelte dei bilancieri come elenco con il nome dell'esercizio (non l'id), in
+    // ordine di id; le voci di esercizi che non esistono più si saltano
+    $profile[0]['plate_setup'] = plate_setup_stored($profile[0]['plate_setup']);
+    $bars = exercise_bars_stored($profile[0]['exercise_bars']);
+    ksort($bars);
+    $profile[0]['exercise_bars'] = array();
+    if ($bars) {
+        $names = export_rows($db, "SELECT id, name FROM gym_exercises WHERE id IN (" . implode(',', array_fill(0, count($bars), '?')) . ")", array_keys($bars));
+        $bar_names = array();
+        foreach ($names as $row) $bar_names[(int) $row['id']] = $row['name'];
+        foreach ($bars as $id => $bar) {
+            if (isset($bar_names[$id])) $profile[0]['exercise_bars'][] = array('exercise' => $bar_names[$id], 'bar' => $bar);
+        }
     }
 
     // Schede -> giorni -> esercizi

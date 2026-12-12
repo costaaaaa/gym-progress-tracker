@@ -128,6 +128,7 @@ return array(
     'settings.modules_invalid' => 'Modulo non supportato.',
     'settings.group_visibility_invalid' => 'Opzione di visibilità non supportata.',
     'settings.focus_tools_invalid' => 'Strumento della serie non supportato.',
+    'settings.plate_setup_invalid' => 'Configurazione dei dischi non supportata.',
     'settings.home_layout_invalid' => 'Disposizione della Home non supportata.',
     'settings.module_offer_invalid' => 'Risposta sul modulo non supportata.',
     'settings.weekly_goal_invalid' => 'Obiettivo settimanale non valido: da 1 a 7 allenamenti.',
