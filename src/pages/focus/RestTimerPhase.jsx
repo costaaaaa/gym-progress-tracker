@@ -77,7 +77,7 @@ export default function RestTimerPhase({
       )}
       <Typography variant="body2" sx={{ color: colors.textSecondary, mb: nextLine ? 0.5 : 4 }}>{nextSet && slotLabel(t, nextSet, 'next')}</Typography>
       {nextLine && <Typography variant="body1" data-testid="rest-next-set" sx={{ color: colors.text, fontWeight: 600, mb: platesLineOn ? 0.5 : 4, textAlign: 'center' }}>{nextLine}</Typography>}
-      {platesLineOn && <RestPlatesLine barKey={plates.barKey} nextWeightKg={nextWeightKg} justDoneWeightKg={justDoneSet?.weight} weightUnit={weightUnit} />}
+      {platesLineOn && <RestPlatesLine plates={plates} nextWeightKg={nextWeightKg} justDoneWeightKg={justDoneSet?.weight} weightUnit={weightUnit} />}
       <Button variant="outlined" size="large" startIcon={<SkipNextIcon />} onClick={onSkip}
         sx={{ ...buttonSx, px: 4, py: 1.5 }}>
         {t('focus.skip_timer')}

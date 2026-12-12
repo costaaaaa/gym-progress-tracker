@@ -5,6 +5,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import RestTimerPhase from './RestTimerPhase';
+import RestPlatesLine from './RestPlatesLine';
 
 // La riga dei dischi legge i dischi attivi dell'account (solo `plate_setup`); le altre prove di questo file non lo leggono
 const auth = vi.hoisted(() => ({ value: null }));
@@ -134,6 +135,17 @@ describe('dischi nel recupero', () => {
     cleanup();
     await renderRest(null, 100, {}, 'en');
     expect(flat(line().textContent)).toBe('Per side 20 · 20');
+  });
+
+  it('la riga decide da sé: senza peso da caricare (0,004 kg si mostra come zero) o con il bilanciere non mostrato non disegna niente', async () => {
+    await i18n.changeLanguage('it');
+    for (const [plates, next] of [[bar, 0.004], [{ barKey: 'olympic', shown: false }, 100], [null, 100], [bar, null]]) {
+      const { container } = render(<ThemeModeProvider><RestPlatesLine plates={plates} nextWeightKg={next} justDoneWeightKg={100} weightUnit="kg" /></ThemeModeProvider>);
+      expect(container.textContent).toBe('');
+      cleanup();
+    }
+    render(<ThemeModeProvider><RestPlatesLine plates={bar} nextWeightKg={100} justDoneWeightKg={100} weightUnit="kg" /></ThemeModeProvider>);
+    expect(flat(line().textContent)).toBe('Stessi dischi');
   });
 
   it('con un altro bilanciere: l\'EZ da 10 kg', async () => {

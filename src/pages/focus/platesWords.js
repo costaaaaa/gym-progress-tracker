@@ -16,7 +16,7 @@ const shownWeight = (kg, unit) => {
 export const typedWeightShown = (weightInput, unit) => shownWeight(fieldToKg(weightInput, unit, MAX_WEIGHT), unit);
 export const kgWeightShown = shownWeight;
 
-// La riga dei dischi nel recupero c'è con la riga «mostrata» (`plates.shown`) e un peso della serie dopo che nell'unità mostrata è
+// La riga dei dischi nel recupero c'è con il bilanciere mostrato (`plates.shown`) e un peso della serie dopo che nell'unità mostrata è
 // maggiore di zero. Lo decide solo questa funzione: la pagina del recupero (per il margine) e la riga leggono da qui.
 export const restPlatesLineOn = (plates, nextWeightKg, weightUnit) =>
   Boolean(plates?.shown) && kgWeightShown(nextWeightKg, isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT) !== null;
