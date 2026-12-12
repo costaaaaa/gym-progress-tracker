@@ -540,6 +540,15 @@ describe('dischi: la riga sotto i campi', () => {
     expect(oldLine()).toBeNull();
   });
 
+  it('manubri (attrezzo senza calcolatore: la pagina non riceve «plates»): resta la riga di #235 e nel menu «⋯» non c\'è «Dischi»', async () => {
+    renderPhase({ plates: null, suggestion: up, currentExercise: { ...props.currentExercise, equipment: 'manubri' } });
+    expect(platesLine()).toBeNull();
+    expect(oldLine()).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }));
+    await screen.findByRole('menuitem', { name: 'Salta esercizio' });
+    expect(screen.queryByRole('menuitem', { name: 'Dischi' })).toBeNull();
+  });
+
   it('macchina senza una scelta dalla finestra: resta la riga di #235', () => {
     renderPhase({ plates: { barKey: 'none', shown: false, onChooseBar: noop }, suggestion: up });
     expect(platesLine()).toBeNull();

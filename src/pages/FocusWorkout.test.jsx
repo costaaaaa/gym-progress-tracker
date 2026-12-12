@@ -5123,7 +5123,7 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
       expect(screen.queryByTestId('rest-plates')).toBeNull();
     });
 
-    it('attrezzo senza calcolatore (macchina senza bilanciere scelto): niente riga né sotto i campi né nel recupero', async () => {
+    it('macchina senza bilanciere scelto: niente riga dei dischi né sotto i campi né nel recupero', async () => {
       withDay(machine);
       await startDay('Push');
       fireEvent.change(weightField(), { target: { value: '40' } });
