@@ -8,7 +8,7 @@ Il kit è separato dall'app: ha un suo `package.json` e non tocca quello di `gym
 
 ## Script
 
-- `shots.mjs <cartella> [porta]`: 91 schermate, di cui 21 del Focus (le 5 del flusso, quelle con un giorno solo, vuoto o con i nomi lunghi, le 5 del peso suggerito, le 2 di Plus, le 2 con le serie fatte sotto i pallini quella con il modulo di correzione aperto e le 3 della finestra «Dischi»), con 390 e 1440 px di larghezza e tema
+- `shots.mjs <cartella> [porta]`: 91 schermate, di cui 21 del Focus (le 5 del flusso, quelle con un giorno solo, vuoto o con i nomi lunghi, le 5 del peso suggerito, le 2 di Plus, le 2 con le serie fatte sotto i pallini, quella con il modulo di correzione aperto e le 3 della finestra «Dischi»), con 390 e 1440 px di larghezza e tema
   chiaro/scuro. Ogni schermata usa un contesto browser nuovo con orologio fisso
   (2026-10-23 10:00, Europe/Rome), `reducedMotion: reduce`, animazioni CSS azzerate, font pronti
   e rete ferma.
