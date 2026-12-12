@@ -386,6 +386,7 @@ describe('il perché del suggerimento', () => {
             if (ok) setCurrent(null);
             return ok;
           }} />
+        <button type="button" onClick={() => setOpen(true)}>Riapri</button>
       </ThemeModeProvider>
     );
   };
@@ -495,10 +496,26 @@ describe('il perché del suggerimento', () => {
 
   it('l\'avviso c\'è una volta sola, anche se la finestra si riapre', async () => {
     onDisableSuggested.mockResolvedValue(true);
-    const { rerender } = render(<Page />);
+    render(<Page />);
     fireEvent.click(disable());
     await waitFor(() => expect(onSuggestedOff).toHaveBeenCalledTimes(1));
-    rerender(<Page />);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Riaperta davvero (il suggerimento è già spento): la finestra c'è e, richiusa, non parte un secondo avviso
+    fireEvent.click(screen.getByRole('button', { name: 'Riapri' }));
+    expect(screen.getByRole('dialog', { name: 'Dischi' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(onSuggestedOff).toHaveBeenCalledTimes(1);
+  });
+
+  it('l\'errore di un salvataggio fallito non resta quando la finestra si riapre', async () => {
+    onDisableSuggested.mockResolvedValue(false);
+    render(<Page />);
+    fireEvent.click(disable());
+    await waitFor(() => expect(within(section()).getByRole('alert').textContent).toBe('Errore nel salvataggio. Riprova.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Riapri' }));
+    expect(within(section()).getByRole('alert').textContent).toBe('');
   });
 });

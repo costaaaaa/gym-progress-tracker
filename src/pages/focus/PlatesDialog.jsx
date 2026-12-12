@@ -13,6 +13,7 @@ import { formatWeight } from '../../utils/weightFormat';
 import { intlLocale } from '../../i18n/format';
 import { explanationText } from './suggestionWords';
 import { platesSentence, plateTokens, typedWeightShown } from './platesWords';
+import useDisableSuggested from './useDisableSuggested';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { LINK_BUTTON } from '../../utils/buttonStyles';
 import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
@@ -79,11 +80,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   const form = usePlateSetupForm();
   const ids = useId();
   const [editing, setEditing] = useState(false);
-  const [disabling, setDisabling] = useState(false);
-  // Esito del salvataggio, letto dentro la finestra (la pagina dietro è nascosta ai lettori di schermo)
-  const [disableError, setDisableError] = useState(false);
-  // Spento lo strumento, l'avviso va alla pagina solo a finestra uscita, quando la pagina si legge di nuovo
-  const announceOff = useRef(false);
+  const off = useDisableSuggested({ open, onDisable: onDisableSuggested, onClose, onSuggestedOff });
   // Il suggerimento che la sezione spiega: resta lo stesso mentre la finestra si chiude, anche se «Non suggerire più» l'ha tolto
   const lastSuggestion = useRef(null);
   if (suggestion) lastSuggestion.current = suggestion;
@@ -112,30 +109,14 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
     form.reset();
     setEditing(true);
   };
-  const disableSuggested = async () => {
-    // Un secondo tocco durante il salvataggio è ignorato
-    if (disabling) return;
-    setDisabling(true);
-    setDisableError(false);
-    const ok = await onDisableSuggested();
-    setDisabling(false);
-    if (ok) {
-      announceOff.current = true;
-      onClose();
-    } else {
-      setDisableError(true);
-    }
-  };
-  // Durante il salvataggio la finestra non si chiude: il fuoco non finisce su un bottone che poi sparisce
-  const close = () => { if (!disabling) onClose(); };
   const saveEditor = async () => {
     if (await form.save()) setEditing(false);
   };
 
   return (
     <>
-      <Dialog open={open} onClose={close} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
-        TransitionProps={{ onExited: () => { if (announceOff.current) { announceOff.current = false; onSuggestedOff(); } } }}
+      <Dialog open={open} onClose={off.close} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
+        TransitionProps={{ onExited: off.afterExit }}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
         <DialogTitle id={`${ids}-title`} sx={{ color: colors.text }}>{t('focus.plates.title')}</DialogTitle>
         <DialogContent>
@@ -196,15 +177,15 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
                 {explained.suggestedKg === null ? t('focus.tools.suggested_weight.name') : t('focus.plates.why_title', { weight: formatWeightInUnit(explained.suggestedKg, unit, intlLocale()) })}
               </Typography>
               <Typography sx={{ fontSize: '1rem', color: colors.textSecondary, mt: 0.5 }}>{explanationText(t, explained, unit)}</Typography>
-              <Typography role="alert" sx={{ color: 'error.main', mt: disableError ? 1 : 0 }}>{disableError ? t('focus.tools.save_error') : ''}</Typography>
+              <Typography role="alert" sx={{ color: 'error.main', mt: off.error ? 1 : 0 }}>{off.error ? t('focus.tools.save_error') : ''}</Typography>
               {/* Occupato ma non disabilitato: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
-              <Button onClick={disableSuggested} aria-disabled={disabling} aria-busy={disabling}
+              <Button onClick={off.disable} aria-disabled={off.busy} aria-busy={off.busy}
                 sx={{ color: colors.textSecondary, minHeight: 44, ml: -1, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
             </Box>
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={close} disabled={disabling} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
+          <Button onClick={off.close} disabled={off.busy} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
         </DialogActions>
       </Dialog>
 

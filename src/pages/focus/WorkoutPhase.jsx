@@ -32,6 +32,7 @@ import FieldFitToText from '../../components/FieldFitToText';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { explanationText } from './suggestionWords';
+import useDisableSuggested from './useDisableSuggested';
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
 const FIELD_BASIS_REM = 7.5;
@@ -82,28 +83,8 @@ export default function WorkoutPhase({
   const [explained, setExplained] = useState(null);
   const [doneOpen, setDoneOpen] = useState(false);
   const [platesOpen, setPlatesOpen] = useState(false);
-  const [disabling, setDisabling] = useState(false);
-  // Esito del salvataggio, letto dentro la finestra (la pagina dietro è nascosta ai lettori di schermo)
-  const [disableError, setDisableError] = useState(false);
   const weightRef = useRef(null);
-  // Spento lo strumento, l'avviso va alla pagina solo a finestra uscita, quando la pagina si legge di nuovo
-  const announceOff = useRef(false);
-  const disableSuggested = async () => {
-    // Un secondo tocco durante il salvataggio è ignorato
-    if (disabling) return;
-    setDisabling(true);
-    setDisableError(false);
-    const ok = await onDisableSuggested();
-    setDisabling(false);
-    if (ok) {
-      announceOff.current = true;
-      setSuggestedOpen(false);
-    } else {
-      setDisableError(true);
-    }
-  };
-  // Durante il salvataggio la finestra non si chiude: il fuoco non finisce su un bottone che poi sparisce
-  const closeSuggested = () => { if (!disabling) setSuggestedOpen(false); };
+  const off = useDisableSuggested({ open: suggestedOpen, onDisable: onDisableSuggested, onClose: () => setSuggestedOpen(false), onSuggestedOff });
   const platesLineOn = Boolean(plates?.shown) && typedWeightShown(weightInput, isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT) !== null;
   const target = slotTarget(currentExercise, currentSetIndex);
   const dotStatuses = Array.from({ length: Number(totalSlotsForCurrentExercise) || 0 }, (_, idx) => setStatus(idx, currentSetIndex, currentSkippedSets));
@@ -259,7 +240,7 @@ export default function WorkoutPhase({
           )}
           {!platesLineOn && suggestion && (
             <SuggestedWeightLine suggestion={suggestion} weightInput={weightInput} weightUnit={weightUnit} onUse={onUseSuggested}
-              onExplain={() => { setDisableError(false); setExplained(suggestion); setSuggestedOpen(true); }} />
+              onExplain={() => { setExplained(suggestion); setSuggestedOpen(true); }} />
           )}
 
           {/* Il riscaldamento non ha tecnica di intensità; con lo strumento spento la riga non c'è */}
@@ -291,13 +272,10 @@ export default function WorkoutPhase({
         stayLabel={t('focus.quit_continue')} exitLabel={t('focus.quit_exit')} destructive />
 
       {/* Spiegazione del peso suggerito. Se «Non suggerire più» ha tolto il bottone, il fuoco va al campo del peso */}
-      <Dialog open={suggestedOpen} onClose={closeSuggested} aria-labelledby="suggested-weight-title" sx={SHRINK_DIALOG_WRAP.rootSx}
+      <Dialog open={suggestedOpen} onClose={off.close} aria-labelledby="suggested-weight-title" sx={SHRINK_DIALOG_WRAP.rootSx}
         TransitionProps={{ onExited: () => {
           if (!suggestion) weightRef.current?.focus();
-          if (announceOff.current) {
-            announceOff.current = false;
-            onSuggestedOff();
-          }
+          off.afterExit();
         } }}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
@@ -305,12 +283,12 @@ export default function WorkoutPhase({
           <DialogContentText sx={{ color: colors.textSecondary }}>
             {explained && explanationText(t, explained, weightUnit)}
           </DialogContentText>
-          <Typography role="alert" sx={{ color: 'error.main', mt: disableError ? 1 : 0 }}>{disableError ? t('focus.tools.save_error') : ''}</Typography>
+          <Typography role="alert" sx={{ color: 'error.main', mt: off.error ? 1 : 0 }}>{off.error ? t('focus.tools.save_error') : ''}</Typography>
         </DialogContent>
         <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
           {/* Occupato ma non disabilitato: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
-          <Button onClick={disableSuggested} aria-disabled={disabling} aria-busy={disabling} sx={{ color: colors.textSecondary, minHeight: 44, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
-          <Button onClick={closeSuggested} disabled={disabling} sx={{ color: colors.text, minHeight: 44 }}>{t('focus.suggested.ok')}</Button>
+          <Button onClick={off.disable} aria-disabled={off.busy} aria-busy={off.busy} sx={{ color: colors.textSecondary, minHeight: 44, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
+          <Button onClick={off.close} disabled={off.busy} sx={{ color: colors.text, minHeight: 44 }}>{t('focus.suggested.ok')}</Button>
         </DialogActions>
       </Dialog>
 
