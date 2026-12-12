@@ -360,3 +360,145 @@ describe('inglese, chiusura e testo ingrandito', () => {
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });
 });
+
+// La spiegazione del suggerimento (#149): con la riga unica «Perché?» non sta più nella schermata, entra qui sotto «Bilancieri e dischi».
+// Come la pagina: la finestra si apre e si chiude, «Non suggerire più» (`onDisableSuggested`) dice se è riuscito e, a finestra uscita,
+// parte l'avviso (`onSuggestedOff`).
+describe('il perché del suggerimento', () => {
+  const UP = { type: 'up', suggestedKg: 100, lastKg: 97.5 };
+  const onDisableSuggested = vi.fn();
+  const onSuggestedOff = vi.fn();
+  beforeEach(() => {
+    onDisableSuggested.mockReset();
+    onSuggestedOff.mockClear();
+  });
+
+  const Page = ({ suggestion = UP, unit = 'kg', weight = '100' }) => {
+    const [open, setOpen] = useState(true);
+    const [current, setCurrent] = useState(suggestion);
+    auth.value = { user: { id: 1 }, weightUnit: unit, updateUser: () => {} };
+    return (
+      <ThemeModeProvider>
+        <PlatesDialog open={open} onClose={() => { onClose(); setOpen(false); }} weightInput={weight} weightUnit={unit} barKey="olympic"
+          onChooseBar={onChooseBar} suggestion={current} onSuggestedOff={onSuggestedOff}
+          onDisableSuggested={async () => {
+            const ok = await onDisableSuggested();
+            if (ok) setCurrent(null);
+            return ok;
+          }} />
+      </ThemeModeProvider>
+    );
+  };
+  const section = () => screen.getByRole('heading', { level: 3 }).parentElement;
+  const disable = () => screen.getByRole('button', { name: 'Non suggerire più' });
+
+  it('senza suggerimento la finestra è quella di prima: né titolo di sezione né «Non suggerire più»', () => {
+    mount();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Non suggerire più' })).toBeNull();
+  });
+
+  it('con un numero: «Perché 100 kg» (h3) e il testo della spiegazione di oggi', () => {
+    render(<Page />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Perché 100 kg' })).toBeTruthy();
+    expect(section().textContent).toContain('L\'ultima volta hai raggiunto l\'obiettivo in tutte le serie a 97,5 kg. Prova 100 kg.');
+  });
+
+  it('senza un numero: «Peso suggerito» e il testo dello scatto', () => {
+    render(<Page suggestion={{ type: 'up_step', suggestedKg: null, lastKg: 40 }} />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Peso suggerito' })).toBeTruthy();
+    expect(section().textContent).toContain('Prova lo scatto successivo del tuo attrezzo.');
+  });
+
+  it('meno serie dell\'ultima volta: il suo testo', () => {
+    render(<Page suggestion={{ type: 'stay', suggestedKg: 60, lastKg: 60, fewerSets: true }} />);
+    expect(section().textContent).toContain('hai fatto meno serie di quelle in scheda');
+  });
+
+  it('in libbre il numero è in libbre', () => {
+    render(<Page unit="lb" weight="225" />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Perché 220,5 lb' })).toBeTruthy();
+  });
+
+  it('in inglese: «Why 100 kg» e «Stop suggesting»', async () => {
+    await i18n.changeLanguage('en');
+    render(<Page />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Why 100 kg' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop suggesting' })).toBeTruthy();
+  });
+
+  it('sta sotto il collegamento «Bilancieri e dischi», e «Non suggerire più» sotto il testo', () => {
+    render(<Page />);
+    const link = screen.getByRole('button', { name: 'Bilancieri e dischi' });
+    const heading = screen.getByRole('heading', { level: 3 });
+    expect(link.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(disable()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('«Non suggerire più» riuscito: la finestra si chiude e solo a finestra uscita parte l\'avviso', async () => {
+    onDisableSuggested.mockResolvedValue(true);
+    render(<Page />);
+    fireEvent.click(disable());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSuggestedOff).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('«Non suggerire più» riuscito: la sezione resta fino all\'uscita (non sparisce mentre la finestra si chiude)', async () => {
+    onDisableSuggested.mockResolvedValue(true);
+    render(<Page />);
+    fireEvent.click(disable());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    // La finestra sta uscendo: il titolo c'è ancora, anche se il suggerimento è già spento
+    expect(screen.queryByRole('heading', { level: 3, name: 'Perché 100 kg' })).toBeTruthy();
+    await waitFor(() => expect(onSuggestedOff).toHaveBeenCalled());
+  });
+
+  it('non riuscito: l\'errore è nella sezione (role alert), la finestra resta aperta e non parte l\'avviso', async () => {
+    onDisableSuggested.mockResolvedValue(false);
+    render(<Page />);
+    // Il tocco dà il fuoco al bottone (fireEvent.click no)
+    disable().focus();
+    fireEvent.click(disable());
+    await waitFor(() => expect(within(section()).getByRole('alert').textContent).toBe('Errore nel salvataggio. Riprova.'));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(onSuggestedOff).not.toHaveBeenCalled();
+    // Il bottone c'è ancora, il fuoco non è caduto: si riprova da lì
+    expect(document.activeElement).toBe(disable());
+  });
+
+  it('dopo un errore si riprova e, se riesce, l\'errore sparisce e la finestra si chiude', async () => {
+    onDisableSuggested.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<Page />);
+    fireEvent.click(disable());
+    await waitFor(() => expect(within(section()).getByRole('alert').textContent).not.toBe(''));
+    fireEvent.click(disable());
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onDisableSuggested).toHaveBeenCalledTimes(2);
+  });
+
+  it('un secondo tocco durante il salvataggio è ignorato e la finestra non si chiude finché non finisce', async () => {
+    let finish;
+    onDisableSuggested.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    render(<Page />);
+    fireEvent.click(disable());
+    fireEvent.click(disable());
+    expect(onDisableSuggested).toHaveBeenCalledTimes(1);
+    expect(disable().getAttribute('aria-busy')).toBe('true');
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Chiudi' }).disabled).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+    finish(false);
+    await waitFor(() => expect(disable().getAttribute('aria-busy')).toBe('false'));
+  });
+
+  it('l\'avviso c\'è una volta sola, anche se la finestra si riapre', async () => {
+    onDisableSuggested.mockResolvedValue(true);
+    const { rerender } = render(<Page />);
+    fireEvent.click(disable());
+    await waitFor(() => expect(onSuggestedOff).toHaveBeenCalledTimes(1));
+    rerender(<Page />);
+    expect(onSuggestedOff).toHaveBeenCalledTimes(1);
+  });
+});

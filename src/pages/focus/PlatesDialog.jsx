@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { visuallyHidden } from '@mui/utils';
 import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -7,9 +7,12 @@ import { useFocusColors } from './useFocusColors';
 import SettingDialog from '../../components/SettingDialog';
 import PlateSetupOptions from '../../components/Focus/PlateSetupOptions';
 import usePlateSetupForm from '../../hooks/usePlateSetupForm';
-import { PLATES_BY_UNIT, platesPerSide, plateGroups, readPlateSetup } from '../../utils/plates';
-import { DEFAULT_WEIGHT_UNIT, MAX_WEIGHT, fieldToKg, isWeightUnit, kgToDisplay, roundCents } from '../../utils/weightUnit';
+import { PLATES_BY_UNIT, platesPerSide, readPlateSetup } from '../../utils/plates';
+import { DEFAULT_WEIGHT_UNIT, formatWeightInUnit, isWeightUnit } from '../../utils/weightUnit';
 import { formatWeight } from '../../utils/weightFormat';
+import { intlLocale } from '../../i18n/format';
+import { explanationText } from './suggestionWords';
+import { platesSentence, plateTokens, typedWeightShown } from './platesWords';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { LINK_BUTTON } from '../../utils/buttonStyles';
 import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
@@ -69,13 +72,22 @@ function BarDrawing({ plates, unit, label, colors }) {
 // sente il cambio con la scelta del bilanciere, il salvataggio delle preferenze o il campo che cambia; nessuno scrive nel campo mentre
 // la finestra, modale, è aperta. Il nome del riquadro è la frase a parole («Per lato: 3 da 20 kg, 1 da 5 kg»): è anche la descrizione
 // della finestra, così all'apertura si sentono i dischi e non solo il titolo. L'elenco scritto con i «·» e il disegno sono muti.
-export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, onChooseBar }) {
+export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, onChooseBar, suggestion, onDisableSuggested, onSuggestedOff }) {
   const { t, i18n } = useTranslation();
   const { colors } = useFocusColors();
   const { user } = useAuth();
   const form = usePlateSetupForm();
   const ids = useId();
   const [editing, setEditing] = useState(false);
+  const [disabling, setDisabling] = useState(false);
+  // Esito del salvataggio, letto dentro la finestra (la pagina dietro è nascosta ai lettori di schermo)
+  const [disableError, setDisableError] = useState(false);
+  // Spento lo strumento, l'avviso va alla pagina solo a finestra uscita, quando la pagina si legge di nuovo
+  const announceOff = useRef(false);
+  // Il suggerimento che la sezione spiega: resta lo stesso mentre la finestra si chiude, anche se «Non suggerire più» l'ha tolto
+  const lastSuggestion = useRef(null);
+  if (suggestion) lastSuggestion.current = suggestion;
+  const explained = suggestion ?? (open ? null : lastSuggestion.current);
 
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
@@ -87,19 +99,11 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   const noBar = bar.key === 'none';
 
   // Il peso del campo, nell'unità mostrata. Vuoto, non valido o zero: non c'è un peso da caricare
-  const typedKg = fieldToKg(weightInput, unit, MAX_WEIGHT);
-  const typed = typedKg === null ? null : kgToDisplay(roundCents(typedKg), unit);
-  const weight = typed === null || typed <= 0 ? null : typed;
+  const weight = typedWeightShown(weightInput, unit);
   const result = weight === null ? null : platesPerSide(weight, bar.weight, active);
 
-  const counts = result ? [...new Set(result.plates)].map((plate) => [plate, result.plates.filter((p) => p === plate).length]) : [];
-  let sentence = t('focus.plates.empty');
-  if (result?.status === 'plates') {
-    sentence = t('focus.plates.per_side_aria', { list: counts.map(([plate, n]) => t('focus.plates.aria_item', { n, weight: `${number(plate)} ${unit}` })).join(', ') });
-  } else if (result) {
-    sentence = t(result.status === 'below_bar' ? 'focus.plates.below_bar' : 'focus.plates.bar_only');
-  }
-  const written = plateGroups(result?.plates ?? []).map(({ plate, count }) => (count > 1 ? `${count}×${number(plate)}` : number(plate)));
+  const sentence = platesSentence(t, result, number, unit);
+  const written = plateTokens(result?.plates ?? [], number);
 
   const BOLD = { fontWeight: 700, color: colors.text, fontSize: '1.125rem', overflowWrap: 'anywhere' };
   const openEditor = (event) => {
@@ -108,13 +112,30 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
     form.reset();
     setEditing(true);
   };
+  const disableSuggested = async () => {
+    // Un secondo tocco durante il salvataggio è ignorato
+    if (disabling) return;
+    setDisabling(true);
+    setDisableError(false);
+    const ok = await onDisableSuggested();
+    setDisabling(false);
+    if (ok) {
+      announceOff.current = true;
+      onClose();
+    } else {
+      setDisableError(true);
+    }
+  };
+  // Durante il salvataggio la finestra non si chiude: il fuoco non finisce su un bottone che poi sparisce
+  const close = () => { if (!disabling) onClose(); };
   const saveEditor = async () => {
     if (await form.save()) setEditing(false);
   };
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
+      <Dialog open={open} onClose={close} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
+        TransitionProps={{ onExited: () => { if (announceOff.current) { announceOff.current = false; onSuggestedOff(); } } }}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
         <DialogTitle id={`${ids}-title`} sx={{ color: colors.text }}>{t('focus.plates.title')}</DialogTitle>
         <DialogContent>
@@ -167,9 +188,23 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
           <ButtonBase onClick={openEditor} aria-haspopup="dialog" sx={[LINK_BUTTON, { mt: 1, borderRadius: radius.sm, textAlign: 'left', color: colors.text }]}>
             {t('plates.title')}
           </ButtonBase>
+
+          {/* Con la riga unica «Perché?» non è più nella schermata: la spiegazione del suggerimento sta qui */}
+          {explained && (
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="h3" sx={{ fontSize: '1rem', fontWeight: 700, color: colors.text }}>
+                {explained.suggestedKg === null ? t('focus.tools.suggested_weight.name') : t('focus.plates.why_title', { weight: formatWeightInUnit(explained.suggestedKg, unit, intlLocale()) })}
+              </Typography>
+              <Typography sx={{ fontSize: '1rem', color: colors.textSecondary, mt: 0.5 }}>{explanationText(t, explained, unit)}</Typography>
+              <Typography role="alert" sx={{ color: 'error.main', mt: disableError ? 1 : 0 }}>{disableError ? t('focus.tools.save_error') : ''}</Typography>
+              {/* Occupato ma non disabilitato: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
+              <Button onClick={disableSuggested} aria-disabled={disabling} aria-busy={disabling}
+                sx={{ color: colors.textSecondary, minHeight: 44, ml: -1, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
+            </Box>
+          )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
+          <Button onClick={close} disabled={disabling} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
         </DialogActions>
       </Dialog>
 

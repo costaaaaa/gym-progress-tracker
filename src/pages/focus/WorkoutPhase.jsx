@@ -15,7 +15,7 @@ import ElapsedClock from './ElapsedClock';
 import QuitDialog from './QuitDialog';
 import { slotLabel } from './slotLabel';
 import { MAX_WEIGHT, isValidReps, plannedSetAt, slotTarget, lastSessionSets, setStatus, setSlot } from '../../utils/focusSession';
-import { formatWeightInUnit, kgToDisplay, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../../utils/weightUnit';
+import { DEFAULT_WEIGHT_UNIT, formatWeightInUnit, isWeightUnit, kgToDisplay, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../../utils/weightUnit';
 import { intlLocale, formatSetText } from '../../i18n/format';
 import { muscleLabel, techniqueLabel } from '../../i18n/labels';
 import { radius } from '../../theme/radius';
@@ -25,11 +25,13 @@ import PlatesDialog from './PlatesDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
 import SuggestedWeightLine from './SuggestedWeightLine';
+import PlatesLine from './PlatesLine';
+import { typedWeightShown } from './platesWords';
 import { fieldInRow } from '../../theme/fieldInRow';
 import FieldFitToText from '../../components/FieldFitToText';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
-import { SUGGESTION_WORDS } from './suggestionWords';
+import { explanationText } from './suggestionWords';
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
 const FIELD_BASIS_REM = 7.5;
@@ -102,6 +104,7 @@ export default function WorkoutPhase({
   };
   // Durante il salvataggio la finestra non si chiude: il fuoco non finisce su un bottone che poi sparisce
   const closeSuggested = () => { if (!disabling) setSuggestedOpen(false); };
+  const platesLineOn = Boolean(plates?.shown) && typedWeightShown(weightInput, isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT) !== null;
   const target = slotTarget(currentExercise, currentSetIndex);
   const dotStatuses = Array.from({ length: Number(totalSlotsForCurrentExercise) || 0 }, (_, idx) => setStatus(idx, currentSetIndex, currentSkippedSets));
   const doneCount = dotStatuses.filter((status) => status === 'done').length;
@@ -246,8 +249,15 @@ export default function WorkoutPhase({
             </FieldFitToText>
           </Box>
 
-          {/* Il peso suggerito: una riga di testo sotto i campi (il bottone di prima stava nel riquadro «Ultima volta») */}
-          {suggestion && (
+          {/* I dischi (#149): una riga sola sotto i campi, con la coda del suggerimento (la sua spiegazione sta nella finestra «Dischi»).
+              Con lo strumento spento, un attrezzo senza calcolatore, un bilanciere non ancora scelto (macchina, senza attrezzo) o il
+              campo senza un peso valido maggiore di zero, resta la riga del peso suggerito (#235): il bottone di prima stava nel
+              riquadro «Ultima volta» */}
+          {platesLineOn && (
+            <PlatesLine suggestion={suggestion} weightInput={weightInput} weightUnit={weightUnit} barKey={plates.barKey}
+              onOpen={() => setPlatesOpen(true)} onUseSuggested={onUseSuggested} />
+          )}
+          {!platesLineOn && suggestion && (
             <SuggestedWeightLine suggestion={suggestion} weightInput={weightInput} weightUnit={weightUnit} onUse={onUseSuggested}
               onExplain={() => { setDisableError(false); setExplained(suggestion); setSuggestedOpen(true); }} />
           )}
@@ -272,7 +282,8 @@ export default function WorkoutPhase({
           aperta (arriva lo storico dopo una bozza ripresa) */}
       {plates && (
         <PlatesDialog open={platesOpen} onClose={() => setPlatesOpen(false)} weightInput={weightInput} weightUnit={weightUnit}
-          barKey={plates.barKey} onChooseBar={plates.onChooseBar} />
+          barKey={plates.barKey} onChooseBar={plates.onChooseBar}
+          suggestion={suggestion} onDisableSuggested={onDisableSuggested} onSuggestedOff={onSuggestedOff} />
       )}
 
       <QuitDialog open={quitDialogOpen} onClose={onCloseQuitDialog} onConfirm={onConfirmQuit}
@@ -292,10 +303,7 @@ export default function WorkoutPhase({
         <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>
-            {explained && t(explained.fewerSets ? 'focus.suggested.text_stay_fewer' : SUGGESTION_WORDS[explained.type].explanation, {
-              last: formatWeightInUnit(explained.lastKg, weightUnit, intlLocale()),
-              next: formatWeightInUnit(explained.suggestedKg, weightUnit, intlLocale()),
-            })}
+            {explained && explanationText(t, explained, weightUnit)}
           </DialogContentText>
           <Typography role="alert" sx={{ color: 'error.main', mt: disableError ? 1 : 0 }}>{disableError ? t('focus.tools.save_error') : ''}</Typography>
         </DialogContent>

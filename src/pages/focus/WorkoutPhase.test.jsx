@@ -1,11 +1,15 @@
 // Esercizio di Focus: chip "Ultima volta" (una serie senza peso, "8 rip" / "8 reps", segue la lingua) e barra in alto (contatore al centro)
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, within, cleanup, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
 import { isInlineContainer, containerRulesOf, inputRulesOf, ownRulesOf, pseudoRulesOf } from '../../test/containerCss';
+
+// L'account serve alla riga dei dischi e alla finestra «Dischi» (solo `plate_setup`); le altre prove di questo file non lo leggono
+const auth = vi.hoisted(() => ({ value: null }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
 
 const noop = () => {};
 const props = {
@@ -483,5 +487,164 @@ describe('peso suggerito: riga sotto i campi', () => {
     expect(getComputedStyle(line()).display).toBe('block');
     // A 320 px la prima forma va a capo in due righe: «balance» le divide pari
     expect(ownRulesOf(line())).toContain('text-wrap:balance');
+  });
+});
+
+// La riga unica dei dischi (#149) al posto di quella del peso suggerito: quando c'è e quando resta quella di #235
+describe('dischi: la riga sotto i campi', () => {
+  const NB = '\u00a0';
+  const up = { type: 'up', suggestedKg: 100, lastKg: 97.5 };
+  const bar = { barKey: 'olympic', shown: true, onChooseBar: noop };
+  const onUseSuggested = vi.fn();
+  const onDisableSuggested = vi.fn();
+  const onSuggestedOff = vi.fn();
+  beforeEach(async () => {
+    await i18n.changeLanguage('it');
+    auth.value = { user: { id: 1, plate_setup: null }, weightUnit: 'kg', updateUser: noop };
+    onUseSuggested.mockClear();
+    onDisableSuggested.mockReset();
+    onSuggestedOff.mockClear();
+  });
+  const renderPhase = (extra = {}) => render(
+    <ThemeModeProvider>
+      <WorkoutPhase {...props} exerciseTransition weightUnit="kg" weightInput="100" canEditSession plates={bar} suggestion={null}
+        onUseSuggested={onUseSuggested} onDisableSuggested={onDisableSuggested} onSuggestedOff={onSuggestedOff} {...extra} />
+    </ThemeModeProvider>,
+  );
+  const platesLine = () => screen.queryByTestId('plates-line');
+  const oldLine = () => screen.queryByRole('group', { name: 'Peso suggerito' });
+  const row = () => within(platesLine()).getByRole('button', { name: /^Per lato/ });
+  const flat = (text) => text.replaceAll(NB, ' ');
+
+  it('bilanciere con un peso nel campo: la riga dei dischi, e quella di #235 non c\'è', () => {
+    renderPhase({ suggestion: up });
+    expect(flat(platesLine().textContent)).toBe('Per lato 20 · 20 · ↑ +2,5 kg');
+    expect(oldLine()).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Perché\?/ })).toBeNull();
+  });
+
+  it('senza suggerimento: solo i dischi', () => {
+    renderPhase();
+    expect(flat(platesLine().textContent)).toBe('Per lato 20 · 20');
+  });
+
+  it('strumento «Dischi» spento (nessuna scelta di bilanciere per la pagina): resta la riga di #235', () => {
+    renderPhase({ plates: null, suggestion: up });
+    expect(platesLine()).toBeNull();
+    expect(flat(oldLine().textContent)).toBe('↑ +2,5 kg rispetto all\'ultima volta · Perché?');
+  });
+
+  it('strumento spento e senza suggerimento: nessuna riga', () => {
+    renderPhase({ plates: null });
+    expect(platesLine()).toBeNull();
+    expect(oldLine()).toBeNull();
+  });
+
+  it('macchina senza una scelta dalla finestra: resta la riga di #235', () => {
+    renderPhase({ plates: { barKey: 'none', shown: false, onChooseBar: noop }, suggestion: up });
+    expect(platesLine()).toBeNull();
+    expect(oldLine()).toBeTruthy();
+  });
+
+  it('macchina con una scelta: la riga dei dischi, col bilanciere scelto', () => {
+    renderPhase({ plates: { barKey: 'ez', shown: true, onChooseBar: noop } });
+    expect(flat(platesLine().textContent)).toBe('Per lato 20 · 20 · 5');
+  });
+
+  it('campo vuoto, zero o non valido: resta la riga di #235 (la forma «da usare»)', () => {
+    renderPhase({ weightInput: '', suggestion: up });
+    expect(platesLine()).toBeNull();
+    expect(flat(oldLine().textContent)).toBe('↑ +2,5 kg rispetto all\'ultima volta · Perché?');
+    cleanup();
+    renderPhase({ weightInput: '0', suggestion: up });
+    expect(platesLine()).toBeNull();
+    expect(oldLine()).toBeTruthy();
+  });
+
+  it('campo vuoto e nessun suggerimento: nessuna riga', () => {
+    renderPhase({ weightInput: '' });
+    expect(platesLine()).toBeNull();
+    expect(oldLine()).toBeNull();
+  });
+
+  it('serie di riscaldamento: ci sono i dischi (senza suggerimento, solo quelli)', () => {
+    renderPhase({ weightInput: '60', currentSlot: { isWarmup: true, warmupIndex: 0, warmupCount: 1, workingIndex: 0, workingCount: 1 } });
+    expect(flat(platesLine().textContent)).toBe('Per lato 20');
+  });
+
+  it('la riga sta dopo i campi e prima del pulsante «Conferma serie»', () => {
+    renderPhase();
+    const reps = screen.getByLabelText('Ripetizioni');
+    const confirm = screen.getByRole('button', { name: 'Conferma serie' });
+    expect(reps.compareDocumentPosition(platesLine()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(platesLine().compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('il clic sulla riga apre la finestra «Dischi», con la spiegazione sotto «Bilancieri e dischi»', () => {
+    renderPhase({ suggestion: up });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(row());
+    const dialog = screen.getByRole('dialog', { name: 'Dischi' });
+    expect(within(dialog).getByRole('heading', { level: 3, name: `Perché 100${NB}kg` })).toBeTruthy();
+  });
+
+  it('«Usa» scrive il suggerito e non apre la finestra', () => {
+    renderPhase({ weightInput: '95', suggestion: up });
+    fireEvent.click(screen.getByRole('button', { name: `Usa 100${NB}kg` }));
+    expect(onUseSuggested).toHaveBeenCalledWith('100');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('«Chiudi» riporta il fuoco sul bottone della riga', async () => {
+    renderPhase({ suggestion: up });
+    fireEvent.click(row());
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(row());
+  });
+
+  it('aperta dal menu «⋯» la finestra ha la stessa spiegazione, e alla chiusura il fuoco torna su «⋯»', async () => {
+    renderPhase({ suggestion: up });
+    const more = screen.getByRole('button', { name: 'Altre azioni' });
+    fireEvent.click(more);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Dischi' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Dischi' });
+    expect(within(dialog).getByRole('heading', { level: 3, name: `Perché 100${NB}kg` })).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(more));
+  });
+
+  it('senza suggerimento la finestra non ha la sezione «Perché»', () => {
+    renderPhase();
+    fireEvent.click(row());
+    expect(within(screen.getByRole('dialog', { name: 'Dischi' })).queryByRole('heading', { level: 3 })).toBeNull();
+  });
+
+  it('«Non suggerire più» dalla finestra «Dischi»: se riesce la finestra si chiude e parte l\'avviso', async () => {
+    onDisableSuggested.mockResolvedValue(true);
+    renderPhase({ suggestion: up });
+    fireEvent.click(row());
+    fireEvent.click(screen.getByRole('button', { name: 'Non suggerire più' }));
+    await waitFor(() => expect(onSuggestedOff).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('«Non suggerire più» non riuscito: la finestra resta e l\'errore si vede', async () => {
+    onDisableSuggested.mockResolvedValue(false);
+    renderPhase({ suggestion: up });
+    fireEvent.click(row());
+    fireEvent.click(screen.getByRole('button', { name: 'Non suggerire più' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Errore nel salvataggio. Riprova.'));
+    expect(screen.getByRole('dialog', { name: 'Dischi' })).toBeTruthy();
+    expect(onSuggestedOff).not.toHaveBeenCalled();
+  });
+
+  it('la finestra della riga di #235 non cambia: «Perché?» apre ancora la sua spiegazione quando la riga dei dischi non c\'è', () => {
+    renderPhase({ plates: null, suggestion: up });
+    fireEvent.click(screen.getByRole('button', { name: /^Perché\?/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Peso suggerito' });
+    expect(dialog.textContent).toContain('Prova 100');
+    expect(within(dialog).getByRole('button', { name: 'Non suggerire più' })).toBeTruthy();
   });
 });
