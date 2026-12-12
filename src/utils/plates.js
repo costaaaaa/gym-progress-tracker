@@ -132,12 +132,17 @@ export function parseBarWeight(text, unit) {
   return n >= BAR_STEP && n <= BAR_MAX[unit] && Number.isInteger(n * 4) ? n : null;
 }
 
-// Il nome di un bilanciere personalizzato senza gli spazi attorno, o null se non è da 1 a 30 caratteri (o ha a capo e
-// altri caratteri di controllo)
+// Il nome di un bilanciere personalizzato senza gli spazi Unicode attorno, o null se non è valido: le stesse regole del
+// server (backend/lib/plate_rules.php). Da 1 a 30 punti di codice; rifiutati i caratteri di controllo, i separatori di
+// riga e di paragrafo e i caratteri di formato (larghezza zero, inversione del testo...) tranne il joiner U+200D delle
+// emoji composte; serve almeno un carattere visibile (non spazio, controllo, formato né segno combinante).
 export function cleanBarName(text) {
-  const name = String(text ?? '').trim();
+  const name = String(text ?? '').replace(/^\p{Z}+|\p{Z}+$/gu, '');
   const length = [...name].length;
-  return length >= 1 && length <= CUSTOM_NAME_MAX && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(name) ? name : null;
+  const valid = length >= 1 && length <= CUSTOM_NAME_MAX
+    && !/[\p{Cc}\p{Zl}\p{Zp}]|(?!\u200D)\p{Cf}/u.test(name)
+    && /[^\p{Z}\p{Cc}\p{Cf}\p{M}]/u.test(name);
+  return valid ? name : null;
 }
 
 // Id del prossimo bilanciere personalizzato (c1, c2...) dato quelli già usati: mai uno già usato

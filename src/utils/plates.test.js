@@ -306,6 +306,34 @@ describe('regole dei campi', () => {
     expect(cleanBarName('a\nb')).toBeNull();
   });
 
+  it('nome del personalizzato: le stesse regole del server sui caratteri invisibili', () => {
+    expect(cleanBarName('\u200B')).toBeNull(); // spazio a larghezza zero
+    expect(cleanBarName('Casa\u00ADbis')).toBeNull(); // trattino morbido
+    expect(cleanBarName('Casa\u202Eabc')).toBeNull(); // inversione del testo
+    expect(cleanBarName('\uFEFFCasa')).toBeNull();
+    expect(cleanBarName('\u0301')).toBeNull(); // solo un accento combinante
+    expect(cleanBarName('a\u2028b')).toBeNull(); // separatore di riga
+    expect(cleanBarName('a\u2029b')).toBeNull(); // separatore di paragrafo
+  });
+
+  it('nome del personalizzato: emoji composte, accenti e spazi interni si accettano', () => {
+    expect(cleanBarName('Bilanciere \u{1F3CB}\uFE0F\u200D\u2642\uFE0F')).toBe('Bilanciere \u{1F3CB}\uFE0F\u200D\u2642\uFE0F');
+    expect(cleanBarName('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}')).toBe('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}');
+    expect(cleanBarName('Perch\u00E9 e\u0301')).toBe('Perch\u00E9 e\u0301');
+    expect(cleanBarName('Il mio  bilanciere')).toBe('Il mio  bilanciere');
+  });
+
+  it('nome del personalizzato: gli spazi Unicode in testa e in coda si tolgono', () => {
+    expect(cleanBarName('\u00A0\u3000Casa\u2003')).toBe('Casa');
+    expect(cleanBarName('\u00A0\u3000')).toBeNull();
+  });
+
+  it('nome del personalizzato: 30 punti di codice sì, 31 no (le emoji composte contano per i loro punti)', () => {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'; // 5 punti di codice
+    expect(cleanBarName(family.repeat(6))).toBe(family.repeat(6));
+    expect(cleanBarName(`${family.repeat(6)}a`)).toBeNull();
+  });
+
   it('id del prossimo personalizzato: c1, c2... mai uno già usato', () => {
     expect(nextCustomId([])).toBe('c1');
     expect(nextCustomId(['c1'])).toBe('c2');
