@@ -2,7 +2,7 @@
 // divieto di chiudere mentre si salva.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
-import { ThemeModeProvider } from '../../context/ThemeModeContext';
+import { ThemeModeProvider } from '../context/ThemeModeContext';
 import SettingDialog from './SettingDialog';
 
 beforeEach(() => localStorage.setItem('themeMode', 'light'));

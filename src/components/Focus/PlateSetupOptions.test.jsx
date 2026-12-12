@@ -10,7 +10,7 @@ import i18n from '../../i18n';
 import { json } from '../../test/dom';
 import { dialogReflows } from '../../test/dialogWrap';
 import { ownRulesOf } from '../../test/containerCss';
-import SettingDialog from '../../pages/account/SettingDialog';
+import SettingDialog from '../SettingDialog';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));

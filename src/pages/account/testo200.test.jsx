@@ -5,7 +5,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { dialogReflows } from '../../test/dialogWrap';
 import { isInlineContainer, ownRulesOf } from '../../test/containerCss';
-import SettingDialog from './SettingDialog';
+import SettingDialog from '../../components/SettingDialog';
 import ValueRow from './ValueRow';
 import PasswordCard from './PasswordCard';
 import ConsentCard from './ConsentCard';
