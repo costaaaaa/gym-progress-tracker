@@ -144,13 +144,13 @@ const PlateSetupOptions = ({ form }) => {
                 FormHelperTextProps={{ sx: { fontSize: '1rem' } }}
               />
               <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1, mt: 1.5 }}>
-                {weightField(bar, t('plates.custom.weight'), t('plates.bars.weight_label', { name }), fieldInRow(5.5), noteId)}
+                {weightField(bar, t('plates.custom.weight'), t('plates.bars.weight_label', { name }), fieldInRow(5), noteId)}
                 <Button
                   type="button"
                   onClick={() => form.removeCustom(bar.key)}
                   aria-label={t('plates.custom.remove', { name })}
                   startIcon={<DeleteOutlineIcon />}
-                  sx={{ minHeight: 44, fontSize: '1rem', flexShrink: 0 }}
+                  sx={{ minHeight: 44, fontSize: '1rem', px: 1, flexShrink: 0 }}
                 >
                   {t('common.delete')}
                 </Button>
