@@ -2,8 +2,8 @@
 // Eseguito da tests/focus_tools.sh (serve un database con lo schema del repo).
 // Argomenti: cartella backend da provare, fase.
 //
-// Strumenti della serie del Focus, lato server: le due opzioni dell'account (focus_tool_technique,
-// focus_tool_suggested_weight), user/read.php, user/update_settings.php e user/export.php.
+// Strumenti della serie del Focus, lato server: le tre opzioni dell'account (focus_tool_technique,
+// focus_tool_suggested_weight, focus_tool_plates), user/read.php, user/update_settings.php e user/export.php.
 $backend = $argv[1];
 require $backend . '/config/database.php';
 require __DIR__ . '/lib/http_test.php';
@@ -66,7 +66,7 @@ check('registrazione: 201', $r[0] === 201, $r[2]);
 check('un account nuovo ha le due colonne a 1', stored('ftnew') === '11');
 $n = bearer('ftnew');
 $r = api('GET', '/api/user/read.php', $n);
-check('read.php: focus_tools con le due chiavi booleane, entrambe true', $r[0] === 200 && ($r[1]['focus_tools'] ?? null) === tools(true, true), $r[2]);
+check('read.php: focus_tools con le tre chiavi booleane, tutte true', $r[0] === 200 && ($r[1]['focus_tools'] ?? null) === tools(true, true), $r[2]);
 setStored('ftnew', '10');
 $r = api('GET', '/api/user/read.php', $n);
 check('read.php riporta i valori salvati', ($r[1]['focus_tools'] ?? null) === tools(true, false), $r[2]);
