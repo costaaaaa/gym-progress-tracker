@@ -245,6 +245,25 @@ describe('personalizzati', () => {
     expect(sentBodies()).toEqual([{ plate_setup: setup }]);
   });
 
+  it('nome a tutta larghezza; nota di conversione ed errore del peso fuori dal campo, legati a lui, nel gruppo', async () => {
+    const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
+    mount({ id: 1, weight_unit: 'lb', plate_setup: setup });
+    const group = screen.getByRole('group', { name: 'Bilanciere personalizzato: Casa' });
+    expect(within(group).getByRole('textbox', { name: 'Nome' }).closest('.MuiTextField-root').classList.contains('MuiFormControl-fullWidth')).toBe(true);
+    const weight = within(group).getByRole('textbox', { name: /^Peso: / });
+    const note = document.getElementById(weight.getAttribute('aria-describedby'));
+    expect(note.textContent).toBe('Convertito da kg. Correggilo se serve.');
+    expect(group.contains(note)).toBe(true);
+    expect(weight.closest('.MuiTextField-root').contains(note)).toBe(false);
+    fireEvent.change(weight, { target: { value: '999' } });
+    await save();
+    const error = document.getElementById(weight.getAttribute('aria-describedby'));
+    expect(error.textContent).toBe('Da 0,25 a 110 lb, a passi di 0,25.');
+    expect(group.contains(error)).toBe(true);
+    expect(weight.closest('.MuiTextField-root').contains(error)).toBe(false);
+    expect(weight.getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('corretto il peso, la nota sparisce e il peso si scrive in lb', async () => {
     const setup = { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Casa' }] };
     mount({ id: 1, weight_unit: 'lb', plate_setup: setup });
@@ -355,23 +374,43 @@ describe('inglese', () => {
 
 // Testo al 200% e 320 px: jsdom non fa il layout, si controlla il CSS scritto (la prova vera è la misura in browser)
 describe('testo grande e schermi stretti', () => {
-  it('la finestra va a capo e le colonne dei dischi e dei bilancieri hanno un minimo in rem, quindi a 200% scendono a una', () => {
-    const Dialog = () => {
-      const form = usePlateSetupForm();
-      return <SettingDialog open title="Bilancieri e dischi" onClose={() => {}} onSave={() => {}}><PlateSetupOptions form={form} /></SettingDialog>;
-    };
-    const Wrapper = () => {
-      auth.value = { user: { id: 1, plate_setup: { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Bilanciere con un nome molto lungo' }] } }, weightUnit: 'kg', updateUser: () => {} };
-      return <ThemeModeProvider><Dialog /></ThemeModeProvider>;
-    };
+  const Dialog = () => {
+    const form = usePlateSetupForm();
+    return <SettingDialog open title="Bilancieri e dischi" onClose={() => {}} onSave={() => {}}><PlateSetupOptions form={form} /></SettingDialog>;
+  };
+  const Wrapper = () => {
+    auth.value = { user: { id: 1, plate_setup: { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Bilanciere con un nome lungo' }] } }, weightUnit: 'kg', updateUser: () => {} };
+    return <ThemeModeProvider><Dialog /></ThemeModeProvider>;
+  };
+
+  it('le colonne dei dischi e dei bilancieri hanno un minimo in rem che non supera mai la larghezza disponibile, quindi a 200% non escono dalla finestra', () => {
     render(<Wrapper />);
     expect(dialogReflows({ grown: true })).toBe(true);
     const discs = screen.getByRole('group', { name: 'Dischi' });
-    expect(ownRulesOf(discs)).toMatch(/grid-template-columns:repeat\(auto-fill, minmax\(5\.5rem, 1fr\)\)/);
+    expect(ownRulesOf(discs)).toMatch(/grid-template-columns:repeat\(auto-fill, minmax\(min\(5\.5rem, 100%\), 1fr\)\)/);
     const bars = field('Peso: Olimpico').closest('.MuiTextField-root').parentElement.parentElement;
-    expect(ownRulesOf(bars)).toMatch(/grid-template-columns:repeat\(auto-fill, minmax\(9rem, 1fr\)\)/);
-    const custom = screen.getByRole('group', { name: /Bilanciere personalizzato/ });
-    expect(ownRulesOf(custom)).toMatch(/flex-wrap:wrap/);
+    expect(ownRulesOf(bars)).toMatch(/grid-template-columns:repeat\(auto-fill, minmax\(min\(9rem, 100%\), 1fr\)\)/);
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
+  });
+
+  it('il valore di un disco non va mai a capo', () => {
+    render(<Wrapper />);
+    screen.getAllByRole('button', { name: /^Disco da / }).forEach((b) => expect(ownRulesOf(b)).toMatch(/white-space:nowrap/));
+  });
+
+  it('un disco spento ha il testo del colore principale, come uno acceso', () => {
+    render(<Wrapper />);
+    const off = disc('Disco da 25 kg');
+    const on = disc('Disco da 20 kg');
+    expect(off.getAttribute('aria-pressed')).toBe('false');
+    expect(on.getAttribute('aria-pressed')).toBe('true');
+    expect(getComputedStyle(off).color).toBe(getComputedStyle(on).color);
+  });
+
+  it('«Aggiungi bilanciere» e «Ripristina predefiniti» tengono il testo a sinistra quando vanno a capo', () => {
+    render(<Wrapper />);
+    ['Aggiungi bilanciere', 'Ripristina predefiniti'].forEach((name) => {
+      expect(ownRulesOf(screen.getByRole('button', { name }))).toMatch(/text-align:left/);
+    });
   });
 });
