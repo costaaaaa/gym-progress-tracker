@@ -8,6 +8,9 @@ import usePlateSetupForm from '../../hooks/usePlateSetupForm';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import { json } from '../../test/dom';
+import { dialogReflows } from '../../test/dialogWrap';
+import { ownRulesOf } from '../../test/containerCss';
+import SettingDialog from '../../pages/account/SettingDialog';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -320,5 +323,28 @@ describe('inglese', () => {
     expect(field('Smith machine bar weight')).toBeTruthy();
     expect(screen.getByRole('button', { name: '20 kg plate' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Restore defaults' })).toBeTruthy();
+  });
+});
+
+// Testo al 200% e 320 px: jsdom non fa il layout, si controlla il CSS scritto (la prova vera è la misura in browser)
+describe('testo grande e schermi stretti', () => {
+  it('la finestra va a capo e le colonne dei dischi e dei bilancieri hanno un minimo in rem, quindi a 200% scendono a una', () => {
+    const Dialog = () => {
+      const form = usePlateSetupForm();
+      return <SettingDialog open title="Bilancieri e dischi" onClose={() => {}} onSave={() => {}}><PlateSetupOptions form={form} /></SettingDialog>;
+    };
+    const Wrapper = () => {
+      auth.value = { user: { id: 1, plate_setup: { kg: { bars: { c1: 8 } }, custom: [{ id: 'c1', name: 'Bilanciere con un nome molto lungo' }] } }, weightUnit: 'kg', updateUser: () => {} };
+      return <ThemeModeProvider><Dialog /></ThemeModeProvider>;
+    };
+    render(<Wrapper />);
+    expect(dialogReflows({ grown: true })).toBe(true);
+    const discs = screen.getByRole('group', { name: 'Dischi' });
+    expect(ownRulesOf(discs)).toMatch(/grid-template-columns:repeat\(auto-fill, minmax\(5\.5rem, 1fr\)\)/);
+    const bars = field('Peso del bilanciere Olimpico').closest('.MuiTextField-root').parentElement.parentElement;
+    expect(ownRulesOf(bars)).toMatch(/grid-template-columns:repeat\(auto-fill, minmax\(9rem, 1fr\)\)/);
+    const custom = screen.getByRole('group', { name: /Bilanciere personalizzato/ });
+    expect(ownRulesOf(custom)).toMatch(/flex-wrap:wrap/);
+    expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });
 });
