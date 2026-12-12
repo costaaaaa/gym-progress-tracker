@@ -5,6 +5,7 @@ import { currentTimeZone } from '../utils/workoutTime';
 import { loginWithNext } from '../utils/safeNext';
 import { isAuthPath } from '../i18n/paths';
 import { DEFAULT_WEIGHT_UNIT, isWeightUnit } from '../utils/weightUnit';
+import { isPlainObject } from '../utils/isPlainObject';
 
 // Crea il contesto di autenticazione
 const AuthContext = createContext(null);
@@ -24,9 +25,6 @@ const emailStateFrom = (data) => ({
   // Messaggio del server dell'ultima conferma (vedi refreshEmailState); sempre presente, vuoto se non c'è
   outcome: '',
 });
-
-// `modules`, `group_visibility`, `focus_tools`, `plate_setup` ed `exercise_bars` di user/read.php: un oggetto semplice (se non lo è, il server è vecchio o la risposta è rovinata e non si tocca nulla)
-const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 // Scrive la copia dell'utente in localStorage e restituisce lo stesso valore, da usare dentro setUser: tutte le modifiche passano da qui
 const cacheUser = (next) => {

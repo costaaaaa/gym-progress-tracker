@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '../config';
+import { isPlainObject } from '../utils/isPlainObject';
 
 // Salva le preferenze di dischi e bilancieri: `setup` è l'oggetto di sole differenze (vedi writePlateSetup) o null
 // (tutto predefinito), e sostituisce intero il precedente. Non lancia mai: { ok: true, plateSetup, exerciseBars } con
@@ -12,8 +13,7 @@ export const savePlateSetup = async (setup) => {
       body: JSON.stringify({ plate_setup: setup }),
     });
     const data = await response.json().catch(() => null);
-    const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-    if (!response.ok || data?.success !== true || !(data.plate_setup === null || isObject(data.plate_setup)) || !isObject(data.exercise_bars)) {
+    if (!response.ok || data?.success !== true || !(data.plate_setup === null || isPlainObject(data.plate_setup)) || !isPlainObject(data.exercise_bars)) {
       return { ok: false };
     }
     return { ok: true, plateSetup: data.plate_setup, exerciseBars: data.exercise_bars };
