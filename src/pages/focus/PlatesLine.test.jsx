@@ -225,11 +225,11 @@ describe('i controlli', () => {
     expect([...row().parentElement.children]).toEqual([row()]);
   });
 
-  it('il contorno del fuoco da tastiera sta fuori dalla riga, a 2 px, e non tocca il testo', () => {
+  it('il contorno del fuoco da tastiera sta fuori dalla riga, a 1 px (la riga parte 4 px sotto i campi, così l’anello non arriva al loro bordo), e non tocca il testo', () => {
     mount();
     const ring = pseudoRulesOf(row(), '.Mui-focusVisible::before');
     expect(ring).toContain('outline:2px solid');
-    expect(ring.slice(ring.lastIndexOf('outline-offset'))).toMatch(/^outline-offset:2px/);
+    expect(ring.slice(ring.lastIndexOf('outline-offset'))).toMatch(/^outline-offset:1px/);
   });
 
   it('dopo «Usa» il fuoco va sul bottone della riga: «Usa» sparisce con il cambio di coda e il fuoco non cade sulla pagina', () => {

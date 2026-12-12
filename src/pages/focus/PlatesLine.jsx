@@ -25,7 +25,7 @@ const Separator = () => <><Box component="span" aria-hidden="true">{`${NBSP}·`}
 // sola differenza; niente, senza suggerimento.
 // Il bottone della riga non ha posizione: il suo ::before si stende sulla riga (position: relative) e «Usa» gli sta sopra. Un
 // <button> è sempre un blocco in linea, quindi il testo va a capo dentro ciascuno dei due. Il contorno del fuoco da tastiera sta fuori
-// dalla riga (2 px di distanza), così non tocca il testo.
+// dalla riga (1 px di distanza: la riga parte 4 px sotto i campi, e con 2 px l’anello arriverebbe al loro bordo), così non tocca il testo.
 // Niente aria-live: la riga cambia a ogni tasto mentre si scrive il peso. Il nome del bottone è la frase della finestra
 // («Per lato: 2 da 20 kg») più la coda quando è testo; i «·» e la freccia sono muti.
 export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey, onOpen, onUseSuggested }) {
@@ -87,7 +87,7 @@ export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey
     borderRadius: radius.md, maxWidth: '100%',
     '&.Mui-focusVisible': { outline: 'none' },
     '&::before': { content: '""', position: 'absolute', inset: 0, borderRadius: radius.md },
-    '&.Mui-focusVisible::before': { outline: `2px solid ${colors.text}`, outlineOffset: '2px' },
+    '&.Mui-focusVisible::before': { outline: `2px solid ${colors.text}`, outlineOffset: '1px' },
   };
 
   return (
