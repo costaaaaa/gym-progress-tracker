@@ -501,66 +501,75 @@ class User
             $allowed[] = 'focus_tool_' . $key;
             $flags[] = 'focus_tool_' . $key;
         }
-        $sets = array();
-        $values = array();
-        if (array_key_exists('home_layout', $fields)) {
-            $sets[] = "home_layout = :home_layout";
-            $values['home_layout'] = $fields['home_layout'] === null ? null : json_encode($fields['home_layout']);
-        }
-        $plate_lock = array_key_exists('plate_setup', $fields);
-        if ($plate_lock) {
-            $this->conn->beginTransaction();
-            $stmt = $this->conn->prepare("SELECT exercise_bars FROM " . $this->table_name . " WHERE id = ? FOR UPDATE");
-            $stmt->execute(array($this->id));
-            $bars = plate_bars_prune(exercise_bars_stored($stmt->fetchColumn() ?: null), $fields['plate_setup']);
-            $sets[] = "plate_setup = :plate_setup";
-            $values['plate_setup'] = $fields['plate_setup'] === null ? null : json_encode($fields['plate_setup']);
-            $sets[] = "exercise_bars = :exercise_bars";
-            $values['exercise_bars'] = empty($bars) ? null : json_encode((object) $bars);
-        }
-        // La chiave finisce nel testo SQL: si riscontra qui con MODULE_OFFERS (un valore diverso non scrive nulla)
-        $answer = $fields['module_offer_answer'] ?? null;
-        if (!empty($answer) && in_array($answer['key'] ?? null, self::MODULE_OFFERS, true)) {
-            $sets[] = "module_offer_at = NOW()";
-            if ($answer['accepted']) {
-                $sets[] = "module_" . $answer['key'] . " = 1";
-            } else {
-                $declined_sql = "COALESCE(module_offers_declined, JSON_ARRAY())";
-                $sets[] = "module_offers_declined = IF(JSON_CONTAINS($declined_sql, JSON_QUOTE(:offer_key_a)), $declined_sql, JSON_ARRAY_APPEND($declined_sql, '$', :offer_key_b))";
-                $values['offer_key_a'] = $values['offer_key_b'] = $answer['key'];
+        try {
+            $sets = array();
+            $values = array();
+            if (array_key_exists('home_layout', $fields)) {
+                $sets[] = "home_layout = :home_layout";
+                $values['home_layout'] = $fields['home_layout'] === null ? null : json_encode($fields['home_layout']);
             }
-        }
-        foreach ($allowed as $column) {
-            if (array_key_exists($column, $fields)) {
-                $sets[] = "$column = :$column";
-                $values[$column] = in_array($column, $flags, true)
-                    ? ($fields[$column] ? 1 : 0)
-                    : $fields[$column];
+            $plate_lock = array_key_exists('plate_setup', $fields);
+            if ($plate_lock) {
+                $this->conn->beginTransaction();
+                $stmt = $this->conn->prepare("SELECT exercise_bars FROM " . $this->table_name . " WHERE id = ? FOR UPDATE");
+                $stmt->execute(array($this->id));
+                $bars = plate_bars_prune(exercise_bars_stored($stmt->fetchColumn() ?: null), $fields['plate_setup']);
+                $sets[] = "plate_setup = :plate_setup";
+                $values['plate_setup'] = $fields['plate_setup'] === null ? null : json_encode($fields['plate_setup']);
+                $sets[] = "exercise_bars = :exercise_bars";
+                $values['exercise_bars'] = empty($bars) ? null : json_encode((object) $bars);
             }
-        }
-        if (!empty($fields['modules_chosen'])) {
-            $sets[] = "modules_chosen_at = COALESCE(modules_chosen_at, NOW())";
-        }
-        if (empty($sets)) {
-            return true;
-        }
+            // La chiave finisce nel testo SQL: si riscontra qui con MODULE_OFFERS (un valore diverso non scrive nulla)
+            $answer = $fields['module_offer_answer'] ?? null;
+            if (!empty($answer) && in_array($answer['key'] ?? null, self::MODULE_OFFERS, true)) {
+                $sets[] = "module_offer_at = NOW()";
+                if ($answer['accepted']) {
+                    $sets[] = "module_" . $answer['key'] . " = 1";
+                } else {
+                    $declined_sql = "COALESCE(module_offers_declined, JSON_ARRAY())";
+                    $sets[] = "module_offers_declined = IF(JSON_CONTAINS($declined_sql, JSON_QUOTE(:offer_key_a)), $declined_sql, JSON_ARRAY_APPEND($declined_sql, '$', :offer_key_b))";
+                    $values['offer_key_a'] = $values['offer_key_b'] = $answer['key'];
+                }
+            }
+            foreach ($allowed as $column) {
+                if (array_key_exists($column, $fields)) {
+                    $sets[] = "$column = :$column";
+                    $values[$column] = in_array($column, $flags, true)
+                        ? ($fields[$column] ? 1 : 0)
+                        : $fields[$column];
+                }
+            }
+            if (!empty($fields['modules_chosen'])) {
+                $sets[] = "modules_chosen_at = COALESCE(modules_chosen_at, NOW())";
+            }
+            if (empty($sets)) {
+                return true;
+            }
 
-        $query = "UPDATE " . $this->table_name . " SET " . implode(', ', $sets) . ", updated_at = NOW() WHERE id = :id";
-        $stmt = $this->conn->prepare($query);
-        foreach ($values as $column => $value) {
-            $stmt->bindValue(":$column", $value, in_array($column, $flags, true) ? PDO::PARAM_INT : PDO::PARAM_STR);
-        }
-        $stmt->bindValue(':id', $this->id, PDO::PARAM_INT);
+            $query = "UPDATE " . $this->table_name . " SET " . implode(', ', $sets) . ", updated_at = NOW() WHERE id = :id";
+            $stmt = $this->conn->prepare($query);
+            foreach ($values as $column => $value) {
+                $stmt->bindValue(":$column", $value, in_array($column, $flags, true) ? PDO::PARAM_INT : PDO::PARAM_STR);
+            }
+            $stmt->bindValue(':id', $this->id, PDO::PARAM_INT);
 
-        if ($stmt->execute()) {
-            if ($plate_lock) $this->conn->commit();
-            // Rilegge il profilo: rest_timer_enabled, data, sesso, eta' e anni di esperienza aggiornati
-            return $this->readById($this->id);
-        }
+            if ($stmt->execute()) {
+                if ($plate_lock) $this->conn->commit();
+                // Rilegge il profilo: rest_timer_enabled, data, sesso, eta' e anni di esperienza aggiornati
+                return $this->readById($this->id);
+            }
 
-        if ($plate_lock) $this->conn->rollBack();
-        error_log("Update profile failed: Database error for user ID {$this->id}");
-        return false;
+            if ($plate_lock) $this->conn->rollBack();
+            error_log("Update profile failed: Database error for user ID {$this->id}");
+            return false;
+        } catch (Exception $e) {
+            // Con PDO::ERRMODE_EXCEPTION execute() non restituisce false: un errore arriva qui, con la transazione ancora aperta
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            error_log("Update profile failed: " . $e->getMessage());
+            return false;
+        }
     }
 
     // Delete user account
