@@ -291,7 +291,7 @@ const TIER_STATES = {
   missed: { tier: 'free', tier_until: null, tier_last_day: null, signup_code: { status: 'missed', tier: 'plus', duration_days: 90 } },
   gratis: { tier: 'free', tier_until: null, tier_last_day: null, signup_code: null },
 };
-// Preferenze dei dischi dei dati finti: «personalizzati» toglie l'1,25 e accende il 2, l'EZ è a 12 kg, un bilanciere ha il peso
+// Preferenze dei dischi dei dati finti: «personalizzati» toglie l'1,25 e accende il 25 e il 2, l'EZ è a 12 kg, un bilanciere ha il peso
 // in kg e un altro solo in lb (nella finestra in kg si vede convertito)
 const PLATE_SETUPS = {
   personalizzati: {
@@ -935,14 +935,14 @@ for (const vp of viewports) {
       }
     });
     // «Profilo e preferenze» con la finestra di una riga aperta: l'obiettivo settimanale, l'unità di misura, l'email, la data di nascita, il tema
-    // e «Bilancieri e dischi» (predefiniti, e con dischi e bilancieri personalizzati; finestra alta, per vederla intera)
+    // e «Bilancieri e dischi» (predefiniti, e con dischi e bilancieri personalizzati; finestra alta, per vederla intera anche a 320 px)
     for (const [name, row, opts = {}] of [['account-profilo-obiettivo', 'Obiettivo settimanale'], ['account-profilo-unita', 'Unità di misura'], ['account-profilo-email', 'Email'], ['account-profilo-nascita', 'Data di nascita'], ['account-profilo-tema', 'Tema'], ['account-profilo-bilancieri', 'Bilancieri e dischi', { tall: true }], ['account-profilo-bilancieri-personalizzati', 'Bilancieri e dischi', { tall: true, plates: 'personalizzati' }]]) {
       if (!want(name)) continue;
       await attempt(tag, name, async () => {
         const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plates: opts.plates }, tag);
         try {
           await page.goto(`${base}/account/profilo`, { waitUntil: 'domcontentloaded' });
-          if (opts.tall) await page.setViewportSize({ width: vp.w, height: 1800 });
+          if (opts.tall) await page.setViewportSize({ width: vp.w, height: 2400 });
           await page.getByRole('button', { name: row, exact: true }).click();
           const dialog = page.getByRole('dialog');
           await dialog.waitFor();
