@@ -73,6 +73,7 @@ export const AuthProvider = ({ children }) => {
           setEmailState({ ...emailStateFrom(data), outcome });
           // Campi di user riletti da read.php: il login risponde senza l'unità di peso (i moduli li porta già), senza la visibilità nei gruppi e senza gli strumenti della serie.
           // I moduli di una lettura partita prima dell'ultimo salvataggio dei moduli sono vecchi: non lo sovrascrivono.
+          // Gli oggetti (modules, group_visibility, focus_tools, plate_setup, exercise_bars) passano da isPlainObject: se non lo sono, il server è vecchio o la risposta è rovinata e non si tocca nulla
           const fresh = {};
           if (isWeightUnit(data.weight_unit)) fresh.weight_unit = data.weight_unit;
           if (mine > modulesSavedAt.current) {
