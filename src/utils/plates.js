@@ -160,6 +160,9 @@ const DEFAULT_BAR_BY_EQUIPMENT = { bilanciere: 'olympic', multipower: 'smith', m
 // La riga dei dischi in Focus c'è da subito per questi attrezzi; per gli altri solo dopo una scelta esplicita
 const SHOWN_FROM_START = ['bilanciere', 'multipower'];
 
+// Il bilanciere `key` c'è: è uno del catalogo o un personalizzato del plate_setup `setup` dell'account
+export const barExists = (key, setup) => typeof key === 'string' && (CATALOG_BARS.includes(key) || (setup?.custom ?? []).some(({ id }) => id === key));
+
 // Il bilanciere di un esercizio: { key, shown } o null se per quell'attrezzo non c'è il calcolatore. `exerciseBars` è la
 // mappa dell'account (id esercizio → bilanciere), `setup` il suo plate_setup: una voce che punta a un bilanciere che non
 // esiste si ignora. `shown`: la riga si vede da subito o c'è una scelta valida per questo esercizio.
@@ -167,6 +170,21 @@ export function exerciseBar(equipment, exerciseId, exerciseBars, setup) {
   const fallback = DEFAULT_BAR_BY_EQUIPMENT[equipment || 'macchina'];
   if (fallback === undefined) return null;
   const chosen = exerciseBars?.[exerciseId];
-  const exists = typeof chosen === 'string' && (CATALOG_BARS.includes(chosen) || (setup?.custom ?? []).some(({ id }) => id === chosen));
+  const exists = barExists(chosen, setup);
   return { key: exists ? chosen : fallback, shown: exists || SHOWN_FROM_START.includes(equipment) };
+}
+
+// I dischi di un lato (come li dà platesPerSide, dal più grande) raggruppati per la lettura: da tre uguali in su un solo
+// gruppo { plate, count } («3×20»); fino a due si ripetono, ognuno con count 1 («20 · 20»).
+export function plateGroups(plates) {
+  const groups = [];
+  for (let i = 0; i < plates.length;) {
+    let end = i;
+    while (end < plates.length && plates[end] === plates[i]) end += 1;
+    const run = end - i;
+    if (run >= 3) groups.push({ plate: plates[i], count: run });
+    else for (let n = 0; n < run; n += 1) groups.push({ plate: plates[i], count: 1 });
+    i = end;
+  }
+  return groups;
 }

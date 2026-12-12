@@ -92,7 +92,7 @@ describe('la pagina', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).filter((h) => ['Allenamento', 'App'].includes(h.textContent));
     expect(headings.map((h) => h.textContent)).toEqual(['Allenamento', 'App']);
     const rowsAfter = (heading) => within(heading.nextElementSibling).getAllByRole('button').map((b) => b.textContent);
-    expect(rowsAfter(headings[0])).toEqual(['Obiettivo settimanaleDefault (3)', 'Unità di misurakg, cm', 'Strumenti della serie3 accesi su 3', 'Bilancieri e dischiPredefiniti']);
+    expect(rowsAfter(headings[0])).toEqual(['Obiettivo settimanaleDefault (3)', 'Unità di misurakg, cm', 'Strumenti della serie4 accesi su 4', 'Bilancieri e dischiPredefiniti']);
     expect(rowsAfter(headings[1])).toEqual(['LinguaItaliano', 'TemaChiaro']);
     expect(headings[0].compareDocumentPosition(headings[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -137,7 +137,7 @@ describe('la pagina', () => {
 describe('le righe', () => {
   it('ogni riga è un pulsante: nome = titolo, descrizione = valore di adesso', async () => {
     await mount();
-    for (const [name, value] of [['Obiettivo settimanale', 'Default (3)'], ['Unità di misura', 'kg, cm'], ['Strumenti della serie', '3 accesi su 3'], ['Bilancieri e dischi', 'Predefiniti'], ['Lingua', 'Italiano'], ['Tema', 'Chiaro']]) {
+    for (const [name, value] of [['Obiettivo settimanale', 'Default (3)'], ['Unità di misura', 'kg, cm'], ['Strumenti della serie', '4 accesi su 4'], ['Bilancieri e dischi', 'Predefiniti'], ['Lingua', 'Italiano'], ['Tema', 'Chiaro']]) {
       const button = row(name);
       expect(button.getAttribute('aria-haspopup')).toBe('dialog');
       expect(describedBy(button)).toBe(value);
@@ -167,10 +167,10 @@ describe('le righe', () => {
   });
 
   it.each([
-    ['nessuno acceso', { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } }, 'Nessuno acceso'],
-    ['uno acceso', { rest_timer_enabled: false, focus_tools: { technique: false } }, '1 acceso su 3'],
-    ['due accesi', { focus_tools: { technique: false } }, '2 accesi su 3'],
-    ['tutti accesi', { id: 1 }, '3 accesi su 3'],
+    ['nessuno acceso', { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false, plates: false } }, 'Nessuno acceso'],
+    ['uno acceso', { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } }, '1 acceso su 4'],
+    ['due accesi', { rest_timer_enabled: false, focus_tools: { technique: false } }, '2 accesi su 4'],
+    ['tutti accesi', { id: 1 }, '4 accesi su 4'],
   ])('Strumenti della serie, %s: «%s»', async (_name, user, value) => {
     auth.user = user;
     await mount();
@@ -201,7 +201,7 @@ describe('le righe', () => {
     stubFetch({ account: serverAccount({ weekly_goal: 4, weight_unit: 'lb', locale: 'en' }) });
     renderAccount('/account/profilo');
     await screen.findByRole('button', { name: 'Language' });
-    expect(describedBy(row('Set tools'))).toBe('3 of 3 on');
+    expect(describedBy(row('Set tools'))).toBe('4 of 4 on');
     expect(describedBy(row('Weekly goal'))).toBe('4 workouts');
     expect(describedBy(row('Units'))).toBe('lb, in');
     expect(describedBy(row('Language'))).toBe('English');
@@ -587,10 +587,10 @@ describe('finestra «Obiettivo settimanale»', () => {
 describe('finestra «Strumenti della serie»', () => {
   const group = (dialog) => dialog.getByRole('list', { name: 'Strumenti della serie' });
 
-  it('ha i tre interruttori, timer di recupero compreso, legati ciascuno al proprio titolo', async () => {
+  it('ha i quattro interruttori, timer di recupero compreso, legati ciascuno al proprio titolo', async () => {
     await mount();
     const dialog = open('Strumenti della serie');
-    expect(within(group(dialog)).getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Timer di recupero', 'Tecnica di intensità', 'Peso suggerito']);
+    expect(within(group(dialog)).getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Timer di recupero', 'Tecnica di intensità', 'Peso suggerito', 'Dischi']);
     expect(dialog.getByRole('switch', { name: 'Timer di recupero' })).toBeTruthy();
   });
 
@@ -598,8 +598,9 @@ describe('finestra «Strumenti della serie»', () => {
     ['Timer di recupero', { rest_timer_enabled: false }],
     ['Tecnica di intensità', { focus_tools: { technique: false } }],
     ['Peso suggerito', { focus_tools: { suggested_weight: false } }],
+    ['Dischi', { focus_tools: { plates: false } }],
   ])('%s: il cambio salva subito la chiave giusta, aggiorna l\'utente e l\'esito sta dentro la finestra', async (name, body) => {
-    stubFetch({ settings: () => Promise.resolve(json({ success: true, rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } })) });
+    stubFetch({ settings: () => Promise.resolve(json({ success: true, rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false, plates: false } })) });
     await mount();
     const dialog = open('Strumenti della serie');
     fireEvent.click(within(group(dialog)).getByRole('switch', { name }));
@@ -613,11 +614,11 @@ describe('finestra «Strumenti della serie»', () => {
   it('il conteggio nella riga cambia dopo il salvataggio', async () => {
     stubFetch({ settings: () => Promise.resolve(json({ success: true, rest_timer_enabled: true, focus_tools: { technique: false, suggested_weight: true } })) });
     await mount();
-    expect(describedBy(row('Strumenti della serie'))).toBe('3 accesi su 3');
+    expect(describedBy(row('Strumenti della serie'))).toBe('4 accesi su 4');
     const dialog = open('Strumenti della serie');
     fireEvent.click(dialog.getByRole('switch', { name: 'Tecnica di intensità' }));
     await waitFor(() => expect(dialog.getByRole('status').textContent).toBe('Tecnica di intensità: spento'));
-    expect(describedBy(screen.getByRole('button', { name: 'Strumenti della serie', hidden: true }))).toBe('2 accesi su 3');
+    expect(describedBy(screen.getByRole('button', { name: 'Strumenti della serie', hidden: true }))).toBe('3 accesi su 4');
   });
 
   it('un rifiuto: l\'errore sta nella finestra e il conteggio non cambia', async () => {
@@ -626,7 +627,7 @@ describe('finestra «Strumenti della serie»', () => {
     const dialog = open('Strumenti della serie');
     fireEvent.click(dialog.getByRole('switch', { name: 'Peso suggerito' }));
     await waitFor(() => expect(dialog.getByRole('alert').textContent).toBe('Errore nel salvataggio. Riprova.'));
-    expect(describedBy(screen.getByRole('button', { name: 'Strumenti della serie', hidden: true }))).toBe('3 accesi su 3');
+    expect(describedBy(screen.getByRole('button', { name: 'Strumenti della serie', hidden: true }))).toBe('4 accesi su 4');
   });
 });
 

@@ -5,7 +5,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { dialogReflows } from '../../test/dialogWrap';
 import { isInlineContainer, ownRulesOf } from '../../test/containerCss';
-import SettingDialog from './SettingDialog';
+import SettingDialog from '../../components/SettingDialog';
 import ValueRow from './ValueRow';
 import PasswordCard from './PasswordCard';
 import ConsentCard from './ConsentCard';
@@ -64,12 +64,12 @@ describe('righe di Account: il testo si spezza', () => {
   });
 
   it('un valore largo va sotto il titolo invece di schiacciarlo: la riga va a capo e il titolo ha una base minima in rem', () => {
-    render(inTheme(<ValueRow title="Obiettivo settimanale" value="3 accesi su 3" onClick={noop} />));
+    render(inTheme(<ValueRow title="Obiettivo settimanale" value="4 accesi su 4" onClick={noop} />));
     const row = screen.getByRole('button', { name: 'Obiettivo settimanale' });
     expect(ownRulesOf(row)).toMatch(/flex-wrap:wrap/);
     const titleBox = screen.getByText('Obiettivo settimanale').parentElement;
     expect(ownRulesOf(titleBox)).toMatch(/flex:1 1 4rem/);
-    expect(ownRulesOf(screen.getByText('3 accesi su 3').parentElement)).toMatch(/margin-left:auto/);
+    expect(ownRulesOf(screen.getByText('4 accesi su 4').parentElement)).toMatch(/margin-left:auto/);
   });
 
   it('un valore che non sta nemmeno da solo sotto il titolo (testo grande, 320 px) va a capo tra le parole invece di uscire', () => {

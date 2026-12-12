@@ -1,7 +1,7 @@
-// Strumenti della serie del Focus: tre interruttori dell'account, nell'ordine in cui si mostrano.
-// Il timer di recupero è `rest_timer_enabled`; tecnica e peso suggerito stanno in `focus_tools`.
+// Strumenti della serie del Focus: quattro interruttori dell'account, nell'ordine in cui si mostrano.
+// Il timer di recupero è `rest_timer_enabled`; tecnica, peso suggerito e dischi stanno in `focus_tools`.
 // Stesso file nell'app: niente import del web.
-export const FOCUS_TOOLS = ['rest_timer', 'technique', 'suggested_weight'];
+export const FOCUS_TOOLS = ['rest_timer', 'technique', 'suggested_weight', 'plates'];
 
 // Valore scritto di uno strumento in un account o in una risposta del server (stessa forma): il booleano, altrimenti undefined
 export const toolValue = (source, tool) => {

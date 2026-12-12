@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { FOCUS_TOOLS, isToolOn, toolValue, toolSettingsBody, accountPatch, toolsOnCount } from './focusTools';
 
 describe('FOCUS_TOOLS', () => {
-  it('sono tre, nell\'ordine timer di recupero, tecnica, peso suggerito', () => {
-    expect(FOCUS_TOOLS).toEqual(['rest_timer', 'technique', 'suggested_weight']);
+  it('sono quattro, nell\'ordine timer di recupero, tecnica, peso suggerito, dischi', () => {
+    expect(FOCUS_TOOLS).toEqual(['rest_timer', 'technique', 'suggested_weight', 'plates']);
   });
 });
 
@@ -50,10 +50,11 @@ describe('toolSettingsBody: il corpo per update_settings.php', () => {
 
 describe('toolsOnCount', () => {
   it('conta gli strumenti accesi', () => {
-    expect(toolsOnCount(undefined)).toBe(3);
-    expect(toolsOnCount({ focus_tools: { technique: false } })).toBe(2);
-    expect(toolsOnCount({ rest_timer_enabled: false, focus_tools: { technique: false } })).toBe(1);
-    expect(toolsOnCount({ rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } })).toBe(0);
+    expect(toolsOnCount(undefined)).toBe(4);
+    expect(toolsOnCount({ focus_tools: { technique: false } })).toBe(3);
+    expect(toolsOnCount({ rest_timer_enabled: false, focus_tools: { technique: false } })).toBe(2);
+    expect(toolsOnCount({ rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } })).toBe(1);
+    expect(toolsOnCount({ rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false, plates: false } })).toBe(0);
   });
 });
 

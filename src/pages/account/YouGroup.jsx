@@ -9,7 +9,7 @@ import { oldestBirthDate, youngestBirthDate } from '../../utils/birthDate';
 import ChoiceSettingBody from './ChoiceSettingBody';
 import DateSettingBody from './DateSettingBody';
 import EmailSettingBody from './EmailSettingBody';
-import SettingDialog from './SettingDialog';
+import SettingDialog from '../../components/SettingDialog';
 import SettingsGroup from './SettingsGroup';
 import ValueRow from './ValueRow';
 import useEmailChangeCancel from './useEmailChangeCancel';

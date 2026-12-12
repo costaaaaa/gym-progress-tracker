@@ -1,13 +1,13 @@
 import { useId, useRef, useState } from 'react';
 import { IconButton, Menu, MenuItem, Box } from '@mui/material';
-import { MoreHoriz as MoreIcon, SkipNext as SkipNextIcon, SwapHoriz as SwapIcon, Add as AddIcon, EditOutlined as EditIcon } from '@mui/icons-material';
+import { MoreHoriz as MoreIcon, SkipNext as SkipNextIcon, SwapHoriz as SwapIcon, Add as AddIcon, EditOutlined as EditIcon, FitnessCenterOutlined as PlatesIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import PlusTag from './PlusTag';
 
 // Il solo «⋯» della barra: le azioni della serie in corso, che stavano sotto «Conferma serie». Le voci che aprono una
-// finestra (Correggi, Cambia, Aggiungi, Plus) partono a menu chiuso: la finestra ricorda il fuoco su «⋯» e lì lo riporta.
-export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canCorrect, onSkipWarmup, onSkipSet, onSkipExercise, onCorrectSet, onOpenPicker }) {
+// finestra (Correggi, Dischi, Cambia, Aggiungi, Plus) partono a menu chiuso: la finestra ricorda il fuoco su «⋯» e lì lo riporta.
+export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canCorrect, canPlates, onSkipWarmup, onSkipSet, onSkipExercise, onCorrectSet, onOpenPlates, onOpenPicker }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
   const menuId = useId();
@@ -61,6 +61,12 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
         {canCorrect && (
           <MenuItem onClick={() => choose(onCorrectSet, true)} sx={itemSx}>
             <EditIcon />{t('focus.edit_set.menu_item')}
+          </MenuItem>
+        )}
+        {/* Solo con lo strumento «Dischi» acceso e un esercizio che ha il calcolatore (lo decide chi ospita il menu) */}
+        {canPlates && (
+          <MenuItem onClick={() => choose(onOpenPlates, true)} sx={itemSx}>
+            <PlatesIcon />{t('focus.plates.menu_item')}
           </MenuItem>
         )}
         {pickers.map(({ mode, label, icon, faded }) => (

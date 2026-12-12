@@ -22,6 +22,8 @@ import i18n from '../../i18n';
 import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
+import { barExists, exerciseBar } from '../../utils/plates';
+import { isPlainObject } from '../../utils/isPlainObject';
 import { useSaveFocusTool } from '../../hooks/useSaveFocusTool';
 import { correctSavedSet } from '../../api/setCorrection';
 
@@ -41,13 +43,14 @@ export default function useFocusSession() {
   const suggestedDayId = location.state?.suggestedDayId ?? null;
   const suggestedDayRef = useRef(suggestedDayId);
   suggestedDayRef.current = suggestedDayId;
-  const { isLoggedIn, loading: authLoading, weightUnit, user } = useAuth();
+  const { isLoggedIn, loading: authLoading, weightUnit, user, updateUser } = useAuth();
   // Senza il modulo Livelli i festeggiamenti di streak, livello e traguardi non si mostrano (il server li conta)
   const levelsOn = isModuleActive(user, 'levels');
-  // Strumenti della serie: tre valori dell'account, accesi se l'account non dice il contrario
+  // Strumenti della serie: quattro valori dell'account, accesi se l'account non dice il contrario
   const restTimerOn = isToolOn(user, 'rest_timer');
   const techniqueOn = isToolOn(user, 'technique');
   const suggestedOn = isToolOn(user, 'suggested_weight');
+  const platesOn = isToolOn(user, 'plates');
   const saveFocusTool = useSaveFocusTool();
 
   // ================================================
@@ -85,6 +88,18 @@ export default function useFocusSession() {
   const [skippedExercises, setSkippedExercises] = useState([]);
   // Serie saltate per voce di sessione: { [ex.id]: [indice serie, ...] }
   const [skippedSets, setSkippedSets] = useState({});
+  // Il bilanciere scelto in questa sessione per gli esercizi (id esercizio → chiave del bilanciere): vince su quello ricordato
+  // nell'account, va nella bozza e parte con il salvataggio dell'allenamento
+  const [sessionBars, setSessionBars] = useState({});
+  // Quando cambiano i bilancieri dell'account, le scelte della sessione per un bilanciere che non c'è più escono (come fa il server con
+  // quelle dell'account): un nuovo personalizzato che riceve lo stesso id non deve ritrovarsi gli esercizi scelti per quello eliminato
+  const plateSetup = user?.plate_setup;
+  useEffect(() => {
+    setSessionBars((bars) => {
+      const kept = Object.entries(bars).filter(([, key]) => barExists(key, plateSetup));
+      return kept.length === Object.keys(bars).length ? bars : Object.fromEntries(kept);
+    });
+  }, [plateSetup]);
   // Funzioni Plus e Pro abilitate (user/read.php → features): qui solo per mostrare i comandi,
   // il salvataggio lo controlla record_workout.php
   const [features, setFeatures] = useState([]);
@@ -150,6 +165,7 @@ export default function useFocusSession() {
         completedSets,
         skippedExercises,
         skippedSets,
+        sessionBars,
         currentExerciseIndex,
         currentSetIndex,
         workoutNotes,
@@ -167,7 +183,7 @@ export default function useFocusSession() {
       };
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     }
-  }, [phase, activePlan, selectedDay, selectedDayId, completedSets, skippedExercises, skippedSets, currentExerciseIndex, currentSetIndex, workoutNotes, startTime, timeZone, idempotencyKey, lastActivityAt, pausedMs, endTime, savedResult]);
+  }, [phase, activePlan, selectedDay, selectedDayId, completedSets, skippedExercises, skippedSets, sessionBars, currentExerciseIndex, currentSetIndex, workoutNotes, startTime, timeZone, idempotencyKey, lastActivityAt, pausedMs, endTime, savedResult]);
 
   const clearDraft = useCallback(() => {
     localStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -348,6 +364,8 @@ export default function useFocusSession() {
     setCompletedSets(draftToResume.completedSets);
     setSkippedExercises(draftToResume.skippedExercises);
     setSkippedSets(draftToResume.skippedSets || {});
+    // Una bozza di prima non ha il campo: nessuna scelta
+    setSessionBars(isPlainObject(draftToResume.sessionBars) ? draftToResume.sessionBars : {});
     setCurrentExerciseIndex(draftToResume.currentExerciseIndex);
     setCurrentSetIndex(draftToResume.currentSetIndex);
     setWorkoutNotes(draftToResume.workoutNotes);
@@ -819,6 +837,15 @@ export default function useFocusSession() {
   // ================================================
   // SALVATAGGIO ALLENAMENTO
   // ================================================
+  // Dopo il salvataggio l'account in memoria ha le scelte dei bilancieri, senza ricaricare la pagina: stessa regola del server, solo gli
+  // esercizi con almeno una serie salvata e i bilancieri che l'account ha (una scelta per un esercizio saltato, o per un bilanciere
+  // eliminato nel frattempo, non entra)
+  const rememberBars = (records) => {
+    const saved = new Set(records.map((record) => String(record.exercise_id)));
+    const kept = Object.fromEntries(Object.entries(sessionBars).filter(([id, key]) => saved.has(id) && barExists(key, user?.plate_setup)));
+    if (Object.keys(kept).length > 0) updateUser({ exercise_bars: { ...user?.exercise_bars, ...kept } });
+  };
+
   const handleSave = async () => {
     setSaving(true);
 
@@ -864,6 +891,8 @@ export default function useFocusSession() {
           workout_records: workoutRecords,
           notes: workoutNotes || '',
           idempotency_key: idempotencyKey,
+          // Le scelte dei bilancieri: il server tiene solo gli esercizi con serie salvate; un invio ripetuto porta la stessa mappa
+          ...(Object.keys(sessionBars).length > 0 && { exercise_bars: sessionBars }),
           ...(retroDate ? retroPayload() : {
             time_zone: timeZone,
             start_time: startTime ? startTime.toISOString() : null,
@@ -879,6 +908,7 @@ export default function useFocusSession() {
       }
 
       clearDraft();
+      rememberBars(workoutRecords);
       setSavedSetIds(savedSetIdsOf(data.set_ids, recordSets));
       setSavedResult(data);
       // Risposta del primo invio persa: l'allenamento c'era già, nessun XP nuovo da festeggiare
@@ -998,9 +1028,18 @@ export default function useFocusSession() {
   // «Non suggerire più»: spegne lo strumento per l'account e dice se è riuscito; se non riesce resta acceso (l'errore lo mostra
   // la spiegazione). L'avviso di dove si riaccende lo manda la spiegazione a finestra uscita (`onSuggestedOff`).
   const disableSuggested = async () => (await saveFocusTool('suggested_weight', false)).ok;
+  // La finestra «Dischi» dell'esercizio in corso: c'è con lo strumento acceso e un attrezzo che ha il calcolatore. `barKey` è il bilanciere
+  // effettivo (la scelta di questa sessione, poi quella dell'account, poi il predefinito dell'attrezzo)
+  const currentBar = platesOn && currentExercise
+    ? exerciseBar(currentExercise.equipment, currentExercise.exercise_id, { ...user?.exercise_bars, ...sessionBars }, user?.plate_setup)
+    : null;
   const workout = {
     currentExercise,
     techniqueOn,
+    plates: currentBar && {
+      barKey: currentBar.key,
+      onChooseBar: (key) => setSessionBars((bars) => ({ ...bars, [currentExercise.exercise_id]: key })),
+    },
     // Nelle serie allenanti, cosa suggerire per la serie in corso ({ type, suggestedKg, lastKg }): null se spento o senza storico
     suggestion: currentSuggestion,
     // «Usa»: il peso suggerito (kg, stringa) nel campo, come il precompilato

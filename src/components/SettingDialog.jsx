@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
 
 // Finestra di un'impostazione: il titolo della riga (una volta sola, non si ripete dentro), il controllo in `children` e
 // in fondo «Chiudi». Un campo che si conferma (`onSave`) ha invece «Annulla» e «Salva». Con `saving` (un salvataggio in

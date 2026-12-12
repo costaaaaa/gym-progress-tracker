@@ -8,7 +8,7 @@ import usePlateSetupForm from '../../hooks/usePlateSetupForm';
 import { DEFAULT_WEIGHT_UNIT, isWeightUnit } from '../../utils/weightUnit';
 import { focusToolsSummary } from '../../utils/focusToolsSummary';
 import ChoiceSettingBody from './ChoiceSettingBody';
-import SettingDialog from './SettingDialog';
+import SettingDialog from '../../components/SettingDialog';
 import SettingsGroup from './SettingsGroup';
 import ValueRow from './ValueRow';
 import WeeklyGoalBody from './WeeklyGoalBody';
