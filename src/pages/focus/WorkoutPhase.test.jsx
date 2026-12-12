@@ -615,6 +615,37 @@ describe('dischi: la riga sotto i campi', () => {
     await waitFor(() => expect(document.activeElement).toBe(more));
   });
 
+  // Una macchina con un bilanciere personalizzato scelto: eliminato dall'editor, la scelta non vale più e la riga dei dischi sparisce
+  const gone = { barKey: 'none', shown: false, onChooseBar: noop };
+  const rerenderWith = (rerender, extra) => rerender(
+    <ThemeModeProvider>
+      <WorkoutPhase {...props} exerciseTransition weightUnit="kg" weightInput="100" canEditSession plates={bar} suggestion={null}
+        onUseSuggested={onUseSuggested} onDisableSuggested={onDisableSuggested} onSuggestedOff={onSuggestedOff} {...extra} />
+    </ThemeModeProvider>,
+  );
+
+  it('la riga sparisce a finestra aperta (bilanciere eliminato dall\'editor): alla chiusura il fuoco va al campo del peso', async () => {
+    const { rerender } = renderPhase();
+    fireEvent.click(row());
+    rerenderWith(rerender, { plates: gone });
+    expect(platesLine()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByLabelText('Peso (kg)'));
+  });
+
+  it('aperta dal menu «⋯» il fuoco torna su «⋯» anche se la riga sparisce', async () => {
+    const { rerender } = renderPhase();
+    const more = screen.getByRole('button', { name: 'Altre azioni' });
+    fireEvent.click(more);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Dischi' }));
+    await screen.findByRole('dialog', { name: 'Dischi' });
+    rerenderWith(rerender, { plates: gone });
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(more));
+  });
+
   it('senza suggerimento la finestra non ha la sezione «Perché»', () => {
     renderPhase();
     fireEvent.click(row());

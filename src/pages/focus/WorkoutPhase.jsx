@@ -84,6 +84,16 @@ export default function WorkoutPhase({
   const [doneOpen, setDoneOpen] = useState(false);
   const [platesOpen, setPlatesOpen] = useState(false);
   const weightRef = useRef(null);
+  // Chi ha aperto la finestra «Dischi» con la riga sotto i campi (il bottone che aveva il fuoco); aperta da «⋯» è null, perché «⋯» c'è sempre.
+  // La riga può sparire a finestra aperta (un bilanciere eliminato dall'editor): allora, uscita la finestra, il fuoco va al campo del peso
+  const platesOpener = useRef(null);
+  const openPlatesFromLine = () => { platesOpener.current = document.activeElement; setPlatesOpen(true); };
+  const openPlatesFromMenu = () => { platesOpener.current = null; setPlatesOpen(true); };
+  const platesExited = () => {
+    const opener = platesOpener.current;
+    platesOpener.current = null;
+    if (opener && !opener.isConnected) weightRef.current?.focus();
+  };
   const off = useDisableSuggested({ open: suggestedOpen, onDisable: onDisableSuggested, onClose: () => setSuggestedOpen(false), onSuggestedOff });
   const platesLineOn = Boolean(plates?.shown) && typedWeightShown(weightInput, isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT) !== null;
   const target = slotTarget(currentExercise, currentSetIndex);
@@ -113,7 +123,7 @@ export default function WorkoutPhase({
           <Box component="span" sx={{ whiteSpace: 'nowrap' }}><ElapsedClock startTime={clockStart} /></Box>
         </Typography>
         <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap} canCorrect={currentExerciseSets.length > 0}
-          canPlates={Boolean(plates)} onOpenPlates={() => setPlatesOpen(true)}
+          canPlates={Boolean(plates)} onOpenPlates={openPlatesFromMenu}
           onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onCorrectSet={() => setDoneOpen(true)} onOpenPicker={onOpenPicker} />
       </Box>
 
@@ -236,7 +246,7 @@ export default function WorkoutPhase({
               riquadro «Ultima volta» */}
           {platesLineOn && (
             <PlatesLine suggestion={suggestion} weightInput={weightInput} weightUnit={weightUnit} barKey={plates.barKey}
-              onOpen={() => setPlatesOpen(true)} onUseSuggested={onUseSuggested} />
+              onOpen={openPlatesFromLine} onUseSuggested={onUseSuggested} />
           )}
           {!platesLineOn && suggestion && (
             <SuggestedWeightLine suggestion={suggestion} weightInput={weightInput} weightUnit={weightUnit} onUse={onUseSuggested}
@@ -264,7 +274,7 @@ export default function WorkoutPhase({
       {plates && (
         <PlatesDialog open={platesOpen} onClose={() => setPlatesOpen(false)} weightInput={weightInput} weightUnit={weightUnit}
           barKey={plates.barKey} onChooseBar={plates.onChooseBar}
-          suggestion={suggestion} onDisableSuggested={onDisableSuggested} onSuggestedOff={onSuggestedOff} />
+          suggestion={suggestion} onDisableSuggested={onDisableSuggested} onSuggestedOff={onSuggestedOff} onExited={platesExited} />
       )}
 
       <QuitDialog open={quitDialogOpen} onClose={onCloseQuitDialog} onConfirm={onConfirmQuit}

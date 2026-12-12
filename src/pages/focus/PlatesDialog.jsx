@@ -69,13 +69,14 @@ function BarDrawing({ plates, unit, label, colors }) {
 // scritto nel campo della serie, col bilanciere di questo esercizio (`barKey`, già deciso da chi la apre: la scelta dell'esercizio o il
 // predefinito dell'attrezzo). Si può cambiare bilanciere (`onChooseBar(chiave)`) e aprire «Bilancieri e dischi», le stesse preferenze
 // dell'Account, con «Annulla» e «Salva». Se la serie in corso ha un suggerimento (`suggestion`), sotto c'è la sezione «Perché», con
-// «Non suggerire più» (`onDisableSuggested` dice se è riuscito; l'avviso `onSuggestedOff` parte a finestra uscita).
+// «Non suggerire più» (`onDisableSuggested` dice se è riuscito; l'avviso `onSuggestedOff` parte a finestra uscita). `onExited`, se c'è,
+// parte a finestra uscita, prima dell'avviso.
 // La finestra segue il campo: il peso (`weightInput`) si rilegge a ogni render, quindi se il campo cambia a finestra aperta (arriva lo
 // storico dopo una bozza ripresa) i dischi si ricalcolano. Il riquadro «Per lato» è una regione live: chi usa il lettore di schermo
 // sente il cambio con la scelta del bilanciere, il salvataggio delle preferenze o il campo che cambia; nessuno scrive nel campo mentre
 // la finestra, modale, è aperta. Il nome del riquadro è la frase a parole («Per lato: 3 da 20 kg, 1 da 5 kg»): è anche la descrizione
 // della finestra, così all'apertura si sentono i dischi e non solo il titolo. L'elenco scritto con i «·» e il disegno sono muti.
-export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, onChooseBar, suggestion, onDisableSuggested, onSuggestedOff }) {
+export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, onChooseBar, suggestion, onDisableSuggested, onSuggestedOff, onExited }) {
   const { t, i18n } = useTranslation();
   const { colors } = useFocusColors();
   const { user } = useAuth();
@@ -120,7 +121,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   return (
     <>
       <Dialog open={open} onClose={off.close} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
-        TransitionProps={{ onExited: off.afterExit }}
+        TransitionProps={{ onExited: () => { onExited?.(); off.afterExit(); } }}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
         <DialogTitle id={`${ids}-title`} sx={{ color: colors.text }}>{t('focus.plates.title')}</DialogTitle>
         <DialogContent>
