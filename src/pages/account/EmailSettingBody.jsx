@@ -6,7 +6,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { NEUTRAL_OUTLINED, LINK_BUTTON } from '../../utils/buttonStyles';
-import SettingOutcome from './SettingOutcome';
+import SettingOutcome from '../../components/SettingOutcome';
 
 // Corpo della finestra «Email»: l'indirizzo con il suo stato, «Scrivi il codice» se da confermare, il cambio in attesa
 // con «Scrivi il codice» e «Annulla», e «Cambia indirizzo». «Scrivi il codice» e «Cambia indirizzo» aprono un'altra

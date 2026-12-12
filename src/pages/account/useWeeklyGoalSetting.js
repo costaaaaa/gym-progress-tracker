@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { saveSettings } from './saveSettings';
-import useSettingSave from './useSettingSave';
+import useSettingSave from '../../hooks/useSettingSave';
 
 // I tre campi dell'obiettivo settimanale, dall'account o dalla risposta del server
 const goalFields = (data) => ({

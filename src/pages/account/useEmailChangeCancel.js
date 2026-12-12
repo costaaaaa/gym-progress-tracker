@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { cancelEmailChange } from '../../api/emailVerification';
-import useSettingSave from './useSettingSave';
+import useSettingSave from '../../hooks/useSettingSave';
 
 // L'annullamento del cambio di indirizzo in attesa, fatto dentro la finestra «Email»: `run()` chiede al server di
 // toglierlo, rilegge lo stato dell'email (la riga mostra quello nuovo) e lascia l'esito nella finestra: `status`

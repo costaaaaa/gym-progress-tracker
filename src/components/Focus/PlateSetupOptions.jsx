@@ -5,7 +5,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import RestoreIcon from '@mui/icons-material/Restore';
 import { useTranslation } from 'react-i18next';
-import SettingOutcome from '../../pages/account/SettingOutcome';
+import SettingOutcome from '../SettingOutcome';
 import { fieldInRow } from '../../theme/fieldInRow';
 import { radius } from '../../theme/radius';
 import { BAR_MAX, BAR_STEP, CUSTOM_MAX, CUSTOM_NAME_MAX, PLATES_BY_UNIT } from '../../utils/plates';

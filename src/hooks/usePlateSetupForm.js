@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import useFocusField from './useFocusField';
-import useSettingSave from '../pages/account/useSettingSave';
+import useSettingSave from './useSettingSave';
 import { savePlateSetup } from '../api/plateSetup';
 import {
   CUSTOM_MAX, DEFAULT_BAR_WEIGHTS, DEFAULT_PLATES, cleanBarName, nextCustomId, parseBarWeight, readPlateSetup, writePlateSetup,

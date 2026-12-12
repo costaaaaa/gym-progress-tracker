@@ -1,6 +1,6 @@
 import { useAuth } from '../../context/AuthContext';
 import { saveSettings } from './saveSettings';
-import useSettingSave from './useSettingSave';
+import useSettingSave from '../../hooks/useSettingSave';
 
 // Un campo dell'account a scelta tra pochi valori (lingua, unità di misura): `field` è il nome nel corpo di
 // update_settings.php e nell'account, `stored` il valore che l'account ha adesso. `value` è lo stesso per la riga e per

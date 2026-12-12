@@ -3,7 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import { CHIP_FONT } from '../../utils/fonts';
 import { radius } from '../../theme/radius';
-import SettingOutcome from './SettingOutcome';
+import SettingOutcome from '../../components/SettingOutcome';
 
 // Una scelta: da 44 px, in Lexend come i chip che si premono; ognuna ha il suo bordo (stanno in una griglia, non attaccate)
 const CHOICE = { minHeight: 44, fontSize: '1rem', borderRadius: radius.md, ...CHIP_FONT };

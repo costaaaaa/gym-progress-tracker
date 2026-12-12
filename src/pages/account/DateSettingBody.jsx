@@ -1,7 +1,7 @@
 import { visuallyHidden } from '@mui/utils';
 import LabeledDatePicker from '../../components/LabeledDatePicker';
 import DateLocalization from '../../i18n/DateLocalization';
-import SettingOutcome from './SettingOutcome';
+import SettingOutcome from '../../components/SettingOutcome';
 
 // Il titolo della finestra dice già a cosa serve il campo: l'etichetta resta (è il suo nome accessibile) ma non si vede.
 // La tacca del bordo non si tocca: il tema la tiene già chiusa, e toglierla alzerebbe il bordo di 5 px sopra il campo,
