@@ -25,7 +25,7 @@ const emailStateFrom = (data) => ({
   outcome: '',
 });
 
-// `modules`, `group_visibility` e `focus_tools` di user/read.php: un oggetto semplice (se non lo è, il server è vecchio o la risposta è rovinata e non si tocca nulla)
+// `modules`, `group_visibility`, `focus_tools`, `plate_setup` ed `exercise_bars` di user/read.php: un oggetto semplice (se non lo è, il server è vecchio o la risposta è rovinata e non si tocca nulla)
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 // Scrive la copia dell'utente in localStorage e restituisce lo stesso valore, da usare dentro setUser: tutte le modifiche passano da qui
@@ -53,6 +53,8 @@ export const AuthProvider = ({ children }) => {
   const homeLayoutSavedAt = useRef(0);
   // E per gli strumenti della serie (timer di recupero compreso)
   const focusToolsSavedAt = useRef(0);
+  // E per i dischi (preferenze e scelte dei bilancieri)
+  const platesSavedAt = useRef(0);
 
   // Rilegge lo stato della conferma. Non fa mai uscire l'utente: se la lettura non riesce, resta lo stato di prima.
   // `outcome`: il messaggio del server quando la conferma ha anche deciso il codice di registrazione («Plus attivo
@@ -90,6 +92,11 @@ export const AuthProvider = ({ children }) => {
           // Layout della Home: un elenco, o null (mai personalizzato); altro è una risposta rovinata e non si tocca (lo sistema effectiveLayout)
           // Una lettura partita prima dell'ultimo salvataggio del layout ha quello di prima: non lo sovrascrive
           if (mine > homeLayoutSavedAt.current && (Array.isArray(data.home_layout) || data.home_layout === null)) fresh.home_layout = data.home_layout;
+          // Dischi: le preferenze (differenze, o null = predefinite) e la mappa esercizio → bilanciere; altro è una risposta rovinata e non si tocca
+          if (mine > platesSavedAt.current) {
+            if (isPlainObject(data.plate_setup) || data.plate_setup === null) fresh.plate_setup = data.plate_setup;
+            if (isPlainObject(data.exercise_bars)) fresh.exercise_bars = data.exercise_bars;
+          }
           setUser((prev) => {
             if (!prev) return prev;
             const changed = Object.keys(fresh).some((key) => JSON.stringify(prev[key]) !== JSON.stringify(fresh[key]));
@@ -241,6 +248,7 @@ export const AuthProvider = ({ children }) => {
     if ('home_layout' in patch) homeLayoutSavedAt.current = lastRead.current;
     if ('group_visibility' in patch) groupVisibilitySavedAt.current = lastRead.current;
     if ('focus_tools' in patch || 'rest_timer_enabled' in patch) focusToolsSavedAt.current = lastRead.current;
+    if ('plate_setup' in patch || 'exercise_bars' in patch) platesSavedAt.current = lastRead.current;
     // Senza utente (risposta arrivata dopo l'uscita) non si rimette in cache un utente a metà
     setUser((prev) => (prev ? cacheUser({ ...prev, ...patch }) : prev));
   };
