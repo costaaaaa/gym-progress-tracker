@@ -19,7 +19,7 @@ const bareFractions = (text, fileName) => {
       if (value !== null) literals.push(value);
     });
     for (const literal of literals) {
-      const rest = literal.replace(/minmax\([^)]*\)/g, '');
+      const rest = literal.replace(/minmax\((?:[^()]|\([^()]*\))*\)/g, '');
       found.push(...(rest.match(/\d+(?:\.\d+)?fr\b/g) || []));
     }
   });
@@ -31,6 +31,7 @@ describe('guardia delle colonne fr', () => {
     expect(bareFractions("const o = { gridTemplateColumns: '1fr auto' };")).toEqual(['1fr']);
     expect(bareFractions("const o = { gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 2fr' } };")).toEqual(['1fr', '2fr']);
     expect(bareFractions("const o = { gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' };")).toEqual([]);
+    expect(bareFractions("const o = { gridTemplateColumns: 'repeat(auto-fill, minmax(min(9rem, 100%), 1fr))' };")).toEqual([]);
   });
 
   it('nei sorgenti ogni colonna `fr` ha il minimo a 0', () => {
