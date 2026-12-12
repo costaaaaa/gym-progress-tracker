@@ -1,0 +1,339 @@
+// Finestra «Dischi» di Focus: il peso scritto nel campo, il bilanciere dell'esercizio, i dischi per lato, la scelta del
+// bilanciere e il collegamento a «Bilancieri e dischi». L'account è un finto che si aggiorna con updateUser, la fetch è il confine.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import PlatesDialog from './PlatesDialog';
+import { ThemeModeProvider } from '../../context/ThemeModeContext';
+import i18n from '../../i18n';
+import { json } from '../../test/dom';
+import { dialogReflows } from '../../test/dialogWrap';
+
+const auth = vi.hoisted(() => ({ value: null }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
+
+const onClose = vi.fn();
+const onChooseBar = vi.fn();
+let settings;
+
+beforeEach(async () => {
+  await i18n.changeLanguage('it');
+  localStorage.setItem('themeMode', 'light');
+  onClose.mockClear();
+  onChooseBar.mockClear();
+  settings = (body) => json({ success: true, plate_setup: body.plate_setup, exercise_bars: {} });
+  vi.stubGlobal('fetch', vi.fn((url, init) => Promise.resolve(settings(JSON.parse(init.body)))));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+// Come la pagina: la scelta del bilanciere sale a chi ospita la finestra, che la rimanda giù
+const Harness = ({ account, weight = '100', unit = 'kg', bar = 'olympic' }) => {
+  const [user, setUser] = useState(account);
+  const [barKey, setBarKey] = useState(bar);
+  auth.value = { user, weightUnit: unit, updateUser: (patch) => setUser((u) => ({ ...u, ...patch })) };
+  return (
+    <ThemeModeProvider>
+      <PlatesDialog open weightInput={weight} weightUnit={unit} barKey={barKey} onClose={onClose}
+        onChooseBar={(key) => { onChooseBar(key); setBarKey(key); }} />
+    </ThemeModeProvider>
+  );
+};
+const mount = (props = {}) => render(<Harness account={{ id: 1 }} {...props} />);
+const box = () => document.querySelector('[aria-live="polite"]');
+const perSide = (name) => screen.getByRole('group', { name });
+const NBSP = '\u00a0';
+
+describe('contenuto', () => {
+  it('titolo, peso scritto nel campo con la sua unità e nome e peso del bilanciere', () => {
+    mount();
+    expect(screen.getByRole('dialog', { name: 'Dischi' })).toBeTruthy();
+    expect(screen.getByText('100 kg')).toBeTruthy();
+    expect(screen.getByText('Olimpico · 20 kg')).toBeTruthy();
+  });
+
+  it('senza bilanciere: solo «Senza bilanciere», e i dischi sono tutto il peso', () => {
+    mount({ bar: 'none', weight: '50' });
+    expect(screen.getByText('Senza bilanciere', { selector: 'p' })).toBeTruthy();
+    // 25 per lato con i dischi predefiniti: 20 e 5
+    expect(box().textContent).toContain('20 · 5');
+  });
+
+  it('100 kg con l\'olimpico: 20 per lato due volte, scritti e a voce', () => {
+    mount();
+    expect(perSide('Per lato: 2 da 20 kg')).toBeTruthy();
+    expect(box().textContent).toContain('20 · 20');
+  });
+
+  it('dischi diversi: 95 kg sono 20 · 15 · 2,5 e il nome dice ogni disco', () => {
+    mount({ weight: '95' });
+    expect(perSide('Per lato: 1 da 20 kg, 1 da 15 kg, 1 da 2,5 kg')).toBeTruthy();
+    expect(box().textContent).toContain('20 · 15 · 2,5');
+  });
+
+  it('da tre dischi uguali si raggruppano: 150 kg sono 3×20 · 5; fino a due si ripetono', () => {
+    mount({ weight: '150' });
+    expect(perSide('Per lato: 3 da 20 kg, 1 da 5 kg')).toBeTruthy();
+    expect(box().textContent).toContain('3×20 · 5');
+    expect(box().textContent).not.toContain('20 · 20');
+  });
+
+  it('180 kg con i dischi predefiniti: 4×20', () => {
+    mount({ weight: '180' });
+    expect(perSide('Per lato: 4 da 20 kg')).toBeTruthy();
+    expect(box().textContent).toContain('4×20');
+  });
+
+  it('il nome del riquadro non ha i «·» dell\'elenco: l\'elenco scritto e il disegno sono muti per il lettore di schermo', () => {
+    mount({ weight: '95' });
+    const group = perSide('Per lato: 1 da 20 kg, 1 da 15 kg, 1 da 2,5 kg');
+    expect(group.getAttribute('aria-label')).toBeNull();
+    expect(document.getElementById(group.getAttribute('aria-labelledby')).textContent).not.toContain('·');
+    expect(group.querySelector('svg').closest('[aria-hidden="true"]')).toBeTruthy();
+    const written = screen.getByText('20 · 15 · 2,5');
+    expect(written.closest('[aria-hidden="true"]')).toBeTruthy();
+  });
+
+  it('è una regione che si annuncia con garbo (polite), con il suo nome', () => {
+    mount();
+    expect(box()).toBe(perSide('Per lato: 2 da 20 kg'));
+  });
+});
+
+describe('peso non componibile e casi limite', () => {
+  it('101 kg: il più vicino sotto e quanto manca, in grassetto e a parole', () => {
+    mount({ weight: '101' });
+    expect(screen.getByText('Con questi dischi: 100 kg')).toBeTruthy();
+    const missing = screen.getByText('manca 1 kg');
+    expect(getComputedStyle(missing).fontWeight).toBe('700');
+    expect(box().contains(missing)).toBe(true);
+  });
+
+  it('un peso componibile non ha le due righe', () => {
+    mount();
+    expect(screen.queryByText(/Con questi dischi/)).toBeNull();
+    expect(screen.queryByText(/manca/)).toBeNull();
+  });
+
+  it('peso uguale al bilanciere: «Solo bilanciere», senza disegno', () => {
+    mount({ weight: '20' });
+    // La frase a parole (nascosta alla vista) e la stessa scritta
+    expect(screen.getAllByText('Solo bilanciere')).toHaveLength(2);
+    expect(perSide('Solo bilanciere')).toBeTruthy();
+    expect(box().querySelector('svg')).toBeNull();
+  });
+
+  it('peso sotto il bilanciere: «Meno del bilanciere»', () => {
+    mount({ weight: '10' });
+    expect(perSide('Meno del bilanciere')).toBeTruthy();
+    expect(box().querySelector('svg')).toBeNull();
+  });
+
+  it.each([[''], ['abc'], ['-5'], ['0']])('campo del peso «%s»: niente disegno, la frase che invita a scrivere un peso', (weight) => {
+    mount({ weight });
+    // La frase a parole (nascosta alla vista) e la stessa scritta
+    expect(screen.getAllByText('Scrivi un peso per vedere i dischi.')).toHaveLength(2);
+    expect(perSide('Scrivi un peso per vedere i dischi.')).toBeTruthy();
+    expect(box().querySelector('svg')).toBeNull();
+    expect(screen.queryByText(`${weight} kg`)).toBeNull();
+  });
+
+  it('un peso con decimali si scrive con la virgola italiana', () => {
+    mount({ weight: '62.5' });
+    expect(screen.getByText('62,5 kg')).toBeTruthy();
+    expect(perSide('Per lato: 1 da 20 kg, 1 da 1,25 kg')).toBeTruthy();
+  });
+});
+
+describe('libbre', () => {
+  it('il peso del campo è in lb e il calcolo usa i dischi e il bilanciere in lb (45 lb)', () => {
+    mount({ unit: 'lb', weight: '225' });
+    expect(screen.getByText('225 lb')).toBeTruthy();
+    expect(screen.getByText('Olimpico · 45 lb')).toBeTruthy();
+    expect(perSide('Per lato: 2 da 45 lb')).toBeTruthy();
+  });
+
+  it('135 lb: un disco da 45 per lato; 137,5 lb: manca 2,5 lb', () => {
+    mount({ unit: 'lb', weight: '137.5' });
+    expect(perSide('Per lato: 1 da 45 lb')).toBeTruthy();
+    expect(screen.getByText('manca 2,5 lb')).toBeTruthy();
+  });
+});
+
+describe('il disegno', () => {
+  it('è decorativo (aria-hidden) e ha un disco disegnato per ogni disco, con l\'etichetta sotto', () => {
+    mount({ weight: '95' });
+    const svg = document.querySelector('svg');
+    expect(svg.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect([...svg.querySelectorAll('rect[data-plate]')].map((r) => r.getAttribute('data-plate'))).toEqual(['20', '15', '2.5']);
+    expect([...svg.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['20', '15', '2,5']);
+  });
+
+  it('l\'altezza del disco segue il peso: più pesante, più alto', () => {
+    mount({ weight: '95' });
+    const heights = [...document.querySelectorAll('svg rect[data-plate]')].map((r) => Number(r.getAttribute('height')));
+    expect(heights[0]).toBeGreaterThan(heights[1]);
+    expect(heights[1]).toBeGreaterThan(heights[2]);
+  });
+
+  it('al massimo 8 dischi, poi «+N» accanto all\'ultimo (il testo scritto li dice tutti)', () => {
+    // 380 kg: 9 dischi da 20 per lato
+    mount({ weight: '380' });
+    expect(document.querySelectorAll('svg rect[data-plate]')).toHaveLength(8);
+    expect([...document.querySelectorAll('svg text')].map((t) => t.textContent)).toContain('+1');
+    expect(box().textContent).toContain('9×20');
+    expect(perSide('Per lato: 9 da 20 kg')).toBeTruthy();
+  });
+
+  it('con 8 dischi non c\'è «+N»', () => {
+    mount({ weight: '340' });
+    expect(document.querySelectorAll('svg rect[data-plate]')).toHaveLength(8);
+    expect([...document.querySelectorAll('svg text')].map((t) => t.textContent).some((s) => s.startsWith('+'))).toBe(false);
+  });
+});
+
+describe('scelta del bilanciere', () => {
+  const select = () => screen.getByRole('combobox', { name: 'Bilanciere' });
+  const options = () => screen.getAllByRole('option').map((o) => o.textContent.replaceAll(NBSP, ' '));
+  const openList = () => fireEvent.mouseDown(select());
+  // Peso e unità stanno uniti da uno spazio non separabile
+  const option = (name) => screen.getByRole('option', { name: (accessible) => accessible.replaceAll(NBSP, ' ') === name });
+
+  it('la lista ha i sei del catalogo, ciascuno con il suo peso nell\'unità', () => {
+    mount();
+    expect(select().textContent.replaceAll(NBSP, ' ')).toBe('Olimpico 20 kg');
+    openList();
+    expect(options()).toEqual(['Olimpico 20 kg', 'Olimpico leggero 15 kg', 'EZ 10 kg', 'Trap bar 25 kg', 'Multipower 15 kg', 'Senza bilanciere']);
+  });
+
+  it('in libbre i pesi sono quelli in libbre', () => {
+    mount({ unit: 'lb', weight: '135' });
+    openList();
+    expect(options()).toEqual(['Olimpico 45 lb', 'Olimpico leggero 35 lb', 'EZ 25 lb', 'Trap bar 55 lb', 'Multipower 35 lb', 'Senza bilanciere']);
+  });
+
+  it('i pesi cambiati nelle preferenze e i bilancieri personalizzati ci sono', () => {
+    mount({ account: { id: 1, plate_setup: { kg: { bars: { ez: 12, c1: 16 } }, custom: [{ id: 'c1', name: 'Bar della palestra' }] } } });
+    openList();
+    expect(options()).toEqual(['Olimpico 20 kg', 'Olimpico leggero 15 kg', 'EZ 12 kg', 'Trap bar 25 kg', 'Multipower 15 kg', 'Senza bilanciere', 'Bar della palestra 16 kg']);
+  });
+
+  it('scegliere un bilanciere lo comunica e ricalcola subito il riquadro', () => {
+    mount();
+    expect(perSide('Per lato: 2 da 20 kg')).toBeTruthy();
+    openList();
+    fireEvent.click(option('EZ 10 kg'));
+    expect(onChooseBar).toHaveBeenCalledWith('ez');
+    expect(screen.getByText('EZ · 10 kg')).toBeTruthy();
+    // (100 − 10) / 2 = 45 per lato
+    expect(perSide('Per lato: 2 da 20 kg, 1 da 5 kg')).toBeTruthy();
+    expect(select().textContent.replaceAll(NBSP, ' ')).toBe('EZ 10 kg');
+  });
+
+  it('scegliere un personalizzato mostra il suo nome e il suo peso', () => {
+    mount({ account: { id: 1, plate_setup: { kg: { bars: { c1: 16 } }, custom: [{ id: 'c1', name: 'Bar della palestra' }] } } });
+    openList();
+    fireEvent.click(option('Bar della palestra 16 kg'));
+    expect(onChooseBar).toHaveBeenCalledWith('c1');
+    expect(screen.getByText('Bar della palestra · 16 kg')).toBeTruthy();
+  });
+
+  it('il bilanciere che arriva da fuori (la scelta già fatta per l\'esercizio) è quello selezionato', () => {
+    mount({ bar: 'trap' });
+    expect(select().textContent.replaceAll(NBSP, ' ')).toBe('Trap bar 25 kg');
+    expect(screen.getByText('Trap bar · 25 kg')).toBeTruthy();
+  });
+
+  it('il campo e le voci vanno a capo invece di uscire, e hanno un\'area di tocco di almeno 44 px', () => {
+    mount();
+    // Col menu aperto il resto della finestra è nascosto: il campo si prende prima
+    const field = select();
+    openList();
+    screen.getAllByRole('option').forEach((o) => {
+      expect(parseInt(getComputedStyle(o).minHeight, 10)).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(o).whiteSpace).toBe('normal');
+      expect(getComputedStyle(o).overflowWrap).toBe('anywhere');
+    });
+    expect(getComputedStyle(field).whiteSpace).toBe('normal');
+  });
+});
+
+describe('«Bilancieri e dischi»', () => {
+  const link = () => screen.getByRole('button', { name: 'Bilancieri e dischi' });
+  const editor = () => screen.findByRole('dialog', { name: 'Bilancieri e dischi' });
+  const weightOfOlympic = () => screen.getByRole('textbox', { name: 'Peso: Olimpico' });
+
+  it('il collegamento ha un\'area di tocco di almeno 44 px e apre sopra la finestra con «Annulla» e «Salva»', async () => {
+    mount();
+    expect(parseInt(getComputedStyle(link()).minHeight, 10)).toBeGreaterThanOrEqual(44);
+    fireEvent.click(link());
+    const dialog = within(await editor());
+    expect(dialog.getByRole('button', { name: 'Annulla' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Salva' })).toBeTruthy();
+    expect(dialog.getByRole('group', { name: 'Dischi' })).toBeTruthy();
+  });
+
+  it('«Salva»: preferenze salvate, finestra chiusa, riquadro ricalcolato con i dati nuovi e fuoco sul collegamento', async () => {
+    mount();
+    fireEvent.click(link());
+    await editor();
+    fireEvent.change(weightOfOlympic(), { target: { value: '15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bilancieri e dischi' })).toBeNull());
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ plate_setup: { kg: { bars: { olympic: 15 } } } });
+    expect(screen.getByText('Olimpico · 15 kg')).toBeTruthy();
+    // (100 − 15) / 2 = 42,5 per lato
+    expect(perSide('Per lato: 2 da 20 kg, 1 da 2,5 kg')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(link()));
+  });
+
+  it('un salvataggio fallito non chiude: l\'errore sta nella finestra e quello che hai scritto resta', async () => {
+    settings = () => json({ success: false }, 500);
+    mount();
+    fireEvent.click(link());
+    await editor();
+    fireEvent.change(weightOfOlympic(), { target: { value: '15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent).join('')).toContain('Errore nel salvataggio'));
+    expect(screen.getByRole('dialog', { name: 'Bilancieri e dischi' })).toBeTruthy();
+    expect(weightOfOlympic().value).toBe('15');
+    expect(screen.getByText('Olimpico · 20 kg')).toBeTruthy();
+  });
+
+  it('«Annulla» chiude senza salvare e il fuoco torna sul collegamento; riaprendo la bozza riparte dai dati dell\'account', async () => {
+    mount();
+    fireEvent.click(link());
+    await editor();
+    fireEvent.change(weightOfOlympic(), { target: { value: '15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bilancieri e dischi' })).toBeNull());
+    expect(fetch).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(link()));
+    fireEvent.click(link());
+    await editor();
+    expect(weightOfOlympic().value).toBe('20');
+  });
+});
+
+describe('inglese, chiusura e testo ingrandito', () => {
+  it('in inglese i testi sono inglesi', async () => {
+    await i18n.changeLanguage('en');
+    mount({ weight: '101' });
+    expect(screen.getByRole('dialog', { name: 'Plates' })).toBeTruthy();
+    expect(perSide('Per side: 2 × 20 kg')).toBeTruthy();
+    expect(screen.getByText('With these plates: 100 kg')).toBeTruthy();
+    expect(screen.getByText('1 kg short')).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Bar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bars and plates' })).toBeTruthy();
+  });
+
+  it('«Chiudi» chiude', () => {
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('la finestra si adatta al testo ingrandito, come le altre di Focus', () => {
+    mount();
+    expect(dialogReflows({ shrink: true })).toBe(true);
+  });
+});
