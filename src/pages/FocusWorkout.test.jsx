@@ -1873,6 +1873,9 @@ describe('strumenti della serie', () => {
   });
 
   describe('peso suggerito acceso', () => {
+    // Con lo strumento «Dischi» acceso, su un bilanciere la riga dei dischi prende il posto di quella di #235 (vedi «la riga sotto i campi»
+    // in WorkoutPhase.test.jsx): qui lo strumento è spento, così la riga di #235 e la sua spiegazione si provano come prima
+    beforeEach(() => { account.user = { focus_tools: { plates: false } }; });
     const rows = [{ min: 8, max: 8 }, { min: 8, max: 8 }];
     const haveLastTime = () => { withDay(pressDay(press(rows))); lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }]); };
     const nextSet = () => { click('Salta timer'); };
@@ -2669,6 +2672,7 @@ describe('strumenti della serie', () => {
   });
 
   describe('«Non suggerire più» in volo', () => {
+    beforeEach(() => { account.user = { focus_tools: { plates: false } }; });
     it('la finestra non si chiude (Esc, «Ok») e il bottone è occupato; a salvataggio finito si chiude', async () => {
       withDay(pressDay(press([{ min: 8, max: 8 }])));
       lastTimePress([{ weight: 60, reps: '8' }]);
@@ -4695,6 +4699,7 @@ describe('correggere una serie dal recupero e dal menu «⋯» (#230)', () => {
       const rows = [{ min: 8, max: 8 }, { min: 8, max: 8 }];
 
       it('con un suggerimento (stesso blocco): peso nel campo e riga «prossima» seguono il valore corretto', async () => {
+        account.user = { focus_tools: { plates: false } };
         withDay(pressDay(press(rows)));
         lastTimePress([{ weight: 60, reps: '8' }, { weight: 60, reps: '7' }]);
         await startDay('Pressa');
