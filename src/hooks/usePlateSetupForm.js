@@ -104,6 +104,8 @@ export default function usePlateSetupForm() {
 
   const save = async () => {
     setRestored(false);
+    // L'errore di un salvataggio precedente non resta accanto a quello di un campo
+    clearOutcome();
     const found = {};
     const config = { plates: draft.plates, bars: [] };
     let first = null;

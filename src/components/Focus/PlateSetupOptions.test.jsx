@@ -295,6 +295,20 @@ describe('salvataggio', () => {
     expect(updated).not.toHaveBeenCalled();
   });
 
+  it('l\'errore di un salvataggio precedente sparisce quando «Salva» si ferma su un campo non valido', async () => {
+    settings = () => json({ success: false, message: 'no' }, 500);
+    mount();
+    fireEvent.click(disc('Disco da 2 kg'));
+    await save();
+    expect(alerts()).toEqual(['Errore nel salvataggio. Quello che hai scritto è ancora qui: riprova.']);
+    type('Peso del bilanciere EZ', '99');
+    outcome = null;
+    await save();
+    expect(outcome).toBe(false);
+    expect(screen.getByText('Da 0,25 a 50 kg, a passi di 0,25.')).toBeTruthy();
+    expect(alerts()).toEqual([]);
+  });
+
   it('una risposta senza plate_setup vale un errore', async () => {
     settings = () => json({ success: true });
     mount();
