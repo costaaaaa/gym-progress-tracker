@@ -383,7 +383,7 @@ describe('testo grande e schermi stretti', () => {
     return <ThemeModeProvider><Dialog /></ThemeModeProvider>;
   };
 
-  it('le colonne dei dischi e dei bilancieri hanno un minimo in rem che non supera mai la larghezza disponibile, quindi a 200% non escono dalla finestra', () => {
+  it('il minimo delle colonne è min(…, 100%) su tutte e due le griglie', () => {
     render(<Wrapper />);
     expect(dialogReflows({ grown: true })).toBe(true);
     const discs = screen.getByRole('group', { name: 'Dischi' });
@@ -393,12 +393,21 @@ describe('testo grande e schermi stretti', () => {
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });
 
+  it('la riga «peso + Elimina» va a capo e «Elimina» sta in basso, sulla linea del riquadro del campo', () => {
+    render(<Wrapper />);
+    const row = field('Peso: Bilanciere con un nome lungo').closest('.MuiTextField-root').parentElement;
+    expect(row).toBe(screen.getByRole('button', { name: 'Elimina Bilanciere con un nome lungo' }).parentElement);
+    expect(ownRulesOf(row)).toMatch(/flex-wrap:wrap/);
+    expect(ownRulesOf(row)).toMatch(/align-items:flex-end/);
+  });
+
   it('il valore di un disco non va mai a capo', () => {
     render(<Wrapper />);
     screen.getAllByRole('button', { name: /^Disco da / }).forEach((b) => expect(ownRulesOf(b)).toMatch(/white-space:nowrap/));
   });
 
-  it('un disco spento ha il testo del colore principale, come uno acceso', () => {
+  it.each(['light', 'dark'])('un disco spento ha il testo del colore principale, come uno acceso (tema %s)', (mode) => {
+    localStorage.setItem('themeMode', mode);
     render(<Wrapper />);
     const off = disc('Disco da 25 kg');
     const on = disc('Disco da 20 kg');
@@ -411,6 +420,16 @@ describe('testo grande e schermi stretti', () => {
     render(<Wrapper />);
     ['Aggiungi bilanciere', 'Ripristina predefiniti'].forEach((name) => {
       expect(ownRulesOf(screen.getByRole('button', { name }))).toMatch(/text-align:left/);
+    });
+  });
+
+  it('«Aggiungi bilanciere» e «Ripristina predefiniti» non sono mai più larghi del contenuto e spezzano una parola che non ci sta', () => {
+    render(<Wrapper />);
+    ['Aggiungi bilanciere', 'Ripristina predefiniti'].forEach((name) => {
+      const rules = ownRulesOf(screen.getByRole('button', { name }));
+      expect(rules).toMatch(/max-width:100%/);
+      expect(rules).toMatch(/min-width:0/);
+      expect(rules).toMatch(/overflow-wrap:anywhere/);
     });
   });
 });

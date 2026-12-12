@@ -15,12 +15,13 @@ import { formatWeight } from '../../utils/weightFormat';
 const NBSP = ' ';
 
 // Un disco: da 44 px, in Lexend come le altre scelte che si premono. Il valore non va mai a capo e il margine interno è
-// stretto, così «1,25 kg» con la spunta sta in una colonna a 320 px. Il testo è del colore principale in tutti e due i
-// temi: acceso o spento si vede dal fondo e dalla spunta, non dal grigio (che sembrerebbe un disco disattivato).
+// stretto, così «1,25 kg» con la spunta sta in una colonna a 320 px. Non usa choiceSx (src/theme/choiceSx.js): lì una
+// scelta spenta ha il testo secondario, qui un disco spento resta a testo pieno perché non deve sembrare disattivato.
 const PLATE = { minHeight: 44, fontSize: '1rem', gap: 0.25, px: 0.5, whiteSpace: 'nowrap', color: 'text.primary', borderRadius: radius.md, ...CHIP_FONT };
 
-// Un pulsante con testo lungo: se va a capo resta allineato a sinistra, accanto all'icona
-const WIDE_BUTTON = { minHeight: 44, fontSize: '1rem', textAlign: 'left' };
+// Un pulsante con testo lungo: se va a capo resta allineato a sinistra, accanto all'icona; non è mai più largo del
+// contenuto (a 320 px con il testo al 200%) e una parola che non ci sta si spezza
+const WIDE_BUTTON = { minHeight: 44, fontSize: '1rem', textAlign: 'left', minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere' };
 
 // L'etichetta del tema è da 14 px: nelle finestre delle preferenze nessun testo scende sotto i 16
 const LABEL = { fontSize: '1rem' };
@@ -31,6 +32,12 @@ const Block = ({ title, titleId, children }) => (
     <Typography id={titleId} component="h3" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1rem', mb: 0.5 }}>{title}</Typography>
     {children}
   </Box>
+);
+
+// La nota sotto un campo peso (l'errore o la conversione): sta sempre fuori dal campo, a tutta larghezza, e il campo vi è
+// legato con aria-describedby
+const WeightNote = ({ id, error, children }) => (
+  children ? <FormHelperText id={id} error={error} sx={{ fontSize: '1rem', mx: 1.75 }}>{children}</FormHelperText> : null
 );
 
 const Help = ({ children }) => <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 1.5 }}>{children}</Typography>;
@@ -49,33 +56,28 @@ const PlateSetupOptions = ({ form }) => {
   const catalog = draft.bars.filter((bar) => !bar.custom);
   const custom = draft.bars.filter((bar) => bar.custom);
 
-  // La nota sotto un campo peso: l'errore, o per un personalizzato la nota di conversione
+  // Il testo della nota sotto un campo peso: l'errore, o per un personalizzato la nota di conversione
   const weightNote = (bar) => {
     if (errors[bar.key]?.weight) return t('plates.bars.weight_error', { step, max, unit });
     return bar.converted ? t('plates.custom.converted', { unit: unit === 'kg' ? 'lb' : 'kg' }) : undefined;
   };
+  const noteIdOf = (bar) => `${ids}-note-${bar.key}`;
 
-  // Un campo peso (del catalogo o di un personalizzato). La nota sta sotto il campo; con `noteId` la scrive chi chiama,
-  // fuori dal campo (a tutta larghezza), e il campo vi è legato con aria-describedby
-  const weightField = (bar, label, ariaLabel, sx, noteId) => {
-    const note = weightNote(bar);
-    return (
-      <TextField
-        label={label}
-        size="small"
-        value={bar.weightText}
-        onChange={(e) => form.setWeight(bar.key, e.target.value)}
-        error={Boolean(errors[bar.key]?.weight)}
-        helperText={noteId ? undefined : note}
-        inputRef={form.fieldRef(`weight-${bar.key}`)}
-        inputProps={{ inputMode: 'decimal', autoComplete: 'off', 'aria-label': ariaLabel, ...(noteId && note ? { 'aria-describedby': noteId } : {}) }}
-        InputProps={{ endAdornment: <InputAdornment position="end">{unit}</InputAdornment> }}
-        InputLabelProps={{ sx: LABEL }}
-        FormHelperTextProps={{ sx: { fontSize: '1rem' } }}
-        sx={sx}
-      />
-    );
-  };
+  // Un campo peso (del catalogo o di un personalizzato); la nota la disegna chi lo usa, con <WeightNote /> sotto il campo
+  const weightField = (bar, label, ariaLabel, sx) => (
+    <TextField
+      label={label}
+      size="small"
+      value={bar.weightText}
+      onChange={(e) => form.setWeight(bar.key, e.target.value)}
+      error={Boolean(errors[bar.key]?.weight)}
+      inputRef={form.fieldRef(`weight-${bar.key}`)}
+      inputProps={{ inputMode: 'decimal', autoComplete: 'off', 'aria-label': ariaLabel, ...(weightNote(bar) ? { 'aria-describedby': noteIdOf(bar) } : {}) }}
+      InputProps={{ endAdornment: <InputAdornment position="end">{unit}</InputAdornment> }}
+      InputLabelProps={{ sx: LABEL }}
+      sx={sx}
+    />
+  );
 
   return (
     <>
@@ -111,7 +113,12 @@ const PlateSetupOptions = ({ form }) => {
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(9rem, 100%), 1fr))', gap: 1.5 }}>
           {catalog.map((bar) => {
             const name = t(`plates.bar.${bar.key}`);
-            return <Box key={bar.key}>{weightField(bar, name, t('plates.bars.weight_label', { name }))}</Box>;
+            return (
+              <Box key={bar.key}>
+                {weightField(bar, name, t('plates.bars.weight_label', { name }))}
+                <WeightNote id={noteIdOf(bar)} error={Boolean(errors[bar.key]?.weight)}>{weightNote(bar)}</WeightNote>
+              </Box>
+            );
           })}
         </Box>
       </Block>
@@ -121,8 +128,6 @@ const PlateSetupOptions = ({ form }) => {
         {custom.map((bar) => {
           const name = bar.name.trim() || t('plates.custom.untitled');
           const nameInvalid = Boolean(errors[bar.key]?.name);
-          const noteId = `${ids}-note-${bar.key}`;
-          const note = weightNote(bar);
           return (
             <Box
               key={bar.key}
@@ -143,8 +148,8 @@ const PlateSetupOptions = ({ form }) => {
                 InputLabelProps={{ sx: LABEL }}
                 FormHelperTextProps={{ sx: { fontSize: '1rem' } }}
               />
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1, mt: 1.5 }}>
-                {weightField(bar, t('plates.custom.weight'), t('plates.bars.weight_label', { name }), fieldInRow(5), noteId)}
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 1, mt: 1.5 }}>
+                {weightField(bar, t('plates.custom.weight'), t('plates.bars.weight_label', { name }), fieldInRow(5))}
                 <Button
                   type="button"
                   onClick={() => form.removeCustom(bar.key)}
@@ -155,7 +160,7 @@ const PlateSetupOptions = ({ form }) => {
                   {t('common.delete')}
                 </Button>
               </Box>
-              {note && <FormHelperText id={noteId} error={Boolean(errors[bar.key]?.weight)} sx={{ fontSize: '1rem', mx: 1.75 }}>{note}</FormHelperText>}
+              <WeightNote id={noteIdOf(bar)} error={Boolean(errors[bar.key]?.weight)}>{weightNote(bar)}</WeightNote>
             </Box>
           );
         })}
