@@ -887,6 +887,8 @@
   "focus.tools.technique.help": "The row to log drop sets, rest pause, myo-reps and negatives",
   "focus.tools.suggested_weight.name": "Suggested weight",
   "focus.tools.suggested_weight.help": "Tells you whether to go up, stay or deload, set by set, based on your recent sessions",
+  "focus.tools.plates.name": "Plates",
+  "focus.tools.plates.help": "The plates to load on each side, from the ⋯ menu of the set.",
   "focus.tools.on": "on",
   "focus.tools.off": "off",
   "focus.tools.changed": "{{name}}: {{state}}",

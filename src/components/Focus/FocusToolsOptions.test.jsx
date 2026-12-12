@@ -11,7 +11,7 @@ import { describedBy } from '../../test/accessibleNames';
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
 
-const TOOLS = { technique: true, suggested_weight: true };
+const TOOLS = { technique: true, suggested_weight: true, plates: true };
 const notify = vi.fn();
 let settings;
 
@@ -34,12 +34,13 @@ const sw = (name) => screen.getByRole('switch', { name });
 const saved = () => fetch.mock.calls.map(([, init]) => JSON.parse(init.body));
 
 describe('stato', () => {
-  it('tre interruttori nell\'ordine timer, tecnica, peso suggerito, nello stato dell\'account', () => {
-    mount({ id: 1, rest_timer_enabled: false, focus_tools: { technique: true, suggested_weight: false } });
-    expect(screen.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Timer di recupero', 'Tecnica di intensità', 'Peso suggerito']);
+  it('quattro interruttori nell\'ordine timer, tecnica, peso suggerito, dischi, nello stato dell\'account', () => {
+    mount({ id: 1, rest_timer_enabled: false, focus_tools: { technique: true, suggested_weight: false, plates: true } });
+    expect(screen.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Timer di recupero', 'Tecnica di intensità', 'Peso suggerito', 'Dischi']);
     expect(sw('Timer di recupero').checked).toBe(false);
     expect(sw('Tecnica di intensità').checked).toBe(true);
     expect(sw('Peso suggerito').checked).toBe(false);
+    expect(sw('Dischi').checked).toBe(true);
   });
 
   it('account senza i campi: tutto acceso', () => {
@@ -52,6 +53,7 @@ describe('stato', () => {
     expect(describedBy(sw('Timer di recupero'))).toBe('Disattiva se usi un timer dedicato o l\'orologio della palestra');
     expect(describedBy(sw('Tecnica di intensità'))).toBe('La riga per segnare drop set, rest pause, myo-reps e negative');
     expect(describedBy(sw('Peso suggerito'))).toBe('Ti dice se salire, restare o scaricare, serie per serie, in base alle ultime volte');
+    expect(describedBy(sw('Dischi'))).toBe('I dischi da caricare per lato, dal menu ⋯ della serie.');
     screen.getAllByRole('switch').forEach((s) => expect(parseInt(getComputedStyle(s.closest('label')).minHeight, 10)).toBeGreaterThanOrEqual(44));
   });
 });
@@ -61,6 +63,7 @@ describe('salvataggio', () => {
     ['Timer di recupero', { rest_timer_enabled: false }, 'Timer di recupero: spento'],
     ['Tecnica di intensità', { focus_tools: { technique: false } }, 'Tecnica di intensità: spento'],
     ['Peso suggerito', { focus_tools: { suggested_weight: false } }, 'Peso suggerito: spento'],
+    ['Dischi', { focus_tools: { plates: false } }, 'Dischi: spento'],
   ])('%s: salva subito la chiave giusta e lo annuncia', async (name, body, message) => {
     mount();
     fireEvent.click(sw(name));

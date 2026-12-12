@@ -1,5 +1,5 @@
 // Scelta del giorno: il gruppo resta raggiungibile da tastiera anche con un id scelto che non è fra i giorni
-// Riga degli «Strumenti della serie» sotto «Inizia»: il conto, la finestra con i tre interruttori, il fuoco che torna
+// Riga degli «Strumenti della serie» sotto «Inizia»: il conto, la finestra con i quattro interruttori, il fuoco che torna
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -56,10 +56,10 @@ describe('riga degli strumenti della serie', () => {
   const row = () => screen.getByRole('button', { name: /Strumenti della serie/ });
 
   it.each([
-    ['tutti accesi', undefined, '3 accesi su 3'],
-    ['due accesi', { focus_tools: { technique: false } }, '2 accesi su 3'],
-    ['uno acceso', { rest_timer_enabled: false, focus_tools: { technique: false } }, '1 acceso su 3'],
-    ['nessuno acceso', { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } }, 'Nessuno acceso'],
+    ['tutti accesi', undefined, '4 accesi su 4'],
+    ['due accesi', { rest_timer_enabled: false, focus_tools: { technique: false } }, '2 accesi su 4'],
+    ['uno acceso', { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } }, '1 acceso su 4'],
+    ['nessuno acceso', { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false, plates: false } }, 'Nessuno acceso'],
   ])('%s: %s', (_name, user, text) => {
     account.user = user;
     renderPhase(1);
@@ -71,13 +71,13 @@ describe('riga degli strumenti della serie', () => {
     afterEach(() => i18n.changeLanguage('it'));
 
     it('il conto ha i plurali giusti', () => {
-      account.user = { rest_timer_enabled: false, focus_tools: { technique: false } };
+      account.user = { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } };
       renderPhase(1);
-      expect(within(screen.getByRole('button', { name: /Set tools/ })).getByText('1 of 3 on')).toBeTruthy();
+      expect(within(screen.getByRole('button', { name: /Set tools/ })).getByText('1 of 4 on')).toBeTruthy();
     });
 
     it('nessuno acceso', () => {
-      account.user = { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false } };
+      account.user = { rest_timer_enabled: false, focus_tools: { technique: false, suggested_weight: false, plates: false } };
       renderPhase(1);
       expect(within(screen.getByRole('button', { name: /Set tools/ })).getByText('None on')).toBeTruthy();
     });
@@ -92,7 +92,7 @@ describe('riga degli strumenti della serie', () => {
   it('titolo e conteggio sono impilati (conteggio sotto) e il titolo ha il carattere dei chip, come le etichette dei giorni', () => {
     renderPhase(1);
     const title = within(row()).getByText('Strumenti della serie');
-    const count = within(row()).getByText('3 accesi su 3');
+    const count = within(row()).getByText('4 accesi su 4');
     expect(title.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(title.parentElement).toBe(count.parentElement);
     expect(getComputedStyle(title.parentElement).flexDirection).toBe('column');
@@ -106,12 +106,12 @@ describe('riga degli strumenti della serie', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('la finestra ha il titolo e i tre interruttori; «Chiudi» la chiude e il fuoco torna alla riga', async () => {
+  it('la finestra ha il titolo e i quattro interruttori; «Chiudi» la chiude e il fuoco torna alla riga', async () => {
     renderPhase(1);
     row().focus();
     fireEvent.click(row());
     const dialog = await screen.findByRole('dialog', { name: 'Strumenti della serie' });
-    expect(within(dialog).getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Timer di recupero', 'Tecnica di intensità', 'Peso suggerito']);
+    expect(within(dialog).getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Timer di recupero', 'Tecnica di intensità', 'Peso suggerito', 'Dischi']);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Chiudi' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(row()));

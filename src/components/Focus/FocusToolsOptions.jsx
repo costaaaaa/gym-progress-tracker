@@ -11,9 +11,10 @@ const TEXTS = {
   rest_timer: { name: 'account.rest_timer', help: 'account.rest_timer_help' },
   technique: { name: 'focus.tools.technique.name', help: 'focus.tools.technique.help' },
   suggested_weight: { name: 'focus.tools.suggested_weight.name', help: 'focus.tools.suggested_weight.help' },
+  plates: { name: 'focus.tools.plates.name', help: 'focus.tools.plates.help' },
 };
 
-// I tre strumenti della serie dell'account: una riga con interruttore ciascuno, il cambio si salva subito.
+// I quattro strumenti della serie dell'account: una riga con interruttore ciascuno, il cambio si salva subito.
 // `notify(messaggio, gravità)` annuncia l'esito (e mostra l'errore). Senza `notify` (dentro una finestra, dove la
 // notifica della pagina non si legge) l'esito sta qui sotto: una regione «status» e una «alert», sempre nel DOM.
 // `onSavingChange(saving)` (facoltativa) è chiamata con true quando comincia il primo salvataggio in corso e con false
