@@ -62,6 +62,14 @@ $named = function ($name) { return array('kg' => array('bars' => array('c1' => 8
 check('il nome si taglia anche dagli spazi Unicode (non separabile, ideografico, 2028)', $named('Casa'),
     plate_setup_valid($named("\u{00A0}\u{3000}Casa\u{2028}\u{00A0}")));
 check('nome con accenti, emoji e spazi interni', $named('Bilanciere è più 🏋 di casa'), plate_setup_valid($named(' Bilanciere è più 🏋 di casa ')));
+check('nome con emoji composta con joiner (uomo)', $named("Bilanciere \u{1F3CB}\u{FE0F}\u{200D}\u{2642}\u{FE0F}"),
+    plate_setup_valid($named("Bilanciere \u{1F3CB}\u{FE0F}\u{200D}\u{2642}\u{FE0F}")));
+check('nome di sola emoji composta (donna)', $named("\u{1F3CB}\u{FE0F}\u{200D}\u{2640}\u{FE0F}"),
+    plate_setup_valid($named("\u{1F3CB}\u{FE0F}\u{200D}\u{2640}\u{FE0F}")));
+check('nome con emoji famiglia', $named("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}"),
+    plate_setup_valid($named("\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}")));
+check('nome con carattere di uso privato e carattere non assegnato', $named("Ca\u{E000}sa\u{0378}"),
+    plate_setup_valid($named("Ca\u{E000}sa\u{0378}")));
 $four = array();
 $bars = array();
 foreach (array(1, 2, 3, 4) as $i) { $four[] = array('id' => "c$i", 'name' => "B$i"); $bars["c$i"] = 5 + $i; }
@@ -120,6 +128,10 @@ $bad = array(
     'custom: a capo in coda al nome' => array('custom' => array(array('id' => 'c1', 'name' => "Casa\n")), 'kg' => array('bars' => array('c1' => 5))),
     'custom: campanella nel nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\u{0007}sa")), 'kg' => array('bars' => array('c1' => 5))),
     'custom: inversione del testo nel nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\u{202E}sa")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: separatore di riga (2028) dentro il nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\u{2028}sa")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: separatore di paragrafo (2029) dentro il nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\u{2029}sa")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: nome di soli joiner' => array('custom' => array(array('id' => 'c1', 'name' => "\u{200D}\u{200D}")), 'kg' => array('bars' => array('c1' => 5))),
+    'custom: nome di soli segni combinanti' => array('custom' => array(array('id' => 'c1', 'name' => "\u{0301}\u{0301}")), 'kg' => array('bars' => array('c1' => 5))),
     'custom: UTF-8 non valido nel nome' => array('custom' => array(array('id' => 'c1', 'name' => "Ca\xC3sa")), 'kg' => array('bars' => array('c1' => 5))),
     'custom: nome di 31 caratteri' => array('custom' => array(array('id' => 'c1', 'name' => str_repeat('a', 31))), 'kg' => array('bars' => array('c1' => 5))),
     'custom: nome non stringa' => array('custom' => array(array('id' => 'c1', 'name' => 5)), 'kg' => array('bars' => array('c1' => 5))),
