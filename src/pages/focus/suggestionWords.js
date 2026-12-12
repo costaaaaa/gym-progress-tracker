@@ -1,4 +1,6 @@
 import { SUGGESTION } from '../../utils/weightSuggestion';
+import { formatWeightInUnit } from '../../utils/weightUnit';
+import { intlLocale } from '../../i18n/format';
 
 // Le parole di ogni esito del suggerimento (#148, #215), una mappa sola per la riga sotto i campi e per la finestra che la spiega:
 // - `arrow`: la direzione (su, giù, uguale), senza colori per meglio o peggio;
@@ -16,3 +18,10 @@ export const SUGGESTION_WORDS = {
   [SUGGESTION.DELOAD_STEP]: { arrow: '↓', line: 'focus.suggested.line_deload_step', explanation: 'focus.suggested.text_deload_step' },
   [SUGGESTION.BACK]: { arrow: '↑', line: 'focus.suggested.line_back', lineShows: 'weight', explanation: 'focus.suggested.text_back' },
 };
+
+// Il testo che spiega un suggerimento (`suggestion` come lo dà useFocusSession), uno solo per la finestra della riga di #235 e per la
+// sezione «Perché» della finestra «Dischi»; il caso «meno serie dell'ultima volta» ha il suo testo
+export const explanationText = (t, suggestion, weightUnit) => t(suggestion.fewerSets ? 'focus.suggested.text_stay_fewer' : SUGGESTION_WORDS[suggestion.type].explanation, {
+  last: formatWeightInUnit(suggestion.lastKg, weightUnit, intlLocale()),
+  next: formatWeightInUnit(suggestion.suggestedKg, weightUnit, intlLocale()),
+});
