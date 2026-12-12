@@ -8,6 +8,8 @@ const NOMI_PROPRI = new Set([
   'LiftIndex', 'Focus', 'Free', 'Plus', 'Pro', 'Apple', 'Salute', 'Health', 'Connect', 'Google', 'iPhone', 'Android', 'iOS',
   'Epley', 'English', 'Italian', 'Monday', 'Wednesday', 'Sunday', 'I', 'Home', 'Account',
   'PR', 'PRs', '1RM', 'RPE', 'XP', 'ID', 'JSON', 'AI',
+  // Bilancieri: la barra EZ (sigla) e l'Olympic bar (dai Giochi olimpici)
+  'EZ', 'Olympic',
 ]);
 
 // Fuori ticket: testo del cartoncino (canvas), segnaposto del codice gruppo e tre nomi dei traguardi
