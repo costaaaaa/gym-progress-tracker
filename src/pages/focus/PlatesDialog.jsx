@@ -83,7 +83,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   const form = usePlateSetupForm();
   const ids = useId();
   const [editing, setEditing] = useState(false);
-  const off = useDisableSuggested({ open, onDisable: onDisableSuggested, onClose, onSuggestedOff });
+  const stopSuggesting = useDisableSuggested({ open, onDisable: onDisableSuggested, onClose, onSuggestedOff });
   // Il suggerimento che la sezione spiega: resta lo stesso mentre la finestra si chiude, anche se «Non suggerire più» l'ha tolto.
   // Si azzera a ogni apertura e si aggiorna solo a finestra aperta: una serie senza suggerimento non mostra, uscendo, quello di una precedente
   const lastSuggestion = useRef(null);
@@ -120,8 +120,8 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
 
   return (
     <>
-      <Dialog open={open} onClose={off.close} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
-        TransitionProps={{ onExited: () => { onExited?.(); off.afterExit(); } }}
+      <Dialog open={open} onClose={stopSuggesting.close} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
+        TransitionProps={{ onExited: () => { onExited?.(); stopSuggesting.afterExit(); } }}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
         <DialogTitle id={`${ids}-title`} sx={{ color: colors.text }}>{t('focus.plates.title')}</DialogTitle>
         <DialogContent>
@@ -182,15 +182,15 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
                 {explained.suggestedKg === null ? t('focus.tools.suggested_weight.name') : t('focus.plates.why_title', { weight: formatWeightInUnit(explained.suggestedKg, unit, intlLocale()) })}
               </Typography>
               <Typography sx={{ fontSize: '1rem', color: colors.textSecondary, mt: 0.5 }}>{explanationText(t, explained, unit)}</Typography>
-              <Typography role="alert" sx={{ color: 'error.main', mt: off.error ? 1 : 0 }}>{off.error ? t('focus.tools.save_error') : ''}</Typography>
+              <Typography role="alert" sx={{ color: 'error.main', mt: stopSuggesting.error ? 1 : 0 }}>{stopSuggesting.error ? t('focus.tools.save_error') : ''}</Typography>
               {/* Occupato ma non disabilitato: il fuoco resta sul bottone e dopo un errore si riprova da lì */}
-              <Button onClick={off.disable} aria-disabled={off.busy} aria-busy={off.busy}
+              <Button onClick={stopSuggesting.disable} aria-disabled={stopSuggesting.busy} aria-busy={stopSuggesting.busy}
                 sx={{ color: colors.textSecondary, ...flushTextButton('left'), '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('focus.suggested.disable')}</Button>
             </Box>
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={off.close} disabled={off.busy} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
+          <Button onClick={stopSuggesting.close} disabled={stopSuggesting.busy} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
         </DialogActions>
       </Dialog>
 
