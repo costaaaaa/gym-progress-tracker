@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   PLATES_BY_UNIT, DEFAULT_PLATES, CATALOG_BARS, DEFAULT_BAR_WEIGHTS, BAR_MAX, CUSTOM_MAX, CUSTOM_NAME_MAX,
   platesPerSide, readPlateSetup, writePlateSetup, convertBarWeight, parseBarWeight, cleanBarName, nextCustomId,
-  barExists, exerciseBar, plateGroups, plateChange,
+  barExists, exerciseBar, plateGroups, plateChange, planLoads,
 } from './plates';
 
 // Dischi attivi all'inizio e bilanciere olimpico, ognuno nella sua unità
@@ -517,5 +517,201 @@ describe('plateChange: cosa cambia tra due carichi', () => {
     plateChange(from, to);
     expect(from).toEqual([20, 20, 5]);
     expect(to).toEqual([20, 15]);
+  });
+});
+
+describe('planLoads: il carico che fa cambiare meno dischi tra le serie', () => {
+  // Il conto fisico: per togliere un disco interno bisogna sfilare quelli fuori. Dischi da sfilare e infilare = lunghezze meno
+  // due volte l'inizio in comune.
+  const moves = (a, b) => {
+    let common = 0;
+    while (common < a.length && common < b.length && a[common] === b[common]) common += 1;
+    return a.length + b.length - 2 * common;
+  };
+  const totalMoves = (loads) => {
+    const present = loads.filter(Boolean);
+    return present.slice(1).reduce((sum, load, i) => sum + moves(present[i], load), 0);
+  };
+  const sum = (list) => list.reduce((a, b) => a + b, 0);
+  const greedy = (weights, bar, active) => weights.map((w) => {
+    const r = w === null ? null : platesPerSide(w, bar, active);
+    return r?.status === 'plates' ? r.plates : null;
+  });
+  const KG_PLUS = [25, 20, 15, 10, 5, 2.5, 1.25];
+
+  describe('gli esempi', () => {
+    // [pesi, bilanciere, dischi attivi, carichi attesi]
+    const CASES = [
+      [[100, 90, 90], 20, KG, [[20, 15, 5], [20, 15], [20, 15]]],
+      [[100, 85], 20, KG, [[20, 10, 10], [20, 10, 2.5]]],
+      [[100, 95], 20, KG, [[20, 15, 2.5, 2.5], [20, 15, 2.5]]],
+      [[60, 70, 80, 90, 100], 20, KG, [[20], [20, 5], [20, 10], [20, 15], [20, 15, 5]]],
+      [[60, 80, 100, 90], 20, KG, [[20], [20, 10], [20, 10, 10], [20, 10, 5]]],
+      [[80, 80, 80], 20, KG, [[20, 10], [20, 10], [20, 10]]],
+      [[100, null, 90], 20, KG, [[20, 15, 5], null, [20, 15]]],
+      // non componibili: il totale è quello di platesPerSide (il più alto componibile sotto il peso)
+      [[101, 91], 20, KG, [[20, 15, 5], [20, 15]]],
+      // lb, bilanciere da 45
+      [[225, 205, 205], 45, LB, [[45, 35, 10], [45, 35], [45, 35]]],
+      // con il disco da 25 attivo
+      [[100, 90], 20, KG_PLUS, [[25, 10, 5], [25, 10]]],
+    ];
+    it.each(CASES)('%j (bilanciere %d)', (weights, bar, active, expected) => {
+      expect(planLoads(weights, bar, active)).toEqual(expected);
+    });
+
+    it('top set e back-off a 100 e 90: nel recupero si toglie solo il 5', () => {
+      const [top, back] = planLoads([100, 90], 20, KG);
+      expect(plateChange(top, back)).toEqual({ remove: [5], add: [] });
+    });
+  });
+
+  describe('casi limite', () => {
+    it('un solo peso: i dischi più grandi', () => {
+      expect(planLoads([100], 20, KG)).toEqual([[20, 20]]);
+    });
+
+    it('lista vuota: lista vuota', () => {
+      expect(planLoads([], 20, KG)).toEqual([]);
+    });
+
+    it('tutti null: tutti null', () => {
+      expect(planLoads([null, null, null], 20, KG)).toEqual([null, null, null]);
+    });
+
+    it('un peso sotto il bilanciere dà null e le altre serie si pianificano fra loro', () => {
+      expect(planLoads([100, 15, 90], 20, KG)).toEqual([[20, 15, 5], null, [20, 15]]);
+    });
+
+    it('un peso uguale al bilanciere in mezzo (nessun disco da mettere) dà null e le altre si pianificano fra loro', () => {
+      expect(planLoads([100, 20, 90], 20, KG)).toEqual([[20, 15, 5], null, [20, 15]]);
+    });
+
+    it('senza bilanciere (0 kg) i dischi sono quelli del peso intero per lato', () => {
+      // 180 kg → 90 per lato = 4×20 + 10; 160 → 80 = 4×20
+      expect(planLoads([180, 160], 0, KG)).toEqual([[20, 20, 20, 20, 10], [20, 20, 20, 20]]);
+    });
+
+    it('un peso oltre il tetto del calcolo dà null', () => {
+      expect(planLoads([100, 99999, 90], 20, KG)).toEqual([[20, 15, 5], null, [20, 15]]);
+    });
+  });
+
+  describe('le regole del disegno', () => {
+    it('il completamento che non arriva esatto al totale si scarta', () => {
+      // Con soli 20 e 15: 100 kg sono [20, 20]; l'inizio [20, 15] di 95 kg lascerebbe 5 da completare, e senza un disco da 5
+      // il carico [20, 15] sarebbe 35 per lato invece di 40
+      const [top, back] = planLoads([100, 95], 20, [20, 15]);
+      expect(top).toEqual([20, 20]);
+      expect(back).toEqual([20, 15]);
+      expect(sum(top)).toBe(40);
+    });
+
+    it('il completamento usa solo dischi non più grandi dell\'ultimo dell\'inizio: il carico resta ordinato dal più grande', () => {
+      planLoads([60, 80, 100, 90, 120, 95], 20, KG).forEach((load) => {
+        expect(load).toEqual([...load].sort((a, b) => b - a));
+      });
+    });
+
+    it('non mette più di due dischi uguali (tranne il più grande): 95 e 85 non finiscono in 20 · 10 · 2,5 · 2,5 · 2,5', () => {
+      // Senza il limite il 95 sarebbe [20, 10, 2.5, 2.5, 2.5] (2 mosse sull'85); con il limite il migliore è [20, 10, 5, 2.5] (3 mosse)
+      expect(planLoads([95, 85], 20, KG)).toEqual([[20, 10, 5, 2.5], [20, 10, 2.5]]);
+    });
+
+    it('il disco più grande attivo può ripetersi quanto serve', () => {
+      expect(planLoads([140, 100], 20, KG)).toEqual([[20, 20, 20], [20, 20]]);
+    });
+
+    it('a parità di mosse vince la sequenza con meno dischi in tutto', () => {
+      // Per i tre pesi [20,15] [20,15,10,2.5] [20,15,15] costano 5 mosse e 9 dischi; [20,15] [20,20,5,2.5] [20,20,5,2.5,2.5] altre 5 mosse e 11 dischi
+      expect(planLoads([90, 115, 120], 20, KG)).toEqual([[20, 15], [20, 15, 10, 2.5], [20, 15, 15]]);
+    });
+
+    it('a parità di mosse e di dischi vincono i dischi più grandi', () => {
+      // Per il 120 sia [20, 20, 10] sia [20, 15, 15] costano 2 mosse dopo il 60 e hanno 3 dischi
+      expect(planLoads([90, 60, 120], 20, KG)).toEqual([[20, 15], [20], [20, 20, 10]]);
+    });
+
+    it('senza pesi che si confrontano, il carico è quello dei dischi più grandi', () => {
+      expect(planLoads([100, null, null], 20, KG)).toEqual([[20, 20], null, null]);
+    });
+  });
+
+  describe('proprietà su sequenze fisse', () => {
+    // Generatore con seme (mulberry32): le stesse sequenze a ogni giro
+    const rng = (seed) => () => {
+      let t = (seed += 0x6d2b79f5);
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const SETUPS = [
+      { name: 'kg', bar: 20, active: KG, min: 20, max: 220, step: 2.5 },
+      { name: 'kg con il 25', bar: 20, active: KG_PLUS, min: 20, max: 220, step: 2.5 },
+      { name: 'kg senza i piccoli', bar: 20, active: [20, 15, 10, 5], min: 20, max: 200, step: 1 },
+      { name: 'lb', bar: 45, active: LB, min: 45, max: 500, step: 5 },
+    ];
+    const sequences = (setup) => {
+      const next = rng(7);
+      return Array.from({ length: 120 }, () => Array.from({ length: 1 + Math.floor(next() * 6) }, () => (next() < 0.1
+        ? null
+        : setup.min + Math.floor(next() * ((setup.max - setup.min) / setup.step + 1)) * setup.step)));
+    };
+
+    SETUPS.forEach((setup) => {
+      describe(setup.name, () => {
+        // Calcolate al primo uso, così un test che manca fallisce da solo e non il file intero
+        let cache = null;
+        const compute = () => {
+          cache ??= sequences(setup).map((weights) => ({ weights, plan: planLoads(weights, setup.bar, setup.active), big: greedy(weights, setup.bar, setup.active) }));
+          return cache;
+        };
+
+        it('stessa lunghezza, e null dove i dischi più grandi non hanno carico', () => {
+          compute().forEach(({ weights, plan, big }) => {
+            expect(plan).toHaveLength(weights.length);
+            expect(plan.map((load) => load === null)).toEqual(big.map((load) => load === null));
+          });
+        });
+
+        it('stesso totale per lato di platesPerSide, e solo dischi attivi', () => {
+          compute().forEach(({ plan, big }) => {
+            plan.forEach((load, i) => {
+              if (!load) return;
+              expect(sum(load)).toBe(sum(big[i]));
+              load.forEach((plate) => expect(setup.active).toContain(plate));
+            });
+          });
+        });
+
+        it('ogni carico è ordinato dal più grande', () => {
+          compute().forEach(({ plan }) => plan.forEach((load) => load && expect(load).toEqual([...load].sort((a, b) => b - a))));
+        });
+
+        it('mai più di due dischi uguali, tranne il più grande attivo e i carichi dei dischi più grandi', () => {
+          const largest = Math.max(...setup.active);
+          compute().forEach(({ plan, big }) => plan.forEach((load, i) => {
+            if (!load || load.join() === big[i].join()) return;
+            load.filter((plate) => plate !== largest).forEach((plate) => expect(load.filter((p) => p === plate).length).toBeLessThanOrEqual(2));
+          }));
+        });
+
+        it('mai più mosse dei dischi più grandi su tutta la sequenza', () => {
+          compute().forEach(({ plan, big }) => expect(totalMoves(plan)).toBeLessThanOrEqual(totalMoves(big)));
+        });
+
+        it('stesso ingresso, stessa uscita, senza toccare l\'ingresso', () => {
+          compute().slice(0, 40).forEach(({ weights, plan }) => {
+            const before = [...weights];
+            expect(planLoads(weights, setup.bar, setup.active)).toEqual(plan);
+            expect(weights).toEqual(before);
+          });
+        });
+
+        it('i risultati migliorano davvero qualche sequenza (il generatore non è vuoto)', () => {
+          expect(compute().some(({ plan, big }) => totalMoves(plan) < totalMoves(big))).toBe(true);
+        });
+      });
+    });
   });
 });
