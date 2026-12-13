@@ -74,6 +74,13 @@ describe('platesFor: il carico mostrato', () => {
     expect(byPlan).toBe(false);
   });
 
+  it('riscaldamento con il peso dell\'ultima serie allenante: i dischi più grandi, la posizione -1 non pesca dalla fine', () => {
+    // Piano di 90, 100: l'ultima serie è 20 · 15 · 5, ma un riscaldamento a 100 kg resta 20 · 20
+    const tail = plannedPlates(null, 'kg', 'olympic', [90, 100]);
+    expect(tail.loads[1]).toEqual([20, 15, 5]);
+    expect(platesFor(null, 'kg', 'olympic', 100, tail, -1).result.plates).toEqual([20, 20]);
+  });
+
   it('una posizione fuori dal piano: i dischi più grandi', () => {
     expect(platesFor(null, 'kg', 'olympic', 100, plan, 7).result.plates).toEqual([20, 20]);
   });

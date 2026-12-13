@@ -45,6 +45,8 @@ const PLATES_LINE_SHOTS = {
   perche: 'focus-dischi-perche',
   recupero: 'focus-dischi-recupero',
 };
+// La finestra «Dischi» con il carico pensato (#149): la panca con i pesi previsti 100, 90, 90 kg, aperta sulla prima serie (20 · 15 · 5) con la riga che spiega
+const PLATES_PLANNED_SHOT = 'focus-dischi-carico-pensato';
 // `giorni` è la pagina di una scheda in modifica (tutti i comandi); gli altri sono i dialog aperti da lì
 const PLAN_EDITOR_SHOTS = {
   giorni: 'allenamenti-piani-giorni',
@@ -157,6 +159,11 @@ const SUGGERITO_PLAN = oneDayPlan([
   { ...exercise(2, 4, 'Croci', planned(0, times(3, { min: 12, max: 12 })), 'petto'), equipment: 'macchina' },
   { ...exercise(3, 6, 'Rematore con bilanciere', planned(0, times(3, { min: 8, max: 10 })), 'schiena'), equipment: 'bilanciere' },
 ]);
+// Carico pensato (#149): la panca (bilanciere, 3 serie da 5) e lo storico 100, 90, 90 kg a 4 ripetizioni: restano, quindi i pesi previsti
+// sono 100, 90, 90 e il piano dei dischi è 20 · 15 · 5, 20 · 15, 20 · 15
+const CARICO_PLAN = oneDayPlan([
+  { ...exercise(1, 3, 'Panca piana', planned(0, times(3, { min: 5, max: 5 })), 'petto'), equipment: 'bilanciere' },
+]);
 // Scheda attiva con nomi di giorno lunghi, come quello più lungo (LONGEST_DAY): a 320 px vanno a capo da soli, a 390 px il più lungo sta su una riga
 const LONGEST_DAY = 'Giovedì · Dorso + Femorali + Bicipiti';
 const longNamesPlan = [{
@@ -177,6 +184,7 @@ const PLAN_SETS = {
   ricche: richPlans,
   'nomi-lunghi': longNamesPlan,
   suggerito: SUGGERITO_PLAN,
+  'carico-pensato': CARICO_PLAN,
   'un-giorno': oneDayPlan([ex('Panca piana', std), ex('Squat', std, 'quadricipiti')]),
   'un-giorno-vuoto': oneDayPlan([]),
   ...Object.fromEntries(Object.entries(PLAN_SETS_GRATIS).map(([k, v]) => [`gratis-${k}`, v])),
@@ -396,6 +404,10 @@ const SUGGERITO_HISTORY = [{
     { exercise_id: 6, name: 'Rematore con bilanciere', sets: [set(1, 50, 10), set(2, 50, 10)] },
   ],
 }];
+const CARICO_HISTORY = [{
+  ...HISTORY[0],
+  exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [set(1, 100, 4), set(2, 90, 4), set(3, 90, 4)] }],
+}];
 const ATTIVO = {
   history: HISTORY,
   plans: [plan, planInactive],
@@ -433,6 +445,7 @@ const UTENTI = {
   },
   progressi: { ...ATTIVO, history: SALITA },
   suggerito: { ...ATTIVO, history: SUGGERITO_HISTORY },
+  'carico-pensato': { ...ATTIVO, history: CARICO_HISTORY },
   storico: { ...ATTIVO, history: STORICO },
   nuovo: {
     history: [],
@@ -785,6 +798,22 @@ for (const vp of viewports) {
         await page.getByRole('button', { name: 'Conferma serie', exact: true }).click();
         await page.getByTestId('rest-plates').waitFor();
         await snap(page, PLATES_LINE_SHOTS.recupero, tag);
+      } finally {
+        await ctx.close();
+      }
+    });
+
+    // Il carico pensato (#149): la finestra «Dischi» aperta dalla riga sotto i campi sulla prima serie, a 100 kg (20 · 15 · 5) con la riga che spiega
+    if (want(PLATES_PLANNED_SHOT)) await attempt(tag, 'focus-dischi-carico-pensato', async () => {
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'carico-pensato', utente: 'carico-pensato' }, tag);
+      try {
+        await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
+        await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
+        await page.getByTestId('plates-line').getByRole('button', { name: /^Per lato/ }).first().click();
+        const dialog = page.getByRole('dialog', { name: 'Dischi' });
+        await dialog.getByText("Dischi scelti per cambiarne meno tra una serie e l'altra.").waitFor();
+        await snap(page, PLATES_PLANNED_SHOT, tag, dialog);
       } finally {
         await ctx.close();
       }
