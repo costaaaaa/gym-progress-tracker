@@ -1,4 +1,4 @@
-import { platesPerSide, plateGroups, readPlateSetup } from '../../utils/plates';
+import { platesPerSide, plateGroups, planLoads, readPlateSetup } from '../../utils/plates';
 import { DEFAULT_WEIGHT_UNIT, MAX_WEIGHT, fieldToKg, isWeightUnit, kgToDisplay, roundCents } from '../../utils/weightUnit';
 
 // Le parole e i numeri dei dischi, uno solo per la finestra «Dischi», la riga sotto i campi e la riga del recupero.
@@ -33,9 +33,32 @@ export function platesSentence(t, result, number, unit) {
   return t('focus.plates.per_side_aria', { list: counts.map(([plate, n]) => t('focus.plates.aria_item', { n, weight: `${number(plate)} ${unit}` })).join(', ') });
 }
 
-// Il bilanciere `barKey` (se non c'è, «Senza bilanciere») e i dischi attivi dell'account, e il risultato per `weight` (nell'unità mostrata)
-export function platesFor(plateSetup, unit, barKey, weight) {
-  const { plates: active, bars } = readPlateSetup(plateSetup, unit);
-  const bar = bars.find(({ key }) => key === barKey) ?? bars.find(({ key }) => key === 'none');
-  return { bar, result: weight === null ? null : platesPerSide(weight, bar.weight, active) };
+// Il bilanciere `barKey` (se non c'è, «Senza bilanciere») e i dischi attivi dell'account
+const barAndPlates = (plateSetup, unit, barKey) => {
+  const { plates, bars } = readPlateSetup(plateSetup, unit);
+  return { bar: bars.find(({ key }) => key === barKey) ?? bars.find(({ key }) => key === 'none'), active: plates };
+};
+
+// Il piano dei dischi delle serie allenanti di un esercizio (#149): `plannedKg` sono i pesi previsti in kg, uno per serie allenante
+// (null dove non c'è, come li dà getSuggestions); `weights` li porta nell'unità mostrata con lo stesso passaggio del peso del campo,
+// `loads` è il carico di ogni serie (planLoads: i dischi che fanno cambiare meno tra una serie e l'altra). Dipende solo dai pesi previsti,
+// dal bilanciere, dai dischi attivi e dall'unità: non dal peso scritto né dalle serie fatte. Senza nessun peso previsto: null.
+export function plannedPlates(plateSetup, unit, barKey, plannedKg) {
+  const weights = plannedKg.map((kg) => kgWeightShown(kg, unit));
+  if (weights.every((weight) => weight === null)) return null;
+  const { bar, active } = barAndPlates(plateSetup, unit, barKey);
+  return { weights, loads: planLoads(weights, bar.weight, active) };
+}
+
+// Il bilanciere `barKey` e il risultato per `weight` (nell'unità mostrata). Il punto dove si sceglie il carico: se `weight` è uguale al
+// peso previsto della serie allenante in posizione `index` del `plan` (plannedPlates; -1 in riscaldamento) il carico è quello del piano,
+// altrimenti i dischi più grandi di platesPerSide. `status` e `missing` restano quelli di platesPerSide (stesso totale per lato).
+// `byPlan`: il carico mostrato è quello del piano e non è quello dei dischi più grandi (la finestra «Dischi» lo spiega).
+export function platesFor(plateSetup, unit, barKey, weight, plan = null, index = -1) {
+  const { bar, active } = barAndPlates(plateSetup, unit, barKey);
+  const result = weight === null ? null : platesPerSide(weight, bar.weight, active);
+  const planned = plan?.loads[index];
+  if (!planned || result?.status !== 'plates' || plan.weights[index] !== weight) return { bar, result, byPlan: false };
+  const byPlan = planned.join() !== result.plates.join();
+  return { bar, result: byPlan ? { ...result, plates: planned } : result, byPlan };
 }

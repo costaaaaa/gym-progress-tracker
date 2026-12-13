@@ -996,6 +996,7 @@
   "focus.plates.use": "Usa {{weight}}",
   "focus.plates.line_aria": "{{sentence}}; {{tail}}",
   "focus.plates.why_title": "Perché {{weight}}",
+  "focus.plates.planned_note": "Dischi scelti per cambiarne meno tra una serie e l'altra.",
   "focus.plates.rest_same": "Stessi dischi",
   "focus.plates.rest_remove": "Togli <strong>{{remove}}</strong> · resta <strong>{{result}}</strong> per lato",
   "focus.plates.rest_add": "Aggiungi <strong>{{add}}</strong> · diventa <strong>{{result}}</strong> per lato",

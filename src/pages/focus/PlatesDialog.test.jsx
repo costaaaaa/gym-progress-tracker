@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import PlatesDialog from './PlatesDialog';
+import { plannedPlates } from './platesWords';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import { json } from '../../test/dom';
@@ -26,13 +27,13 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 // Come la pagina: la scelta del bilanciere sale a chi ospita la finestra, che la rimanda giù
-const Harness = ({ account, weight = '100', unit = 'kg', bar = 'olympic' }) => {
+const Harness = ({ account, weight = '100', unit = 'kg', bar = 'olympic', plan = null, planIndex = -1 }) => {
   const [user, setUser] = useState(account);
   const [barKey, setBarKey] = useState(bar);
   auth.value = { user, weightUnit: unit, updateUser: (patch) => setUser((u) => ({ ...u, ...patch })) };
   return (
     <ThemeModeProvider>
-      <PlatesDialog open weightInput={weight} weightUnit={unit} barKey={barKey} onClose={onClose}
+      <PlatesDialog open weightInput={weight} weightUnit={unit} barKey={barKey} plan={plan} planIndex={planIndex} onClose={onClose}
         onChooseBar={(key) => { onChooseBar(key); setBarKey(key); }} />
     </ThemeModeProvider>
   );
@@ -557,5 +558,67 @@ describe('il perché durante la chiusura', () => {
     rerender(<View open suggestion={{ type: 'stay', suggestedKg: 80, lastKg: 80 }} />);
     rerender(<View open={false} suggestion={null} />);
     expect(screen.getByRole('heading', { level: 3, name: `Perché 80${NBSP}kg`, hidden: true })).toBeTruthy();
+  });
+});
+
+// Il carico pensato (#149, PR 2): i dischi del piano e, solo quando non sono i più grandi, una riga che dice perché
+describe('il carico pensato', () => {
+  const NOTE = 'Dischi scelti per cambiarne meno tra una serie e l\'altra.';
+  const plan = () => plannedPlates(null, 'kg', 'olympic', [100, 90, 90]);
+
+  it('peso uguale al previsto: i dischi del piano, scritti e a voce, e la riga che spiega', () => {
+    mount({ plan: plan(), planIndex: 0 });
+    expect(perSide('Per lato: 1 da 20 kg, 1 da 15 kg, 1 da 5 kg')).toBeTruthy();
+    expect(box().textContent).toContain('20 · 15 · 5');
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
+
+  it('la riga sta sotto i dischi, nel colore secondario, fuori dalla regione che si annuncia e senza icone', () => {
+    mount({ plan: plan(), planIndex: 0 });
+    const note = screen.getByText(NOTE);
+    expect(box().contains(note)).toBe(false);
+    expect(note.closest('[aria-live]')).toBeNull();
+    expect(note.getAttribute('role')).toBeNull();
+    expect(note.querySelector('svg')).toBeNull();
+    expect(box().compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Il colore secondario del tema: lo stesso dell'etichetta «Per lato»
+    expect(getComputedStyle(note).color).toBe(getComputedStyle(screen.getByText('Per lato', { selector: 'p' })).color);
+    expect(getComputedStyle(note).color).toBe('rgb(107, 102, 99)');
+  });
+
+  it('in inglese', async () => {
+    await i18n.changeLanguage('en');
+    mount({ plan: plan(), planIndex: 0 });
+    expect(screen.getByText('Plates chosen so you change fewer between sets.')).toBeTruthy();
+  });
+
+  it('il carico del piano è uguale ai dischi più grandi (90 kg: 20 · 15): niente riga', () => {
+    mount({ weight: '90', plan: plan(), planIndex: 1 });
+    expect(box().textContent).toContain('20 · 15');
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it('peso scritto diverso dal previsto: i dischi più grandi e niente riga', () => {
+    mount({ weight: '95', plan: plan(), planIndex: 0 });
+    expect(box().textContent).toContain('20 · 15 · 2,5');
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it('riscaldamento: i dischi più grandi e niente riga', () => {
+    mount({ plan: plan(), planIndex: -1 });
+    expect(box().textContent).toContain('20 · 20');
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it('senza piano: niente riga', () => {
+    mount();
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it('peso non componibile: i dischi del piano, «manca» come prima e la riga', () => {
+    mount({ weight: '101', plan: plannedPlates(null, 'kg', 'olympic', [101, 91]), planIndex: 0 });
+    expect(box().textContent).toContain('20 · 15 · 5');
+    expect(screen.getByText('manca 1 kg', { exact: false })).toBeTruthy();
+    expect(screen.getByText(NOTE)).toBeTruthy();
   });
 });

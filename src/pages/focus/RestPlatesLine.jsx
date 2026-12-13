@@ -14,19 +14,21 @@ const NBSP = ' ';
 // nell'unità mostrata e col bilanciere dell'esercizio; se la serie appena fatta non ha dischi (solo bilanciere, sotto il bilanciere,
 // peso non calcolabile o nessuna serie) si scrivono i dischi della serie dopo. Se la riga c'è lo decide restPlatesLineOn, la stessa
 // funzione che usa la pagina del recupero per il margine: senza riga (strumento spento, bilanciere non mostrato, peso della serie dopo
-// vuoto o zero nell'unità mostrata) non disegna niente. `plates` è `{ barKey, shown }`.
+// vuoto o zero nell'unità mostrata) non disegna niente. `plates` è `{ barKey, shown, plan, index, doneIndex }`: `plan` è il piano dei
+// dischi dell'esercizio, `index` la posizione della serie dopo fra le allenanti, `doneIndex` quella della serie appena fatta (-1 in riscaldamento:
+// dischi più grandi); ognuna con il suo peso vero usa il carico del piano solo se quel peso è il previsto (platesFor).
 export default function RestPlatesLine({ plates, nextWeightKg, justDoneWeightKg, weightUnit }) {
   const { t, i18n } = useTranslation();
   const { colors } = useFocusColors();
   const { user } = useAuth();
 
   if (!restPlatesLineOn(plates, nextWeightKg, weightUnit)) return null;
-  const { barKey } = plates;
+  const { barKey, plan, index, doneIndex } = plates;
 
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
-  const next = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(nextWeightKg, unit)).result;
-  const before = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(justDoneWeightKg, unit)).result;
+  const next = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(nextWeightKg, unit), plan, index).result;
+  const before = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(justDoneWeightKg, unit), plan, doneIndex).result;
 
   const list = (plates) => plateTokens(plates, number).join(PLATE_LIST_JOIN);
   const strong = { strong: <Box component="strong" sx={{ fontWeight: 700, color: colors.text }} /> };

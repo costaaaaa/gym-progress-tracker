@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, cleanup } from '@testing-library/react';
 import PlatesLine from './PlatesLine';
+import { plannedPlates } from './platesWords';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import { pseudoRulesOf } from '../../test/containerCss';
@@ -315,5 +316,47 @@ describe('lettore di schermo', () => {
     mount();
     const chevron = row().closest('[data-testid="plates-line"]').querySelector('svg');
     expect(chevron.getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+// Il carico pensato (#149, PR 2): il piano dei pesi previsti 100, 90, 90 (20 · 15 · 5, 20 · 15, 20 · 15) al posto dei dischi più grandi
+describe('il carico pensato', () => {
+  const plan = () => plannedPlates(null, 'kg', 'olympic', [100, 90, 90]);
+
+  it('peso uguale al previsto della serie: il carico del piano, 20 · 15 · 5 invece di 20 · 20', () => {
+    mount({ weightInput: '100', plan: plan(), planIndex: 0 });
+    expect(text()).toBe('Per lato 20 · 15 · 5');
+    expect(row().getAttribute('aria-label')).toBe('Per lato: 1 da 20 kg, 1 da 15 kg, 1 da 5 kg');
+  });
+
+  it('la serie dopo, 90 kg, ha 20 · 15 (lo stesso dei dischi più grandi)', () => {
+    mount({ weightInput: '90', plan: plan(), planIndex: 1 });
+    expect(text()).toBe('Per lato 20 · 15');
+  });
+
+  it('peso scritto diverso dal previsto: i dischi più grandi', () => {
+    mount({ weightInput: '95', plan: plan(), planIndex: 0 });
+    expect(text()).toBe('Per lato 20 · 15 · 2,5');
+  });
+
+  it('riscaldamento (posizione -1): i dischi più grandi, anche con il peso di una serie allenante', () => {
+    mount({ weightInput: '100', plan: plan(), planIndex: -1 });
+    expect(text()).toBe('Per lato 20 · 20');
+  });
+
+  it('senza piano: i dischi più grandi, come prima', () => {
+    mount({ weightInput: '100', plan: null, planIndex: 0 });
+    expect(text()).toBe('Per lato 20 · 20');
+  });
+
+  it('in libbre: 102,05 kg previsti e «225» nel campo sono lo stesso peso, il piano vale', () => {
+    const lbPlan = plannedPlates(null, 'lb', 'olympic', [102.05, 92.99, 92.99]);
+    mount({ weightInput: '225', weightUnit: 'lb', plan: lbPlan, planIndex: 0 });
+    expect(text()).toBe('Per lato 45 · 35 · 10');
+  });
+
+  it('la coda («manca», «Usa», differenza) non cambia: con il carico del piano il suggerimento resta «↑ +2,5 kg»', () => {
+    mount({ weightInput: '100', suggestion: UP, plan: plan(), planIndex: 0 });
+    expect(text()).toBe('Per lato 20 · 15 · 5 · ↑ +2,5 kg');
   });
 });

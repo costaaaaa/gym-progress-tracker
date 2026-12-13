@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -23,6 +23,7 @@ import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
 import { barExists, exerciseBar } from '../../utils/plates';
+import { plannedPlates } from './platesWords';
 import { isPlainObject } from '../../utils/isPlainObject';
 import { useSaveFocusTool } from '../../hooks/useSaveFocusTool';
 import { correctSavedSet } from '../../api/setCorrection';
@@ -1006,6 +1007,18 @@ export default function useFocusSession() {
   const currentBar = platesOn && currentExercise
     ? exerciseBar(currentExercise.equipment, currentExercise.exercise_id, { ...user?.exercise_bars, ...sessionBars }, user?.plate_setup)
     : null;
+  // Il piano dei dischi dell'esercizio in corso (#149): i carichi che fanno cambiare meno dischi tra le serie allenanti, dai pesi previsti
+  // (i suggerimenti, in kg) col bilanciere e i dischi attivi. Dipende solo da questi, non dal peso scritto né dalle serie fatte; si
+  // rifà quando cambiano loro, non a ogni tasto. Senza peso suggerito o senza storico non c'è piano e i dischi sono i più grandi.
+  const platesBarKey = currentBar?.key;
+  const plannedKg = useMemo(
+    () => (platesBarKey && currentExercise ? getSuggestions(currentExercise).map((suggestion) => suggestion?.suggestedKg ?? null) : []),
+    [platesBarKey, currentExercise, getSuggestions],
+  );
+  const platesPlan = useMemo(
+    () => (platesBarKey ? plannedPlates(user?.plate_setup, weightUnit, platesBarKey, plannedKg) : null),
+    [platesBarKey, user?.plate_setup, weightUnit, plannedKg],
+  );
   const restTimer = {
     timerDuration,
     timerRemaining,
@@ -1026,8 +1039,16 @@ export default function useFocusSession() {
       fallbackToPrevious: !currentSuggestion,
     }) : null,
     nextTarget: phase === 'rest_timer' && currentExercise ? slotTarget(currentExercise, currentSetIndex) : '',
-    // I dischi da cambiare per la serie dopo: lo stesso bilanciere della schermata della serie
-    plates: currentBar && { barKey: currentBar.key, shown: currentBar.shown },
+    // I dischi da cambiare per la serie dopo: lo stesso bilanciere della schermata della serie. `plan` è il piano dei dischi
+    // (platesPlan), `index` la posizione della serie dopo fra le allenanti e `doneIndex` quella della serie appena fatta (-1 in
+    // riscaldamento o senza serie): ognuna usa il carico del piano solo se il suo peso è il previsto.
+    plates: currentBar && {
+      barKey: currentBar.key,
+      shown: currentBar.shown,
+      plan: platesPlan,
+      index: currentSlot?.workingIndex ?? -1,
+      doneIndex: phase === 'rest_timer' && currentExercise && currentSetIndex > 0 ? setSlot(currentExercise, currentSetIndex - 1).workingIndex : -1,
+    },
     weightUnit,
     restLeftAtTap,
     onAdjust: handleAdjustTimer,
@@ -1042,6 +1063,9 @@ export default function useFocusSession() {
     plates: currentBar && {
       barKey: currentBar.key,
       shown: currentBar.shown,
+      // Il piano dei dischi e la posizione della serie in corso fra le allenanti (-1 in riscaldamento: dischi più grandi)
+      plan: platesPlan,
+      index: currentSlot?.workingIndex ?? -1,
       onChooseBar: (key) => setSessionBars((bars) => ({ ...bars, [currentExercise.exercise_id]: key })),
     },
     // Nelle serie allenanti, cosa suggerire per la serie in corso ({ type, suggestedKg, lastKg }): null se spento o senza storico

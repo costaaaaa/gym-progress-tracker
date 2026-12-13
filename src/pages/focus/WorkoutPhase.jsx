@@ -245,7 +245,7 @@ export default function WorkoutPhase({
               campo senza un peso valido maggiore di zero, resta la riga del peso suggerito (#235): il bottone di prima stava nel
               riquadro «Ultima volta» */}
           {platesLineOn && (
-            <PlatesLine suggestion={suggestion} weightInput={weightInput} weightUnit={weightUnit} barKey={plates.barKey}
+            <PlatesLine suggestion={suggestion} weightInput={weightInput} weightUnit={weightUnit} barKey={plates.barKey} plan={plates.plan} planIndex={plates.index}
               onOpen={openPlatesFromLine} onUseSuggested={onUseSuggested} />
           )}
           {!platesLineOn && suggestion && (
@@ -273,7 +273,7 @@ export default function WorkoutPhase({
           aperta (arriva lo storico dopo una bozza ripresa) */}
       {plates && (
         <PlatesDialog open={platesOpen} onClose={() => setPlatesOpen(false)} weightInput={weightInput} weightUnit={weightUnit}
-          barKey={plates.barKey} onChooseBar={plates.onChooseBar}
+          barKey={plates.barKey} plan={plates.plan} planIndex={plates.index} onChooseBar={plates.onChooseBar}
           suggestion={suggestion} onDisableSuggested={onDisableSuggested} onSuggestedOff={onSuggestedOff} onExited={platesExited} />
       )}
 
