@@ -15,7 +15,7 @@ const CELL = { fontSize: '1rem', textAlign: 'left', py: 0.75, pr: 0.75, overflow
 const HEAD = { ...CELL, fontWeight: 700, whiteSpace: 'normal' };
 const DATA = { ...CELL, whiteSpace: 'nowrap' };
 // Il valore in cima resta a 1,75 rem. Può andare a capo solo fra il numero e l'unità (fra i due c'è uno spazio normale, dentro il numero
-// non c'è nessun punto di a capo): «199,5» su una riga e «kg» sotto, mai un numero spezzato a metà.
+// non c'è nessun punto di a capo, nemmeno dove le migliaia sono separate da uno spazio non separabile): «199,5» su una riga e «kg» sotto.
 const VALUE = { fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.75rem', lineHeight: 1.2, overflowWrap: 'normal' };
 const ROW_BORDER = { borderBottom: 1, borderColor: 'divider' };
 
@@ -29,12 +29,17 @@ export default function PercentTable({ oneRmKg, equipment, unit }) {
   const shownUnit = isWeightUnit(unit) ? unit : DEFAULT_WEIGHT_UNIT;
   const locale = intlLocale();
   const load = (value) => `${formatWeight(value, locale, { unit: false })}${NBSP}${shownUnit}`;
+  // La stima arriva già formattata, con l'unità dopo l'ultimo spazio non separabile (i precedenti sono le migliaia, in en-ZA o en-SE):
+  // si cambia quello, non il primo. Senza un valore valido è «—», senza unità.
+  const estimate = formatEstimateInUnit(oneRmKg, shownUnit, locale);
+  const unitAt = estimate.lastIndexOf(NBSP);
+  const topValue = unitAt < 0 ? estimate : `${estimate.slice(0, unitAt)} ${estimate.slice(unitAt + 1)}`;
 
   return (
     <Box>
       <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('progress.kind.oneRM')}</Typography>
       <Typography sx={VALUE}>
-        {formatEstimateInUnit(oneRmKg, shownUnit, locale).replace(NBSP, ' ')}
+        {topValue}
       </Typography>
       <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 2 }}>{t('percent_table.best_of_last')}</Typography>
 

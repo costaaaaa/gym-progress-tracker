@@ -1,6 +1,6 @@
 // La tabella delle percentuali del 1RM: il contenuto che mostrano Focus e Progressi. Sola lettura: intestazioni, nove righe,
 // il 1RM in cima nell'unità dell'account, la lingua.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import i18n from '../i18n';
@@ -144,26 +144,26 @@ describe('testo al 200%', () => {
     expect(ownRulesOf(value)).not.toMatch(/cqw/);
   });
 
-  // jsdom non fa il layout: il punto di a capo è lo spazio normale, l'unico fra numero e unità (lo spazio non separabile non lo è)
-  it('il valore in cima ha un solo punto di a capo, fra il numero e l\'unità, mai dentro il numero', () => {
-    for (const [props, number, unit] of [
-      [{ oneRmKg: 199.5 }, '199,5', 'kg'],
-      [{ oneRmKg: 1234.5 }, '1.234,5', 'kg'],
-      [{ unit: 'lb', oneRmKg: 100.36 }, '221,25', 'lb'],
+  // jsdom non fa il layout: il punto di a capo è lo spazio normale, l'unico fra numero e unità (lo spazio non separabile non lo è).
+  // In en-ZA (come en-SE, en-FI, en-NO) il separatore delle migliaia è proprio lo spazio non separabile.
+  it('il valore in cima ha un solo punto di a capo, fra il numero e l\'unità, mai dentro il numero: in italiano e in inglese, anche con le migliaia separate da uno spazio', async () => {
+    for (const [language, browserLanguages, props, number, unit] of [
+      ['it', ['it-IT'], { oneRmKg: 199.5 }, '199,5', 'kg'],
+      ['it', ['it-IT'], { oneRmKg: 1234.5 }, '1.234,5', 'kg'],
+      ['it', ['it-IT'], { unit: 'lb', oneRmKg: 100.36 }, '221,25', 'lb'],
+      ['en', ['en-US'], { oneRmKg: 1234.5 }, '1,234.5', 'kg'],
+      ['en', ['en-ZA'], { oneRmKg: 1234.5 }, `1${NBSP}234,5`, 'kg'],
+      ['en', ['en-ZA'], { unit: 'lb', oneRmKg: 489.993 }, `1${NBSP}080,25`, 'lb'],
     ]) {
+      await i18n.changeLanguage(language);
+      const spy = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(browserLanguages);
       const { unmount } = show(props);
-      const text = screen.getByText(`${number} ${unit}`).textContent;
-      expect(text).toBe(`${number} ${unit}`);
-      expect(text.match(/[ \u00a0\u200b\u00ad-]/g)).toEqual([' ']);
+      const value = screen.getByText(i18n.t('progress.kind.oneRM')).nextElementSibling;
+      expect(value.textContent).toBe(`${number} ${unit}`);
+      expect(value.textContent.match(/[ \u00a0\u200b\u00ad-]/g)).toEqual(number.includes(NBSP) ? [NBSP, ' '] : [' ']);
       unmount();
+      spy.mockRestore();
     }
-  });
-
-  it('in inglese il punto di a capo è sempre e solo fra il numero e l\'unità', async () => {
-    await i18n.changeLanguage('en');
-    show({ oneRmKg: 1234.5 });
-    const text = screen.getByText('1,234.5 kg').textContent;
-    expect(text.match(/[ \u00a0\u200b\u00ad-]/g)).toEqual([' ']);
   });
 
   it('il valore in cima è un elemento solo, con il testo intero: «80 kg» si legge come un valore, non due pezzi', () => {
@@ -174,19 +174,11 @@ describe('testo al 200%', () => {
     expect(value.children).toHaveLength(0);
   });
 
-  // Il riquadro c'è sempre, ma a testo normale non scorre: il nome non deve dire che scorre
-  it('il nome del riquadro non dice che scorre: è vero anche a testo normale', () => {
-    show();
-    const name = screen.getByRole('region').getAttribute('aria-label');
-    expect(name).toBe('Tabella delle percentuali');
-    expect(name).not.toMatch(/scorr/i);
-  });
-
-  it('il nome del riquadro, in inglese, non dice che scorre', async () => {
+  // Il riquadro c'è sempre, ma a testo normale non scorre: il nome non deve dire che scorre (in italiano lo controlla il test del riquadro)
+  it('il nome del riquadro, in inglese, è «Percentages table»', async () => {
     await i18n.changeLanguage('en');
     show();
     const name = screen.getByRole('region').getAttribute('aria-label');
     expect(name).toBe('Percentages table');
-    expect(name).not.toMatch(/scroll/i);
   });
 });
