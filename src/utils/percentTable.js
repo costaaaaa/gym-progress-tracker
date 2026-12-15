@@ -38,3 +38,10 @@ export function bestRecentOneRepMax(sessions) {
   if (!Array.isArray(sessions)) return 0;
   return sessions.slice(0, RECENT_SESSIONS).reduce((best, session) => Math.max(best, summarizeSets(session?.sets).bestOneRM), 0);
 }
+
+// Lo stesso per le sessioni di una serie di Progressi (buildExerciseSeries): in ordine di data crescente, ognuna con la sua `bestSet`
+// (la serie del suo miglior 1RM, già senza riscaldamento). Si rigirano nell'ordine di bestRecentOneRepMax e si passa dalla stessa regola.
+export function bestRecentOneRepMaxOfSeries(sessions) {
+  if (!Array.isArray(sessions)) return 0;
+  return bestRecentOneRepMax(sessions.map((session) => ({ sets: session.bestSet ? [session.bestSet] : [] })).reverse());
+}

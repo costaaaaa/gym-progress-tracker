@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Box, Card, CircularProgress, Typography } from '@mui/material';
+import { useEffect, useState } from 'react';
+import { Box, Button, Card, CircularProgress, Typography } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
 import BackArrow from '../../components/BackArrow';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,10 @@ import { formatValue, groupLabel } from './exerciseText';
 import ExerciseChart from './ExerciseChart';
 import ExerciseHistory from './ExerciseHistory';
 import LoadError from './LoadError';
+import PercentTable from '../../components/PercentTable';
+import SettingDialog from '../../components/SettingDialog';
+import { NEUTRAL_OUTLINED } from '../../utils/buttonStyles';
+import { bestRecentOneRepMaxOfSeries } from '../../utils/percentTable';
 
 const BACK_PATH = '/progressi';
 const CHART_TITLE_ID = 'exercise-chart-title';
@@ -23,6 +27,9 @@ const ExercisePage = () => {
   const navigate = useNavigate();
   const { weightUnit } = useAuth();
   const { analyzed, loading, loadFailed, refresh } = useExerciseProgress();
+  const [percentOpen, setPercentOpen] = useState(false);
+  // Il fuoco va sul bottone prima di aprire: alcuni browser (Safari) non lo danno al tocco, e la finestra lo riporta dove l'ha trovato
+  const openPercent = (event) => { event.currentTarget.focus(); setPercentOpen(true); };
   const item = analyzed.find((a) => String(a.id) === id);
   // finché non c'è il nome (lettura in corso o fallita) il titolo è quello della pagina dei Progressi
   usePageMeta(item ? item.name : t('dashboard.title'), t('progress.exercise_meta'));
@@ -54,6 +61,8 @@ const ExercisePage = () => {
       [t('progress.detail.best'), formatValue(t, item.mode, item.best, weightUnit)],
       [t('progress.detail.sessions'), String(item.sessions.length)],
     ];
+    // La tabella delle percentuali parte dal miglior 1RM delle ultime quattro sessioni; c'è solo se la metrica è il 1RM e c'è un valore
+    const oneRm = item.mode === 'oneRM' ? bestRecentOneRepMaxOfSeries(item.sessions) : 0;
     return (
       <>
         {/* Con il sottotitolo la riga è più alta di 44 px: la freccia resta in cima, in asse con il blocco del titolo */}
@@ -74,6 +83,15 @@ const ExercisePage = () => {
             </Card>
           ))}
         </Box>
+
+        {oneRm > 0 && (
+          <>
+            <Button variant="outlined" onClick={openPercent} aria-haspopup="dialog" sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, mb: 2.5 }}>{t('percent_table.title')}</Button>
+            <SettingDialog open={percentOpen} title={t('percent_table.title')} onClose={() => setPercentOpen(false)}>
+              <PercentTable oneRmKg={oneRm} equipment={item.equipment} unit={weightUnit} />
+            </SettingDialog>
+          </>
+        )}
 
         <Card component="section" aria-labelledby={CHART_TITLE_ID} sx={{ p: { xs: 2, sm: 2.5 }, mb: 2.5 }}>
           <Typography id={CHART_TITLE_ID} component="h2" variant="cardTitle" sx={{ mb: 1 }}>{t(`progress.kind.${item.mode}`)}</Typography>

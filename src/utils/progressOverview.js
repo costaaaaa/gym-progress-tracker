@@ -149,12 +149,13 @@ export const STATUS_TONE = {
 /** La variazione (▲/▼ %) si mostra solo per gli stati che nascono da un confronto. */
 export const showsDelta = (a) => (a.status === STATUS.IMPROVING || a.status === STATUS.DECLINING) && a.deltaPct !== null;
 
-/** Nome e muscolo dal catalogo esercizi (catalog: id -> record di api/exercise/read_all.php). */
+/** Nome, muscolo e attrezzo dal catalogo esercizi (catalog: id -> record di api/exercise/read_all.php). */
 export const withCatalog = (analyzed, catalog) =>
   analyzed.map((a) => ({
     ...a,
     name: catalog[a.id]?.name || a.name,
     muscle: catalog[a.id]?.muscle_group?.toLowerCase() || null,
+    equipment: catalog[a.id]?.equipment || null,
   }));
 
 export const byRecency = (a, b) => a.lastDays - b.lastDays;

@@ -329,3 +329,91 @@ describe('stati', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('tabella delle percentuali (#149)', () => {
+  const NBSP = ' ';
+  const percentButton = () => screen.queryByRole('button', { name: 'Percentuali' });
+  const dialog = () => screen.getByRole('dialog', { name: 'Percentuali' });
+  const loads = () => within(dialog()).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent);
+  // Il 1RM in cima alla tabella (il testo sotto l'etichetta «1RM stimato»)
+  const topValue = () => within(dialog()).getByText('1RM stimato').nextElementSibling.textContent;
+  const withEquipment = (equipment) => [{ id: 1, name: 'Squat con bilanciere', muscle_group: 'Quadricipiti', equipment }];
+
+  it('con la metrica 1RM c\'è un bottone «Percentuali» da almeno 44 px, non rosso, sotto i riquadri', async () => {
+    await mount();
+    const button = percentButton();
+    expect(button).toBeTruthy();
+    const style = getComputedStyle(button);
+    expect(parseInt(style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    expect(style.fontSize).toBe('16px');
+    // inchiostro del tema chiaro, non il rosso: il rosso è solo per errori e marchio
+    expect(style.color).toBe('rgb(26, 24, 22)');
+    expect(tile('Sessioni').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section('1RM stimato').compareDocumentPosition(button) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it('con la metrica ripetizioni (esercizio a corpo libero) il bottone non c\'è', async () => {
+    const bodyweight = [1, 2, 3].map((i) => workout(20 + i, `2026-10-0${i} 10:00:00`, 0, { exercises: [{ exercise_id: 1, name: 'Squat', sets: [{ weight: 0, reps: 10 + i }] }] }));
+    stubFetch(bodyweight);
+    await mount();
+    expect(section('Max ripetizioni')).toBeTruthy();
+    expect(percentButton()).toBeNull();
+  });
+
+  it('la finestra mostra la tabella dal miglior 1RM delle ultime quattro sessioni, a passi di 2,5 kg con un bilanciere', async () => {
+    stubFetch(SEVEN, { exercises: () => json({ records: withEquipment('bilanciere') }) });
+    await mount();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(percentButton());
+    expect(within(dialog()).getByText('1RM stimato')).toBeTruthy();
+    // ultime quattro (1RM 90, 78, 84, 75): il migliore è 90 kg
+    expect(topValue()).toBe('90\u00a0kg');
+    expect(within(dialog()).getByRole('table', { name: 'Carichi e ripetizioni per percentuale del 1RM' })).toBeTruthy();
+    expect(loads()).toEqual(['90', '85', '80', '77,5', '72,5', '67,5', '62,5', '57,5', '55'].map((n) => `${n}${NBSP}kg`));
+    expect(within(dialog()).getByRole('button', { name: 'Chiudi' })).toBeTruthy();
+  });
+
+  it('conta solo le ultime quattro sessioni: una più vecchia e più pesante resta fuori', async () => {
+    // 15 ripetizioni: la più vecchia (100 kg) vale un 1RM di 150, le altre quattro 60, 63, 66, 69
+    const records = [100, 40, 42, 44, 46].map((w, i) => workout(40 + i, `2026-10-${String(i + 1).padStart(2, '0')} 10:00:00`, w));
+    stubFetch(records, { exercises: () => json({ records: withEquipment('manubri') }) });
+    await mount();
+    fireEvent.click(percentButton());
+    // il migliore delle ultime quattro è 69
+    expect(topValue()).toBe('69\u00a0kg');
+  });
+
+  it('l\'attrezzo viene dal catalogo che la pagina ha già: a manubri o senza attrezzo il passo è 0,5 kg', async () => {
+    stubFetch([workout(1, '2026-10-01 10:00:00', 50.2)], { exercises: () => json({ records: withEquipment('manubri') }) });
+    await mount();
+    fireEvent.click(percentButton());
+    // 50,2 × 1,5 = 75,3 → 75,5; il 95% (71,535) → 71,5
+    expect(loads()[0]).toBe(`75,5${NBSP}kg`);
+    expect(loads()[1]).toBe(`71,5${NBSP}kg`);
+  });
+
+  it('senza attrezzo nel catalogo il passo è quello piccolo', async () => {
+    stubFetch([workout(1, '2026-10-01 10:00:00', 50.2)]);
+    await mount();
+    fireEvent.click(percentButton());
+    expect(loads()[0]).toBe(`75,5${NBSP}kg`);
+  });
+
+  it('in libbre il 1RM e i carichi sono in libbre', async () => {
+    account.weightUnit = 'lb';
+    stubFetch(SEVEN, { exercises: () => json({ records: withEquipment('bilanciere') }) });
+    await mount();
+    fireEvent.click(percentButton());
+    // 90 kg = 198,5 lb (al quarto); a bilanciere a passi di 5 lb
+    expect(within(dialog()).getByText('198,5 lb')).toBeTruthy();
+    expect(loads()[0]).toBe(`200${NBSP}lb`);
+  });
+
+  it('«Chiudi» chiude la finestra e il fuoco torna sul bottone', async () => {
+    await mount();
+    fireEvent.click(percentButton());
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(percentButton());
+  });
+});
