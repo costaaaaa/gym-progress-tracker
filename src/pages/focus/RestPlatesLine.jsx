@@ -27,8 +27,8 @@ export default function RestPlatesLine({ plates, nextWeightKg, justDoneWeightKg,
 
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
-  const next = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(nextWeightKg, unit), { plan, index: planIndex }).result;
-  const before = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(justDoneWeightKg, unit), { plan, index: donePlanIndex }).result;
+  const next = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(nextWeightKg, unit), { plan, planIndex }).result;
+  const before = platesFor(user?.plate_setup, unit, barKey, kgWeightShown(justDoneWeightKg, unit), { plan, planIndex: donePlanIndex }).result;
 
   const list = (plates) => plateTokens(plates, number).join(PLATE_LIST_JOIN);
   const strong = { strong: <Box component="strong" sx={{ fontWeight: 700, color: colors.text }} /> };

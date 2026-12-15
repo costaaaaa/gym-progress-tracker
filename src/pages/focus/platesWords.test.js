@@ -51,25 +51,25 @@ describe('platesFor: il carico mostrato', () => {
   });
 
   it('il peso è quello previsto della posizione: il carico del piano', () => {
-    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 100, { plan, index: 0 });
+    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 100, { plan, planIndex: 0 });
     expect(result).toEqual({ status: 'plates', plates: [20, 15, 5], missing: 0 });
     expect(byPlan).toBe(true);
   });
 
   it('il carico del piano è uguale ai dischi più grandi: byPlan è falso', () => {
-    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 90, { plan, index: 1 });
+    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 90, { plan, planIndex: 1 });
     expect(result.plates).toEqual([20, 15]);
     expect(byPlan).toBe(false);
   });
 
   it('il peso è diverso dal previsto: i dischi più grandi', () => {
-    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 100, { plan, index: 1 });
+    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 100, { plan, planIndex: 1 });
     expect(result.plates).toEqual([20, 20]);
     expect(byPlan).toBe(false);
   });
 
   it('riscaldamento (posizione -1): i dischi più grandi, anche se il peso è un previsto', () => {
-    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 100, { plan, index: -1 });
+    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 100, { plan, planIndex: -1 });
     expect(result.plates).toEqual([20, 20]);
     expect(byPlan).toBe(false);
   });
@@ -78,32 +78,32 @@ describe('platesFor: il carico mostrato', () => {
     // Piano di 90, 100: l'ultima serie è 20 · 15 · 5, ma un riscaldamento a 100 kg resta 20 · 20
     const tail = plannedPlates(null, 'kg', 'olympic', [90, 100]);
     expect(tail.loads[1]).toEqual([20, 15, 5]);
-    expect(platesFor(null, 'kg', 'olympic', 100, { plan: tail, index: -1 }).result.plates).toEqual([20, 20]);
+    expect(platesFor(null, 'kg', 'olympic', 100, { plan: tail, planIndex: -1 }).result.plates).toEqual([20, 20]);
   });
 
   it('una posizione fuori dal piano: i dischi più grandi', () => {
-    expect(platesFor(null, 'kg', 'olympic', 100, { plan, index: 7 }).result.plates).toEqual([20, 20]);
+    expect(platesFor(null, 'kg', 'olympic', 100, { plan, planIndex: 7 }).result.plates).toEqual([20, 20]);
   });
 
   it('in libbre il peso del campo «225» è il previsto di 102,06 kg', () => {
     const lbPlan = plannedPlates(null, 'lb', 'olympic', [102.06, 92.99, 92.99]);
-    const { result, byPlan } = platesFor(null, 'lb', 'olympic', typedWeightShown('225', 'lb'), { plan: lbPlan, index: 0 });
+    const { result, byPlan } = platesFor(null, 'lb', 'olympic', typedWeightShown('225', 'lb'), { plan: lbPlan, planIndex: 0 });
     expect(result.plates).toEqual([45, 35, 10]);
     expect(byPlan).toBe(true);
   });
 
   it('peso non componibile: status e missing restano quelli di platesPerSide', () => {
     const odd = plannedPlates(null, 'kg', 'olympic', [101, 91]);
-    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 101, { plan: odd, index: 0 });
+    const { result, byPlan } = platesFor(null, 'kg', 'olympic', 101, { plan: odd, planIndex: 0 });
     expect(result).toEqual({ status: 'plates', plates: [20, 15, 5], missing: 1 });
     expect(byPlan).toBe(true);
   });
 
   it('senza peso: nessun risultato', () => {
-    expect(platesFor(null, 'kg', 'olympic', null, { plan, index: 0 })).toMatchObject({ result: null, byPlan: false });
+    expect(platesFor(null, 'kg', 'olympic', null, { plan, planIndex: 0 })).toMatchObject({ result: null, byPlan: false });
   });
 
   it('peso sotto il bilanciere: come prima, anche con un piano', () => {
-    expect(platesFor(null, 'kg', 'olympic', 15, { plan, index: 0 }).result).toEqual({ status: 'below_bar', plates: [], missing: 0 });
+    expect(platesFor(null, 'kg', 'olympic', 15, { plan, planIndex: 0 }).result).toEqual({ status: 'below_bar', plates: [], missing: 0 });
   });
 });

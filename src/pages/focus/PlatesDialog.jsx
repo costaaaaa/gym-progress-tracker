@@ -107,7 +107,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   // Il peso del campo, nell'unità mostrata. Vuoto, non valido o zero: non c'è un peso da caricare. Il ripiego di platesFor su «Senza
   // bilanciere» non si raggiunge (chi apre la finestra passa un `barKey` già risolto con exerciseBar): resta come protezione
   const weight = typedWeightShown(weightInput, unit);
-  const { bar, result, byPlan } = platesFor(user?.plate_setup, unit, barKey, weight, { plan, index: planIndex });
+  const { bar, result, byPlan } = platesFor(user?.plate_setup, unit, barKey, weight, { plan, planIndex });
   const noBar = bar.key === 'none';
 
   const sentence = platesSentence(t, result, number, unit);

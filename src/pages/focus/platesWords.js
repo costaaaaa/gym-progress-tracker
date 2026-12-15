@@ -51,14 +51,14 @@ export function plannedPlates(plateSetup, unit, barKey, plannedKg) {
 }
 
 // Il bilanciere `barKey` e il risultato per `weight` (nell'unità mostrata). Il punto dove si sceglie il carico: se `weight` è uguale al
-// peso previsto della serie allenante in posizione `index` del `plan` (plannedPlates; -1 in riscaldamento) il carico è quello del piano,
+// peso previsto della serie allenante in posizione `planIndex` del `plan` (plannedPlates; -1 in riscaldamento) il carico è quello del piano,
 // altrimenti i dischi più grandi di platesPerSide. `status` e `missing` restano quelli di platesPerSide (stesso totale per lato).
 // `byPlan`: il carico mostrato è quello del piano e non è quello dei dischi più grandi (la finestra «Dischi» lo spiega).
-export function platesFor(plateSetup, unit, barKey, weight, { plan = null, index = -1 } = {}) {
+export function platesFor(plateSetup, unit, barKey, weight, { plan = null, planIndex = -1 } = {}) {
   const { bar, active } = barAndPlates(plateSetup, unit, barKey);
   const result = weight === null ? null : platesPerSide(weight, bar.weight, active);
-  const planned = plan?.loads[index];
-  if (!planned || result?.status !== 'plates' || plan.weights[index] !== weight) return { bar, result, byPlan: false };
+  const planned = plan?.loads[planIndex];
+  if (!planned || result?.status !== 'plates' || plan.weights[planIndex] !== weight) return { bar, result, byPlan: false };
   const byPlan = planned.join() !== result.plates.join();
   return { bar, result: byPlan ? { ...result, plates: planned } : result, byPlan };
 }

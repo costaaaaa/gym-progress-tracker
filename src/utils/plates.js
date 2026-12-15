@@ -136,8 +136,10 @@ export function planLoads(weights, barWeight, active) {
   const byLoad = new Map(distinct.map((load) => [load.join(), planCandidates(load, distinct, active, largest)]));
   const options = loaded.map((i) => byLoad.get(biggest[i].join()));
 
-  // Da dove si parte non conta il passato. `costToEnd[k][c]`: costo minimo (mosse, poi dischi) dalla serie k in poi se la serie k ha il
-  // candidato c; `nextPick[k][c]`: il candidato della serie dopo che ci arriva (il primo, in ordine di dischi più grandi, a parità di costo)
+  // Da dove si parte non conta il passato. `k` è la posizione dentro `loaded` (la k-esima serie che ha un carico, non l'indice in `weights`:
+  // con `[null, 100, 90]` la serie 0 è `weights[1]`). `costToEnd[k][c]`: costo minimo (mosse, poi dischi) dalla serie k in poi se la serie k
+  // ha il candidato c; `nextPick[k][c]`: il candidato della serie dopo che ci arriva (il primo, in ordine di dischi più grandi, a parità di
+  // costo), e -1 per l'ultima serie con un carico, che non ha una serie dopo
   const cheaper = (a, b) => a.moves < b.moves || (a.moves === b.moves && a.plates < b.plates);
   const costToEnd = [];
   const nextPick = [];

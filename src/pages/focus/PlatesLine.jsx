@@ -41,7 +41,7 @@ export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
   const withUnit = (n) => `${number(n)}${NBSP}${unit}`;
   const weight = typedWeightShown(weightInput, unit);
-  const { result } = platesFor(user?.plate_setup, unit, barKey, weight, { plan, index: planIndex });
+  const { result } = platesFor(user?.plate_setup, unit, barKey, weight, { plan, planIndex });
   if (!result) return null;
 
   const sentence = platesSentence(t, result, number, unit);
