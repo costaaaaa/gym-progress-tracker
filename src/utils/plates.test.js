@@ -632,6 +632,18 @@ describe('planLoads: il carico che fa cambiare meno dischi tra le serie', () => 
       expect(planLoads([90, 60, 120], 20, KG)).toEqual([[20, 15], [20], [20, 20, 10]]);
     });
 
+    it('a parità ancora i dischi più grandi, anche con più candidati per serie e dopo la prima serie', () => {
+      // Per il 133 e il 108,5 sia [25, 15, ...] sia [20, 20, ...] costano le stesse mosse e gli stessi dischi: vince chi parte dal disco più grande
+      expect(planLoads([58, 68.5, 33, 133, 108.5], 20, KG_PLUS)).toEqual([
+        [15, 2.5, 1.25], [20, 2.5, 1.25], [5, 1.25], [25, 15, 15, 1.25], [25, 15, 2.5, 1.25],
+      ]);
+    });
+
+    it('a parità ancora i dischi più grandi, anche sulla prima serie', () => {
+      // Per il primo carico [45, 5] e [25, 25] portano alle stesse mosse e agli stessi dischi nel resto della sequenza: vince [45, 5]
+      expect(planLoads([145, 55.5, 111.5, 120.5, 52], 45, LB)).toEqual([[45, 5], [5], [25, 5, 2.5], [35, 2.5], [2.5]]);
+    });
+
     it('senza pesi che si confrontano, il carico è quello dei dischi più grandi', () => {
       expect(planLoads([100, null, null], 20, KG)).toEqual([[20, 20], null, null]);
     });
