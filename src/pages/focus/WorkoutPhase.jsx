@@ -22,6 +22,7 @@ import { radius } from '../../theme/radius';
 import ActionsMenu from './ActionsMenu';
 import SetsDoneDialog from './SetsDoneDialog';
 import PlatesDialog from './PlatesDialog';
+import PercentDialog from './PercentDialog';
 import RepsConfirmDialog from './RepsConfirmDialog';
 import TechniqueRow from './TechniqueRow';
 import SuggestedWeightLine from './SuggestedWeightLine';
@@ -73,7 +74,7 @@ export default function WorkoutPhase({
   weightInput, weightUnit, weightValid, onWeightChange, repsInput, onRepsChange, intensityTechniqueInput, onIntensityChange,
   onConfirmSet, onSkipSet, onSkipWarmup, onSkipExercise, canEditSession, onOpenPicker, onQuit,
   quitDialogOpen, onCloseQuitDialog, onConfirmQuit, totalCompletedSets,
-  repsConfirmOpen, onCloseRepsConfirm, onConfirmReps, techniqueOn, suggestion, onUseSuggested, onDisableSuggested, onSuggestedOff, onEditSet, plates
+  repsConfirmOpen, onCloseRepsConfirm, onConfirmReps, techniqueOn, suggestion, onUseSuggested, onDisableSuggested, onSuggestedOff, onEditSet, plates, percentOneRm
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
@@ -83,6 +84,7 @@ export default function WorkoutPhase({
   const [explained, setExplained] = useState(null);
   const [doneOpen, setDoneOpen] = useState(false);
   const [platesOpen, setPlatesOpen] = useState(false);
+  const [percentOpen, setPercentOpen] = useState(false);
   const weightRef = useRef(null);
   // Chi ha aperto la finestra «Dischi» con la riga sotto i campi (il bottone che aveva il fuoco); aperta da «⋯» è null, perché «⋯» c'è sempre.
   // La riga può sparire a finestra aperta (un bilanciere eliminato dall'editor): allora, uscita la finestra, il fuoco va al campo del peso
@@ -123,7 +125,7 @@ export default function WorkoutPhase({
           <Box component="span" sx={{ whiteSpace: 'nowrap' }}><ElapsedClock startTime={clockStart} /></Box>
         </Typography>
         <ActionsMenu currentSlot={currentSlot} canEditSession={canEditSession} canSwap={canSwap} canCorrect={currentExerciseSets.length > 0}
-          canPlates={Boolean(plates)} onOpenPlates={openPlatesFromMenu}
+          canPlates={Boolean(plates)} onOpenPlates={openPlatesFromMenu} canPercent={percentOneRm > 0} onOpenPercent={() => setPercentOpen(true)}
           onSkipWarmup={onSkipWarmup} onSkipSet={onSkipSet} onSkipExercise={onSkipExercise} onCorrectSet={() => setDoneOpen(true)} onOpenPicker={onOpenPicker} />
       </Box>
 
@@ -275,6 +277,12 @@ export default function WorkoutPhase({
         <PlatesDialog open={platesOpen} onClose={() => setPlatesOpen(false)} weightInput={weightInput} weightUnit={weightUnit}
           barKey={plates.barKey} plan={plates.plan} planIndex={plates.planIndex} onChooseBar={plates.onChooseBar}
           suggestion={suggestion} onDisableSuggested={onDisableSuggested} onSuggestedOff={onSuggestedOff} onExited={platesExited} />
+      )}
+
+      {/* Il 1RM è quello delle sessioni passate (kg): le serie di questa sessione non lo cambiano */}
+      {percentOneRm > 0 && (
+        <PercentDialog open={percentOpen} onClose={() => setPercentOpen(false)} oneRmKg={percentOneRm} equipment={currentExercise.equipment}
+          weightUnit={weightUnit} exerciseName={currentExercise.exercise_name} />
       )}
 
       <QuitDialog open={quitDialogOpen} onClose={onCloseQuitDialog} onConfirm={onConfirmQuit}

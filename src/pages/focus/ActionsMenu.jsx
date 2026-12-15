@@ -1,13 +1,13 @@
 import { useId, useRef, useState } from 'react';
 import { IconButton, Menu, MenuItem, Box } from '@mui/material';
-import { MoreHoriz as MoreIcon, SkipNext as SkipNextIcon, SwapHoriz as SwapIcon, Add as AddIcon, EditOutlined as EditIcon, FitnessCenterOutlined as PlatesIcon } from '@mui/icons-material';
+import { MoreHoriz as MoreIcon, SkipNext as SkipNextIcon, SwapHoriz as SwapIcon, Add as AddIcon, EditOutlined as EditIcon, FitnessCenterOutlined as PlatesIcon, PercentOutlined as PercentIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import PlusTag from './PlusTag';
 
 // Il solo «⋯» della barra: le azioni della serie in corso, che stavano sotto «Conferma serie». Le voci che aprono una
-// finestra (Correggi, Dischi, Cambia, Aggiungi, Plus) partono a menu chiuso: la finestra ricorda il fuoco su «⋯» e lì lo riporta.
-export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canCorrect, canPlates, onSkipWarmup, onSkipSet, onSkipExercise, onCorrectSet, onOpenPlates, onOpenPicker }) {
+// finestra (Correggi, Dischi, Percentuali, Cambia, Aggiungi, Plus) partono a menu chiuso: la finestra ricorda il fuoco su «⋯» e lì lo riporta.
+export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canCorrect, canPlates, canPercent, onSkipWarmup, onSkipSet, onSkipExercise, onCorrectSet, onOpenPlates, onOpenPercent, onOpenPicker }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
   const menuId = useId();
@@ -67,6 +67,12 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
         {canPlates && (
           <MenuItem onClick={() => choose(onOpenPlates, true)} sx={itemSx}>
             <PlatesIcon />{t('focus.plates.menu_item')}
+          </MenuItem>
+        )}
+        {/* Solo con un 1RM dalle sessioni passate (lo decide chi ospita il menu); non dipende dagli strumenti né dal riscaldamento */}
+        {canPercent && (
+          <MenuItem onClick={() => choose(onOpenPercent, true)} sx={itemSx}>
+            <PercentIcon />{t('percent_table.title')}
           </MenuItem>
         )}
         {pickers.map(({ mode, label, icon, faded }) => (
