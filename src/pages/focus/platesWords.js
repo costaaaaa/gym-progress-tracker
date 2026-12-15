@@ -54,7 +54,7 @@ export function plannedPlates(plateSetup, unit, barKey, plannedKg) {
 // peso previsto della serie allenante in posizione `index` del `plan` (plannedPlates; -1 in riscaldamento) il carico è quello del piano,
 // altrimenti i dischi più grandi di platesPerSide. `status` e `missing` restano quelli di platesPerSide (stesso totale per lato).
 // `byPlan`: il carico mostrato è quello del piano e non è quello dei dischi più grandi (la finestra «Dischi» lo spiega).
-export function platesFor(plateSetup, unit, barKey, weight, plan = null, index = -1) {
+export function platesFor(plateSetup, unit, barKey, weight, { plan = null, index = -1 } = {}) {
   const { bar, active } = barAndPlates(plateSetup, unit, barKey);
   const result = weight === null ? null : platesPerSide(weight, bar.weight, active);
   const planned = plan?.loads[index];

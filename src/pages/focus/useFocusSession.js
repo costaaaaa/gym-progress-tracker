@@ -1040,14 +1040,14 @@ export default function useFocusSession() {
     }) : null,
     nextTarget: phase === 'rest_timer' && currentExercise ? slotTarget(currentExercise, currentSetIndex) : '',
     // I dischi da cambiare per la serie dopo: lo stesso bilanciere della schermata della serie. `plan` è il piano dei dischi
-    // (platesPlan), `index` la posizione della serie dopo fra le allenanti e `doneIndex` quella della serie appena fatta (-1 in
+    // (platesPlan), `planIndex` la posizione della serie dopo fra le allenanti e `donePlanIndex` quella della serie appena fatta (-1 in
     // riscaldamento o senza serie): ognuna usa il carico del piano solo se il suo peso è il previsto.
     plates: currentBar && {
       barKey: currentBar.key,
       shown: currentBar.shown,
       plan: platesPlan,
-      index: currentSlot?.workingIndex ?? -1,
-      doneIndex: phase === 'rest_timer' && currentExercise && currentSetIndex > 0 ? setSlot(currentExercise, currentSetIndex - 1).workingIndex : -1,
+      planIndex: currentSlot?.workingIndex ?? -1,
+      donePlanIndex: phase === 'rest_timer' && currentExercise && currentSetIndex > 0 ? setSlot(currentExercise, currentSetIndex - 1).workingIndex : -1,
     },
     weightUnit,
     restLeftAtTap,
@@ -1065,7 +1065,7 @@ export default function useFocusSession() {
       shown: currentBar.shown,
       // Il piano dei dischi e la posizione della serie in corso fra le allenanti (-1 in riscaldamento: dischi più grandi)
       plan: platesPlan,
-      index: currentSlot?.workingIndex ?? -1,
+      planIndex: currentSlot?.workingIndex ?? -1,
       onChooseBar: (key) => setSessionBars((bars) => ({ ...bars, [currentExercise.exercise_id]: key })),
     },
     // Nelle serie allenanti, cosa suggerire per la serie in corso ({ type, suggestedKg, lastKg }): null se spento o senza storico
