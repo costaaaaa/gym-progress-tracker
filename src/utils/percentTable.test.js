@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { buildExerciseHistoryIndex } from './workoutMetrics';
 import { PERCENTS, RECENT_SESSIONS, repsAtPercent, loadStep, percentRows, bestRecentOneRepMax } from './percentTable';
 
 const loads = (rows) => rows.map((row) => row.load);
@@ -103,5 +104,22 @@ describe('miglior 1RM stimato delle ultime sessioni', () => {
   it('senza sessioni non c\'è nessun 1RM', () => {
     expect(bestRecentOneRepMax([])).toBe(0);
     expect(bestRecentOneRepMax(undefined)).toBe(0);
+  });
+});
+
+// «Solo le ultime 4» parte dall'indice dello storico (quello di Focus e di Progressi): il taglio è di percentTable.js e non dipende da quanto ne tiene l'indice
+describe('le ultime quattro sessioni, dall\'indice dello storico', () => {
+  // Dal più recente, come risponde il server: 60 kg × 10 vale un 1RM di 80; la `heavy` è la più pesante (120 kg × 10 → 160)
+  const records = (...weights) => weights.map((weight, i) => ({
+    id: 90 - i, date: `2026-10-${String(20 - i).padStart(2, '0')}`, exercises: [{ exercise_id: 7, name: 'Panca', sets: [{ weight, reps: 10 }] }],
+  }));
+  const fromIndex = (list) => bestRecentOneRepMax(buildExerciseHistoryIndex(list)[7]?.recentSessions);
+
+  it('con cinque sedute la più vecchia, anche se la migliore, non conta', () => {
+    expect(fromIndex(records(60, 50, 55, 45, 120))).toBe(80);
+  });
+
+  it('con quattro sedute conta anche la più vecchia: l\'indice ne tiene almeno quattro', () => {
+    expect(fromIndex(records(60, 50, 55, 120))).toBe(160);
   });
 });
