@@ -157,12 +157,16 @@ describe('testo al 200%', () => {
     ]) {
       await i18n.changeLanguage(language);
       const spy = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(browserLanguages);
-      const { unmount } = show(props);
-      const value = screen.getByText(i18n.t('progress.kind.oneRM')).nextElementSibling;
-      expect(value.textContent).toBe(`${number} ${unit}`);
-      expect(value.textContent.match(/[ \u00a0\u200b\u00ad-]/g)).toEqual(number.includes(NBSP) ? [NBSP, ' '] : [' ']);
-      unmount();
-      spy.mockRestore();
+      let view;
+      try {
+        view = show(props);
+        const value = screen.getByText(i18n.t('progress.kind.oneRM')).nextElementSibling;
+        expect(value.textContent).toBe(`${number} ${unit}`);
+        expect(value.textContent.match(/[ \u00a0\u200b\u00ad-]/g)).toEqual(number.includes(NBSP) ? [NBSP, ' '] : [' ']);
+      } finally {
+        view?.unmount();
+        spy.mockRestore();
+      }
     }
   });
 
