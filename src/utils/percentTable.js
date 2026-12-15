@@ -7,8 +7,9 @@ import { summarizeSets } from './workoutMetrics';
 
 export const PERCENTS = [100, 95, 90, 85, 80, 75, 70, 65, 60];
 
-// Il 1RM di partenza è il migliore delle ultime quattro sessioni dell'esercizio. Il taglio è qui: l'indice dello storico (workoutMetrics.js)
-// ne tiene almeno altrettante, per un suo scopo, e il test «le ultime quattro sessioni, dall'indice dello storico» lo controlla.
+// Il 1RM di partenza è il migliore delle ultime quattro sessioni dell'esercizio. Il taglio è qui, così non dipende da quante ne dà l'indice
+// dello storico (workoutMetrics.js, oggi quattro): lo prova il test «guarda solo le prime quattro sessioni date». I test «le ultime quattro
+// sessioni, dall'indice dello storico» provano invece che l'indice ne dà quattro e non di più.
 export const RECENT_SESSIONS = 4;
 
 // Ripetizioni circa a una percentuale: Epley al contrario, 30 × (100 / p − 1), almeno 1 (al 100% e oltre una sola)

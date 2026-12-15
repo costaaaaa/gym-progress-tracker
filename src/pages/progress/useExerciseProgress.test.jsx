@@ -43,10 +43,10 @@ describe('useExerciseProgress', () => {
     expect(byId['1'].name).toBe('Panca piana');
   });
 
-  it('dà anche l\'indice dello storico di Focus: le sessioni recenti di ogni esercizio, dalla più recente', async () => {
+  it('dà anche l\'indice dello storico di Focus: le sessioni recenti di ogni esercizio, nell\'ordine in cui le dà il server (l\'hook non le riordina)', async () => {
     stubFetch();
     const { result } = await mount();
-    // `records` ha prima la sessione più vecchia: l'indice la prende per prima (il server risponde dal più recente)
+    // `records` ha prima la sessione più vecchia, apposta (il server risponde dal più recente): se l'hook riordinasse, la prima non sarebbe questa
     expect(result.current.historyIndex['1'].recentSessions).toHaveLength(2);
     expect(result.current.historyIndex['1'].recentSessions[0].sets).toEqual([{ weight: 80, reps: 5 }]);
   });

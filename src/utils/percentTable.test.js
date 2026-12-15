@@ -107,19 +107,21 @@ describe('miglior 1RM stimato delle ultime sessioni', () => {
   });
 });
 
-// «Solo le ultime 4» parte dall'indice dello storico (quello di Focus e di Progressi): il taglio è di percentTable.js e non dipende da quanto ne tiene l'indice
+// L'indice dello storico (quello di Focus e di Progressi) tiene le ultime quattro sessioni di ogni esercizio. Questi test provano che la tabella,
+// partendo dall'indice, conta quattro sedute e non di più. Non provano il taglio di percentTable.js: oggi l'indice ne dà già al massimo quattro,
+// e `slice` lì non cambia il risultato. Il taglio lo prova il test «guarda solo le prime quattro sessioni date».
 describe('le ultime quattro sessioni, dall\'indice dello storico', () => {
-  // Dal più recente, come risponde il server: 60 kg × 10 vale un 1RM di 80; la `heavy` è la più pesante (120 kg × 10 → 160)
+  // Dal più recente, come risponde il server: 60 kg × 10 vale un 1RM di 80, 120 kg × 10 uno di 160
   const records = (...weights) => weights.map((weight, i) => ({
     id: 90 - i, date: `2026-10-${String(20 - i).padStart(2, '0')}`, exercises: [{ exercise_id: 7, name: 'Panca', sets: [{ weight, reps: 10 }] }],
   }));
   const fromIndex = (list) => bestRecentOneRepMax(buildExerciseHistoryIndex(list)[7]?.recentSessions);
 
-  it('con cinque sedute la più vecchia, anche se la migliore, non conta', () => {
+  it('con cinque sedute l\'indice ne dà quattro: la più vecchia, anche se la migliore, non conta', () => {
     expect(fromIndex(records(60, 50, 55, 45, 120))).toBe(80);
   });
 
-  it('con quattro sedute conta anche la più vecchia: l\'indice ne tiene almeno quattro', () => {
+  it('con quattro sedute l\'indice le dà tutte: conta anche la più vecchia', () => {
     expect(fromIndex(records(60, 50, 55, 120))).toBe(160);
   });
 });
