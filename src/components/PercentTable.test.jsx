@@ -127,7 +127,7 @@ describe('testo al 200%', () => {
 
   it('se la tabella è più larga della finestra scorre in orizzontale nel suo riquadro: con un nome, raggiungibile da tastiera, con il fuoco visibile', () => {
     show();
-    const region = screen.getByRole('region', { name: 'Tabella delle percentuali, scorre in orizzontale' });
+    const region = screen.getByRole('region', { name: 'Tabella delle percentuali' });
     expect(region.contains(screen.getByRole('table'))).toBe(true);
     expect(region.getAttribute('tabindex')).toBe('0');
     expect(getComputedStyle(region).overflowX).toBe('auto');
@@ -174,9 +174,19 @@ describe('testo al 200%', () => {
     expect(value.children).toHaveLength(0);
   });
 
-  it('il riquadro ha un nome anche in inglese', async () => {
+  // Il riquadro c'è sempre, ma a testo normale non scorre: il nome non deve dire che scorre
+  it('il nome del riquadro non dice che scorre: è vero anche a testo normale', () => {
+    show();
+    const name = screen.getByRole('region').getAttribute('aria-label');
+    expect(name).toBe('Tabella delle percentuali');
+    expect(name).not.toMatch(/scorr/i);
+  });
+
+  it('il nome del riquadro, in inglese, non dice che scorre', async () => {
     await i18n.changeLanguage('en');
     show();
-    expect(screen.getByRole('region', { name: 'Percentages table, scrolls horizontally' })).toBeTruthy();
+    const name = screen.getByRole('region').getAttribute('aria-label');
+    expect(name).toBe('Percentages table');
+    expect(name).not.toMatch(/scroll/i);
   });
 });
