@@ -5644,11 +5644,16 @@ describe('Percentuali in Focus: voce del menu «⋯» e finestra (#149)', () => 
       expect(percentDialog().getByText('66,7 kg')).toBeTruthy();
     });
 
-    it('la finestra non cambia mentre si scrive il peso della serie: è sola lettura e dallo storico', async () => {
+    it('le serie della sessione in corso non cambiano la tabella (dallo storico) e la finestra è di sola lettura', async () => {
       withDay(bench8);
+      // 60 × 8 → 76 kg nello storico; la serie fatta adesso (100 × 5 → 116,7 kg) non conta
       history([{ weight: 60, reps: '8' }]);
       await startDay('Push');
+      doSet('100', '5');
+      click('Salta timer');
       await chooseAction('Percentuali');
+      expect(percentDialog().getByText('1RM stimato').nextElementSibling.textContent).toBe('76\u00a0kg');
+      expect(percentDialog().queryByText('116,7 kg')).toBeNull();
       expect(percentDialog().queryByRole('textbox')).toBeNull();
       expect(percentDialog().queryByRole('spinbutton')).toBeNull();
     });

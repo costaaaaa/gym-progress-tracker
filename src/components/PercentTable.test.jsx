@@ -90,7 +90,7 @@ describe('in cima e in fondo', () => {
     expect(screen.getByRole('table').compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('nessun testo sotto i 16 px, e nessun colore fisso: i testi ereditano o usano i grigi del tema', () => {
+  it('nessun testo sotto i 16 px', () => {
     const { container } = show();
     expect(textBelow(container, 16)).toEqual([]);
   });
