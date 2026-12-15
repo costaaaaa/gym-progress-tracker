@@ -43,6 +43,14 @@ describe('useExerciseProgress', () => {
     expect(byId['1'].name).toBe('Panca piana');
   });
 
+  it('dà anche l\'indice dello storico di Focus: le sessioni recenti di ogni esercizio, dalla più recente', async () => {
+    stubFetch();
+    const { result } = await mount();
+    // `records` ha prima la sessione più vecchia: l'indice la prende per prima (il server risponde dal più recente)
+    expect(result.current.historyIndex['1'].recentSessions).toHaveLength(2);
+    expect(result.current.historyIndex['1'].recentSessions[0].sets).toEqual([{ weight: 80, reps: 5 }]);
+  });
+
   it('nessun allenamento registrato (404) è un elenco vuoto, non un errore', async () => {
     stubFetch({ history: () => json({}, 404) });
     const { result } = await mount();

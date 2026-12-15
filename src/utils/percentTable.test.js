@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PERCENTS, RECENT_SESSIONS, repsAtPercent, loadStep, percentRows, bestRecentOneRepMax, bestRecentOneRepMaxOfSeries } from './percentTable';
-import { buildExerciseHistoryIndex } from './workoutMetrics';
-import { buildExerciseSeries } from './progressOverview';
+import { PERCENTS, RECENT_SESSIONS, repsAtPercent, loadStep, percentRows, bestRecentOneRepMax } from './percentTable';
 
 const loads = (rows) => rows.map((row) => row.load);
 
@@ -105,39 +103,5 @@ describe('miglior 1RM stimato delle ultime sessioni', () => {
   it('senza sessioni non c\'è nessun 1RM', () => {
     expect(bestRecentOneRepMax([])).toBe(0);
     expect(bestRecentOneRepMax(undefined)).toBe(0);
-  });
-});
-
-// Focus e Progressi leggono lo stesso storico per due strade (l'indice dello storico, più recente per prima; la serie, in ordine di data):
-// per gli stessi dati il 1RM di partenza della tabella deve essere lo stesso numero
-describe('Focus e Progressi danno lo stesso 1RM', () => {
-  // Dal più recente: l'esercizio 3 («Panca») ha sei sessioni; la più vecchia è la più pesante, e la quarta ha un riscaldamento pesante
-  const WORKOUTS = [
-    ['2026-10-20', [{ weight: 60, reps: 8 }]],
-    ['2026-10-18', [{ weight: 62.5, reps: 6 }, { weight: 90, reps: 10, is_warmup: true }]],
-    ['2026-10-16', [{ weight: 55, reps: 10 }, { weight: 0, reps: 20 }]],
-    ['2026-10-14', [{ weight: 65, reps: 5 }]],
-    ['2026-10-12', [{ weight: 100, reps: 12 }]],
-    ['2026-10-10', [{ weight: 120, reps: 12 }]],
-  ].map(([date, sets], i) => ({ id: 50 - i, date, started_at: `${date}T10:00:00+02:00`, time_zone: null, exercises: [{ exercise_id: 3, name: 'Panca', sets }] }));
-
-  const fromFocus = (records) => bestRecentOneRepMax(buildExerciseHistoryIndex(records)[3]?.recentSessions);
-  const fromProgress = (records) => bestRecentOneRepMaxOfSeries(buildExerciseSeries(records)[3]?.sessions);
-
-  it('stessi dati, stesso numero', () => {
-    // 60×8 → 76; 62,5×6 → 75; 55×10 → 73,3; 65×5 → 75,8: il migliore è 76 (il 100×12 = 140 è la quinta, fuori)
-    expect(fromFocus(WORKOUTS)).toBe(76);
-    expect(fromProgress(WORKOUTS)).toBe(76);
-  });
-
-  it('con una sessione in meno la quinta entra, in tutti e due', () => {
-    const fewer = WORKOUTS.filter((w) => w.date !== '2026-10-20');
-    expect(fromFocus(fewer)).toBe(140);
-    expect(fromProgress(fewer)).toBe(140);
-  });
-
-  it('senza sessioni, nessun 1RM in tutti e due', () => {
-    expect(fromFocus([])).toBe(0);
-    expect(fromProgress([])).toBe(0);
   });
 });

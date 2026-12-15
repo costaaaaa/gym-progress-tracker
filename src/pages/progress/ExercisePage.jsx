@@ -13,7 +13,7 @@ import LoadError from './LoadError';
 import PercentTable from '../../components/PercentTable';
 import SettingDialog from '../../components/SettingDialog';
 import { NEUTRAL_OUTLINED } from '../../utils/buttonStyles';
-import { bestRecentOneRepMaxOfSeries } from '../../utils/percentTable';
+import { bestRecentOneRepMax } from '../../utils/percentTable';
 
 const BACK_PATH = '/progressi';
 const CHART_TITLE_ID = 'exercise-chart-title';
@@ -26,7 +26,7 @@ const ExercisePage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { weightUnit } = useAuth();
-  const { analyzed, catalog, loading, loadFailed, refresh } = useExerciseProgress();
+  const { analyzed, catalog, historyIndex, loading, loadFailed, refresh } = useExerciseProgress();
   const [percentOpen, setPercentOpen] = useState(false);
   // Il fuoco va sul bottone prima di aprire: alcuni browser (Safari) non lo danno al tocco, e la finestra lo riporta dove l'ha trovato
   const openPercent = (event) => { event.currentTarget.focus(); setPercentOpen(true); };
@@ -61,8 +61,9 @@ const ExercisePage = () => {
       [t('progress.detail.best'), formatValue(t, item.mode, item.best, weightUnit)],
       [t('progress.detail.sessions'), String(item.sessions.length)],
     ];
-    // La tabella delle percentuali parte dal miglior 1RM delle ultime quattro sessioni; c'è solo se la metrica è il 1RM e c'è un valore
-    const oneRm = item.mode === 'oneRM' ? bestRecentOneRepMaxOfSeries(item.sessions) : 0;
+    // La tabella delle percentuali parte dal miglior 1RM delle ultime quattro sessioni, dallo stesso indice dello storico di Focus
+    // (stesso numero per gli stessi dati); c'è solo se la metrica è il 1RM e c'è un valore. Le chiavi dell'indice sono gli exercise_id come testo, come `id`.
+    const oneRm = item.mode === 'oneRM' ? bestRecentOneRepMax(historyIndex[id]?.recentSessions) : 0;
     return (
       <>
         {/* Con il sottotitolo la riga è più alta di 44 px: la freccia resta in cima, in asse con il blocco del titolo */}

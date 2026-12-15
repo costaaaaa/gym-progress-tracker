@@ -10,6 +10,8 @@ import { json } from '../../test/dom';
 import { mediaStyle } from '../../test/mediaStyle';
 import { textBelow } from '../../test/minText';
 import { setBrowserTimeZone } from '../../test/timeZone';
+import { buildExerciseHistoryIndex } from '../../utils/workoutMetrics';
+import { bestRecentOneRepMax } from '../../utils/percentTable';
 
 const account = vi.hoisted(() => ({ weightUnit: 'kg' }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ weightUnit: account.weightUnit }) }));
@@ -337,6 +339,8 @@ describe('tabella delle percentuali (#149)', () => {
   const loads = () => within(dialog()).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent);
   // Il 1RM in cima alla tabella (il testo sotto l'etichetta «1RM stimato»)
   const topValue = () => within(dialog()).getByText('1RM stimato').nextElementSibling.textContent;
+  // Il server risponde dal più recente (e l'indice dello storico si fida dell'ordine): le fixture, scritte dalla più vecchia, si rigirano
+  const newestFirst = (records) => [...records].reverse();
   const withEquipment = (equipment) => [{ id: 1, name: 'Squat con bilanciere', muscle_group: 'Quadricipiti', equipment }];
 
   it('con la metrica 1RM c\'è un bottone «Percentuali» da almeno 44 px, non rosso, sotto i riquadri', async () => {
@@ -361,7 +365,7 @@ describe('tabella delle percentuali (#149)', () => {
   });
 
   it('la finestra mostra la tabella dal miglior 1RM delle ultime quattro sessioni, a passi di 2,5 kg con un bilanciere', async () => {
-    stubFetch(SEVEN, { exercises: () => json({ records: withEquipment('bilanciere') }) });
+    stubFetch(newestFirst(SEVEN), { exercises: () => json({ records: withEquipment('bilanciere') }) });
     await mount();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(percentButton());
@@ -376,7 +380,7 @@ describe('tabella delle percentuali (#149)', () => {
   it('conta solo le ultime quattro sessioni: una più vecchia e più pesante resta fuori', async () => {
     // 15 ripetizioni: la più vecchia (100 kg) vale un 1RM di 150, le altre quattro 60, 63, 66, 69
     const records = [100, 40, 42, 44, 46].map((w, i) => workout(40 + i, `2026-10-${String(i + 1).padStart(2, '0')} 10:00:00`, w));
-    stubFetch(records, { exercises: () => json({ records: withEquipment('manubri') }) });
+    stubFetch(newestFirst(records), { exercises: () => json({ records: withEquipment('manubri') }) });
     await mount();
     fireEvent.click(percentButton());
     // il migliore delle ultime quattro è 69
@@ -401,7 +405,7 @@ describe('tabella delle percentuali (#149)', () => {
 
   it('in libbre il 1RM e i carichi sono in libbre', async () => {
     account.weightUnit = 'lb';
-    stubFetch(SEVEN, { exercises: () => json({ records: withEquipment('bilanciere') }) });
+    stubFetch(newestFirst(SEVEN), { exercises: () => json({ records: withEquipment('bilanciere') }) });
     await mount();
     fireEvent.click(percentButton());
     // 90 kg = 198,5 lb (al quarto); a bilanciere a passi di 5 lb
@@ -415,5 +419,37 @@ describe('tabella delle percentuali (#149)', () => {
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Chiudi' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(document.activeElement).toBe(percentButton());
+  });
+});
+
+// Focus e Progressi leggono lo stesso storico (api/workout_history/read.php, dal più recente) e passano dallo stesso indice
+// (buildExerciseHistoryIndex): per gli stessi dati la tabella parte dallo stesso 1RM.
+describe('stesso 1RM di Focus (#149)', () => {
+  // Dal più recente, come risponde il server. Ogni voce: le serie di ogni occorrenza dell'esercizio 1 in quella seduta
+  const history = (...sessions) => sessions.map((occurrences, i) => workout(60 - i, `2026-10-${String(20 - i).padStart(2, '0')} 10:00:00`, 0, {
+    exercises: occurrences.map((sets) => ({ exercise_id: 1, name: 'Squat', sets })),
+  }));
+  // La strada di Focus: l'indice dello storico, le sue ultime sessioni, il migliore (come in useFocusSession)
+  const fromFocus = (records) => bestRecentOneRepMax(buildExerciseHistoryIndex(records)[1]?.recentSessions);
+  // La strada della pagina: la tabella aperta dal bottone
+  const fromPage = async (records) => {
+    stubFetch(records);
+    await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Percentuali' }));
+    return parseFloat(within(screen.getByRole('dialog', { name: 'Percentuali' })).getByText('1RM stimato').nextElementSibling.textContent.replace(',', '.'));
+  };
+
+  it('una seduta a corpo libero fra le ultime quattro conta come una sessione: trazioni zavorrate, +10×5, 0×10, +10×5, +10×5, +30×5', async () => {
+    const records = history([[{ weight: 10, reps: 5 }]], [[{ weight: 0, reps: 10 }]], [[{ weight: 10, reps: 5 }]], [[{ weight: 10, reps: 5 }]], [[{ weight: 30, reps: 5 }]]);
+    // 10 × 5 → 11,7; la +30×5 (35) è la quinta, fuori
+    expect(fromFocus(records)).toBe(11.7);
+    expect(await fromPage(records)).toBe(11.7);
+  });
+
+  it('lo stesso esercizio due volte nella stessa seduta: conta la prima occorrenza (limite dell\'indice dello storico)', async () => {
+    const records = history([[{ weight: 60, reps: 8 }], [{ weight: 80, reps: 5 }]], [[{ weight: 60, reps: 8 }]], [[{ weight: 60, reps: 8 }]], [[{ weight: 60, reps: 8 }]]);
+    // 60 × 8 → 76; la seconda occorrenza (80×5 → 93,3) non conta, né per Focus né per la pagina
+    expect(fromFocus(records)).toBe(76);
+    expect(await fromPage(records)).toBe(76);
   });
 });
