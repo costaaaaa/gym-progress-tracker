@@ -14,12 +14,9 @@ const NBSP = '\u00a0';
 const CELL = { fontSize: '1rem', textAlign: 'left', py: 0.75, pr: 0.75, overflowWrap: 'normal', verticalAlign: 'baseline', '&:last-child': { pr: 0 } };
 const HEAD = { ...CELL, fontWeight: 700, whiteSpace: 'normal' };
 const DATA = { ...CELL, whiteSpace: 'nowrap' };
-// Il valore in cima è un numero con la sua unità: non va a capo. Se con il testo ingrandito non ci sta nella larghezza della finestra (il
-// contenitore, 100cqw), il carattere rimpicciolisce: 5,6 em sono più larghi di «199,5 kg» nel carattere dei titoli. Senza cqw resta 1,75 rem.
-const VALUE = {
-  fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.75rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflowWrap: 'normal',
-  '@supports (width: 1cqw)': { fontSize: 'min(1.75rem, calc(100cqw / 5.6))' },
-};
+// Il valore in cima resta a 1,75 rem. Può andare a capo solo fra il numero e l'unità (fra i due c'è uno spazio normale, dentro il numero
+// non c'è nessun punto di a capo): «199,5» su una riga e «kg» sotto, mai un numero spezzato a metà.
+const VALUE = { fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.75rem', lineHeight: 1.2, overflowWrap: 'normal' };
 const ROW_BORDER = { borderBottom: 1, borderColor: 'divider' };
 
 // La tabella delle percentuali del 1RM (#149), di sola lettura: in cima il 1RM stimato nell'unità dell'account, poi una riga per ogni
@@ -34,10 +31,10 @@ export default function PercentTable({ oneRmKg, equipment, unit }) {
   const load = (value) => `${formatWeight(value, locale, { unit: false })}${NBSP}${shownUnit}`;
 
   return (
-    <Box sx={{ containerType: 'inline-size' }}>
+    <Box>
       <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('progress.kind.oneRM')}</Typography>
-      <Typography sx={{ ...VALUE }}>
-        {formatEstimateInUnit(oneRmKg, shownUnit, locale)}
+      <Typography sx={VALUE}>
+        {formatEstimateInUnit(oneRmKg, shownUnit, locale).replace(NBSP, ' ')}
       </Typography>
       <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 2 }}>{t('percent_table.best_of_last')}</Typography>
 

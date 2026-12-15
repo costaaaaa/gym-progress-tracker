@@ -6,7 +6,7 @@ import { ThemeModeProvider } from '../context/ThemeModeContext';
 import i18n from '../i18n';
 import PercentTable from './PercentTable';
 import { textBelow } from '../test/minText';
-import { containerRulesOf, isInlineContainer, pseudoRulesOf, supportsRulesOf } from '../test/containerCss';
+import { ownRulesOf, pseudoRulesOf, supportsRulesOf } from '../test/containerCss';
 
 const NBSP = ' ';
 const show = (props = {}) => render(
@@ -113,11 +113,10 @@ describe('testo al 200%', () => {
     for (const cell of numberCells()) expect(getComputedStyle(cell).whiteSpace).toBe('nowrap');
   });
 
-  it('nessuna cella si spezza ovunque: né a testo normale né in un contenitore stretto', () => {
+  it('nessuna cella si spezza ovunque', () => {
     show();
     for (const cell of screen.getByRole('table').querySelectorAll('th, td')) {
       expect(getComputedStyle(cell).overflowWrap).toBe('normal');
-      expect(containerRulesOf(cell)).toEqual([]);
     }
   });
 
@@ -135,13 +134,44 @@ describe('testo al 200%', () => {
     expect(pseudoRulesOf(region, ':focus-visible')).toMatch(/outline:2px solid/);
   });
 
-  it('il valore in cima non va a capo: se non ci sta, rimpicciolisce con la larghezza della finestra (mai sotto il testo della pagina)', () => {
+  it('il valore in cima resta a 1,75 rem: nessun @supports, nessuna regola cqw, nessun nowrap', () => {
     show({ oneRmKg: 199.5 });
-    const value = screen.getByText(`199,5 kg`);
-    expect(getComputedStyle(value).whiteSpace).toBe('nowrap');
+    const value = screen.getByText('199,5 kg');
+    expect(getComputedStyle(value).fontSize).toBe('28px'); // 1,75 rem
+    expect(getComputedStyle(value).whiteSpace).not.toBe('nowrap');
     expect(getComputedStyle(value).overflowWrap).toBe('normal');
-    expect(isInlineContainer(value.parentElement)).toBe(true);
-    expect(supportsRulesOf(value)).toEqual([{ query: '(width: 1cqw)', body: 'font-size:min(1.75rem, calc(100cqw / 5.6));' }]);
+    expect(supportsRulesOf(value)).toEqual([]);
+    expect(ownRulesOf(value)).not.toMatch(/cqw/);
+  });
+
+  // jsdom non fa il layout: il punto di a capo è lo spazio normale, l'unico fra numero e unità (lo spazio non separabile non lo è)
+  it('il valore in cima ha un solo punto di a capo, fra il numero e l\'unità, mai dentro il numero', () => {
+    for (const [props, number, unit] of [
+      [{ oneRmKg: 199.5 }, '199,5', 'kg'],
+      [{ oneRmKg: 1234.5 }, '1.234,5', 'kg'],
+      [{ unit: 'lb', oneRmKg: 100.36 }, '221,25', 'lb'],
+    ]) {
+      const { unmount } = show(props);
+      const text = screen.getByText(`${number} ${unit}`).textContent;
+      expect(text).toBe(`${number} ${unit}`);
+      expect(text.match(/[ \u00a0\u200b\u00ad-]/g)).toEqual([' ']);
+      unmount();
+    }
+  });
+
+  it('in inglese il punto di a capo è sempre e solo fra il numero e l\'unità', async () => {
+    await i18n.changeLanguage('en');
+    show({ oneRmKg: 1234.5 });
+    const text = screen.getByText('1,234.5 kg').textContent;
+    expect(text.match(/[ \u00a0\u200b\u00ad-]/g)).toEqual([' ']);
+  });
+
+  it('il valore in cima è un elemento solo, con il testo intero: «80 kg» si legge come un valore, non due pezzi', () => {
+    show({ oneRmKg: 80 });
+    // «80 kg» è anche il 100% in tabella: il valore è l'elemento sotto «1RM stimato»
+    const value = screen.getByText('1RM stimato').nextElementSibling;
+    expect(value.textContent).toBe('80 kg');
+    expect(value.children).toHaveLength(0);
   });
 
   it('il riquadro ha un nome anche in inglese', async () => {

@@ -5652,7 +5652,7 @@ describe('Percentuali in Focus: voce del menu «⋯» e finestra (#149)', () => 
       doSet('100', '5');
       click('Salta timer');
       await chooseAction('Percentuali');
-      expect(percentDialog().getByText('1RM stimato').nextElementSibling.textContent).toBe('76\u00a0kg');
+      expect(percentDialog().getByText('1RM stimato').nextElementSibling.textContent).toBe('76 kg');
       expect(percentDialog().queryByText('116,7 kg')).toBeNull();
       expect(percentDialog().queryByRole('textbox')).toBeNull();
       expect(percentDialog().queryByRole('spinbutton')).toBeNull();

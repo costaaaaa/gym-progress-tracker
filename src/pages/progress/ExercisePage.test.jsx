@@ -383,7 +383,7 @@ describe('tabella delle percentuali (#149)', () => {
     fireEvent.click(percentButton());
     expect(within(dialog()).getByText('1RM stimato')).toBeTruthy();
     // ultime quattro (1RM 90, 78, 84, 75): il migliore è 90 kg
-    expect(topValue()).toBe('90\u00a0kg');
+    expect(topValue()).toBe('90 kg');
     expect(within(dialog()).getByRole('table', { name: 'Carichi e ripetizioni per percentuale del 1RM' })).toBeTruthy();
     expect(loads()).toEqual(['90', '85', '80', '77,5', '72,5', '67,5', '62,5', '57,5', '55'].map((n) => `${n}${NBSP}kg`));
     expect(within(dialog()).getByRole('button', { name: 'Chiudi' })).toBeTruthy();
@@ -396,7 +396,7 @@ describe('tabella delle percentuali (#149)', () => {
     await mount();
     fireEvent.click(percentButton());
     // il migliore delle ultime quattro è 69
-    expect(topValue()).toBe('69\u00a0kg');
+    expect(topValue()).toBe('69 kg');
   });
 
   it('l\'attrezzo viene dal catalogo che la pagina ha già: a manubri o senza attrezzo il passo è 0,5 kg', async () => {
