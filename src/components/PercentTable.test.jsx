@@ -6,6 +6,7 @@ import { ThemeModeProvider } from '../context/ThemeModeContext';
 import i18n from '../i18n';
 import PercentTable from './PercentTable';
 import { textBelow } from '../test/minText';
+import { isInlineContainer, containerRulesOf } from '../test/containerCss';
 
 const NBSP = ' ';
 const show = (props = {}) => render(
@@ -99,5 +100,23 @@ describe('in cima e in fondo', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('testo al 200%', () => {
+  // jsdom non fa il layout né valuta le query a contenitore: si controlla la struttura, la prova vera è la misura in browser
+  it('a 100% le parole delle celle restano intere; con il contenitore stretto (testo ingrandito) si spezzano', () => {
+    show();
+    const cellsAndHeads = [...screen.getByRole('table').querySelectorAll('th, td')];
+    expect(cellsAndHeads).toHaveLength(3 + 9 * 3);
+    for (const cell of cellsAndHeads) {
+      expect(getComputedStyle(cell).overflowWrap).toBe('normal');
+      expect(containerRulesOf(cell)).toEqual([{ query: '(max-width: 12.5rem)', body: 'overflow-wrap:anywhere;' }]);
+    }
+  });
+
+  it('il contenitore è la tabella con i suoi testi, larga quanto la finestra (non dipende dal contenuto)', () => {
+    show();
+    expect(isInlineContainer(screen.getByRole('table').parentElement)).toBe(true);
   });
 });
