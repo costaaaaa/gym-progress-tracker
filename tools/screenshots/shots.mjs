@@ -838,9 +838,10 @@ for (const vp of viewports) {
       }
     });
 
-    // La stessa tabella nella pagina di un esercizio in Progressi (la panca): il bottone «Percentuali» sotto i riquadri
+    // La stessa tabella nella pagina di un esercizio in Progressi (la panca): il bottone «Percentuali» sotto i riquadri.
+    // Il catalogo con gli attrezzi (come il server vero): la panca è a bilanciere, il passo è 2,5 kg
     if (want(PERCENT_SHOTS.progressi)) await attempt(tag, 'progressi-percentuali', async () => {
-      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, utente: 'progressi', ready: 'Panca piana' }, tag);
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, utente: 'progressi', ready: 'Panca piana', catalog: 'completo' }, tag);
       try {
         await page.goto(`${base}/progressi/esercizi/3`, { waitUntil: 'domcontentloaded' });
         await page.getByRole('button', { name: 'Percentuali', exact: true }).click();
