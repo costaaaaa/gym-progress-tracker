@@ -364,6 +364,18 @@ describe('tabella delle percentuali (#149)', () => {
     expect(percentButton()).toBeNull();
   });
 
+  it('la metrica è quella dell\'ultima sessione: a corpo libero oggi, con una serie zavorrata nello storico, il bottone non c\'è', async () => {
+    // dip: ultima seduta 0×12 (la metrica diventa «ripetizioni»), quella prima 0×10 e 10×6 (un 1RM nello storico ci sarebbe)
+    const dip = (id, date, sets) => workout(id, date, 0, { exercises: [{ exercise_id: 1, name: 'Dip', sets }] });
+    stubFetch([
+      dip(31, '2026-10-02 10:00:00', [{ weight: 0, reps: 12 }]),
+      dip(30, '2026-10-01 10:00:00', [{ weight: 0, reps: 10 }, { weight: 10, reps: 6 }]),
+    ]);
+    await mount();
+    expect(section('Max ripetizioni')).toBeTruthy();
+    expect(percentButton()).toBeNull();
+  });
+
   it('la finestra mostra la tabella dal miglior 1RM delle ultime quattro sessioni, a passi di 2,5 kg con un bilanciere', async () => {
     stubFetch(newestFirst(SEVEN), { exercises: () => json({ records: withEquipment('bilanciere') }) });
     await mount();
