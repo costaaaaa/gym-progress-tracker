@@ -126,42 +126,47 @@ export function planLoads(weights, barWeight, active) {
     const result = weight === null ? null : platesPerSide(weight, barWeight, active);
     return result?.status === 'plates' ? result.plates : null;
   });
-  const slots = biggest.map((load, i) => (load ? i : -1)).filter((i) => i >= 0);
+  // `loaded`: gli indici dei pesi che hanno un carico (le voci `null` si saltano)
+  const loaded = biggest.map((load, i) => (load ? i : -1)).filter((i) => i >= 0);
   const plan = weights.map(() => null);
-  if (!slots.length) return plan;
+  if (!loaded.length) return plan;
 
   const largest = Math.max(...active);
-  const distinct = [...new Map(slots.map((i) => [biggest[i].join(), biggest[i]])).values()];
+  const distinct = [...new Map(loaded.map((i) => [biggest[i].join(), biggest[i]])).values()];
   const byLoad = new Map(distinct.map((load) => [load.join(), planCandidates(load, distinct, active, largest)]));
-  const options = slots.map((i) => byLoad.get(biggest[i].join()));
+  const options = loaded.map((i) => byLoad.get(biggest[i].join()));
 
-  // Da dove si parte non conta il passato: costo minimo (mosse, poi dischi) dal posto k in poi, per ogni candidato di quel posto
-  const less = (a, b) => a.moves < b.moves || (a.moves === b.moves && a.plates < b.plates);
-  const from = Array.from({ length: slots.length }, () => []);
-  for (let k = slots.length - 1; k >= 0; k -= 1) {
+  // Da dove si parte non conta il passato. `costToEnd[k][c]`: costo minimo (mosse, poi dischi) dalla serie k in poi se la serie k ha il
+  // candidato c; `nextPick[k][c]`: il candidato della serie dopo che ci arriva (il primo, in ordine di dischi più grandi, a parità di costo)
+  const cheaper = (a, b) => a.moves < b.moves || (a.moves === b.moves && a.plates < b.plates);
+  const costToEnd = [];
+  const nextPick = [];
+  for (let k = loaded.length - 1; k >= 0; k -= 1) {
+    costToEnd[k] = [];
+    nextPick[k] = [];
     options[k].forEach((load, c) => {
       let best = { moves: 0, plates: 0 };
-      if (k < slots.length - 1) {
-        best = null;
+      let pick = -1;
+      if (k < loaded.length - 1) {
         options[k + 1].forEach((next, n) => {
-          const cost = { moves: plateMoves(load, next) + from[k + 1][n].moves, plates: from[k + 1][n].plates };
-          if (!best || less(cost, best)) best = cost;
+          const cost = { moves: plateMoves(load, next) + costToEnd[k + 1][n].moves, plates: costToEnd[k + 1][n].plates };
+          if (pick < 0 || cheaper(cost, best)) {
+            best = cost;
+            pick = n;
+          }
         });
       }
-      from[k][c] = { moves: best.moves, plates: best.plates + load.length };
+      costToEnd[k][c] = { moves: best.moves, plates: best.plates + load.length };
+      nextPick[k][c] = pick;
     });
   }
-  // La scelta, dal primo posto: il primo candidato (in ordine di dischi più grandi) che arriva al costo minimo
+  // La scelta, dalla prima serie: il primo candidato che arriva al costo minimo, poi si segue `nextPick`
   let chosen = 0;
-  options[0].forEach((_, c) => { if (less(from[0][c], from[0][chosen])) chosen = c; });
-  plan[slots[0]] = options[0][chosen];
-  for (let k = 1; k < slots.length; k += 1) {
-    let pick = 0;
-    const cost = (n) => ({ moves: plateMoves(options[k - 1][chosen], options[k][n]) + from[k][n].moves, plates: from[k][n].plates });
-    options[k].forEach((_, n) => { if (less(cost(n), cost(pick))) pick = n; });
-    chosen = pick;
-    plan[slots[k]] = options[k][chosen];
-  }
+  options[0].forEach((_, c) => { if (cheaper(costToEnd[0][c], costToEnd[0][chosen])) chosen = c; });
+  loaded.forEach((weightIndex, k) => {
+    plan[weightIndex] = options[k][chosen];
+    chosen = nextPick[k][chosen];
+  });
   return plan;
 }
 
