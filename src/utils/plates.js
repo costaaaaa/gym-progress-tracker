@@ -70,6 +70,108 @@ export function platesPerSide(weight, barWeight, active) {
   };
 }
 
+// Dischi da sfilare e da infilare su un lato per passare dal carico `a` al carico `b` (liste dal più grande): si tengono fermi
+// quelli interni in comune, perché per togliere un disco interno bisogna sfilare quelli fuori.
+const plateMoves = (a, b) => {
+  let common = 0;
+  while (common < a.length && common < b.length && a[common] === b[common]) common += 1;
+  return a.length + b.length - 2 * common;
+};
+
+const sumQuarters = (plates) => plates.reduce((total, plate) => total + quarters(plate), 0);
+
+// Il carico `a` viene prima di `b`: prima il disco più grande possibile, poi il secondo... (a parità di totale non c'è un prefisso dell'altro)
+const largerFirst = (a, b) => {
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) if (a[i] !== b[i]) return b[i] - a[i];
+  return a.length - b.length;
+};
+
+// I carichi che una serie con il carico `own` (dischi più grandi) può avere al posto di `own`, a parità di totale: per ogni altro carico
+// `others` con un totale diverso, ogni suo inizio (dall'interno) completato fino al totale con i dischi attivi non più grandi
+// dell'ultimo disco dell'inizio, così il carico resta ordinato dal più grande. Si scarta ciò che non arriva esatto al totale e ciò in
+// cui un disco diverso dal più grande attivo compare più di due volte per lato. `own` è sempre il primo.
+function planCandidates(own, others, active, largest) {
+  const target = sumQuarters(own);
+  const found = new Map([[own.join(), own]]);
+  others.forEach((other) => {
+    if (sumQuarters(other) === target) return;
+    for (let n = 1; n <= other.length; n += 1) {
+      const start = other.slice(0, n);
+      const rest = target - sumQuarters(start);
+      if (rest < 0) break;
+      let fill = [];
+      if (rest > 0) {
+        const done = platesPerSide(rest / 2, 0, active.filter((plate) => plate <= start[n - 1]));
+        if (done.missing !== 0) continue;
+        fill = done.plates;
+      }
+      const candidate = [...start, ...fill];
+      const tooMany = candidate.some((plate) => plate !== largest && candidate.filter((p) => p === plate).length > 2);
+      if (!tooMany && !found.has(candidate.join())) found.set(candidate.join(), candidate);
+    }
+  });
+  return [own, ...[...found.values()].slice(1).sort(largerFirst)];
+}
+
+// I carichi di un esercizio, uno per ogni serie allenante, scelti per far cambiare meno dischi tra una serie e l'altra.
+// `weights`: il peso previsto di ogni serie nell'unità mostrata, nell'ordine, `null` dove non c'è; `barWeight` e `active` come per
+// platesPerSide. Restituisce una lista lunga uguale: i dischi per lato dal più grande, o `null` dove non c'è un peso, il peso non è
+// calcolabile o non c'è nessun disco da mettere (`status` diverso da 'plates').
+// Il totale per lato di ogni serie è quello di platesPerSide: cambia solo la combinazione. Per ogni serie i candidati sono il carico
+// dei dischi più grandi e quelli che condividono l'inizio con il carico di un'altra serie (planCandidates). Si sceglie la sequenza
+// con meno mosse tra serie consecutive (quelle senza carico si saltano; plateMoves), poi con meno dischi in tutto, poi la prima in
+// ordine di dischi più grandi. Programmazione dinamica sulle serie, mai più mosse dei dischi più grandi.
+export function planLoads(weights, barWeight, active) {
+  const biggest = weights.map((weight) => {
+    const result = weight === null ? null : platesPerSide(weight, barWeight, active);
+    return result?.status === 'plates' ? result.plates : null;
+  });
+  // `loaded`: gli indici dei pesi che hanno un carico (le voci `null` si saltano)
+  const loaded = biggest.map((load, i) => (load ? i : -1)).filter((i) => i >= 0);
+  const plan = weights.map(() => null);
+  if (!loaded.length) return plan;
+
+  const largest = Math.max(...active);
+  const distinct = [...new Map(loaded.map((i) => [biggest[i].join(), biggest[i]])).values()];
+  const byLoad = new Map(distinct.map((load) => [load.join(), planCandidates(load, distinct, active, largest)]));
+  const options = loaded.map((i) => byLoad.get(biggest[i].join()));
+
+  // Da dove si parte non conta il passato. `k` è la posizione dentro `loaded` (la k-esima serie che ha un carico, non l'indice in `weights`:
+  // con `[null, 100, 90]` la serie 0 è `weights[1]`). `costToEnd[k][c]`: costo minimo (mosse, poi dischi) dalla serie k in poi se la serie k
+  // ha il candidato c; `nextPick[k][c]`: il candidato della serie dopo che ci arriva (il primo, in ordine di dischi più grandi, a parità di
+  // costo), e -1 per l'ultima serie con un carico, che non ha una serie dopo
+  const cheaper = (a, b) => a.moves < b.moves || (a.moves === b.moves && a.plates < b.plates);
+  const costToEnd = [];
+  const nextPick = [];
+  for (let k = loaded.length - 1; k >= 0; k -= 1) {
+    costToEnd[k] = [];
+    nextPick[k] = [];
+    options[k].forEach((load, c) => {
+      let best = { moves: 0, plates: 0 };
+      let pick = -1;
+      if (k < loaded.length - 1) {
+        options[k + 1].forEach((next, n) => {
+          const cost = { moves: plateMoves(load, next) + costToEnd[k + 1][n].moves, plates: costToEnd[k + 1][n].plates };
+          if (pick < 0 || cheaper(cost, best)) {
+            best = cost;
+            pick = n;
+          }
+        });
+      }
+      costToEnd[k][c] = { moves: best.moves, plates: best.plates + load.length };
+      nextPick[k][c] = pick;
+    });
+  }
+  // La scelta, dalla prima serie: il primo candidato che arriva al costo minimo, poi si segue `nextPick`
+  let chosen = 0;
+  options[0].forEach((_, c) => { if (cheaper(costToEnd[0][c], costToEnd[0][chosen])) chosen = c; });
+  loaded.forEach((weightIndex, k) => {
+    plan[weightIndex] = options[k][chosen];
+    chosen = nextPick[k][chosen];
+  });
+  return plan;
+}
+
 const OTHER_UNIT = { kg: 'lb', lb: 'kg' };
 
 // Peso di un bilanciere nell'altra unità, al quarto di unità e dentro i limiti di quell'unità

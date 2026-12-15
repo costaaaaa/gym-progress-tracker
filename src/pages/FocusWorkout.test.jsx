@@ -5084,7 +5084,9 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
       topBackoffHistory();
       await startDay('Push');
       expect(weightField().value).toBe('102.5');
-      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 20 · 1,25 · ↑ +2,5 kg');
+      // Il suggerito della prima serie (102,5) e quello del back-off (87,5) hanno il carico pensato: 20 · 10 · 10 · 1,25, da cui si arriva
+      // a 20 · 10 · 2,5 · 1,25 togliendo un 10 e aggiungendo 2,5 invece di sfilare un 20 (prima di #149 PR 2: 20 · 20 · 1,25)
+      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 10 · 10 · 1,25 · ↑ +2,5 kg');
       expect(screen.queryByRole('group', { name: 'Peso suggerito' })).toBeNull();
       expect(screen.queryByRole('button', { name: /^(Perché|Why)\?/ })).toBeNull();
     });
@@ -5097,7 +5099,8 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
       expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 20 · Usa 102,5 kg');
       click(`Usa 102,5${NBSP}kg`);
       expect(weightField().value).toBe('102.5');
-      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 20 · 1,25 · ↑ +2,5 kg');
+      // Il peso è di nuovo il previsto: il carico pensato (vedi il test sopra)
+      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 10 · 10 · 1,25 · ↑ +2,5 kg');
     });
 
     it('un tocco sulla riga apre «Dischi» con la spiegazione del suggerimento, e alla chiusura il fuoco torna sulla riga', async () => {
@@ -5158,6 +5161,112 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
       fireEvent.change(weightField(), { target: { value: '100' } });
       doSet('100', '8');
       expect(plain(screen.getByTestId('rest-plates'))).toBe('Stessi dischi');
+    });
+  });
+
+  // Il carico pensato (#149, PR 2): suggerimenti 100, 90, 90 (ultima volta 100, 90, 90 a 4 ripetizioni su 5: restano) e il piano 20 · 15 · 5, 20 · 15, 20 · 15
+  describe('il carico pensato: i dischi che fanno cambiare meno tra le serie', () => {
+    const NOTE = 'Dischi scelti per cambiarne meno tra una serie e l\'altra.';
+    const plain = (node) => node.textContent.replaceAll(NBSP, ' ');
+    const stayDay = (warmups = 0) => ({ ...barbell, planned_sets: plannedSets(warmups, times(3, { min: 5, max: 5 })) });
+    const stayHistory = () => {
+      responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '4' }, { weight: 90, reps: '4' }, { weight: 90, reps: '4' }] }] }] });
+    };
+    const openFromLine = async () => {
+      fireEvent.click(within(screen.getByTestId('plates-line')).getAllByRole('button')[0]);
+      await advance(0.5);
+    };
+
+    it('la riga dice 20 · 15 · 5, il recupero dice di togliere il 5 e la serie dopo dice 20 · 15', async () => {
+      withDay(stayDay());
+      stayHistory();
+      await startDay('Push');
+      expect(weightField().value).toBe('100');
+      expect(plain(screen.getByTestId('plates-line')).startsWith('Per lato 20 · 15 · 5')).toBe(true);
+      doSet('100', '5');
+      expect(plain(screen.getByTestId('rest-next-set'))).toBe('90 kg × 5');
+      expect(plain(screen.getByTestId('rest-plates'))).toBe('Togli 5 · resta 20 · 15 per lato');
+      click('Salta timer');
+      expect(weightField().value).toBe('90');
+      expect(plain(screen.getByTestId('plates-line')).startsWith('Per lato 20 · 15')).toBe(true);
+      expect(plain(screen.getByTestId('plates-line')).startsWith('Per lato 20 · 15 · 5')).toBe(false);
+    });
+
+    it('la finestra «Dischi» ha i dischi del piano e la riga che spiega; con il carico dei dischi più grandi (la seconda serie) la riga non c\'è', async () => {
+      withDay(stayDay());
+      stayHistory();
+      await startDay('Push');
+      await openFromLine();
+      expect(platesDialog().getByRole('group', { name: 'Per lato: 1 da 20 kg, 1 da 15 kg, 1 da 5 kg' })).toBeTruthy();
+      expect(platesDialog().getByText(NOTE)).toBeTruthy();
+      await closePlates();
+      doSet('100', '5');
+      click('Salta timer');
+      await openFromLine();
+      expect(platesDialog().getByRole('group', { name: 'Per lato: 1 da 20 kg, 1 da 15 kg' })).toBeTruthy();
+      expect(platesDialog().queryByText(NOTE)).toBeNull();
+    });
+
+    it('un peso scritto diverso dal previsto: i dischi più grandi e niente riga nella finestra', async () => {
+      withDay(stayDay());
+      stayHistory();
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '95' } });
+      expect(plain(screen.getByTestId('plates-line')).startsWith('Per lato 20 · 15 · 2,5')).toBe(true);
+      await openFromLine();
+      expect(platesDialog().queryByText(NOTE)).toBeNull();
+    });
+
+    it('il recupero dopo una serie fatta con un peso diverso dal previsto usa i dischi più grandi per quella serie: 95 → 90 toglie il 2,5', async () => {
+      withDay(stayDay());
+      stayHistory();
+      await startDay('Push');
+      doSet('95', '5');
+      expect(plain(screen.getByTestId('rest-plates'))).toBe('Togli 2,5 · resta 20 · 15 per lato');
+    });
+
+    it('il riscaldamento usa i dischi più grandi anche se il suo peso è quello della prima serie allenante', async () => {
+      withDay(stayDay(1));
+      stayHistory();
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '100' } });
+      expect(plain(screen.getByTestId('plates-line')).startsWith('Per lato 20 · 20')).toBe(true);
+      await openFromLine();
+      expect(platesDialog().queryByText(NOTE)).toBeNull();
+      await closePlates();
+      doSet('100', '5');
+      // Dall'ultimo riscaldamento (20 · 20) alla prima allenante (20 · 15 · 5): la riga dice cosa togliere e mettere
+      expect(plain(screen.getByTestId('rest-plates'))).toBe('Togli 20 · aggiungi 15 · 5 · diventa 20 · 15 · 5 per lato');
+      click('Salta timer');
+      expect(plain(screen.getByTestId('plates-line')).startsWith('Per lato 20 · 15 · 5')).toBe(true);
+    });
+
+    it('con il peso suggerito spento non ci sono pesi previsti: i dischi più grandi, come prima', async () => {
+      account.user = { focus_tools: { suggested_weight: false } };
+      withDay(stayDay());
+      stayHistory();
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '100' } });
+      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 20');
+      await openFromLine();
+      expect(platesDialog().queryByText(NOTE)).toBeNull();
+    });
+
+    it('senza storico: i dischi più grandi', async () => {
+      withDay(stayDay());
+      await startDay('Push');
+      fireEvent.change(weightField(), { target: { value: '100' } });
+      expect(plain(screen.getByTestId('plates-line'))).toBe('Per lato 20 · 20');
+    });
+
+    it('cambiare il bilanciere ricalcola il piano: con l\'olimpico leggero da 15 kg i 100 kg previsti sono 20 · 15 · 5 · 2,5', async () => {
+      withDay(stayDay());
+      stayHistory();
+      await startDay('Push');
+      await openFromLine();
+      await chooseBar('Olimpico leggero 15 kg');
+      expect(platesDialog().getByRole('group', { name: 'Per lato: 1 da 20 kg, 1 da 15 kg, 1 da 5 kg, 1 da 2,5 kg' })).toBeTruthy();
+      expect(platesDialog().getByText(NOTE)).toBeTruthy();
     });
   });
 

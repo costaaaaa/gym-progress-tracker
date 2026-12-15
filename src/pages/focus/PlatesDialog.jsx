@@ -71,12 +71,14 @@ function BarDrawing({ plates, unit, label, colors }) {
 // dell'Account, con «Annulla» e «Salva». Se la serie in corso ha un suggerimento (`suggestion`), sotto c'è la sezione «Perché», con
 // «Non suggerire più» (`onDisableSuggested` dice se è riuscito; l'avviso `onSuggestedOff` parte a finestra uscita). `onExited`, se c'è,
 // parte a finestra uscita, prima dell'avviso.
+// `plan` e `planIndex`: il piano dei dischi dell'esercizio e la posizione della serie in corso fra le allenanti (-1 in riscaldamento). Se i
+// dischi mostrati sono quelli del piano e non i più grandi, una riga sotto il riquadro lo dice.
 // La finestra segue il campo: il peso (`weightInput`) si rilegge a ogni render, quindi se il campo cambia a finestra aperta (arriva lo
 // storico dopo una bozza ripresa) i dischi si ricalcolano. Il riquadro «Per lato» è una regione live: chi usa il lettore di schermo
 // sente il cambio con la scelta del bilanciere, il salvataggio delle preferenze o il campo che cambia; nessuno scrive nel campo mentre
 // la finestra, modale, è aperta. Il nome del riquadro è la frase a parole («Per lato: 3 da 20 kg, 1 da 5 kg»): è anche la descrizione
 // della finestra, così all'apertura si sentono i dischi e non solo il titolo. L'elenco scritto con i «·» e il disegno sono muti.
-export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, onChooseBar, suggestion, onDisableSuggested, onSuggestedOff, onExited }) {
+export default function PlatesDialog({ open, onClose, weightInput, weightUnit, barKey, plan, planIndex, onChooseBar, suggestion, onDisableSuggested, onSuggestedOff, onExited }) {
   const { t, i18n } = useTranslation();
   const { colors } = useFocusColors();
   const { user } = useAuth();
@@ -105,7 +107,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
   // Il peso del campo, nell'unità mostrata. Vuoto, non valido o zero: non c'è un peso da caricare. Il ripiego di platesFor su «Senza
   // bilanciere» non si raggiunge (chi apre la finestra passa un `barKey` già risolto con exerciseBar): resta come protezione
   const weight = typedWeightShown(weightInput, unit);
-  const { bar, result } = platesFor(user?.plate_setup, unit, barKey, weight);
+  const { bar, result, byPlan } = platesFor(user?.plate_setup, unit, barKey, weight, { plan, planIndex });
   const noBar = bar.key === 'none';
 
   const sentence = platesSentence(t, result, number, unit);
@@ -163,6 +165,9 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
               </Box>
             )}
           </Box>
+
+          {/* Fuori dalla regione che si annuncia: dice perché i dischi non sono i più grandi, senza che il lettore di schermo la ripeta */}
+          {byPlan && <Typography sx={{ fontSize: '1rem', color: colors.textSecondary, mt: -1, mb: 2, overflowWrap: 'anywhere' }}>{t('focus.plates.planned_note')}</Typography>}
 
           <TextField select fullWidth label={t('focus.plates.bar_label')} value={bar.key} onChange={(e) => onChooseBar(e.target.value)}
             InputLabelProps={{ sx: { fontSize: '1rem' } }}

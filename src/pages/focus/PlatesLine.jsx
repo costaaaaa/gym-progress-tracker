@@ -26,9 +26,11 @@ const Separator = () => <><Box component="span" aria-hidden="true">{`${NBSP}·`}
 // Il bottone della riga non ha posizione: il suo ::before si stende sulla riga (position: relative) e «Usa» gli sta sopra. Un
 // <button> è sempre un blocco in linea, quindi il testo va a capo dentro ciascuno dei due. Il contorno del fuoco da tastiera sta fuori
 // dalla riga (1 px di distanza: la riga parte 4 px sotto i campi, e con 2 px l’anello arriverebbe al loro bordo), così non tocca il testo.
+// `plan` e `planIndex`: il piano dei dischi dell'esercizio e la posizione di questa serie fra le allenanti (-1 in riscaldamento): se il peso
+// scritto è quello previsto per la serie, i dischi sono quelli del piano (platesFor).
 // Niente aria-live: la riga cambia a ogni tasto mentre si scrive il peso. Il nome del bottone è la frase della finestra
 // («Per lato: 2 da 20 kg») più la coda quando è testo; i «·» e la freccia sono muti.
-export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey, onOpen, onUseSuggested }) {
+export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey, plan, planIndex, onOpen, onUseSuggested }) {
   const { t, i18n } = useTranslation();
   const { colors } = useFocusColors();
   const { user } = useAuth();
@@ -39,7 +41,7 @@ export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey
   const number = (n) => formatWeight(n, i18n.language, { unit: false });
   const withUnit = (n) => `${number(n)}${NBSP}${unit}`;
   const weight = typedWeightShown(weightInput, unit);
-  const { result } = platesFor(user?.plate_setup, unit, barKey, weight);
+  const { result } = platesFor(user?.plate_setup, unit, barKey, weight, { plan, planIndex });
   if (!result) return null;
 
   const sentence = platesSentence(t, result, number, unit);

@@ -996,6 +996,7 @@
   "focus.plates.use": "Use {{weight}}",
   "focus.plates.line_aria": "{{sentence}}; {{tail}}",
   "focus.plates.why_title": "Why {{weight}}",
+  "focus.plates.planned_note": "Plates chosen so you change fewer between sets.",
   "focus.plates.rest_same": "Same plates",
   "focus.plates.rest_remove": "Remove <strong>{{remove}}</strong> · leaves <strong>{{result}}</strong> per side",
   "focus.plates.rest_add": "Add <strong>{{add}}</strong> · makes <strong>{{result}}</strong> per side",

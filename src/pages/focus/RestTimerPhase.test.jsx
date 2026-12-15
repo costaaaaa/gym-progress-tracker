@@ -6,6 +6,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import RestTimerPhase from './RestTimerPhase';
 import RestPlatesLine from './RestPlatesLine';
+import { plannedPlates } from './platesWords';
 
 // La riga dei dischi legge i dischi attivi dell'account (solo `plate_setup`); le altre prove di questo file non lo leggono
 const auth = vi.hoisted(() => ({ value: null }));
@@ -187,5 +188,75 @@ describe('dischi nel recupero', () => {
     cleanup();
     await renderRest(110, 100, { plates: null });
     expect(getComputedStyle(screen.getByTestId('rest-next-set')).marginBottom).toBe('32px');
+  });
+});
+
+// Il carico pensato nel recupero (#149, PR 2): la serie appena fatta e quella dopo, ognuna con il suo peso e la sua posizione
+describe('dischi nel recupero: il carico pensato', () => {
+  const NB = '\u00a0';
+  const flat = (text) => text.replaceAll(NB, ' ');
+  const exercise = { exercise_name: 'Panca', planned_sets: [{ kind: 'working', min: 5, max: 5 }, { kind: 'working', min: 5, max: 5 }] };
+  const plan = () => plannedPlates(null, 'kg', 'olympic', [100, 90, 90]);
+  beforeEach(() => {
+    auth.value = { user: { id: 1, plate_setup: null }, weightUnit: 'kg' };
+  });
+  // `planIndex` è la posizione della serie dopo, `donePlanIndex` quella della serie appena fatta (-1: riscaldamento)
+  const renderRest = async (done, next, plates, lang = 'it') => {
+    await i18n.changeLanguage(lang);
+    return render(
+      <ThemeModeProvider>
+        <RestTimerPhase {...props} currentExercise={exercise} currentExerciseSets={[{ setNumber: 1, weight: done, reps: 5 }]}
+          justDoneSet={{ setNumber: 1, weight: done, reps: 5 }} nextSet={{ isWarmup: false, workingIndex: 1, workingCount: 2 }}
+          nextWeightKg={next} nextTarget="5" weightUnit={plates.unit ?? 'kg'} plates={{ barKey: 'olympic', shown: true, ...plates }} />
+      </ThemeModeProvider>,
+    );
+  };
+  const line = () => flat(screen.getByTestId('rest-plates').textContent);
+
+  it('100 → 90 con il piano: togli il 5 e resta 20 · 15', async () => {
+    await renderRest(100, 90, { plan: plan(), planIndex: 1, donePlanIndex: 0 });
+    expect(line()).toBe('Togli 5 · resta 20 · 15 per lato');
+  });
+
+  it('gli stessi pesi senza piano: togli 20 e aggiungi 15 (i dischi più grandi)', async () => {
+    await renderRest(100, 90, { plan: null, planIndex: 1, donePlanIndex: 0 });
+    expect(line()).toBe('Togli 20 · aggiungi 15 · diventa 20 · 15 per lato');
+  });
+
+  it('90 → 90: stessi dischi', async () => {
+    await renderRest(90, 90, { plan: plan(), planIndex: 2, donePlanIndex: 1 });
+    expect(line()).toBe('Stessi dischi');
+  });
+
+  it('ultimo riscaldamento → prima serie allenante: la serie appena fatta ha i dischi più grandi, la prima allenante il piano', async () => {
+    // Il riscaldamento a 60 kg (20) e la prima allenante a 100 kg (20 · 15 · 5): si aggiungono 15 e 5
+    await renderRest(60, 100, { plan: plan(), planIndex: 0, donePlanIndex: -1 });
+    expect(line()).toBe('Aggiungi 15 · 5 · diventa 20 · 15 · 5 per lato');
+  });
+
+  it('un riscaldamento con il peso di una serie allenante (100 kg) conta come dischi più grandi: da 20 · 20 a 20 · 15 · 5', async () => {
+    await renderRest(100, 100, { plan: plan(), planIndex: 0, donePlanIndex: -1 });
+    expect(line()).toBe('Togli 20 · aggiungi 15 · 5 · diventa 20 · 15 · 5 per lato');
+  });
+
+  it('la serie appena fatta con un peso diverso dal previsto (95 invece di 100) ha i dischi più grandi: 20 · 15 · 2,5', async () => {
+    await renderRest(95, 90, { plan: plan(), planIndex: 1, donePlanIndex: 0 });
+    expect(line()).toBe('Togli 2,5 · resta 20 · 15 per lato');
+  });
+
+  it('la serie dopo con un peso diverso dal previsto (85 invece di 90) ha i dischi più grandi', async () => {
+    await renderRest(100, 85, { plan: plan(), planIndex: 1, donePlanIndex: 0 });
+    expect(line()).toBe('Togli 15 · 5 · aggiungi 10 · 2,5 · diventa 20 · 10 · 2,5 per lato');
+  });
+
+  it('in libbre il peso in kg non tondo conta come il previsto: 102,05 → 92,99 kg sono 225 → 205 lb, togli 10 e resta 45 · 35', async () => {
+    const lbPlan = plannedPlates(null, 'lb', 'olympic', [102.05, 92.99, 92.99]);
+    await renderRest(102.05, 92.99, { plan: lbPlan, planIndex: 1, donePlanIndex: 0, unit: 'lb' });
+    expect(line()).toBe('Togli 10 · resta 45 · 35 per lato');
+  });
+
+  it('in inglese i testi non cambiano', async () => {
+    await renderRest(100, 90, { plan: plan(), planIndex: 1, donePlanIndex: 0 }, 'en');
+    expect(line()).toBe('Remove 5 · leaves 20 · 15 per side');
   });
 });
