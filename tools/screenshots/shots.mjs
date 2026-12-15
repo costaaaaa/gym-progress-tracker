@@ -201,7 +201,8 @@ const CATALOG = [
   { id: 8, name: 'Stacco da terra', name_it: 'Stacco da terra', name_en: 'Deadlift', muscle_group: 'femorali' },
 ];
 
-// Catalogo per «Tutti gli esercizi» (scelta `catalog: 'completo'`): con gli attrezzi e un esercizio personale in revisione.
+// Catalogo con gli attrezzi (scelta `catalog: 'completo'`), per «Tutti gli esercizi» e per la tabella delle percentuali in Progressi
+// (la panca è a bilanciere: passo di 2,5 kg); ha anche un esercizio personale in revisione.
 // A parte, perché gli attrezzi cambierebbero anche i dialog degli altri flussi.
 const EQUIPMENT_BY_ID = { 3: 'bilanciere', 4: 'manubri', 5: 'corpo_libero', 6: 'bilanciere', 7: 'bilanciere', 8: 'bilanciere' };
 const CATALOG_COMPLETO = [
