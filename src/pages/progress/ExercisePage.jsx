@@ -26,7 +26,7 @@ const ExercisePage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { weightUnit } = useAuth();
-  const { analyzed, loading, loadFailed, refresh } = useExerciseProgress();
+  const { analyzed, catalog, loading, loadFailed, refresh } = useExerciseProgress();
   const [percentOpen, setPercentOpen] = useState(false);
   // Il fuoco va sul bottone prima di aprire: alcuni browser (Safari) non lo danno al tocco, e la finestra lo riporta dove l'ha trovato
   const openPercent = (event) => { event.currentTarget.focus(); setPercentOpen(true); };
@@ -88,7 +88,7 @@ const ExercisePage = () => {
           <>
             <Button variant="outlined" onClick={openPercent} aria-haspopup="dialog" sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, mb: 2.5 }}>{t('percent_table.title')}</Button>
             <SettingDialog open={percentOpen} title={t('percent_table.title')} onClose={() => setPercentOpen(false)}>
-              <PercentTable oneRmKg={oneRm} equipment={item.equipment} unit={weightUnit} />
+              <PercentTable oneRmKg={oneRm} equipment={catalog[id]?.equipment} unit={weightUnit} />
             </SettingDialog>
           </>
         )}
