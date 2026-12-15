@@ -1008,6 +1008,7 @@
   "percent_table.col_reps": "Approx. reps",
   "percent_table.reps_estimate": "Reps are an estimate.",
   "percent_table.table_label": "Loads and reps by percentage of 1RM",
+  "percent_table.region_label": "Percentages table, scrolls horizontally",
   "focus.set_n": "Set {{n}}",
   "focus.set_of": "Set {{n}} of {{total}}",
   "focus.warmup_of": "Warm-up {{n}} of {{total}}",

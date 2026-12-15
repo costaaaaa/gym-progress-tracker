@@ -1008,6 +1008,7 @@
   "percent_table.col_reps": "Ripetizioni circa",
   "percent_table.reps_estimate": "Le ripetizioni sono una stima.",
   "percent_table.table_label": "Carichi e ripetizioni per percentuale del 1RM",
+  "percent_table.region_label": "Tabella delle percentuali, scorre in orizzontale",
   "focus.set_n": "Serie {{n}}",
   "focus.set_of": "Serie {{n}} di {{total}}",
   "focus.warmup_of": "Riscaldamento {{n}} di {{total}}",

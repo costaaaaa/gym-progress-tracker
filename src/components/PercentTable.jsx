@@ -8,11 +8,18 @@ import { TABULAR, TITLE_FONT_FAMILY } from '../utils/fonts';
 
 const NBSP = '\u00a0';
 
-// Le celle: 16 px come ogni testo della pagina. A 100% le parole restano intere (la finestra, invece, spezza ovunque: lì «Carico» e «72,5 kg»
-// andrebbero a capo a metà); con il testo ingrandito la colonna non basta più e le parole si spezzano, così la tabella non esce dalla finestra.
-// La soglia è sulla larghezza del contenitore (la tabella stessa) in rem: a 100% a 320 px è 13 rem e non scatta, al 200% è 6,5 rem.
-const NARROW = '@container (max-width: 12.5rem)';
-const CELL = { fontSize: '1rem', textAlign: 'left', py: 0.75, pr: 0.75, overflowWrap: 'normal', verticalAlign: 'baseline', '&:last-child': { pr: 0 }, [NARROW]: { overflowWrap: 'anywhere' } };
+// Le celle: 16 px come ogni testo della pagina. Un numero con il suo segno % o la sua unità non va mai a capo a metà (10 / 0%, 93 / ,5 si
+// leggerebbero male): le celle dei dati restano su una riga, le intestazioni di colonna vanno a capo fra le parole. Con il testo
+// ingrandito la tabella può essere più larga della finestra: scorre in orizzontale nel suo riquadro (WCAG 1.4.10, tabella di dati).
+const CELL = { fontSize: '1rem', textAlign: 'left', py: 0.75, pr: 0.75, overflowWrap: 'normal', verticalAlign: 'baseline', '&:last-child': { pr: 0 } };
+const HEAD = { ...CELL, fontWeight: 700, whiteSpace: 'normal' };
+const DATA = { ...CELL, whiteSpace: 'nowrap' };
+// Il valore in cima è un numero con la sua unità: non va a capo. Se con il testo ingrandito non ci sta nella larghezza della finestra (il
+// contenitore, 100cqw), il carattere rimpicciolisce: 5,6 em sono più larghi di «199,5 kg» nel carattere dei titoli. Senza cqw resta 1,75 rem.
+const VALUE = {
+  fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.75rem', lineHeight: 1.2, whiteSpace: 'nowrap', overflowWrap: 'normal',
+  '@supports (width: 1cqw)': { fontSize: 'min(1.75rem, calc(100cqw / 5.6))' },
+};
 const ROW_BORDER = { borderBottom: 1, borderColor: 'divider' };
 
 // La tabella delle percentuali del 1RM (#149), di sola lettura: in cima il 1RM stimato nell'unità dell'account, poi una riga per ogni
@@ -29,28 +36,31 @@ export default function PercentTable({ oneRmKg, equipment, unit }) {
   return (
     <Box sx={{ containerType: 'inline-size' }}>
       <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>{t('progress.kind.oneRM')}</Typography>
-      <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.75rem', lineHeight: 1.2, overflowWrap: 'anywhere' }}>
+      <Typography sx={{ ...VALUE }}>
         {formatEstimateInUnit(oneRmKg, shownUnit, locale)}
       </Typography>
       <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mb: 2 }}>{t('percent_table.best_of_last')}</Typography>
 
-      <Box component="table" aria-label={t('percent_table.table_label')} sx={{ width: '100%', borderCollapse: 'collapse', ...TABULAR }}>
-        <thead>
-          <Box component="tr" sx={ROW_BORDER}>
-            <Box component="th" scope="col" sx={{ ...CELL, fontWeight: 700 }}>{t('percent_table.col_percent')}</Box>
-            <Box component="th" scope="col" sx={{ ...CELL, fontWeight: 700 }}>{t('percent_table.col_load')}</Box>
-            <Box component="th" scope="col" sx={{ ...CELL, fontWeight: 700 }}>{t('percent_table.col_reps')}</Box>
-          </Box>
-        </thead>
-        <tbody>
-          {percentRows(oneRmKg, equipment, shownUnit).map((row) => (
-            <Box component="tr" key={row.percent} sx={ROW_BORDER}>
-              <Box component="th" scope="row" sx={{ ...CELL, fontWeight: 400 }}>{`${row.percent}%`}</Box>
-              <Box component="td" sx={{ ...CELL, fontWeight: 700 }}>{load(row.load)}</Box>
-              <Box component="td" sx={CELL}>{row.reps}</Box>
+      <Box role="region" tabIndex={0} aria-label={t('percent_table.region_label')}
+        sx={{ overflowX: 'auto', '&:focus-visible': { outline: '2px solid currentColor', outlineOffset: '-2px' } }}>
+        <Box component="table" aria-label={t('percent_table.table_label')} sx={{ width: '100%', borderCollapse: 'collapse', ...TABULAR }}>
+          <thead>
+            <Box component="tr" sx={ROW_BORDER}>
+              <Box component="th" scope="col" sx={HEAD}>{t('percent_table.col_percent')}</Box>
+              <Box component="th" scope="col" sx={HEAD}>{t('percent_table.col_load')}</Box>
+              <Box component="th" scope="col" sx={HEAD}>{t('percent_table.col_reps')}</Box>
             </Box>
-          ))}
-        </tbody>
+          </thead>
+          <tbody>
+            {percentRows(oneRmKg, equipment, shownUnit).map((row) => (
+              <Box component="tr" key={row.percent} sx={ROW_BORDER}>
+                <Box component="th" scope="row" sx={{ ...DATA, fontWeight: 400 }}>{`${row.percent}%`}</Box>
+                <Box component="td" sx={{ ...DATA, fontWeight: 700 }}>{load(row.load)}</Box>
+                <Box component="td" sx={DATA}>{row.reps}</Box>
+              </Box>
+            ))}
+          </tbody>
+        </Box>
       </Box>
 
       <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 1.5 }}>{t('percent_table.reps_estimate')}</Typography>

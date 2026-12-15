@@ -6,7 +6,7 @@ import { ThemeModeProvider } from '../context/ThemeModeContext';
 import i18n from '../i18n';
 import PercentTable from './PercentTable';
 import { textBelow } from '../test/minText';
-import { isInlineContainer, containerRulesOf } from '../test/containerCss';
+import { containerRulesOf, isInlineContainer, pseudoRulesOf, supportsRulesOf } from '../test/containerCss';
 
 const NBSP = ' ';
 const show = (props = {}) => render(
@@ -104,19 +104,49 @@ describe('in cima e in fondo', () => {
 });
 
 describe('testo al 200%', () => {
-  // jsdom non fa il layout né valuta le query a contenitore: si controlla la struttura, la prova vera è la misura in browser
-  it('a 100% le parole delle celle restano intere; con il contenitore stretto (testo ingrandito) si spezzano', () => {
+  // jsdom non fa il layout: si controlla lo stile che la tabella scrive, la prova vera è la misura in browser (scene `_testo200`)
+  const numberCells = () => bodyRows().flatMap((row) => [...row.children]);
+
+  it('un numero con il suo segno % o la sua unità non va mai a capo: le celle dei dati restano su una riga', () => {
     show();
-    const cellsAndHeads = [...screen.getByRole('table').querySelectorAll('th, td')];
-    expect(cellsAndHeads).toHaveLength(3 + 9 * 3);
-    for (const cell of cellsAndHeads) {
+    expect(numberCells()).toHaveLength(27);
+    for (const cell of numberCells()) expect(getComputedStyle(cell).whiteSpace).toBe('nowrap');
+  });
+
+  it('nessuna cella si spezza ovunque: né a testo normale né in un contenitore stretto', () => {
+    show();
+    for (const cell of screen.getByRole('table').querySelectorAll('th, td')) {
       expect(getComputedStyle(cell).overflowWrap).toBe('normal');
-      expect(containerRulesOf(cell)).toEqual([{ query: '(max-width: 12.5rem)', body: 'overflow-wrap:anywhere;' }]);
+      expect(containerRulesOf(cell)).toEqual([]);
     }
   });
 
-  it('il contenitore è la tabella con i suoi testi, larga quanto la finestra (non dipende dal contenuto)', () => {
+  it('le intestazioni di colonna possono andare a capo, fra le parole', () => {
     show();
-    expect(isInlineContainer(screen.getByRole('table').parentElement)).toBe(true);
+    for (const th of within(screen.getByRole('table')).getAllByRole('columnheader')) expect(getComputedStyle(th).whiteSpace).toBe('normal');
+  });
+
+  it('se la tabella è più larga della finestra scorre in orizzontale nel suo riquadro: con un nome, raggiungibile da tastiera, con il fuoco visibile', () => {
+    show();
+    const region = screen.getByRole('region', { name: 'Tabella delle percentuali, scorre in orizzontale' });
+    expect(region.contains(screen.getByRole('table'))).toBe(true);
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(getComputedStyle(region).overflowX).toBe('auto');
+    expect(pseudoRulesOf(region, ':focus-visible')).toMatch(/outline:2px solid/);
+  });
+
+  it('il valore in cima non va a capo: se non ci sta, rimpicciolisce con la larghezza della finestra (mai sotto il testo della pagina)', () => {
+    show({ oneRmKg: 199.5 });
+    const value = screen.getByText(`199,5 kg`);
+    expect(getComputedStyle(value).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(value).overflowWrap).toBe('normal');
+    expect(isInlineContainer(value.parentElement)).toBe(true);
+    expect(supportsRulesOf(value)).toEqual([{ query: '(width: 1cqw)', body: 'font-size:min(1.75rem, calc(100cqw / 5.6));' }]);
+  });
+
+  it('il riquadro ha un nome anche in inglese', async () => {
+    await i18n.changeLanguage('en');
+    show();
+    expect(screen.getByRole('region', { name: 'Percentages table, scrolls horizontally' })).toBeTruthy();
   });
 });
