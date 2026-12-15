@@ -1344,5 +1344,13 @@
   "plans.exercises.count_one": "{{count}} esercizio",
   "plans.exercises.count_other": "{{count}} esercizi",
   "plans.exercises.load_error": "Impossibile caricare gli esercizi.",
-  "plans.exercises.retry": "Riprova"
+  "plans.exercises.retry": "Riprova",
+  "percent_table.title": "Percentuali",
+  "percent_table.best_of_last": "Il migliore delle ultime 4 sessioni.",
+  "percent_table.col_percent": "% 1RM",
+  "percent_table.col_load": "Carico",
+  "percent_table.col_reps": "Ripetizioni circa",
+  "percent_table.reps_estimate": "Le ripetizioni sono una stima.",
+  "percent_table.table_label": "Carichi e ripetizioni per percentuale del 1RM",
+  "percent_table.region_label": "Tabella delle percentuali"
 }

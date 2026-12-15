@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { API_BASE_URL } from '../../config';
 import { buildExerciseSeries, analyzeExercise, withCatalog } from '../../utils/progressOverview';
+import { buildExerciseHistoryIndex } from '../../utils/workoutMetrics';
 
 // I dati dei Progressi per esercizio, in comune tra l'elenco e la pagina di un esercizio: `analyzed` (un elemento per
 // esercizio allenato, con serie di sessioni, stato e variazione, nome e muscolo dal catalogo), `catalog` (id -> esercizio,
-// per la ricerca), `loading`, `loadFailed` (la lettura non è riuscita: diverso da «nessun allenamento») e `refresh`
+// per la ricerca), `historyIndex` (exercise_id -> statistiche dello storico, lo stesso indice che usa Focus: le sessioni recenti
+// di un esercizio sono le stesse in tutti e due i posti), `loading`, `loadFailed` (la lettura non è riuscita: diverso da «nessun allenamento») e `refresh`
 // (rilegge). Non sa nulla di come le pagine mostrano i dati.
 export default function useExerciseProgress() {
   const [catalog, setCatalog] = useState({});
@@ -52,5 +54,8 @@ export default function useExerciseProgress() {
     return withCatalog(items, catalog);
   }, [records, catalog]);
 
-  return { analyzed, catalog, loading, loadFailed, refresh };
+  // Dagli stessi record, nello stesso ordine di Focus (dal più recente)
+  const historyIndex = useMemo(() => buildExerciseHistoryIndex(records), [records]);
+
+  return { analyzed, catalog, historyIndex, loading, loadFailed, refresh };
 }

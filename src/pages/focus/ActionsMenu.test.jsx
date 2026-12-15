@@ -75,3 +75,46 @@ describe('voce «Dischi»', () => {
     await i18n.changeLanguage('it');
   });
 });
+
+describe('voce «Percentuali»', () => {
+  it('senza un 1RM dalle sessioni passate (canPercent falso) la voce non c\'è', async () => {
+    await open(true, { canPlates: true, onOpenPlates: noop, onOpenPercent: noop });
+    expect(screen.queryByRole('menuitem', { name: 'Percentuali' })).toBeNull();
+  });
+
+  it('sta subito dopo «Dischi», e senza «Dischi» dopo «Correggi»; non dipende dal calcolatore', async () => {
+    await open(true, { canPlates: true, canPercent: true, canCorrect: true, onCorrectSet: noop, onOpenPlates: noop, onOpenPercent: noop });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Salta riscaldamento', 'Salta esercizio', 'Correggi una serie', 'Dischi', 'Percentuali', 'Cambia esercizio', 'Aggiungi esercizio',
+    ]);
+  });
+
+  it('senza «Dischi» c\'è lo stesso', async () => {
+    await open(true, { canPercent: true, onOpenPercent: noop });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Salta riscaldamento', 'Salta esercizio', 'Percentuali', 'Cambia esercizio', 'Aggiungi esercizio',
+    ]);
+  });
+
+  it('la finestra si apre a menu chiuso: la voce chiama `onOpenPercent` solo dopo la chiusura del menu', async () => {
+    const onOpenPercent = vi.fn();
+    await open(true, { canPercent: true, onOpenPercent });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Percentuali' }));
+    expect(onOpenPercent).not.toHaveBeenCalled();
+    await waitFor(() => expect(onOpenPercent).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  });
+
+  it('in inglese si chiama «Percentages»', async () => {
+    await i18n.changeLanguage('en');
+    render(
+      <ThemeModeProvider>
+        <ActionsMenu currentSlot={{ isWarmup: false, workingIndex: 1 }} canEditSession canSwap canPercent onOpenPercent={noop}
+          onSkipWarmup={noop} onSkipSet={noop} onSkipExercise={noop} onOpenPicker={noop} />
+      </ThemeModeProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Percentages' })).toBeTruthy();
+    await i18n.changeLanguage('it');
+  });
+});

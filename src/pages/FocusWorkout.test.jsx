@@ -5511,3 +5511,151 @@ describe('Dischi in Focus: strumento, voce del menu «⋯» e bilanciere dell\'e
     });
   });
 });
+
+describe('Percentuali in Focus: voce del menu «⋯» e finestra (#149)', () => {
+  const bench8 = { ...bench, equipment: 'manubri' };
+  const withDay = (...exercises) => {
+    responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises }] }] });
+  };
+  // Storico: la più recente per prima (come lo manda il server); ogni voce è una sessione di «Panca piana» (exercise_id 3)
+  const history = (...sessions) => {
+    responses['workout_history/read.php'] = () => json({
+      records: sessions.map((sets, i) => ({ id: 100 - i, date: `2026-10-${String(20 - i).padStart(2, '0')}`, exercises: [{ exercise_id: 3, name: 'Panca piana', sets }] })),
+    });
+  };
+  const percentDialog = () => within(screen.getByRole('dialog', { name: 'Percentuali' }));
+  const hasMenuItem = (name) => {
+    openMenu();
+    const found = screen.queryByRole('menuitem', { name }) !== null;
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    return found;
+  };
+  const loads = () => percentDialog().getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent.replace(/\u00a0/g, ' '));
+
+  describe('la voce «Percentuali»', () => {
+    it('con uno storico con peso c\'è, dopo «Salta esercizio» e prima di «Cambia esercizio»', async () => {
+      withDay(bench8);
+      history([{ weight: 60, reps: '8' }]);
+      await startDay('Push');
+      openMenu();
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent.replace(/Plus$/, ''))).toEqual(['Salta esercizio', 'Percentuali', 'Cambia esercizio', 'Aggiungi esercizio']);
+    });
+
+    it('a bilanciere sta subito dopo «Dischi»', async () => {
+      withDay({ ...bench, equipment: 'bilanciere' });
+      history([{ weight: 60, reps: '8' }]);
+      await startDay('Push');
+      openMenu();
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent.replace(/Plus$/, ''))).toEqual(['Salta esercizio', 'Dischi', 'Percentuali', 'Cambia esercizio', 'Aggiungi esercizio']);
+    });
+
+    it('senza storico la voce non c\'è', async () => {
+      withDay(bench8);
+      await startDay('Push');
+      expect(hasMenuItem('Percentuali')).toBe(false);
+    });
+
+    it('con uno storico solo a corpo libero (serie senza peso) la voce non c\'è', async () => {
+      withDay(bench8);
+      history([{ weight: 0, reps: '15' }, { weight: 0, reps: '12' }]);
+      await startDay('Push');
+      expect(hasMenuItem('Percentuali')).toBe(false);
+    });
+
+    it('con un solo riscaldamento nello storico la voce non c\'è: il riscaldamento non conta', async () => {
+      withDay(bench8);
+      history([{ weight: 40, reps: '10', is_warmup: true }]);
+      await startDay('Push');
+      expect(hasMenuItem('Percentuali')).toBe(false);
+    });
+
+    it('le serie della sessione in corso non contano: dopo una serie fatta, senza storico, la voce non c\'è', async () => {
+      withDay(bench8);
+      await startDay('Push');
+      doSet('100', '5');
+      click('Salta timer');
+      expect(hasMenuItem('Percentuali')).toBe(false);
+    });
+
+    it('c\'è anche in riscaldamento', async () => {
+      withDay({ ...bench8, planned_sets: plannedSets(1, times(2, { min: 8, max: 10 })) });
+      history([{ weight: 60, reps: '8' }]);
+      await startDay('Push');
+      openMenu();
+      expect(menuItem('Salta riscaldamento')).toBeTruthy();
+      expect(menuItem('Percentuali')).toBeTruthy();
+    });
+
+    it('è la voce dell\'esercizio in corso: all\'esercizio successivo, senza storico, non c\'è più', async () => {
+      withDay(bench8, { ...fly, equipment: 'cavi' });
+      history([{ weight: 60, reps: '8' }]);
+      await startDay('Push');
+      expect(hasMenuItem('Percentuali')).toBe(true);
+      await chooseAction('Salta esercizio');
+      expect(screen.getByText('Croci')).toBeTruthy();
+      expect(hasMenuItem('Percentuali')).toBe(false);
+    });
+  });
+
+  describe('la finestra', () => {
+    it('si apre a menu chiuso con titolo, nome dell\'esercizio e la tabella dal miglior 1RM; alla chiusura il fuoco torna su «⋯»', async () => {
+      withDay(bench8);
+      // 60 × 8 → 76 kg; 70 × 5 → 81,7 kg: il migliore è 81,7
+      history([{ weight: 60, reps: '8' }], [{ weight: 70, reps: '5' }]);
+      await startDay('Push');
+      await chooseAction('Percentuali');
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(percentDialog().getByText('Panca piana')).toBeTruthy();
+      expect(percentDialog().getByText('81,7 kg')).toBeTruthy();
+      // manubri: passo 0,5 kg. 81,7 × 100 / 95 / 90 / 85 / 80 / 75 / 70 / 65 / 60 %
+      expect(loads()).toEqual(['81,5 kg', '77,5 kg', '73,5 kg', '69,5 kg', '65,5 kg', '61,5 kg', '57 kg', '53 kg', '49 kg']);
+      fireEvent.click(percentDialog().getByRole('button', { name: 'Chiudi' }));
+      await advance(0.5);
+      expect(screen.queryByRole('dialog', { name: 'Percentuali' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre azioni' }));
+    });
+
+    it('a bilanciere il carico è a passi di 2,5 kg', async () => {
+      withDay({ ...bench, equipment: 'bilanciere' });
+      history([{ weight: 100, reps: '1' }]);
+      await startDay('Push');
+      await chooseAction('Percentuali');
+      // 100 × (1 + 1/30) = 103,3
+      expect(loads()).toEqual(['102,5 kg', '97,5 kg', '92,5 kg', '87,5 kg', '82,5 kg', '77,5 kg', '72,5 kg', '67,5 kg', '62,5 kg']);
+    });
+
+    it('in libbre i carichi sono in libbre', async () => {
+      account.weightUnit = 'lb';
+      withDay({ ...bench, equipment: 'bilanciere' });
+      history([{ weight: 100, reps: '1' }]);
+      await startDay('Push');
+      await chooseAction('Percentuali');
+      // 103,3 kg = 227,75 lb: a passi di 5 lb
+      expect(loads()[0]).toBe('230 lb');
+      expect(percentDialog().getByText('227,75 lb')).toBeTruthy();
+    });
+
+    it('conta solo il miglior 1RM delle ultime quattro sessioni: una quinta, più vecchia e più pesante, resta fuori', async () => {
+      withDay(bench8);
+      history([{ weight: 50, reps: '10' }], [{ weight: 50, reps: '10' }], [{ weight: 50, reps: '10' }], [{ weight: 50, reps: '10' }], [{ weight: 200, reps: '10' }]);
+      await startDay('Push');
+      await chooseAction('Percentuali');
+      // 50 × (1 + 10/30) = 66,7
+      expect(percentDialog().getByText('66,7 kg')).toBeTruthy();
+    });
+
+    it('le serie della sessione in corso non cambiano la tabella (dallo storico) e la finestra è di sola lettura', async () => {
+      withDay(bench8);
+      // 60 × 8 → 76 kg nello storico; la serie fatta adesso (100 × 5 → 116,7 kg) non conta
+      history([{ weight: 60, reps: '8' }]);
+      await startDay('Push');
+      doSet('100', '5');
+      click('Salta timer');
+      await chooseAction('Percentuali');
+      expect(percentDialog().getByText('1RM stimato').nextElementSibling.textContent).toBe('76 kg');
+      expect(percentDialog().queryByText('116,7 kg')).toBeNull();
+      expect(percentDialog().queryByRole('textbox')).toBeNull();
+      expect(percentDialog().queryByRole('spinbutton')).toBeNull();
+    });
+  });
+});

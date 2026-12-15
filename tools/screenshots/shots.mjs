@@ -47,6 +47,8 @@ const PLATES_LINE_SHOTS = {
 };
 // La finestra «Dischi» con il carico pensato (#149): la panca con i pesi previsti 100, 90, 90 kg, aperta sulla prima serie (20 · 15 · 5) con la riga che spiega
 const PLATES_PLANNED_SHOT = 'focus-dischi-carico-pensato';
+// La tabella delle percentuali del 1RM (#149), nella finestra di Focus (menu «⋯» sulla panca) e in quella della pagina dell'esercizio in Progressi
+const PERCENT_SHOTS = { focus: 'focus-percentuali', progressi: 'progressi-percentuali' };
 // `giorni` è la pagina di una scheda in modifica (tutti i comandi); gli altri sono i dialog aperti da lì
 const PLAN_EDITOR_SHOTS = {
   giorni: 'allenamenti-piani-giorni',
@@ -199,7 +201,8 @@ const CATALOG = [
   { id: 8, name: 'Stacco da terra', name_it: 'Stacco da terra', name_en: 'Deadlift', muscle_group: 'femorali' },
 ];
 
-// Catalogo per «Tutti gli esercizi» (scelta `catalog: 'completo'`): con gli attrezzi e un esercizio personale in revisione.
+// Catalogo con gli attrezzi (scelta `catalog: 'completo'`), per «Tutti gli esercizi» e per la tabella delle percentuali in Progressi
+// (la panca è a bilanciere: passo di 2,5 kg); ha anche un esercizio personale in revisione.
 // A parte, perché gli attrezzi cambierebbero anche i dialog degli altri flussi.
 const EQUIPMENT_BY_ID = { 3: 'bilanciere', 4: 'manubri', 5: 'corpo_libero', 6: 'bilanciere', 7: 'bilanciere', 8: 'bilanciere' };
 const CATALOG_COMPLETO = [
@@ -814,6 +817,38 @@ for (const vp of viewports) {
         const dialog = page.getByRole('dialog', { name: 'Dischi' });
         await dialog.getByText("Dischi scelti per cambiarne meno tra una serie e l'altra.").waitFor();
         await snap(page, PLATES_PLANNED_SHOT, tag, dialog);
+      } finally {
+        await ctx.close();
+      }
+    });
+
+    // La tabella delle percentuali in Focus: la voce «Percentuali» del menu «⋯» sulla panca (bilanciere), dal miglior 1RM delle ultime sessioni
+    if (want(PERCENT_SHOTS.focus)) await attempt(tag, 'focus-percentuali', async () => {
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, plans: 'suggerito', utente: 'suggerito' }, tag);
+      try {
+        await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
+        await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Altre azioni', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Percentuali', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Percentuali' });
+        await dialog.getByRole('table').waitFor();
+        await snap(page, PERCENT_SHOTS.focus, tag, dialog);
+      } finally {
+        await ctx.close();
+      }
+    });
+
+    // La stessa tabella nella pagina di un esercizio in Progressi (la panca): il bottone «Percentuali» sotto i riquadri.
+    // Il catalogo con gli attrezzi (come il server vero): la panca è a bilanciere, il passo è 2,5 kg
+    if (want(PERCENT_SHOTS.progressi)) await attempt(tag, 'progressi-percentuali', async () => {
+      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, utente: 'progressi', ready: 'Panca piana', catalog: 'completo' }, tag);
+      try {
+        await page.goto(`${base}/progressi/esercizi/3`, { waitUntil: 'domcontentloaded' });
+        await page.getByRole('button', { name: 'Percentuali', exact: true }).click();
+        const dialog = page.getByRole('dialog', { name: 'Percentuali' });
+        await dialog.getByRole('table').waitFor();
+        await snap(page, PERCENT_SHOTS.progressi, tag, dialog);
       } finally {
         await ctx.close();
       }

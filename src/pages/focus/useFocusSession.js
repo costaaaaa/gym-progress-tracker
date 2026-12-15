@@ -24,6 +24,7 @@ import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
 import { barExists, exerciseBar } from '../../utils/plates';
 import { plannedPlates } from './platesWords';
+import { bestRecentOneRepMax } from '../../utils/percentTable';
 import { isPlainObject } from '../../utils/isPlainObject';
 import { useSaveFocusTool } from '../../hooks/useSaveFocusTool';
 import { correctSavedSet } from '../../api/setCorrection';
@@ -1060,6 +1061,8 @@ export default function useFocusSession() {
   const workout = {
     currentExercise,
     techniqueOn,
+    // Il miglior 1RM stimato (kg) delle ultime sessioni dell'esercizio in corso, 0 se non c'è: ci sono «Percentuali» nel menu «⋯»
+    percentOneRm: currentExercise ? bestRecentOneRepMax(historyIndex[currentExercise.exercise_id]?.recentSessions) : 0,
     plates: currentBar && {
       barKey: currentBar.key,
       shown: currentBar.shown,
