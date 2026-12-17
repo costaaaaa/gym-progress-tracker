@@ -33,11 +33,12 @@ export const expectXActsLikeCancel = (dialog, cancelName, onClose) => {
   expect(withoutEvents(onClose.mock.calls)).toEqual(viaX);
 };
 
-// Con la chiusura bloccata (richiesta in corso) la X è un pulsante normale con aria-disabled e non chiude
+// Con la chiusura bloccata (richiesta in corso) la X è un pulsante normale con aria-disabled e non chiude: `onClose` (un mock) non
+// parte; se la finestra si chiude da sé, chi chiama controlla che resti aperta
 export const expectXBlocked = (dialog, onClose) => {
   const x = closeX(dialog);
   expect(x.disabled).toBe(false);
   expect(x.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(x);
-  expect(onClose).not.toHaveBeenCalled();
+  if (onClose) expect(onClose).not.toHaveBeenCalled();
 };
