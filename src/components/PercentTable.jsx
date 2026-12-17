@@ -20,7 +20,7 @@ const VALUE = { fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.75r
 const ROW_BORDER = { borderBottom: 1, borderColor: 'divider' };
 
 // La tabella delle percentuali del 1RM (#149), di sola lettura: in cima il 1RM stimato nell'unità dell'account, poi una riga per ogni
-// percentuale con il carico e le ripetizioni circa. È solo il contenuto: la finestra che la ospita (Focus o Progressi) dà titolo e «Chiudi».
+// percentuale con il carico e le ripetizioni circa. È solo il contenuto: la finestra che la ospita (Focus o Progressi) dà titolo e X di chiusura.
 // Nessun colore suo: il testo eredita dalla finestra, le note e i filetti usano i grigi del tema (gli stessi che Focus chiama
 // textSecondary e border), così si legge in chiaro e in scuro in entrambi i posti.
 // `oneRmKg` è il 1RM in kg (come si salva), `equipment` l'attrezzo dell'esercizio (decide il passo del carico), `unit` l'unità mostrata.
