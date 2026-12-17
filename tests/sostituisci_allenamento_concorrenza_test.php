@@ -4,7 +4,10 @@
 //
 // workout/record_workout.php con replaces_workout_id, con altre richieste dello stesso utente in corso. Ordine dei lock di
 // ogni salvataggio: se c'è exercise_bars prima la riga dell'utente in gym_users (FOR UPDATE), poi la riga di gamification, e
-// tutto quello che la transazione legge viene dopo (senza exercise_bars la gamification è la prima istruzione).
+// tutto quello che la transazione legge viene dopo (senza exercise_bars la gamification è la prima istruzione). Il motivo
+// dell'ordine, misurato su MySQL 9.7 con performance_schema.data_locks: l'INSERT che prende il lock di gamification
+// prende anche un lock condiviso (S,REC_NOT_GAP) sulla riga dell'utente in gym_users; l'INSERT in gym_workout_history no.
+// Con la gamification per prima e poi gym_users FOR UPDATE, due richieste dello stesso utente vanno in deadlock.
 // Una seconda connessione tiene il lock di gamification mentre la sostituzione parte e aspetta; quando lo rilascia
 // (dopo aver salvato un altro allenamento, o cancellato quello da sostituire) la sostituzione deve vederlo. Lo stesso per
 // workout_history/delete.php (404 se l'allenamento è sparito nel frattempo). In più, richieste insieme con exercise_bars
@@ -164,8 +167,8 @@ $dayW = makeDay($w, $e0);
 $bars = ['exercise_bars' => [(string) $e0 => 'ez']];
 $deadlocks = 0;
 $statuses = [];
-// Un'attesa di mezzo secondo subito dopo l'INSERT dell'allenamento (che prende il lock condiviso su gym_users per la chiave
-// esterna) tiene aperta la finestra in cui i salvataggi si sovrappongono: senza, le richieste finiscono prima di incontrarsi
+// Un'attesa di mezzo secondo subito dopo l'INSERT dell'allenamento tiene aperta la finestra in cui i salvataggi si
+// sovrappongono: senza, le richieste finiscono prima di incontrarsi
 sql("CREATE TRIGGER zz_slow_history AFTER INSERT ON gym_workout_history FOR EACH ROW DO SLEEP(0.5)");
 for ($round = 0; $round < 4; $round++) {
     $a = record($w, sets($e0, 3, 20, 10, $dayW), [], 200 - $round);
