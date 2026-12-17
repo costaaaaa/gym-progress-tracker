@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Typography, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
+import { Typography, Button, Dialog, DialogActions, DialogContent } from '@mui/material';
 import { achievementLabel } from '../../i18n/labels';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma dell'eliminazione, con ciò che si perde (lo chiede previewDelete(id)). Aperto quando `workout` c'è.
@@ -31,7 +32,7 @@ const DeleteWorkoutDialog = ({ workout, onClose, onConfirm, previewDelete, showL
 
   return (
     <Dialog open={!!workout} onClose={handleClose} sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
-      <DialogTitle>{t('history.delete.title')}</DialogTitle>
+      <DialogTitleWithClose onClose={handleClose}>{t('history.delete.title')}</DialogTitleWithClose>
       <DialogContent>
         {t('history.delete.body')}
         {showLevels && preview?.xp_removed > 0 && (

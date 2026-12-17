@@ -6,7 +6,6 @@ import {
   Alert,
   Snackbar,
   Dialog,
-  DialogTitle,
   DialogContent,
   DialogContentText,
   DialogActions,
@@ -16,6 +15,7 @@ import {
 import { Lock as LockIcon } from '@mui/icons-material';
 import { visuallyHidden } from '@mui/utils';
 import FocusExercisePicker from '../components/FocusExercisePicker';
+import DialogTitleWithClose from '../components/DialogTitleWithClose';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { focusedElement } from '../utils/focus';
 import { clockText, restIsOver } from '../utils/focusSession';
@@ -137,9 +137,9 @@ const FocusWorkout = () => {
       <FocusExercisePicker {...picker} />
       <Dialog open={lockedDialog.open} onClose={lockedDialog.onClose}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
-        <DialogTitle sx={{ color: colors.text, display: 'flex', alignItems: 'center', gap: 1 }}>
+        <DialogTitleWithClose onClose={lockedDialog.onClose} sx={{ color: colors.text, display: 'flex', alignItems: 'center', gap: 1 }}>
           <LockIcon sx={{ color: colors.warningText }} /> {t('focus.plus_title')}
-        </DialogTitle>
+        </DialogTitleWithClose>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>
             {t('focus.plus_body')}

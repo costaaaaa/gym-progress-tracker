@@ -11,6 +11,7 @@ import { unnamedControls } from '../test/accessibleNames';
 import i18n from '../i18n';
 import { isInlineContainer } from '../test/containerCss';
 import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
+import { closeX, expectXInHeader } from '../test/closeX';
 import { hapticFeedback } from '../utils/vibration';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
@@ -714,6 +715,25 @@ describe('errori e funzioni bloccate', () => {
     expect(getComputedStyle(dialog).overflowWrap).toBe('anywhere');
     // Nessun contenitore: l'unico bottone «Ho capito» non ha regole a contenitore
     expect(isInlineContainer(dialog.closest('.MuiDialog-root'))).toBe(false);
+  });
+});
+
+describe('finestra Plus: la X in testata', () => {
+  const openPlus = async () => {
+    await startDay('Push');
+    await chooseAction('Cambia esercizio (Plus)');
+    return screen.getByRole('dialog', { name: 'Funzione Plus' });
+  };
+
+  it('la X «Chiudi» è in testata e «Ho capito» resta in fondo', async () => {
+    expectXInHeader(await openPlus(), ['Ho capito']);
+  });
+
+  it('la X chiude come «Ho capito» e il fuoco torna a «Altre azioni»', async () => {
+    fireEvent.click(closeX(await openPlus()));
+    await advance(500);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre azioni' }));
   });
 });
 

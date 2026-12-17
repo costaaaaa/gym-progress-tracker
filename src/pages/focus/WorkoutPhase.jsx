@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import {
   Container, Box, Typography, Button, ButtonBase, TextField, LinearProgress,
-  IconButton, Chip, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Fade, useTheme
+  IconButton, Chip, Alert, Dialog, DialogContent, DialogContentText, DialogActions, Fade, useTheme
 } from '@mui/material';
 import {
   Check as CheckIcon, Close as CloseIcon, Info as InfoIcon,
@@ -30,6 +30,7 @@ import PlatesLine from './PlatesLine';
 import { typedWeightShown } from './platesWords';
 import { fieldInRow } from '../../theme/fieldInRow';
 import FieldFitToText from '../../components/FieldFitToText';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { explanationText } from './suggestionWords';
@@ -296,7 +297,7 @@ export default function WorkoutPhase({
           stopSuggesting.afterExit();
         } }}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
-        <DialogTitle id="suggested-weight-title" sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitle>
+        <DialogTitleWithClose id="suggested-weight-title" onClose={stopSuggesting.close} blocked={stopSuggesting.busy} sx={{ color: colors.text }}>{t('focus.tools.suggested_weight.name')}</DialogTitleWithClose>
         <DialogContent>
           <DialogContentText sx={{ color: colors.textSecondary }}>
             {explained && explanationText(t, explained, weightUnit)}

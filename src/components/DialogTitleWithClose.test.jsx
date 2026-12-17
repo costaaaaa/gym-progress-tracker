@@ -46,6 +46,24 @@ describe('DialogTitleWithClose', () => {
     expect(getComputedStyle(heading.parentElement).alignItems).toBe('flex-start');
   });
 
+  // Tra il testo e l'icona della X non devono restare i 24 px di padding destro del DialogTitle: lo spazio lo dà già il riquadro della
+  // X. Il padding sinistro resta quello del DialogTitle semplice di MUI, letto da lì e non scritto a mano.
+  it('il titolo non ha padding a destra e a sinistra tiene quello del DialogTitle semplice', () => {
+    const { unmount } = render(
+      <ThemeModeProvider>
+        <Dialog open aria-labelledby="t"><DialogTitle id="t">Percentuali</DialogTitle></Dialog>
+      </ThemeModeProvider>,
+    );
+    const plain = getComputedStyle(screen.getByRole('heading'));
+    expect(plain.paddingRight).not.toBe('0px');
+    const plainLeft = plain.paddingLeft;
+    unmount();
+    mount();
+    const style = getComputedStyle(screen.getByRole('heading'));
+    expect(style.paddingRight).toBe('0px');
+    expect(style.paddingLeft).toBe(plainLeft);
+  });
+
   // La finestra di questo test non porta DIALOG_TEXT_SX: una parola lunga si spezza per merito del titolo, non di chi lo ospita
   it('il titolo spezza una parola lunga da solo, anche se la finestra non lo fa', () => {
     mount({ title: 'Parolalunghissimachenonstanellalarghezzadellafinestra' });

@@ -1,4 +1,5 @@
-import { Button, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
+import { Button, Dialog, DialogContent, DialogContentText, DialogActions } from '@mui/material';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { useFocusColors } from './useFocusColors';
 import { radius } from '../../theme/radius';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
@@ -9,7 +10,7 @@ export default function QuitDialog({ open, onClose, onConfirm, title, text, stay
   return (
     <Dialog open={open} onClose={onClose} sx={SHRINK_DIALOG_WRAP.rootSx}
       PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...SHRINK_DIALOG_WRAP.paperSx } }}>
-      <DialogTitle sx={{ color: colors.text }}>{title}</DialogTitle>
+      <DialogTitleWithClose onClose={onClose} sx={{ color: colors.text }}>{title}</DialogTitleWithClose>
       <DialogContent>
         <DialogContentText sx={{ color: colors.textSecondary }}>{text}</DialogContentText>
       </DialogContent>

@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import EditWorkoutDateDialog from './EditWorkoutDateDialog';
 import { json } from '../test/dom';
 import { setBrowserTimeZone } from '../test/timeZone';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../test/closeX';
 
 const AVVISO = 'Nell\'app Salute del telefono la data si aggiorna alla prossima apertura di LiftIndex.';
 const workout = { id: 7, date: '2026-10-18 02:00:00' };
@@ -135,5 +136,49 @@ describe('modulo Livelli non attivo', () => {
     expect(screen.queryByText(/XP/)).toBeNull();
     expect(screen.queryByText(/streak/i)).toBeNull();
     expect(screen.queryByText(/100 kg in un esercizio/)).toBeNull();
+  });
+});
+
+describe('chiusura con la X', () => {
+  it('la X «Chiudi» è in testata, «Annulla» e «Salva» restano in fondo', () => {
+    apri(workout);
+    expectXInHeader(screen.getByRole('dialog'), ['Annulla', 'Salva']);
+  });
+
+  it('la X chiude come «Annulla»', () => {
+    const onClose = vi.fn();
+    render(<EditWorkoutDateDialog open onClose={onClose} workout={workout} onUpdateSuccess={() => {}} />);
+    expectXActsLikeCancel(screen.getByRole('dialog'), 'Annulla', onClose);
+  });
+
+  it('con il salvataggio in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
+    const onClose = vi.fn();
+    vi.stubGlobal('fetch', vi.fn((url, init) => (JSON.parse(init?.body ?? '{}').preview ? Promise.resolve(json({ success: true })) : new Promise(() => {}))));
+    render(<EditWorkoutDateDialog open onClose={onClose} workout={workout} onUpdateSuccess={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Nuova data'), { target: { value: '2026-10-19' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await screen.findByRole('button', { name: 'Aggiornamento...' });
+    expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true);
+    expectXBlocked(screen.getByRole('dialog'), onClose);
+  });
+
+  // Il salvataggio finisce con un errore: la finestra resta aperta e `onClose` non è partito da sé
+  it.each(DISMISS_GESTURES)('con il salvataggio in corso %s non chiude; a salvataggio finito chiude di nuovo', async (_name, dismiss) => {
+    const onClose = vi.fn();
+    let answer;
+    vi.stubGlobal('fetch', vi.fn((url, init) => (JSON.parse(init?.body ?? '{}').preview
+      ? Promise.resolve(json({ success: true }))
+      : new Promise((resolve) => { answer = () => resolve(json({ success: false }, 400)); }))));
+    render(<EditWorkoutDateDialog open onClose={onClose} workout={workout} onUpdateSuccess={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Nuova data'), { target: { value: '2026-10-19' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    await screen.findByRole('button', { name: 'Aggiornamento...' });
+    dismiss(screen.getByRole('dialog'));
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => { answer(); });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
+    expect(onClose).not.toHaveBeenCalled();
+    dismiss(screen.getByRole('dialog'));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

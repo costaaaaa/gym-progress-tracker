@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Grid, TextField } from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, Grid, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { format, isValid } from 'date-fns';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import LabeledDatePicker from '../../components/LabeledDatePicker';
 import DateLocalization from '../../i18n/DateLocalization';
 import { formatNumber } from '../../i18n/format';
@@ -124,7 +125,7 @@ const NewMeasurementDialog = ({ open, onClose, save, onNotify, weightUnit }) => 
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitle sx={{ fontWeight: 700 }}>{t('body.dialog_title')}</DialogTitle>
+      <DialogTitleWithClose onClose={onClose} sx={{ fontWeight: 700 }}>{t('body.dialog_title')}</DialogTitleWithClose>
       <DialogContent dividers>
         <DateLocalization>
           <LabeledDatePicker

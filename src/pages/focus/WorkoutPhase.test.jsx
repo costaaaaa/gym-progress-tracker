@@ -6,6 +6,7 @@ import i18n from '../../i18n';
 import WorkoutPhase from './WorkoutPhase';
 import { focusBarMetrics, FOCUS_BAR_EXPECTED } from '../../test/focusBar';
 import { isInlineContainer, containerRulesOf, inputRulesOf, ownRulesOf, pseudoRulesOf } from '../../test/containerCss';
+import { closeX, expectXInHeader, expectXBlocked } from '../../test/closeX';
 
 // L'account serve alla riga dei dischi e alla finestra «Dischi» (solo `plate_setup`); le altre prove di questo file non lo leggono
 const auth = vi.hoisted(() => ({ value: null }));
@@ -677,5 +678,31 @@ describe('dischi: la riga sotto i campi', () => {
     const dialog = screen.getByRole('dialog', { name: 'Peso suggerito' });
     expect(dialog.textContent).toContain('Prova 100');
     expect(within(dialog).getByRole('button', { name: 'Non suggerire più' })).toBeTruthy();
+  });
+
+  describe('la X della finestra «Peso suggerito»', () => {
+    const openWhy = () => {
+      renderPhase({ plates: null, suggestion: up });
+      fireEvent.click(screen.getByRole('button', { name: /^Perché\?/ }));
+      return screen.getByRole('dialog', { name: 'Peso suggerito' });
+    };
+
+    it('è in testata; «Non suggerire più» e «Ok» restano in fondo', () => {
+      expectXInHeader(openWhy(), ['Non suggerire più', 'Ok']);
+    });
+
+    it('chiude come «Ok»', async () => {
+      fireEvent.click(closeX(openWhy()));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(onDisableSuggested).not.toHaveBeenCalled();
+    });
+
+    it('mentre «Non suggerire più» salva la X è aria-disabled e non chiude, come «Ok» che è spento', async () => {
+      onDisableSuggested.mockReturnValue(new Promise(() => {}));
+      const dialog = openWhy();
+      fireEvent.click(screen.getByRole('button', { name: 'Non suggerire più' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Ok' }).disabled).toBe(true));
+      expectXBlocked(dialog); // senza `onClose` finto: la finestra è ancora aperta se il fuoco è ancora dentro
+    });
   });
 });

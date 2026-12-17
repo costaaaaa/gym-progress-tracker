@@ -12,6 +12,7 @@ import { textBelow } from '../../test/minText';
 import { mockPointer } from '../../test/pointer';
 import { renderAccount } from '../../test/accountRoutes';
 import { row, open, closed, staysOpen, settingsCalls, deferred } from '../../test/settingRows';
+import { expectXInHeader } from '../../test/closeX';
 
 vi.mock('react-router-dom', async (importOriginal) => ({ ...(await importOriginal()), useNavigate: () => () => {} }));
 const auth = {};
@@ -186,8 +187,8 @@ describe('il gruppo «Tu»: le finestre', () => {
     expect(textBelow(screen.getByRole('dialog'), 16, '.MuiChip-root, legend, .MuiInputLabel-root')).toEqual([]);
     const footer = screen.getByRole('dialog').querySelector('.MuiDialogActions-root');
     expect(footer ? [...footer.querySelectorAll('button')].map((b) => b.textContent) : []).toEqual(buttons);
-    // senza «Salva» il piede non c'è e «Chiudi» è la X in testata; con «Salva» la X non c'è
-    expect(screen.queryByRole('button', { name: 'Chiudi' }) !== null).toBe(buttons.length === 0);
+    // senza «Salva» il piede non c'è; la X «Chiudi» è sempre in testata, mai nel piede (i pulsanti in fondo sono già contati sopra)
+    expectXInHeader(screen.getByRole('dialog'), buttons);
   });
 
   it.each([

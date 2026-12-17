@@ -7,6 +7,7 @@ import i18n from '../i18n';
 import { json } from '../test/dom';
 import { dialogReflows } from '../test/dialogWrap';
 import { ownRulesOf } from '../test/containerCss';
+import { expectXInHeader, expectXActsLikeCancel } from '../test/closeX';
 
 const RECORDS = [
   { id: 1, name: 'Squat (Bilanciere)', muscle_group: 'gambe', equipment: 'bilanciere' },
@@ -288,5 +289,19 @@ describe('ExerciseDialog · testo al 200%', () => {
     const rules = ownRulesOf(screen.getByRole('button', { name: 'Crea' }));
     expect(rules).toContain('padding-left:8px');
     expect(rules).toContain('padding-right:8px');
+  });
+});
+
+describe('ExerciseDialog · chiusura con la X', () => {
+  it('la X «Chiudi» è in testata, «Annulla» e «Aggiungi» restano in fondo', async () => {
+    await apri();
+    expectXInHeader(screen.getByRole('dialog'), ['Annulla', 'Aggiungi']);
+  });
+
+  it('la X chiude come «Annulla»', async () => {
+    const onClose = vi.fn();
+    render(<ExerciseDialog open onClose={onClose} onAdd={() => {}} dayIndex={0} />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expectXActsLikeCancel(screen.getByRole('dialog'), 'Annulla', onClose);
   });
 });

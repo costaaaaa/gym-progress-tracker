@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { savedDraftDayId } from '../../utils/focusDraft';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
@@ -39,7 +40,7 @@ const DeleteDayDialog = ({ day, onClose, onDelete, features }) => {
       aria-labelledby="delete-day-title"
       aria-describedby="delete-day-description"
     >
-      <DialogTitle id="delete-day-title">{t('plans.delete_day.title')}</DialogTitle>
+      <DialogTitleWithClose id="delete-day-title" onClose={onClose} blocked={deleteDayLoading}>{t('plans.delete_day.title')}</DialogTitleWithClose>
       <DialogContent>
         <DialogContentText id="delete-day-description" sx={{ color: 'text.primary' }} component="div">
           {draftBlocksDelete ? t('plans.delete_day.in_progress') : (
