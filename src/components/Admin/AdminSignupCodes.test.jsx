@@ -6,6 +6,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import AdminSignupCodes from './AdminSignupCodes';
 import { json } from '../../test/dom';
 import { describedBy } from '../../test/accessibleNames';
+import { expectXInHeader, closeX } from '../../test/closeX';
 
 const row = (extra = {}) => ({
   id: 1, code: 'AMICI-90', tier: 'plus', duration_days: 90, forever: false, max_uses: 10, last_day: '2027-03-15', expired: false,
@@ -490,5 +491,35 @@ describe('eliminazione', () => {
     await flush();
     expect(screen.getByRole('alert').textContent).toBe('Un codice già usato non si elimina: spegnilo.');
     expect(screen.getByLabelText('Codice')).toBeTruthy();
+  });
+});
+
+// La X «Chiudi» in testata delle due finestre di conferma: vale «Annulla» (stesso gestore) e i pulsanti in fondo restano
+describe('la X «Chiudi» nelle finestre di conferma', () => {
+  it('«Eliminare il codice»: X in testata, il titolo è il nome della finestra, e chiude senza eliminare', async () => {
+    await open();
+    await openCode('NUOVO-1');
+    await click('Elimina codice');
+    const dialog = screen.getByRole('dialog', { name: 'Eliminare il codice NUOVO-1?' });
+    expectXInHeader(dialog, ['Annulla', 'Elimina']);
+    fireEvent.click(closeX(dialog));
+    await flush();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(posts()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Elimina codice' })).toBeTruthy();
+  });
+
+  it('«Questo codice dà il livello per sempre»: X in testata, il titolo è il nome della finestra, e chiude senza creare', async () => {
+    await open();
+    await click('Nuovo codice');
+    type('Posti', '2');
+    await click('Crea codice');
+    const dialog = screen.getByRole('dialog', { name: 'Questo codice dà il livello per sempre' });
+    expectXInHeader(dialog, ['Annulla', 'Sì, per sempre']);
+    fireEvent.click(closeX(dialog));
+    await flush();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(posts()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Crea codice' })).toBeTruthy();
   });
 });
