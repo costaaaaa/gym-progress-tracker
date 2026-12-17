@@ -125,6 +125,17 @@ try {
         }
     }
 
+    // Allenamento da sostituire (facoltativo): un client che rimanda un allenamento già salvato con serie cambiate lo
+    // indica qui, e il salvataggio lo toglie e scrive il nuovo in una sola transazione (vedi sotto). Un id non valido
+    // è un 400 come gli altri campi; uno che non c'è o non è dell'utente non è un errore (nessuna cancellazione).
+    $replaces_workout_id = null;
+    if (isset($data->replaces_workout_id)) {
+        $replaces_workout_id = parse_positive_id($data->replaces_workout_id);
+        if ($replaces_workout_id === null) {
+            api_json_response(['success' => false, 'message' => t_server('workout.record_invalid')], 400);
+        }
+    }
+
     // Chiave del client contro i doppi invii: la genera all'inizio della sessione e la rimanda a
     // ogni tentativo. Se la risposta del primo salvataggio si è persa, il secondo trova
     // l'allenamento già salvato e non ridà XP, streak e volume. Senza chiave (app vecchie) si
@@ -262,6 +273,33 @@ try {
     $db->beginTransaction();
 
     try {
+        // Ordine dei lock: con exercise_bars prima la riga dell'utente in gym_users (qui, per la scelta del bilanciere, che
+        // più sotto si legge e si scrive), poi la sua riga di gamification, poi allenamenti e serie; senza exercise_bars la
+        // gamification è la prima istruzione. delete.php, update_set.php e update_date.php hanno lo stesso ordine
+        // gamification poi allenamento o serie. gym_users sta prima perché l'INSERT di lock_gamification_row prende un lock
+        // condiviso sulla riga dell'utente in gym_users (misurato su MySQL 9.7 in performance_schema.data_locks:
+        // S,REC_NOT_GAP; la causa non è accertata) prima di quello esclusivo sulla riga di gamification. Due richieste dello
+        // stesso utente lo tengono entrambe, una aspetta la gamification dell'altra e l'altra chiede gym_users in esclusiva
+        // (exercise_bars): deadlock. L'INSERT in gym_workout_history non prende nessun lock su gym_users.
+        // Sono le prime istruzioni della transazione: due richieste dello stesso utente si mettono in fila qui, e ogni
+        // lettura che segue vede quello che le altre hanno confermato nel frattempo (una sostituzione che aspetta il lock
+        // vede la pausa fra sessioni con XP e i conteggi di un altro salvataggio appena confermato).
+        if (isset($data->exercise_bars) && is_object($data->exercise_bars)) {
+            $db->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute(array($user_id));
+        }
+        lock_gamification_row($db, $user_id);
+
+        // Sostituzione: prima di scrivere il nuovo si toglie quello che il vecchio aveva dato (XP, livelli, premi) e lo si
+        // cancella, come workout_history/delete.php, così i conti del nuovo partono dallo stato senza il vecchio.
+        // La chiave di idempotenza è già stata guardata sopra: un reinvio non arriva fin qui e non cancella nulla.
+        // Un allenamento che non c'è più, è di un altro utente o l'ha cancellato un'altra richiesta nel frattempo non si
+        // distingue: nessuna cancellazione, deleted_workout_id e replaced_workout_id null.
+        $deleted_workout_id = null;
+        if ($replaces_workout_id !== null
+            && WorkoutHistory::deleteUndoingGamification($db, $user_id, $replaces_workout_id) !== null) {
+            $deleted_workout_id = $replaces_workout_id;
+        }
+
         $workout_history = new WorkoutHistory($db);
         $workout_history->user_id = $user_id;
         $workout_history->date = $started->format('Y-m-d H:i:s');
@@ -323,14 +361,17 @@ try {
         $db->commit();
 
         http_response_code(201);
-        echo json_encode(array_merge([
+        $response = array_merge([
             'success'          => true,
             'message'          => t_server('workout.record_saved'),
             'id'               => $workout_id,
             'sets_saved'       => $sets_saved,
             'duration_seconds' => $duration_seconds,
             'set_ids'          => $set_ids,
-        ], $gamification));
+        ], $gamification);
+        // Solo se il client l'ha chiesta: le risposte di chi non sostituisce restano quelle di sempre
+        if ($replaces_workout_id !== null) $response['replaced_workout_id'] = $deleted_workout_id;
+        echo json_encode($response);
 
     } catch (Exception $e) {
         $db->rollBack();

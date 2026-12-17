@@ -182,30 +182,6 @@ function orphans()
     }
     return $total;
 }
-// Richieste POST contemporanee in processi veri (registrazioni, conferme; $auths = token Bearer per corpo): ogni corpo parte da un processo PHP a sé, tutti allo stesso istante.
-// Ritorna [[codice HTTP, JSON], ...]
-function parallelPost($path, array $bodies, array $auths = [], $port = PORT_A)
-{
-    $script = '/tmp/sc-par.php';
-    file_put_contents($script, '<?php $t = (float)$argv[1]; while (microtime(true) < $t) usleep(200);
-        $c = stream_context_create(["http" => ["method" => "POST", "header" => "Content-Type: application/json\r\n" . $argv[5], "content" => $argv[3], "ignore_errors" => true, "timeout" => 30]]);
-        $r = file_get_contents("http://127.0.0.1:" . $argv[2] . $argv[4], false, $c);
-        $h = function_exists("http_get_last_response_headers") ? http_get_last_response_headers() : ($http_response_header ?? []);
-        preg_match("/ (\d{3})/", $h[0] ?? "", $m); echo ($m[1] ?? 0), " ", $r;');
-    $start = microtime(true) + 1.0;
-    $procs = [];
-    foreach ($bodies as $i => $b) {
-        $procs[$i] = proc_open(['php', $script, (string)$start, (string)$port, json_encode($b), $path, isset($auths[$i]['bearer']) ? "Authorization: Bearer {$auths[$i]['bearer']}\r\n" : ''], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes[$i]);
-    }
-    $out = [];
-    foreach ($procs as $i => $p) {
-        $raw = stream_get_contents($pipes[$i][1]);
-        proc_close($p);
-        $out[] = [(int)substr($raw, 0, 3), json_decode(substr($raw, 4), true)];
-    }
-    return $out;
-}
-
 // ═══ Registrazione senza codice ══════════════════════════════════════════════════════════════════
 echo "Registrazione senza codice (invariata)\n";
 $r = register('scplain');
@@ -385,7 +361,7 @@ $allOneWinner = true;
 $detail = '';
 for ($round = 1; $round <= 4; $round++) {
     mk("gara-$round", 'plus', 30, 1);
-    $res = parallelPost('/api/user/register.php', [regBody("scgara{$round}a", "gara-$round"), regBody("scgara{$round}b", "gara-$round"), regBody("scgara{$round}c", "GARA-$round")]);
+    $res = parallelPost(PORT_A, '/api/user/register.php', [regBody("scgara{$round}a", "gara-$round"), regBody("scgara{$round}b", "gara-$round"), regBody("scgara{$round}c", "GARA-$round")], null);
     $codes = array_map(function ($x) { return $x[0]; }, $res);
     sort($codes);
     $users = userCount("scgara{$round}a") + userCount("scgara{$round}b") + userCount("scgara{$round}c");
@@ -491,7 +467,7 @@ for ($round = 1; $round <= 3; $round++) {
     age($ly, 8);
     [$lz, $lzAuth] = newAccount("sclate{$round}z", "tardive-$round");
     age($lz, 8);
-    $res = parallelPost('/api/user/confirm_email.php', [['code' => lastCode("sclate{$round}y@example.test")], ['code' => lastCode("sclate{$round}z@example.test")]], [$lyAuth, $lzAuth]);
+    $res = parallelPost(PORT_A, '/api/user/confirm_email.php', [['code' => lastCode("sclate{$round}y@example.test")], ['code' => lastCode("sclate{$round}z@example.test")]], [$lyAuth, $lzAuth]);
     $st = array_map(function ($x) { return $x[0] === 200 ? ($x[1]['signup_code']['status'] ?? '?') : "http{$x[0]}"; }, $res);
     sort($st);
     $applied = (int)scalar("SELECT COUNT(*) FROM gym_signup_code_uses WHERE code_id = ? AND status = 'applied'", [codeId("tardive-$round")]);
