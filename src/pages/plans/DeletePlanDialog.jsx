@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma di eliminazione di una scheda. `plan` resta valorizzato finché il dialog si chiude; `onDelete(scheda)`
@@ -45,7 +46,7 @@ const DeletePlanDialog = ({ open, plan, onClose, onDelete, readGoalAfterDelete }
       aria-labelledby="alert-dialog-title"
       aria-describedby="alert-dialog-description"
     >
-      <DialogTitle id="alert-dialog-title">{t('plans.delete_plan.title')}</DialogTitle>
+      <DialogTitleWithClose id="alert-dialog-title" onClose={onClose} blocked={deletePlanLoading}>{t('plans.delete_plan.title')}</DialogTitleWithClose>
       <DialogContent>
         <DialogContentText id="alert-dialog-description" sx={{ color: 'text.primary' }} component="div">
           {t('plans.delete_plan.text')}

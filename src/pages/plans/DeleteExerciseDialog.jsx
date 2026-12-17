@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma di eliminazione di un esercizio da un giorno. `target` è `{ dayId, exercise }` e resta valorizzato
@@ -32,7 +33,7 @@ const DeleteExerciseDialog = ({ open, target, onClose, onDelete }) => {
       aria-labelledby="alert-dialog-title"
       aria-describedby="alert-dialog-description"
     >
-      <DialogTitle id="alert-dialog-title">{t('plans.delete_exercise.title')}</DialogTitle>
+      <DialogTitleWithClose id="alert-dialog-title" onClose={onClose} blocked={deleteExerciseLoading}>{t('plans.delete_exercise.title')}</DialogTitleWithClose>
       <DialogContent>
         <DialogContentText id="alert-dialog-description" sx={{ color: 'text.primary' }}>
           {t('plans.delete_exercise.text')}

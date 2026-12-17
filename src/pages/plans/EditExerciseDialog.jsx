@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material';
+import { Box, Button, Dialog, DialogActions, DialogContent, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import PlannedSetsEditor from '../../components/PlannedSetsEditor';
 import { muscleLabel } from '../../i18n/labels';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
@@ -53,7 +54,7 @@ const EditExerciseDialog = ({ open, target, onClose, onSave }) => {
       fullWidth
       PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}
     >
-      <DialogTitle>{t('plans.edit_exercise.title')}</DialogTitle>
+      <DialogTitleWithClose onClose={onClose}>{t('plans.edit_exercise.title')}</DialogTitleWithClose>
       <DialogContent>
         {exercise && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, InputLabel, MenuItem, Select, TextField
+  Box, Button, Dialog, DialogActions, DialogContent, FormControl, InputLabel, MenuItem, Select, TextField
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import LockedRow from '../../components/LockedRow';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 import WrapPlaceholderField from '../../components/WrapPlaceholderField';
 
@@ -33,7 +34,7 @@ const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitle>{t('plans.new')}</DialogTitle>
+      <DialogTitleWithClose onClose={onClose}>{t('plans.new')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
           <WrapPlaceholderField
