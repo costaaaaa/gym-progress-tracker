@@ -27,7 +27,7 @@ const DeleteExerciseDialog = ({ open, target, onClose, onDelete }) => {
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={() => !deleteExerciseLoading && onClose()}
       sx={SHRINK_DIALOG_WRAP.rootSx}
       PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}
       aria-labelledby="alert-dialog-title"

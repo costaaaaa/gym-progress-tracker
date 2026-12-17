@@ -135,7 +135,7 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
   if (!workout) return null;
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+    <Dialog open={open} onClose={() => !loading && onClose()} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <DialogTitleWithClose onClose={onClose} blocked={loading}>{t('history.date.title')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>

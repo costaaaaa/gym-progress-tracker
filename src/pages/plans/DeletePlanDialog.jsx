@@ -40,7 +40,7 @@ const DeletePlanDialog = ({ open, plan, onClose, onDelete, readGoalAfterDelete }
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={() => !deletePlanLoading && onClose()}
       sx={SHRINK_DIALOG_WRAP.rootSx}
       PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}
       aria-labelledby="alert-dialog-title"

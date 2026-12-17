@@ -1,9 +1,9 @@
 // Le finestre delle schede con una scelta: la X «Chiudi» in testata vale «Annulla» (stesso gestore), è bloccata dove una richiesta in
 // corso spegne «Annulla», e i pulsanti in fondo restano.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
-import { expectXInHeader, expectXActsLikeCancel, expectXBlocked } from '../../test/closeX';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_ROUTES } from '../../test/closeX';
 import NewPlanDialog from './NewPlanDialog';
 import EditPlanDialog from './EditPlanDialog';
 import EditExerciseDialog from './EditExerciseDialog';
@@ -18,8 +18,6 @@ const target = { dayId: 1, exercise };
 const day = { id: 2, name: 'Giorno A' };
 const show = (element) => render(<ThemeModeProvider>{element}</ThemeModeProvider>);
 const dialogEl = () => screen.getByRole('dialog');
-// Una richiesta che non risponde mai: la finestra resta «in corso»
-const never = () => new Promise(() => {});
 
 // nome, finestra con `onClose`, pulsanti in fondo
 const CASES = [
@@ -44,38 +42,40 @@ describe.each(CASES)('%s', (_name, finestra, footer) => {
   });
 });
 
-describe('con una richiesta in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', () => {
-  const cancelIsOff = () => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true);
+// nome, finestra con `onClose` e la richiesta che non risponde (`request`), pulsante che la avvia. `end()` fa rispondere la richiesta
+// (con `false`: «Salva» non chiude da sé; le eliminazioni chiamano `onClose` da sole, e il test azzera il mock prima di provare Esc).
+const BLOCKED = [
+  ['modifica scheda', (onClose, request) => <EditPlanDialog open plan={plan} onClose={onClose} onSave={request} />, 'Salva'],
+  ['elimina scheda', (onClose, request) => <DeletePlanDialog open plan={plan} onClose={onClose} onDelete={request} readGoalAfterDelete={async () => null} />, 'Elimina'],
+  ['elimina giorno', (onClose, request) => <DeleteDayDialog day={day} features={['focus_session_edit']} onClose={onClose} onDelete={request} />, 'Elimina'],
+  ['elimina esercizio', (onClose, request) => <DeleteExerciseDialog open target={target} onClose={onClose} onDelete={request} />, 'Elimina'],
+];
 
-  it('modifica scheda', async () => {
-    const onClose = vi.fn();
-    show(<EditPlanDialog open plan={plan} onClose={onClose} onSave={never} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
-    await waitFor(cancelIsOff);
+// Avvia la richiesta e aspetta che «Annulla» si spenga; `end()` la fa rispondere
+const startRequest = async (finestra, startName) => {
+  const onClose = vi.fn();
+  let end;
+  const request = () => new Promise((resolve) => { end = () => resolve(false); });
+  show(finestra(onClose, request));
+  fireEvent.click(screen.getByRole('button', { name: startName }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true));
+  return { onClose, end: () => act(async () => { end(); }) };
+};
+
+describe.each(BLOCKED)('%s, con una richiesta in corso', (_name, finestra, startName) => {
+  it('la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
+    const { onClose } = await startRequest(finestra, startName);
     expectXBlocked(dialogEl(), onClose);
   });
 
-  it('elimina scheda', async () => {
-    const onClose = vi.fn();
-    show(<DeletePlanDialog open plan={plan} onClose={onClose} onDelete={never} readGoalAfterDelete={async () => null} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
-    await waitFor(cancelIsOff);
-    expectXBlocked(dialogEl(), onClose);
-  });
-
-  it('elimina giorno', async () => {
-    const onClose = vi.fn();
-    show(<DeleteDayDialog day={day} features={['focus_session_edit']} onClose={onClose} onDelete={never} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
-    await waitFor(cancelIsOff);
-    expectXBlocked(dialogEl(), onClose);
-  });
-
-  it('elimina esercizio', async () => {
-    const onClose = vi.fn();
-    show(<DeleteExerciseDialog open target={target} onClose={onClose} onDelete={never} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Elimina' }));
-    await waitFor(cancelIsOff);
-    expectXBlocked(dialogEl(), onClose);
+  it.each(DISMISS_ROUTES)('%s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
+    const { onClose, end } = await startRequest(finestra, startName);
+    dismiss();
+    expect(onClose).not.toHaveBeenCalled();
+    await end();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
+    onClose.mockClear();
+    dismiss();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
