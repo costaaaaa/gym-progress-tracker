@@ -1,9 +1,10 @@
 import { useId, useState } from 'react';
 import { visuallyHidden } from '@mui/utils';
-import { Box, Button, ButtonBase, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Dialog, DialogContent, MenuItem, TextField, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { useFocusColors } from './useFocusColors';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import SettingDialog from '../../components/SettingDialog';
 import PlateSetupOptions from '../../components/Focus/PlateSetupOptions';
 import usePlateSetupForm from '../../hooks/usePlateSetupForm';
@@ -129,7 +130,7 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
       <Dialog open={open} onClose={stopSuggesting.close} aria-labelledby={`${ids}-title`} aria-describedby={`${ids}-sentence`} fullWidth maxWidth="xs"
         TransitionProps={{ onExited: () => { onExited?.(); stopSuggesting.afterExit(); } }}
         PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl, ...DIALOG_TEXT_SX } }}>
-        <DialogTitle id={`${ids}-title`} sx={{ color: colors.text }}>{t('focus.plates.title')}</DialogTitle>
+        <DialogTitleWithClose id={`${ids}-title`} onClose={stopSuggesting.close} blocked={stopSuggesting.busy} sx={{ color: colors.text }}>{t('focus.plates.title')}</DialogTitleWithClose>
         <DialogContent>
           {weight !== null && (
             <Typography sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.75rem', lineHeight: 1.2, color: colors.text, overflowWrap: 'anywhere' }}>
@@ -198,9 +199,6 @@ export default function PlatesDialog({ open, onClose, weightInput, weightUnit, b
             </Box>
           )}
         </DialogContent>
-        <DialogActions>
-          <Button onClick={stopSuggesting.close} disabled={stopSuggesting.busy} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
-        </DialogActions>
       </Dialog>
 
       <SettingDialog open={editing} title={t('plates.title')} onClose={() => setEditing(false)} onSave={saveEditor} saving={form.saving}>
