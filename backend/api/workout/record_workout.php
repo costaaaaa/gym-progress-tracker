@@ -125,6 +125,17 @@ try {
         }
     }
 
+    // Allenamento da sostituire (facoltativo): un client che rimanda un allenamento già salvato con serie cambiate lo
+    // indica qui, e il salvataggio lo toglie e scrive il nuovo in una sola transazione (vedi sotto). Un id non valido
+    // è un 400 come gli altri campi; uno che non c'è o non è dell'utente non è un errore (nessuna cancellazione).
+    $replaces_workout_id = null;
+    if (isset($data->replaces_workout_id)) {
+        $replaces_workout_id = parse_positive_id($data->replaces_workout_id);
+        if ($replaces_workout_id === null) {
+            api_json_response(['success' => false, 'message' => t_server('workout.record_invalid')], 400);
+        }
+    }
+
     // Chiave del client contro i doppi invii: la genera all'inizio della sessione e la rimanda a
     // ogni tentativo. Se la risposta del primo salvataggio si è persa, il secondo trova
     // l'allenamento già salvato e non ridà XP, streak e volume. Senza chiave (app vecchie) si
@@ -262,6 +273,24 @@ try {
     $db->beginTransaction();
 
     try {
+        // Sostituzione: prima di scrivere il nuovo si toglie quello che il vecchio aveva dato (XP, livelli, premi: come
+        // workout_history/delete.php) e lo si cancella, così i conti del nuovo partono dallo stato senza il vecchio.
+        // La chiave di idempotenza è già stata guardata sopra: un reinvio non arriva fin qui e non cancella nulla.
+        // Un allenamento che non c'è più o è di un altro utente non si distingue: nessuna cancellazione, replaced_workout_id null.
+        $replaced_workout_id = null;
+        if ($replaces_workout_id !== null) {
+            $old_workout = new WorkoutHistory($db);
+            $old_workout->id = $replaces_workout_id;
+            $old_workout->user_id = $user_id;
+            if ($old_workout->readOne()) {
+                undo_workout_gamification($db, $user_id, $replaces_workout_id);
+                if (!$old_workout->delete()) {
+                    throw new Exception("Impossibile cancellare l'allenamento sostituito");
+                }
+                $replaced_workout_id = $replaces_workout_id;
+            }
+        }
+
         $workout_history = new WorkoutHistory($db);
         $workout_history->user_id = $user_id;
         $workout_history->date = $started->format('Y-m-d H:i:s');
@@ -323,14 +352,17 @@ try {
         $db->commit();
 
         http_response_code(201);
-        echo json_encode(array_merge([
+        $response = array_merge([
             'success'          => true,
             'message'          => t_server('workout.record_saved'),
             'id'               => $workout_id,
             'sets_saved'       => $sets_saved,
             'duration_seconds' => $duration_seconds,
             'set_ids'          => $set_ids,
-        ], $gamification));
+        ], $gamification);
+        // Solo se il client l'ha chiesta: le risposte di chi non sostituisce restano quelle di sempre
+        if ($replaces_workout_id !== null) $response['replaced_workout_id'] = $replaced_workout_id;
+        echo json_encode($response);
 
     } catch (Exception $e) {
         $db->rollBack();
