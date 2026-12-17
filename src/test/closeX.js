@@ -3,10 +3,10 @@ import { fireEvent, within } from '@testing-library/react';
 
 // Controlli comuni alle finestre con una scelta (X in testata + pulsanti in fondo). `dialog` è l'elemento `role="dialog"`.
 
-// Le due chiusure che la finestra riceve dall'`onClose` del `Dialog` oltre alla X: nome per `it.each`, e il gesto.
-export const DISMISS_ROUTES = [
-  ['Esc', () => fireEvent.keyDown(document.querySelector('[role="dialog"]'), { key: 'Escape' })],
-  ['il clic fuori', () => fireEvent.click(document.querySelector('.MuiBackdrop-root'))],
+// I due gesti che chiudono la finestra dall'`onClose` del `Dialog`, oltre alla X: nome per `it.each`, e il gesto sulla finestra data.
+export const DISMISS_GESTURES = [
+  ['Esc', (dialog) => fireEvent.keyDown(dialog, { key: 'Escape' })],
+  ['il clic fuori', (dialog) => fireEvent.click(dialog.closest('.MuiDialog-root').querySelector('.MuiBackdrop-root'))],
 ];
 
 export const closeX = (dialog) => within(dialog).getByRole('button', { name: 'Chiudi' });

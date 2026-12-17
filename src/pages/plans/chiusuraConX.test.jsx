@@ -3,7 +3,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
-import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_ROUTES } from '../../test/closeX';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
 import NewPlanDialog from './NewPlanDialog';
 import EditPlanDialog from './EditPlanDialog';
 import EditExerciseDialog from './EditExerciseDialog';
@@ -68,14 +68,14 @@ describe.each(BLOCKED)('%s, con una richiesta in corso', (_name, finestra, start
     expectXBlocked(dialogEl(), onClose);
   });
 
-  it.each(DISMISS_ROUTES)('%s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
+  it.each(DISMISS_GESTURES)('%s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
     const { onClose, end } = await startRequest(finestra, startName);
-    dismiss();
+    dismiss(dialogEl());
     expect(onClose).not.toHaveBeenCalled();
     await end();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
     onClose.mockClear();
-    dismiss();
+    dismiss(dialogEl());
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

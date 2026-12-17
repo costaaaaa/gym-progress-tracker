@@ -4,7 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import EditWorkoutDateDialog from './EditWorkoutDateDialog';
 import { json } from '../test/dom';
 import { setBrowserTimeZone } from '../test/timeZone';
-import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_ROUTES } from '../test/closeX';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../test/closeX';
 
 const AVVISO = 'Nell\'app Salute del telefono la data si aggiorna alla prossima apertura di LiftIndex.';
 const workout = { id: 7, date: '2026-10-18 02:00:00' };
@@ -163,7 +163,7 @@ describe('chiusura con la X', () => {
   });
 
   // Il salvataggio finisce con un errore: la finestra resta aperta e `onClose` non è partito da sé
-  it.each(DISMISS_ROUTES)('con il salvataggio in corso %s non chiude; a salvataggio finito chiude di nuovo', async (_name, dismiss) => {
+  it.each(DISMISS_GESTURES)('con il salvataggio in corso %s non chiude; a salvataggio finito chiude di nuovo', async (_name, dismiss) => {
     const onClose = vi.fn();
     let answer;
     vi.stubGlobal('fetch', vi.fn((url, init) => (JSON.parse(init?.body ?? '{}').preview
@@ -173,12 +173,12 @@ describe('chiusura con la X', () => {
     fireEvent.change(screen.getByLabelText('Nuova data'), { target: { value: '2026-10-19' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
     await screen.findByRole('button', { name: 'Aggiornamento...' });
-    dismiss();
+    dismiss(screen.getByRole('dialog'));
     expect(onClose).not.toHaveBeenCalled();
     await act(async () => { answer(); });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
     expect(onClose).not.toHaveBeenCalled();
-    dismiss();
+    dismiss(screen.getByRole('dialog'));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
