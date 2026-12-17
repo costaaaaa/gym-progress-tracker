@@ -85,7 +85,7 @@ function snapshot($userId)
         'sets'      => rows("SELECT s.id, s.workout_history_id, s.exercise_id, s.set_number, s.weight, s.reps, s.is_warmup FROM gym_workout_sets s JOIN gym_workout_history h ON h.id = s.workout_history_id WHERE h.user_id = ? ORDER BY s.id", [$userId]),
         'rewards'   => rows("SELECT workout_id, xp_general, xp_session FROM gym_workout_rewards WHERE user_id = ? ORDER BY workout_id", [$userId]),
         'ex_rewards' => rows("SELECT workout_id, exercise_id, xp, is_pr FROM gym_workout_exercise_rewards WHERE user_id = ? ORDER BY workout_id, exercise_id", [$userId]),
-        'gam'       => rows("SELECT total_xp, level, lifetime_volume_kg, current_streak_weeks, last_xp_session_at FROM gym_user_gamification WHERE user_id = ?", [$userId]),
+        'gam'       => rows("SELECT total_xp, level, lifetime_volume_kg, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks, last_xp_session_at FROM gym_user_gamification WHERE user_id = ?", [$userId]),
         'ex_gam'    => rows("SELECT exercise_id, xp, level FROM gym_exercise_gamification WHERE user_id = ? ORDER BY exercise_id", [$userId]),
         'weeks'     => rows("SELECT * FROM gym_streak_weeks WHERE user_id = ? ORDER BY 1, 2", [$userId]),
         'ach'       => rows("SELECT achievement_key FROM gym_achievements WHERE user_id = ? ORDER BY achievement_key", [$userId]),
