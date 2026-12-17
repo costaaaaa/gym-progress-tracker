@@ -16,7 +16,6 @@ class WorkoutHistory
     public $notes;
     public $idempotency_key = null;
     public $day_id = null; // giorno di scheda dell'allenamento (null = non noto), senza chiave esterna
-    public $deleted_rows = 0; // righe cancellate dall'ultimo delete(): 0 se l'allenamento non c'era (più)
 
     // Constructor with database connection
     public function __construct($db)
@@ -183,7 +182,8 @@ class WorkoutHistory
         return false;
     }
 
-    // Delete workout history record
+    // Delete workout history record. Ritorna le righe cancellate: 0 se l'allenamento non c'era (più) o è di un altro utente.
+    // Con PDO::ERRMODE_EXCEPTION un errore del database arriva come eccezione.
     public function delete()
     {
         // Query to delete record
@@ -200,13 +200,8 @@ class WorkoutHistory
         $stmt->bindParam(1, $this->id);
         $stmt->bindParam(2, $this->user_id);
 
-        // Execute query
-        if ($stmt->execute()) {
-            $this->deleted_rows = $stmt->rowCount();
-            return true;
-        }
-
-        return false;
+        $stmt->execute();
+        return $stmt->rowCount();
     }
 
     // Dentro una transazione già aperta: toglie a utente ed esercizi quello che l'allenamento aveva dato (XP, livelli,
@@ -220,9 +215,6 @@ class WorkoutHistory
         $workout = new WorkoutHistory($db);
         $workout->id = $workout_id;
         $workout->user_id = $user_id;
-        if (!$workout->delete()) {
-            throw new Exception("Impossibile cancellare l'allenamento");
-        }
-        return $workout->deleted_rows > 0 ? $undone : null;
+        return $workout->delete() > 0 ? $undone : null;
     }
 } 
