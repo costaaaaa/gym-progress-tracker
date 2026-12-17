@@ -56,6 +56,45 @@ function call($method, $path, $token, $body = null, $extraHeaders = [])
     return [$code, json_decode((string)$raw, true), (string)$raw];
 }
 
+// Una richiesta POST con token Bearer in un processo PHP a sé (così il chiamante può fare altro mentre aspetta), che parte
+// all'istante $startAt (microtime; 0 = subito). Ritorna l'handle per waitPost().
+function startPost($port, $path, array $body, $auth, $startAt = 0.0, $timeout = 30)
+{
+    $script = '/tmp/http-test-post.php';
+    file_put_contents($script, '<?php $t = (float)$argv[1]; while (microtime(true) < $t) usleep(200);
+        $c = stream_context_create(["http" => ["method" => "POST", "header" => "Content-Type: application/json\r\n" . $argv[5], "content" => $argv[3], "ignore_errors" => true, "timeout" => (int)$argv[6]]]);
+        $r = file_get_contents("http://127.0.0.1:" . $argv[2] . $argv[4], false, $c);
+        $h = function_exists("http_get_last_response_headers") ? http_get_last_response_headers() : ($http_response_header ?? []);
+        preg_match("/ (\d{3})/", $h[0] ?? "", $m); echo ($m[1] ?? 0), " ", $r;');
+    $pipes = [];
+    $proc = proc_open(['php', $script, (string) $startAt, (string) $port, json_encode($body), $path, "Authorization: Bearer {$auth['bearer']}\r\n", (string) $timeout],
+        [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+    return [$proc, $pipes];
+}
+// Aspetta la risposta di startPost(): [codice HTTP, JSON decodificato, corpo grezzo]
+function waitPost($handle)
+{
+    $raw = stream_get_contents($handle[1][1]);
+    proc_close($handle[0]);
+    return [(int) substr($raw, 0, 3), json_decode(substr($raw, 4), true), substr($raw, 4)];
+}
+// Richieste POST contemporanee in processi veri, tutte allo stesso istante (fra un secondo): ogni corpo di $bodies è una
+// richiesta. Ritorna [[codice HTTP, JSON], ...]
+function parallelPost($port, $path, array $bodies, $auth, $timeout = 30)
+{
+    $start = microtime(true) + 1.0;
+    $handles = [];
+    foreach ($bodies as $i => $body) {
+        $handles[$i] = startPost($port, $path, $body, $auth, $start, $timeout);
+    }
+    $out = [];
+    foreach ($handles as $handle) {
+        $r = waitPost($handle);
+        $out[] = [$r[0], $r[1]];
+    }
+    return $out;
+}
+
 // Chiusura del test: stampa la riga che tm_php_phase (tests/lib/throwaway_mysql.sh) somma, ed esce
 function finishTest()
 {
