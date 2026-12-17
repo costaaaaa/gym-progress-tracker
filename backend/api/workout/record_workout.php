@@ -273,14 +273,15 @@ try {
     $db->beginTransaction();
 
     try {
-        // Ordine dei lock, lo stesso degli altri endpoint che toccano la gamification (delete.php, update_set.php e
-        // update_date.php): prima la riga dell'utente in gym_users, se serve (qui solo per la scelta del
-        // bilanciere, più sotto), poi la sua riga di gamification, poi allenamenti e serie. lock_gamification_row prende
-        // un lock condiviso su gym_users prima di quello esclusivo sulla riga di gamification: chi tenesse la riga di
-        // gamification e chiedesse poi gym_users in esclusiva andrebbe in deadlock con lui.
-        // Sono le prime istruzioni della transazione, per tutti i salvataggi: due richieste dello stesso utente si mettono
-        // in fila qui, e ogni lettura che segue vede quello che le altre hanno confermato nel frattempo (una sostituzione
-        // che aspetta il lock vede la pausa fra sessioni con XP e i conteggi di un altro salvataggio appena confermato).
+        // Ordine dei lock: con exercise_bars prima la riga dell'utente in gym_users (qui, per la scelta del bilanciere, che
+        // più sotto si legge e si scrive), poi la sua riga di gamification, poi allenamenti e serie; senza exercise_bars la
+        // gamification è la prima istruzione. delete.php, update_set.php e update_date.php hanno lo stesso ordine
+        // gamification poi allenamento o serie. gym_users sta prima perché lock_gamification_row prende un lock condiviso su
+        // gym_users prima di quello esclusivo sulla riga di gamification: chi tenesse la gamification e chiedesse poi
+        // gym_users in esclusiva andrebbe in deadlock con lui.
+        // Sono le prime istruzioni della transazione: due richieste dello stesso utente si mettono in fila qui, e ogni
+        // lettura che segue vede quello che le altre hanno confermato nel frattempo (una sostituzione che aspetta il lock
+        // vede la pausa fra sessioni con XP e i conteggi di un altro salvataggio appena confermato).
         if (isset($data->exercise_bars) && is_object($data->exercise_bars)) {
             $db->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute(array($user_id));
         }
