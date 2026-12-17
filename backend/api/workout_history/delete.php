@@ -4,7 +4,6 @@ include_once '../../config/cors_headers.php';
 include_once '../../config/database.php';
 include_once '../../config/api_helpers.php';
 include_once '../../models/WorkoutHistory.php';
-require_once '../../lib/workout_gamification.php';
 
 $database = new Database();
 $db = $database->getConnection();
