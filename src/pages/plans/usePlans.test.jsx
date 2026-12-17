@@ -1,6 +1,6 @@
 // Spostamento di un esercizio (un solo comando con la direzione; al primo e all'ultimo posto non parte nessuna richiesta, a spostamento riuscito le schede si rileggono subito),
 // rilettura rimandata di updateExercise (parte una volta sola, 2 secondi dopo l'ultima modifica non trovata, con l'avviso; annullata allo smontaggio),
-// creazione di una scheda e `plansLoaded` (falso finché le schede non sono arrivate).
+// creazione di una scheda e `plansLoaded`.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import usePlans from './usePlans';
@@ -99,17 +99,17 @@ describe('updateExercise', () => {
   });
 
   // Hook montato: la rilettura rimandata parte davvero, una sola volta, 2 secondi dopo l'ultima modifica, e avvisa.
-  it('con due modifiche non trovate di fila, a hook montato, parte una sola rilettura rimandata e avvisa', async () => {
+  it('con due modifiche non trovate a un secondo di distanza, a hook montato, parte una sola rilettura rimandata, 2 secondi dopo la seconda, e avvisa', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const hook = await mounted();
     vi.useFakeTimers();
     const before = callsTo('read_plans.php').length;
-    await act(async () => {
-      await hook.result.current.updateExercise(...notFound);
-      await hook.result.current.updateExercise(...notFound);
-    });
+    await act(async () => { await hook.result.current.updateExercise(...notFound); });
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    await act(async () => { await hook.result.current.updateExercise(...notFound); });
+    await act(() => vi.advanceTimersByTimeAsync(1999));
     expect(callsTo('read_plans.php')).toHaveLength(before + 2);
-    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await act(() => vi.advanceTimersByTimeAsync(1));
     expect(callsTo('read_plans.php')).toHaveLength(before + 3);
     expect(hook.result.current.snackbar.severity).toBe('warning');
     expect(vi.getTimerCount()).toBe(0);
