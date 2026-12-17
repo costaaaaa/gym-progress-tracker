@@ -1,7 +1,8 @@
 // «Cambia indirizzo»: nuovo indirizzo e password; errori sul campo giusto.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import ChangeEmailDialog from './ChangeEmailDialog';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
 
 const auth = { emailState: null, refreshEmailState: vi.fn(() => Promise.resolve()) };
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
@@ -146,5 +147,48 @@ describe('Cambia indirizzo', () => {
     view.rerender(<ChangeEmailDialog open onClose={() => {}} onChanged={() => {}} />);
     await waitFor(() => expect(passwordField().value).toBe(''));
     expect(passwordField().getAttribute('aria-invalid')).not.toBe('true');
+  });
+});
+
+describe('la X «Chiudi» in testata', () => {
+  const dialogEl = () => screen.getByRole('dialog');
+
+  it('è in testata, i pulsanti in fondo restano e il titolo resta un\'intestazione di livello 2', () => {
+    mount();
+    expectXInHeader(dialogEl(), ['Annulla', 'Cambia indirizzo']);
+    expect(screen.getByRole('heading', { level: 2, name: 'Cambia indirizzo email' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Cambia indirizzo email' })).toBeTruthy();
+  });
+
+  it('chiude come «Annulla»', () => {
+    const { onClose } = mount();
+    expectXActsLikeCancel(dialogEl(), 'Annulla', onClose);
+  });
+
+  // Invia con una richiesta che non risponde; `end()` la fa rispondere «password sbagliata» (la finestra resta aperta)
+  const startSending = async () => {
+    let end;
+    fetchMock = vi.fn(() => new Promise((resolve) => { end = () => resolve(reply(400, { success: false, code: 'wrong_password' })); }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { onClose } = mount();
+    fill();
+    submit();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true));
+    return { onClose, end: () => act(async () => { end(); }) };
+  };
+
+  it('con l\'invio in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
+    const { onClose } = await startSending();
+    expectXBlocked(dialogEl(), onClose);
+  });
+
+  it.each(DISMISS_GESTURES)('con l\'invio in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
+    const { onClose, end } = await startSending();
+    dismiss(dialogEl());
+    expect(onClose).not.toHaveBeenCalled();
+    await end();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
+    dismiss(dialogEl());
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

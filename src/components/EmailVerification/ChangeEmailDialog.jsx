@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, TextField } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, TextField } from '@mui/material';
 import { Cancel as CancelIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -7,6 +7,7 @@ import { changeEmail } from '../../api/emailVerification';
 import useFocusField from '../../hooks/useFocusField';
 import PasswordToggle from '../Auth/PasswordToggle';
 import ButtonSpinner from '../ButtonSpinner';
+import DialogTitleWithClose from '../DialogTitleWithClose';
 import { formatWait } from './EmailCodeForm';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
@@ -77,7 +78,7 @@ const ChangeEmailDialog = ({ open, onClose, onChanged }) => {
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="xs" aria-labelledby={TITLE_ID} PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle id={TITLE_ID} component="h2">{t('emailchange.title')}</DialogTitle>
+        <DialogTitleWithClose id={TITLE_ID} onClose={onClose} blocked={busy}>{t('emailchange.title')}</DialogTitleWithClose>
         <DialogContent>
           <DialogContentText sx={{ mb: 1 }}>
             {verified ? t('emailchange.intro_verified') : t('emailchange.intro_unverified')}
