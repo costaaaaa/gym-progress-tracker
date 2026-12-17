@@ -375,7 +375,7 @@ describe('inglese, chiusura e testo ingrandito', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('la finestra a tutta larghezza con un solo pulsante spezza il testo lungo, come «Serie fatte»', () => {
+  it('la finestra a tutta larghezza, senza pulsanti in fondo, spezza il testo lungo come «Serie fatte»', () => {
     mount();
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });

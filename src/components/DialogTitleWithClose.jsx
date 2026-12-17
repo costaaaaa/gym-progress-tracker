@@ -17,7 +17,7 @@ export default function DialogTitleWithClose({ id, onClose, blocked = false, sx,
   const { t } = useTranslation();
   return (
     <Box sx={{ display: 'flex', alignItems: 'flex-start', flex: '0 0 auto', [`& + .${dialogContentClasses.root}`]: { pt: 0 } }}>
-      <DialogTitle id={id} sx={[{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere' }, ...(Array.isArray(sx) ? sx : [sx])]}>{children}</DialogTitle>
+      <DialogTitle id={id} sx={{ flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', ...sx }}>{children}</DialogTitle>
       <IconButton onClick={blocked ? undefined : onClose} aria-label={t('common.close')} aria-disabled={blocked || undefined} color="inherit"
         sx={{ width: 44, height: 44, flexShrink: 0, mt: 1.25, mr: 1, '&[aria-disabled="true"]': { opacity: 0.5 } }}>
         <CloseIcon />

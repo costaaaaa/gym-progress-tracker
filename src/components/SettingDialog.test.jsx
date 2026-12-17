@@ -1,9 +1,9 @@
 // Il guscio delle finestre delle impostazioni: titolo con la X «Chiudi» in testata (o «Annulla» e «Salva» in fondo per i campi da
 // confermare) e il divieto di chiudere mentre si salva.
-import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
+import { expectFocusReturnsToOpenerOnClose } from '../test/focusReturn';
 import SettingDialog from './SettingDialog';
 
 beforeEach(() => localStorage.setItem('themeMode', 'light'));
@@ -67,24 +67,9 @@ describe('SettingDialog', () => {
     expect(screen.getByRole('button', { name: 'Chiudi' }).getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('chiusa con la X, il fuoco torna al pulsante che aveva aperto la finestra', async () => {
-    const Page = () => {
-      const [open, setOpen] = useState(false);
-      return (
-        <ThemeModeProvider>
-          <button type="button" onClick={() => setOpen(true)}>Apri</button>
-          <SettingDialog open={open} title="Unità di misura" onClose={() => setOpen(false)}><p>Il controllo</p></SettingDialog>
-        </ThemeModeProvider>
-      );
-    };
-    render(<Page />);
-    const opener = screen.getByRole('button', { name: 'Apri' });
-    opener.focus();
-    fireEvent.click(opener);
-    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(opener);
-  });
+  it('chiusa con la X, il fuoco torna al pulsante che aveva aperto la finestra', () => expectFocusReturnsToOpenerOnClose(
+    ({ open, onClose }) => <SettingDialog open={open} title="Unità di misura" onClose={onClose}><p>Il controllo</p></SettingDialog>,
+  ));
 
   it('senza onSave non c\'è il piede: l\'unico pulsante è la X «Chiudi» in testata', () => {
     show();

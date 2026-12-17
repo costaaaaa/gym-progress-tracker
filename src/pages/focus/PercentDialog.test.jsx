@@ -1,8 +1,8 @@
 // Finestra «Percentuali» di Focus: titolo con la X «Chiudi» in testata, nome dell'esercizio come sottotitolo, la tabella; niente pulsanti in fondo.
-import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
+import { expectFocusReturnsToOpenerOnClose } from '../../test/focusReturn';
 import i18n from '../../i18n';
 import PercentDialog from './PercentDialog';
 
@@ -60,24 +60,9 @@ describe('PercentDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('chiusa con la X, il fuoco torna al pulsante che aveva aperto la finestra', async () => {
-    const Page = () => {
-      const [open, setOpen] = useState(false);
-      return (
-        <ThemeModeProvider>
-          <button type="button" onClick={() => setOpen(true)}>Apri</button>
-          <PercentDialog open={open} onClose={() => setOpen(false)} oneRmKg={100} equipment="bilanciere" weightUnit="kg" />
-        </ThemeModeProvider>
-      );
-    };
-    render(<Page />);
-    const opener = screen.getByRole('button', { name: 'Apri' });
-    opener.focus();
-    fireEvent.click(opener);
-    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(opener);
-  });
+  it('chiusa con la X, il fuoco torna al pulsante che aveva aperto la finestra', () => expectFocusReturnsToOpenerOnClose(
+    ({ open, onClose }) => <PercentDialog open={open} onClose={onClose} oneRmKg={100} equipment="bilanciere" weightUnit="kg" />,
+  ));
 
   it('i colori di Focus restano sul titolo e la X li eredita', () => {
     mount();
