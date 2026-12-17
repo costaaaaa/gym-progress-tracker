@@ -173,14 +173,12 @@ sql("CREATE TRIGGER zz_slow_history AFTER INSERT ON gym_workout_history FOR EACH
 for ($round = 0; $round < 4; $round++) {
     $a = record($w, sets($e0, 3, 20, 10, $dayW), [], 200 - $round);
     $idA = (int) ($a[1]['id'] ?? 0);
-    $go = microtime(true) + 1.0;
-    $handles = [
-        startPost(PORT_A, '/api/workout/record_workout.php', saveBody(sets($e0, 3, 25, 10, $dayW), $bars + ['replaces_workout_id' => $idA]), $w, $go, 60),
-        startPost(PORT_A, '/api/workout/record_workout.php', saveBody(sets($e0, 3, 22, 10, $dayW), $bars), $w, $go, 60),
-        startPost(PORT_A, '/api/workout/record_workout.php', saveBody(sets($e0, 3, 23, 10, $dayW), $bars), $w, $go, 60),
-    ];
-    foreach ($handles as $h) {
-        $x = waitPost($h);
+    $res = parallelPost(PORT_A, '/api/workout/record_workout.php', [
+        saveBody(sets($e0, 3, 25, 10, $dayW), $bars + ['replaces_workout_id' => $idA]),
+        saveBody(sets($e0, 3, 22, 10, $dayW), $bars),
+        saveBody(sets($e0, 3, 23, 10, $dayW), $bars),
+    ], $w, 60);
+    foreach ($res as $x) {
         $statuses[] = $x[0];
         if ($x[0] !== 201) $deadlocks++;
     }
