@@ -277,10 +277,10 @@ try {
         // più sotto si legge e si scrive), poi la sua riga di gamification, poi allenamenti e serie; senza exercise_bars la
         // gamification è la prima istruzione. delete.php, update_set.php e update_date.php hanno lo stesso ordine
         // gamification poi allenamento o serie. gym_users sta prima perché l'INSERT di lock_gamification_row prende un lock
-        // condiviso sulla riga dell'utente in gym_users (misurato su MySQL 9.7 in
-        // performance_schema.data_locks: S,REC_NOT_GAP; la causa non è accertata) prima di quello esclusivo sulla riga di gamification. Due richieste
-        // dello stesso utente lo tengono entrambe, una aspetta la gamification dell'altra e l'altra chiede gym_users in
-        // esclusiva (exercise_bars): deadlock. L'INSERT in gym_workout_history non prende nessun lock su gym_users.
+        // condiviso sulla riga dell'utente in gym_users (misurato su MySQL 9.7 in performance_schema.data_locks:
+        // S,REC_NOT_GAP; la causa non è accertata) prima di quello esclusivo sulla riga di gamification. Due richieste dello
+        // stesso utente lo tengono entrambe, una aspetta la gamification dell'altra e l'altra chiede gym_users in esclusiva
+        // (exercise_bars): deadlock. L'INSERT in gym_workout_history non prende nessun lock su gym_users.
         // Sono le prime istruzioni della transazione: due richieste dello stesso utente si mettono in fila qui, e ogni
         // lettura che segue vede quello che le altre hanno confermato nel frattempo (una sostituzione che aspetta il lock
         // vede la pausa fra sessioni con XP e i conteggi di un altro salvataggio appena confermato).

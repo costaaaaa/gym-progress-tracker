@@ -1,7 +1,7 @@
 <?php
 // Aiuti comuni dei test PHP con database e server (da includere con require, non da eseguire): check(),
-// startTestServer(), call(), startPost() e waitPost() (una POST in un processo a sé, il chiamante intanto fa altro),
-// parallelPost() (più POST allo stesso istante) e finishTest(). Usato dai test PHP lanciati dai rispettivi .sh con
+// startTestServer(), call(), authHeader() (l'header Authorization di un utente di prova), startPost() e waitPost() (una POST
+// in un processo a sé, il chiamante intanto fa altro), parallelPost() (più POST allo stesso istante) e finishTest(). Usato dai test PHP lanciati dai rispettivi .sh con
 // MySQL usa e getta (tests/lib/throwaway_mysql.sh). Alla fine il test stampa
 // «CONTROLLI <n> FALLITI <m>» (finishTest()) e esce con 1 se un controllo è fallito.
 
@@ -57,20 +57,21 @@ function call($method, $path, $token, $body = null, $extraHeaders = [])
     return [$code, json_decode((string)$raw, true), (string)$raw];
 }
 
-// Una richiesta POST in un processo PHP a sé (così il chiamante può fare altro mentre aspetta), che parte all'istante
-// $startAt (microtime; 0 = subito). $auth: l'array di un utente di prova con la chiave 'bearer' (header Authorization), o null
-// per una richiesta senza token (registrazione); ogni altra forma, anche 'bearer' => null, è un errore. Ritorna l'handle per
-// waitPost().
+// Header Authorization di un utente di prova (array con la chiave 'bearer', stringa anche vuota); null = nessun header
 function authHeader(?array $auth)
 {
     if ($auth === null) {
         return '';
     }
-    if (!isset($auth['bearer']) || !is_string($auth['bearer']) || $auth['bearer'] === '') {
-        throw new InvalidArgumentException("auth: serve un array con la chiave 'bearer' (stringa non vuota), o null per nessun token");
+    if (!isset($auth['bearer']) || !is_string($auth['bearer'])) {
+        throw new InvalidArgumentException("auth: serve un array con la chiave 'bearer' (stringa), o null per nessun token");
     }
     return "Authorization: Bearer {$auth['bearer']}\r\n";
 }
+// Una richiesta POST in un processo PHP a sé (così il chiamante può fare altro mentre aspetta), che parte all'istante
+// $startAt (microtime; 0 = subito). $auth: l'array di un utente di prova con la chiave 'bearer' (header Authorization), o null
+// per una richiesta senza token (registrazione); ogni altra forma, anche 'bearer' => null, è un errore. Ritorna l'handle per
+// waitPost().
 function startPost($port, $path, array $body, ?array $auth, $startAt = 0.0, $timeout = 30)
 {
     $script = '/tmp/http-test-post.php';
@@ -100,7 +101,8 @@ function parallelPost($port, $path, array $bodies, ?array $auth, $timeout = 30)
     $single = $auth === null || array_key_exists('bearer', $auth);
     if (!$single) {
         if (array_keys($auth) !== array_keys($bodies)) {
-            throw new InvalidArgumentException("auth: la lista deve avere un elemento per ogni corpo (" . count($bodies) . " corpi, " . count($auth) . " elementi)");
+            throw new InvalidArgumentException("auth: la lista deve avere le stesse chiavi dei corpi, nello stesso ordine: corpi ["
+                . implode(',', array_keys($bodies)) . "], auth [" . implode(',', array_keys($auth)) . "]");
         }
         foreach ($auth as $one) {
             authHeader($one);
