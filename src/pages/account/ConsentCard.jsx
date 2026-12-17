@@ -58,6 +58,8 @@ const ConsentCard = ({ username, notify }) => {
     }
   };
 
+  const closeRevoke = () => setRevokeDialogOpen(false);
+
   const handleConfirmRevoke = async () => {
     setConsentBusy(true);
     try {
@@ -109,8 +111,8 @@ const ConsentCard = ({ username, notify }) => {
         </Typography>
       </Card>
 
-      <Dialog open={revokeDialogOpen} onClose={() => !consentBusy && setRevokeDialogOpen(false)} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-        <DialogTitleWithClose onClose={() => setRevokeDialogOpen(false)} blocked={consentBusy}>{t('account.revoke.title')}</DialogTitleWithClose>
+      <Dialog open={revokeDialogOpen} onClose={() => !consentBusy && closeRevoke()} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+        <DialogTitleWithClose onClose={closeRevoke} blocked={consentBusy}>{t('account.revoke.title')}</DialogTitleWithClose>
         <DialogContent>
           <DialogContentText sx={{ mb: 2, color: 'text.primary' }}>
             <Trans i18nKey="account.revoke.body" components={{ strong: <strong /> }} />
@@ -126,7 +128,7 @@ const ConsentCard = ({ username, notify }) => {
           </Button>
         </DialogContent>
         <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
-          <Button onClick={() => setRevokeDialogOpen(false)} disabled={consentBusy} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
+          <Button onClick={closeRevoke} disabled={consentBusy} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
           <Button onClick={handleConfirmRevoke} color="error" variant="contained" disabled={consentBusy} sx={{ fontSize: '1rem' }}>
             {t('account.revoke.confirm')}
           </Button>

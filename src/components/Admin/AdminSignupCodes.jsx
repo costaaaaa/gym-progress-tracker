@@ -166,6 +166,8 @@ const CodeDetail = ({ id, onBack, onDeleted }) => {
     setCopy('');
   };
 
+  const closeDelete = () => setAskDelete(false);
+
   const remove = async () => {
     setAskDelete(false);
     const res = await deleteSignupCode(code.id);
@@ -224,11 +226,11 @@ const CodeDetail = ({ id, onBack, onDeleted }) => {
       {usesPage && <Uses uses={usesPage.uses} page={usesPage.page} pages={usesPage.pages} onPage={setPageNumber} />}
 
       {askDelete && (
-        <Dialog open onClose={() => setAskDelete(false)} aria-labelledby="signup-delete-title" sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
-          <DialogTitleWithClose id="signup-delete-title" onClose={() => setAskDelete(false)}>{`Eliminare il codice ${code.code}?`}</DialogTitleWithClose>
+        <Dialog open onClose={closeDelete} aria-labelledby="signup-delete-title" sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
+          <DialogTitleWithClose id="signup-delete-title" onClose={closeDelete}>{`Eliminare il codice ${code.code}?`}</DialogTitleWithClose>
           <DialogContent><Typography>Il codice non è mai stato usato. L'eliminazione non si annulla.</Typography></DialogContent>
           <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
-            <Button onClick={() => setAskDelete(false)} sx={BUTTON}>Annulla</Button>
+            <Button onClick={closeDelete} sx={BUTTON}>Annulla</Button>
             <Button color="error" variant="contained" onClick={remove} sx={BUTTON}>Elimina</Button>
           </DialogActions>
         </Dialog>
