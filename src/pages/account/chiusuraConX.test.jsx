@@ -92,11 +92,16 @@ describe('Revocare il consenso?', () => {
     expect(screen.getByRole('dialog', { name: 'Revocare il consenso?' })).toBeTruthy();
   });
 
-  it('la X chiude come «Annulla»', async () => {
-    await open();
-    fireEvent.click(closeX(dialogEl()));
-    await gone();
-  });
+  // Stesso effetto dopo la X e dopo «Annulla»: la finestra si chiude, il consenso non è toccato (interruttore ancora acceso)
+  it.each([['la X', () => closeX(dialogEl())], ['«Annulla»', () => screen.getByRole('button', { name: 'Annulla' })]])(
+    'chiusa con %s la finestra si chiude e il consenso resta dato',
+    async (_name, control) => {
+      await open();
+      fireEvent.click(control());
+      await gone();
+      expect(screen.getByRole('checkbox').checked).toBe(true);
+    },
+  );
 
   // Revoca con una richiesta che non risponde; `end()` la fa fallire (la finestra resta aperta)
   const startRevoking = async () => {

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import ShareConsentDialog from './ShareConsentDialog';
 import { json } from '../../test/dom';
 import { dialogReflows } from '../../test/dialogWrap';
-import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
+import { closeX, expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -101,6 +101,25 @@ describe('la X «Chiudi» in testata', () => {
     const { onClose } = show();
     expectXActsLikeCancel(dialogEl(), 'Annulla', onClose);
   });
+
+  // La spunta «Accetto…» è dello stato interno: chiudere con la X la azzera come «Annulla» (se la X fosse sull'`onClose` della
+  // finestra, senza passare da `close`, alla riapertura la spunta resterebbe).
+  it.each([['la X', () => closeX(dialogEl())], ['«Annulla»', () => screen.getByRole('button', { name: 'Annulla' })]])(
+    'chiusa con %s e riaperta, la spunta «Accetto…» è vuota',
+    (_name, control) => {
+      const onClose = vi.fn();
+      auth.value = { user, updateUser: () => {} };
+      const element = (open) => <ShareConsentDialog open={open} groupName="G" username="u" loading={false} onClose={onClose} onConfirm={onConfirm} />;
+      const { rerender } = render(element(true));
+      fireEvent.click(screen.getByRole('checkbox'));
+      expect(screen.getByRole('checkbox').checked).toBe(true);
+      fireEvent.click(control());
+      expect(onClose).toHaveBeenCalledTimes(1);
+      rerender(element(false));
+      rerender(element(true));
+      expect(screen.getByRole('checkbox').checked).toBe(false);
+    },
+  );
 
   it('con l\'ingresso in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', () => {
     const { onClose } = show(true);

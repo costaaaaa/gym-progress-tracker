@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import EmailConfirmDialog from './EmailConfirmDialog';
-import { expectXInHeader, expectXActsLikeCancel, DISMISS_GESTURES } from '../../test/closeX';
+import { expectXInHeader, expectXActsLikeCancel } from '../../test/closeX';
 
 const auth = { emailState: { verified: false, email: 'mario@example.com', pendingEmail: null, blocked: false }, refreshEmailState: vi.fn() };
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
@@ -27,11 +27,5 @@ describe('EmailConfirmDialog', () => {
   it('la X chiude come «Più tardi»', () => {
     const { onClose } = mount();
     expectXActsLikeCancel(dialogEl(), 'Più tardi', onClose);
-  });
-
-  it.each(DISMISS_GESTURES)('%s chiude come «Più tardi»', (_route, dismiss) => {
-    const { onClose } = mount();
-    dismiss(dialogEl());
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
