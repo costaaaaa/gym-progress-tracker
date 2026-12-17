@@ -273,22 +273,28 @@ try {
     $db->beginTransaction();
 
     try {
-        // Sostituzione: prima di scrivere il nuovo si toglie quello che il vecchio aveva dato (XP, livelli, premi: come
-        // workout_history/delete.php) e lo si cancella, così i conti del nuovo partono dallo stato senza il vecchio.
+        // Ordine dei lock, lo stesso degli altri endpoint che toccano la gamification (delete.php, update_set.php e
+        // update_date.php): prima la riga dell'utente in gym_users, se serve (qui solo per la scelta del
+        // bilanciere, più sotto), poi la sua riga di gamification, poi allenamenti e serie. lock_gamification_row prende
+        // un lock condiviso su gym_users prima di quello esclusivo sulla riga di gamification: chi tenesse la riga di
+        // gamification e chiedesse poi gym_users in esclusiva andrebbe in deadlock con lui.
+        // Sono le prime istruzioni della transazione, per tutti i salvataggi: due richieste dello stesso utente si mettono
+        // in fila qui, e ogni lettura che segue vede quello che le altre hanno confermato nel frattempo (una sostituzione
+        // che aspetta il lock vede la pausa fra sessioni con XP e i conteggi di un altro salvataggio appena confermato).
+        if (isset($data->exercise_bars) && is_object($data->exercise_bars)) {
+            $db->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute(array($user_id));
+        }
+        lock_gamification_row($db, $user_id);
+
+        // Sostituzione: prima di scrivere il nuovo si toglie quello che il vecchio aveva dato (XP, livelli, premi) e lo si
+        // cancella, come workout_history/delete.php, così i conti del nuovo partono dallo stato senza il vecchio.
         // La chiave di idempotenza è già stata guardata sopra: un reinvio non arriva fin qui e non cancella nulla.
-        // Un allenamento che non c'è più o è di un altro utente non si distingue: nessuna cancellazione, replaced_workout_id null.
-        $replaced_workout_id = null;
-        if ($replaces_workout_id !== null) {
-            $old_workout = new WorkoutHistory($db);
-            $old_workout->id = $replaces_workout_id;
-            $old_workout->user_id = $user_id;
-            if ($old_workout->readOne()) {
-                undo_workout_gamification($db, $user_id, $replaces_workout_id);
-                if (!$old_workout->delete()) {
-                    throw new Exception("Impossibile cancellare l'allenamento sostituito");
-                }
-                $replaced_workout_id = $replaces_workout_id;
-            }
+        // Un allenamento che non c'è più, è di un altro utente o l'ha cancellato un'altra richiesta nel frattempo non si
+        // distingue: nessuna cancellazione, deleted_workout_id e replaced_workout_id null.
+        $deleted_workout_id = null;
+        if ($replaces_workout_id !== null
+            && WorkoutHistory::deleteUndoingGamification($db, $user_id, $replaces_workout_id) !== null) {
+            $deleted_workout_id = $replaces_workout_id;
         }
 
         $workout_history = new WorkoutHistory($db);
@@ -361,7 +367,7 @@ try {
             'set_ids'          => $set_ids,
         ], $gamification);
         // Solo se il client l'ha chiesta: le risposte di chi non sostituisce restano quelle di sempre
-        if ($replaces_workout_id !== null) $response['replaced_workout_id'] = $replaced_workout_id;
+        if ($replaces_workout_id !== null) $response['replaced_workout_id'] = $deleted_workout_id;
         echo json_encode($response);
 
     } catch (Exception $e) {
