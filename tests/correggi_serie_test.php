@@ -131,31 +131,6 @@ function rateAttempts($userId)
 {
     return (int) scalar("SELECT COALESCE(SUM(attempts), 0) FROM gym_rate_limits WHERE rate_key = ?", ['workout:setfix:user:' . $userId]);
 }
-// Richieste POST contemporanee in processi veri: ogni corpo parte da un processo PHP a sé, tutti allo stesso istante.
-// Ritorna [[codice HTTP, JSON], ...]
-function parallelPost($path, array $bodies, $auth, $port = PORT_A)
-{
-    $script = '/tmp/cs-par.php';
-    file_put_contents($script, '<?php $t = (float)$argv[1]; while (microtime(true) < $t) usleep(200);
-        $c = stream_context_create(["http" => ["method" => "POST", "header" => "Content-Type: application/json\r\n" . $argv[5], "content" => $argv[3], "ignore_errors" => true, "timeout" => 30]]);
-        $r = file_get_contents("http://127.0.0.1:" . $argv[2] . $argv[4], false, $c);
-        $h = function_exists("http_get_last_response_headers") ? http_get_last_response_headers() : ($http_response_header ?? []);
-        preg_match("/ (\d{3})/", $h[0] ?? "", $m); echo ($m[1] ?? 0), " ", $r;');
-    $start = microtime(true) + 1.0;
-    $procs = [];
-    $pipes = [];
-    foreach ($bodies as $i => $b) {
-        $procs[$i] = proc_open(['php', $script, (string) $start, (string) $port, json_encode($b), $path, "Authorization: Bearer {$auth['bearer']}\r\n"], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes[$i]);
-    }
-    $out = [];
-    foreach ($procs as $i => $p) {
-        $raw = stream_get_contents($pipes[$i][1]);
-        proc_close($p);
-        $out[] = [(int) substr($raw, 0, 3), json_decode(substr($raw, 4), true)];
-    }
-    return $out;
-}
-
 // Registro delle UPDATE su gym_workout_sets: serve a provare che una correzione identica non scrive nulla
 sql("CREATE TABLE zz_set_updates (n INT AUTO_INCREMENT PRIMARY KEY, set_id INT)");
 sql("CREATE TRIGGER zz_set_updates_t AFTER UPDATE ON gym_workout_sets FOR EACH ROW INSERT INTO zz_set_updates (set_id) VALUES (NEW.id)");
@@ -400,13 +375,13 @@ for ($round = 1; $round <= 3; $round++) {
     $volBefore = volume($race['id']);
     $setBefore = (float) setRow($rs)['weight'];
     $expected = $volBefore + ($weight - $setBefore) * 5;
-    $res = parallelPost('/api/workout_history/update_set.php', array_fill(0, 3, ['set_id' => $rs, 'weight' => $weight, 'reps' => 5]), $race);
+    $res = parallelPost(PORT_A, '/api/workout_history/update_set.php', array_fill(0, 3, ['set_id' => $rs, 'weight' => $weight, 'reps' => 5]), $race);
     check("giro $round: tre richieste uguali, tutte 200", count(array_filter($res, fn($x) => $x[0] === 200)) === 3, json_encode($res));
     check("giro $round: la differenza è contata una volta sola", abs(volume($race['id']) - $expected) < 0.001, 'atteso ' . $expected . ', ottenuto ' . volume($race['id']));
 }
 $volBefore = volume($race['id']);
 $setBefore = (float) setRow($rs)['weight'];
-$res = parallelPost('/api/workout_history/update_set.php', [['set_id' => $rs, 'weight' => 150, 'reps' => 5], ['set_id' => $rs, 'weight' => 160, 'reps' => 5]], $race);
+$res = parallelPost(PORT_A, '/api/workout_history/update_set.php', [['set_id' => $rs, 'weight' => 150, 'reps' => 5], ['set_id' => $rs, 'weight' => 160, 'reps' => 5]], $race);
 $finalWeight = (float) setRow($rs)['weight'];
 check('due correzioni diverse: vince l\'ultima e il tonnellaggio segue la serie', count(array_filter($res, fn($x) => $x[0] === 200)) === 2
     && abs(volume($race['id']) - ($volBefore + ($finalWeight - $setBefore) * 5)) < 0.001, json_encode($res) . " finale $finalWeight");

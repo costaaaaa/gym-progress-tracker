@@ -1,7 +1,9 @@
 <?php
 // Aiuti comuni dei test PHP con database e server (da includere con require, non da eseguire): check(),
-// startTestServer() e call(). Usato da schema_avanzi_test.php e free_limits_test.php, lanciati dai
-// rispettivi .sh con MySQL usa e getta (tests/lib/throwaway_mysql.sh). Alla fine il test stampa
+// startTestServer(), call(), authHeader() (l'header Authorization di un utente di prova), startPost() e
+// waitPost() (una POST in un processo a sé, il chiamante intanto fa altro), parallelPost() (più POST allo
+// stesso istante) e finishTest(). Usato dai test PHP lanciati dai rispettivi .sh con
+// MySQL usa e getta (tests/lib/throwaway_mysql.sh). Alla fine il test stampa
 // «CONTROLLI <n> FALLITI <m>» (finishTest()) e esce con 1 se un controllo è fallito.
 
 $fails = 0;
@@ -54,6 +56,71 @@ function call($method, $path, $token, $body = null, $extraHeaders = [])
         $code = (int)$m[1];
     }
     return [$code, json_decode((string)$raw, true), (string)$raw];
+}
+
+// Header Authorization di un utente di prova (array con la chiave 'bearer', stringa anche vuota); null = nessun header
+function authHeader(?array $auth)
+{
+    if ($auth === null) {
+        return '';
+    }
+    if (!isset($auth['bearer']) || !is_string($auth['bearer'])) {
+        throw new InvalidArgumentException("auth: serve un array con la chiave 'bearer' (stringa), o null per nessun token");
+    }
+    return "Authorization: Bearer {$auth['bearer']}\r\n";
+}
+// Una richiesta POST in un processo PHP a sé (così il chiamante può fare altro mentre aspetta), che parte all'istante
+// $startAt (microtime; 0 = subito). $auth: l'array di un utente di prova con la chiave 'bearer' (header Authorization), o null
+// per una richiesta senza token (registrazione); ogni altra forma, anche 'bearer' => null, è un errore. Ritorna l'handle per
+// waitPost().
+function startPost($port, $path, array $body, ?array $auth, $startAt = 0.0, $timeout = 30)
+{
+    $script = '/tmp/http-test-post.php';
+    file_put_contents($script, '<?php $t = (float)$argv[1]; while (microtime(true) < $t) usleep(200);
+        $c = stream_context_create(["http" => ["method" => "POST", "header" => "Content-Type: application/json\r\n" . $argv[5], "content" => $argv[3], "ignore_errors" => true, "timeout" => (int)$argv[6]]]);
+        $r = file_get_contents("http://127.0.0.1:" . $argv[2] . $argv[4], false, $c);
+        $h = function_exists("http_get_last_response_headers") ? http_get_last_response_headers() : ($http_response_header ?? []);
+        preg_match("/ (\d{3})/", $h[0] ?? "", $m); echo ($m[1] ?? 0), " ", $r;');
+    $pipes = [];
+    $proc = proc_open(['php', $script, (string) $startAt, (string) $port, json_encode($body), $path, authHeader($auth), (string) $timeout],
+        [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+    return [$proc, $pipes];
+}
+// Aspetta la risposta di startPost(): [codice HTTP, JSON decodificato, corpo grezzo]
+function waitPost($handle)
+{
+    $raw = stream_get_contents($handle[1][1]);
+    proc_close($handle[0]);
+    return [(int) substr($raw, 0, 3), json_decode(substr($raw, 4), true), substr($raw, 4)];
+}
+// Richieste POST contemporanee in processi veri, tutte allo stesso istante (fra un secondo): ogni corpo di $bodies è una
+// richiesta. $auth: null per nessun token; un solo utente (array con la chiave 'bearer') per tutte le richieste; oppure una
+// lista con un elemento per corpo (stesse chiavi di $bodies), ognuno un utente o null. Ogni altra forma è un errore.
+// Ritorna [[codice HTTP, JSON], ...]
+function parallelPost($port, $path, array $bodies, ?array $auth, $timeout = 30)
+{
+    $single = $auth === null || array_key_exists('bearer', $auth);
+    if (!$single) {
+        if (array_keys($auth) !== array_keys($bodies)) {
+            throw new InvalidArgumentException("auth: la lista deve avere le stesse chiavi dei corpi, nello stesso ordine: corpi ["
+                . implode(',', array_keys($bodies)) . "], auth [" . implode(',', array_keys($auth)) . "]");
+        }
+        foreach ($auth as $one) {
+            authHeader($one);
+        }
+    }
+    $start = microtime(true) + 1.0;
+    $handles = [];
+    foreach ($bodies as $i => $body) {
+        $who = $single ? $auth : $auth[$i];
+        $handles[$i] = startPost($port, $path, $body, $who, $start, $timeout);
+    }
+    $out = [];
+    foreach ($handles as $handle) {
+        $r = waitPost($handle);
+        $out[] = [$r[0], $r[1]];
+    }
+    return $out;
 }
 
 // Chiusura del test: stampa la riga che tm_php_phase (tests/lib/throwaway_mysql.sh) somma, ed esce

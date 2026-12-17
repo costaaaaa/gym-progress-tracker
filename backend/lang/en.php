@@ -268,7 +268,6 @@ return array(
     // Cronologia allenamenti
     'history.id_invalid' => 'Missing or invalid workout ID',
     'history.not_found' => 'Workout not found or not authorized',
-    'history.delete_failed' => "Couldn't delete the workout",
     'history.delete_error' => 'Error while deleting the workout',
     'history.delete_preview' => 'Preview: nothing was deleted',
     'history.deleted' => 'Workout deleted',
