@@ -76,6 +76,25 @@ describe('updateExercise', () => {
     expect(reads()).toBe(before + 1);
     logged.mockRestore();
   });
+
+  // Due modifiche non trovate di fila: la seconda sostituisce la rilettura rimandata della prima, ne resta una sola.
+  it('con due modifiche non trovate di fila resta una sola rilettura rimandata, e smontato l\'hook non parte', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const hook = await mounted();
+    vi.useFakeTimers();
+    const before = callsTo('read_plans.php').length;
+    const edit = { plannedSets: [], rest: 60, notes: '' };
+    await act(async () => {
+      await hook.result.current.updateExercise({ dayId: 11, exercise: { id: 101 } }, edit, () => {});
+      await hook.result.current.updateExercise({ dayId: 11, exercise: { id: 101 } }, edit, () => {});
+    });
+    expect(callsTo('read_plans.php')).toHaveLength(before + 2);
+    expect(vi.getTimerCount()).toBe(1);
+    hook.unmount();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(callsTo('read_plans.php')).toHaveLength(before + 2);
+    logged.mockRestore();
+  });
 });
 
 describe('createPlan', () => {

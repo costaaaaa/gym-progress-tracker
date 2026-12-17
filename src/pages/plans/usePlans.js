@@ -342,6 +342,7 @@ export default function usePlans() {
             console.error('ERRORE: La modifica non è stata trovata nei dati recuperati!');
 
             // Riprova il recupero dopo un timeout più lungo
+            clearTimeout(retryTimer.current);
             retryTimer.current = setTimeout(async () => {
               await fetchWorkoutPlans();
               notify(t('plans.msg.saved_reload'), 'warning');
