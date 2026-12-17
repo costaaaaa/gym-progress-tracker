@@ -268,7 +268,6 @@ return array(
     // Cronologia allenamenti
     'history.id_invalid' => 'ID allenamento mancante o non valido',
     'history.not_found' => 'Allenamento non trovato o non autorizzato',
-    'history.delete_failed' => "Impossibile eliminare l'allenamento",
     'history.delete_error' => "Errore durante l'eliminazione dell'allenamento",
     'history.delete_preview' => 'Anteprima: nulla è stato eliminato',
     'history.deleted' => 'Allenamento eliminato con successo',
