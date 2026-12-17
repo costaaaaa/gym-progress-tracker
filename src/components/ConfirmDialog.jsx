@@ -5,8 +5,8 @@ import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
 
 // Conferma di un'azione che non si annulla (eliminare una misurazione, uscire da un gruppo, rimuovere un membro): titolo con la X
 // «Chiudi» in testata (vale «Annulla»), testo, «Annulla» e il pulsante dell'azione in rosso pieno senza icona. Aperto quando `open`
-// è vero; `onConfirm` parte al tocco di `cta` e la finestra si chiude con `onClose`. Mentre si chiude (`open` falso, dissolvenza in corso) un secondo
-// tocco su `cta` non rilancia l'azione; i pulsanti non si spengono, per non cambiare colore durante la dissolvenza.
+// è vero; `onConfirm` parte al tocco di `cta` e la finestra si chiude con `onClose`. Mentre si chiude (`open` falso, dissolvenza in
+// corso) un secondo tocco su `cta` non rilancia l'azione; i pulsanti non si spengono, per non cambiare colore durante la dissolvenza.
 const ConfirmDialog = ({ open, title, text, cta, onConfirm, onClose }) => {
   const { t } = useTranslation();
   return (
