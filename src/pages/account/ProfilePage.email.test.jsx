@@ -119,7 +119,7 @@ describe('la finestra «Email»', () => {
     expect(dialog.getByText('mario@example.com')).toBeTruthy();
     expect(dialog.getByText('Confermata')).toBeTruthy();
     expect(dialog.queryByRole('button', { name: 'Scrivi il codice' })).toBeNull();
-    expect(dialog.getAllByRole('button').map((b) => b.textContent)).toEqual(['Cambia indirizzo', 'Chiudi']);
+    expect(dialog.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Chiudi', 'Cambia indirizzo']);
   });
 
   it('da confermare: «Da confermare» e il comando per scrivere il codice', async () => {
@@ -147,7 +147,7 @@ describe('la finestra «Email»', () => {
     await mount();
     const dialog = open('Email');
     expect(dialog.getByText('vecchio@example.com')).toBeTruthy();
-    expect(dialog.getAllByRole('button').map((b) => b.textContent)).toEqual(['Chiudi']);
+    expect(dialog.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Chiudi']);
   });
 
   it('«Cambia indirizzo» è outlined neutro: testo in inchiostro e bordo grigio visibile; i comandi sono alti almeno 44 px', async () => {
@@ -158,9 +158,11 @@ describe('la finestra «Email»', () => {
     expect(change.classList.contains('MuiButton-outlined')).toBe(true);
     expect(getComputedStyle(change).color).toBe(INK);
     expect(getComputedStyle(change).borderColor).toBe(GREY);
-    for (const name of ['Scrivi il codice', 'Cambia indirizzo', 'Chiudi']) {
+    for (const name of ['Scrivi il codice', 'Cambia indirizzo']) {
       expect(getComputedStyle(dialog.getByRole('button', { name })).minHeight).toBe('44px');
     }
+    // «Chiudi» è la X in testata: alta 44 px, non un pulsante col minHeight
+    expect(getComputedStyle(dialog.getByRole('button', { name: 'Chiudi' })).height).toBe('44px');
   });
 
   it('«Chiudi» la chiude e il fuoco torna sulla riga', async () => {
