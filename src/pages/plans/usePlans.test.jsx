@@ -10,7 +10,10 @@ const reorders = () => fetch.mock.calls.filter(([url]) => String(url).includes('
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ records: [] }))));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const mounted = async () => {
   const hook = renderHook(() => usePlans());
@@ -50,6 +53,26 @@ describe('moveExercise', () => {
     await act(async () => { await result.current.moveExercise(day, day.exercises[0], 'down'); });
     await act(async () => { await result.current.moveExercise(day, day.exercises[2], 'up'); });
     expect(reorders()).toHaveLength(2);
+  });
+});
+
+describe('updateExercise', () => {
+  // Se la modifica non risulta nei dati riletti l'hook riprova a rileggere dopo 2 secondi: smontato, non deve più farlo.
+  it('smontato l\'hook, la rilettura rimandata dopo una modifica non trovata non parte', async () => {
+    const reads = () => fetch.mock.calls.filter(([url]) => String(url).includes('read_plans.php')).length;
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const hook = await mounted();
+    vi.useFakeTimers();
+    const before = reads();
+    await act(async () => {
+      await hook.result.current.updateExercise({ dayId: 11, exercise: { id: 101 } }, { plannedSets: [], rest: 60, notes: '' }, () => {});
+    });
+    expect(reads()).toBe(before + 1);
+    expect(vi.getTimerCount()).toBe(1);
+    hook.unmount();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(reads()).toBe(before + 1);
+    logged.mockRestore();
   });
 });
 
