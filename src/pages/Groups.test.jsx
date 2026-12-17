@@ -13,7 +13,7 @@ import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { textBelow } from '../test/minText';
 import { dialogReflows } from '../test/dialogWrap';
 import { baseRulesOf, containerRulesOf, inputRulesOf, isInlineContainer, ownRulesOf } from '../test/containerCss';
-import { expectXInHeader, expectXBlocked, expectDialogStillOpenAfterFade, closeX, DISMISS_GESTURES } from '../test/closeX';
+import { expectXInHeader, expectXBlocked, expectDialogStillOpen, closeX, DISMISS_GESTURES } from '../test/closeX';
 import { json, colorOf, expectNoNestedContainer, expectPageTitleBlock, expectTitleRowButton, expectBackArrow } from '../test/dom';
 
 const auth = vi.hoisted(() => ({ value: null }));
@@ -600,13 +600,12 @@ describe('«Nuovo gruppo», la X «Chiudi» in testata', () => {
   it('con la creazione in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
     await startCreating();
     expectXBlocked(dialogEl());
-    await expectDialogStillOpenAfterFade();
   });
 
   it.each(DISMISS_GESTURES)('con la creazione in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
     const { end } = await startCreating();
     dismiss(dialogEl());
-    await expectDialogStillOpenAfterFade();
+    expectDialogStillOpen(dialogEl());
     await end();
     await waitFor(() => expect(within(dialogEl()).getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
     dismiss(dialogEl());

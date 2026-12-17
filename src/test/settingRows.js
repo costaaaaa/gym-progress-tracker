@@ -12,8 +12,8 @@ export const dialogOf = (name) => within(screen.getByRole('dialog', { name }));
 // Apre la finestra di una riga e la ritorna
 export const open = (name) => { fireEvent.click(row(name)); return dialogOf(name); };
 export const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-// Una finestra che si sta chiudendo resta nel documento per la dissolvenza, ma il fuoco è già tornato sulla riga: aperta
-// davvero vuol dire che il fuoco è ancora dentro
+// Una finestra che si sta chiudendo resta nel documento per la dissolvenza, ma il suo contenitore è già trasparente: aperta
+// davvero vuol dire che non lo è (vedi `expectDialogStillOpen`)
 export const staysOpen = () => expectDialogStillOpen(screen.getByRole('dialog'));
 // I corpi inviati a update_settings.php, nell'ordine
 export const settingsCalls = () => fetch.mock.calls.filter(([url]) => String(url).includes('update_settings.php')).map(([, init]) => JSON.parse(init.body));

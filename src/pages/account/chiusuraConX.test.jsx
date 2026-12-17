@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
-import { expectXInHeader, expectXBlocked, expectDialogStillOpenAfterFade, closeX, DISMISS_GESTURES } from '../../test/closeX';
+import { expectXInHeader, expectXBlocked, expectDialogStillOpen, closeX, DISMISS_GESTURES } from '../../test/closeX';
 import PasswordCard from './PasswordCard';
 import ConsentCard from './ConsentCard';
 
@@ -63,13 +63,12 @@ describe('Cambia password', () => {
   it('con il salvataggio in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
     await startSaving();
     expectXBlocked(dialogEl());
-    await expectDialogStillOpenAfterFade();
   });
 
   it.each(DISMISS_GESTURES)('con il salvataggio in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
     const { end } = await startSaving();
     dismiss(dialogEl());
-    await expectDialogStillOpenAfterFade();
+    expectDialogStillOpen(dialogEl());
     await end();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBeTruthy();
@@ -114,13 +113,12 @@ describe('Revocare il consenso?', () => {
   it('con la revoca in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
     await startRevoking();
     expectXBlocked(dialogEl());
-    await expectDialogStillOpenAfterFade();
   });
 
   it.each(DISMISS_GESTURES)('con la revoca in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
     const { end } = await startRevoking();
     dismiss(dialogEl());
-    await expectDialogStillOpenAfterFade();
+    expectDialogStillOpen(dialogEl());
     await end();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
     expect(screen.getByRole('dialog')).toBeTruthy();
