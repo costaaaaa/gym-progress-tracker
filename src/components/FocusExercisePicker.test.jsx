@@ -1,12 +1,13 @@
 // Picker del Focus: l'attrezzo si legge nella lingua dell'utente, mai come slug grezzo ("corpo_libero").
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import i18n from '../i18n';
 import FocusExercisePicker from './FocusExercisePicker';
 import { json } from '../test/dom';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
 import { isInlineContainer, ownRulesOf } from '../test/containerCss';
+import { expectXInHeader, closeX, DISMISS_GESTURES } from '../test/closeX';
 
 const CATALOG = [
   { id: 20, name: 'Plank', muscle_group: 'addome', equipment: 'corpo_libero' },
@@ -153,6 +154,41 @@ describe('FocusExercisePicker · etichette dei campi', () => {
     for (const { ruler } of cells(lang === 'en' ? ['Sets', 'Reps', 'Rest (s)'] : ['Serie', 'Ripetizioni', 'Recupero (s)'])) {
       expect(ownRulesOf(ruler)).not.toContain('max-width');
       expect(ownRulesOf(ruler)).not.toContain('overflow');
+    }
+  });
+});
+
+describe('FocusExercisePicker · la X «Chiudi» in testata', () => {
+  const mount = async (mode = 'add') => {
+    const onClose = vi.fn();
+    render(<FocusExercisePicker open mode={mode} currentExercise={{ exercise_id: 21, exercise_name: 'Panca piana', muscle_group: 'petto' }} onClose={onClose} onPick={() => {}} />);
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    return { onClose };
+  };
+  const dialogEl = () => screen.getByRole('dialog');
+
+  it.each([['add', 'Aggiungi esercizio'], ['swap', 'Cambia esercizio']])('%s: la X sta fuori dall\'intestazione, che porta solo il titolo, ed è da 44 px', async (mode, title) => {
+    await mount(mode);
+    expectXInHeader(dialogEl());
+    expect(within(dialogEl()).getByRole('heading', { name: title })).toBeTruthy();
+    expect(getComputedStyle(closeX(dialogEl())).height).toBe('44px');
+    expect(getComputedStyle(closeX(dialogEl())).width).toBe('44px');
+  });
+
+  it('con un esercizio scelto la X resta in testata e in fondo ci sono «Indietro» e «Aggiungi»', async () => {
+    await mount();
+    fireEvent.click(screen.getByText('Plank'));
+    expectXInHeader(dialogEl(), ['Indietro', 'Aggiungi']);
+  });
+
+  it('la X, Esc e il clic fuori chiudono allo stesso modo: una chiamata a `onClose`', async () => {
+    const { onClose } = await mount();
+    fireEvent.click(closeX(dialogEl()));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    for (const [, dismiss] of DISMISS_GESTURES) {
+      onClose.mockClear();
+      dismiss(dialogEl());
+      expect(onClose).toHaveBeenCalledTimes(1);
     }
   });
 });
