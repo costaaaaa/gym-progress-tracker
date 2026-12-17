@@ -186,8 +186,9 @@ describe('il gruppo «Tu»: le finestre', () => {
     expect(textBelow(screen.getByRole('dialog'), 16, '.MuiChip-root, legend, .MuiInputLabel-root')).toEqual([]);
     const footer = screen.getByRole('dialog').querySelector('.MuiDialogActions-root');
     expect(footer ? [...footer.querySelectorAll('button')].map((b) => b.textContent) : []).toEqual(buttons);
-    // senza «Salva» il piede non c'è e «Chiudi» è la X in testata; con «Salva» la X non c'è
-    expect(screen.queryByRole('button', { name: 'Chiudi' }) !== null).toBe(buttons.length === 0);
+    // senza «Salva» il piede non c'è; la X «Chiudi» è sempre in testata, mai nel piede
+    const x = screen.getByRole('button', { name: 'Chiudi' });
+    expect(footer ? footer.contains(x) : false).toBe(false);
   });
 
   it.each([
