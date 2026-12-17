@@ -59,8 +59,19 @@ function call($method, $path, $token, $body = null, $extraHeaders = [])
 
 // Una richiesta POST in un processo PHP a sé (così il chiamante può fare altro mentre aspetta), che parte all'istante
 // $startAt (microtime; 0 = subito). $auth: l'array di un utente di prova con la chiave 'bearer' (header Authorization), o null
-// per una richiesta senza token (registrazione). Ritorna l'handle per waitPost().
-function startPost($port, $path, array $body, $auth, $startAt = 0.0, $timeout = 30)
+// per una richiesta senza token (registrazione); ogni altra forma, anche 'bearer' => null, è un errore. Ritorna l'handle per
+// waitPost().
+function authHeader(?array $auth)
+{
+    if ($auth === null) {
+        return '';
+    }
+    if (!isset($auth['bearer']) || !is_string($auth['bearer']) || $auth['bearer'] === '') {
+        throw new InvalidArgumentException("auth: serve un array con la chiave 'bearer' (stringa non vuota), o null per nessun token");
+    }
+    return "Authorization: Bearer {$auth['bearer']}\r\n";
+}
+function startPost($port, $path, array $body, ?array $auth, $startAt = 0.0, $timeout = 30)
 {
     $script = '/tmp/http-test-post.php';
     file_put_contents($script, '<?php $t = (float)$argv[1]; while (microtime(true) < $t) usleep(200);
@@ -69,7 +80,7 @@ function startPost($port, $path, array $body, $auth, $startAt = 0.0, $timeout = 
         $h = function_exists("http_get_last_response_headers") ? http_get_last_response_headers() : ($http_response_header ?? []);
         preg_match("/ (\d{3})/", $h[0] ?? "", $m); echo ($m[1] ?? 0), " ", $r;');
     $pipes = [];
-    $proc = proc_open(['php', $script, (string) $startAt, (string) $port, json_encode($body), $path, isset($auth['bearer']) ? "Authorization: Bearer {$auth['bearer']}\r\n" : '', (string) $timeout],
+    $proc = proc_open(['php', $script, (string) $startAt, (string) $port, json_encode($body), $path, authHeader($auth), (string) $timeout],
         [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
     return [$proc, $pipes];
 }
@@ -81,14 +92,24 @@ function waitPost($handle)
     return [(int) substr($raw, 0, 3), json_decode(substr($raw, 4), true), substr($raw, 4)];
 }
 // Richieste POST contemporanee in processi veri, tutte allo stesso istante (fra un secondo): ogni corpo di $bodies è una
-// richiesta. $auth: un solo utente per tutte le richieste, null per nessun token, oppure una lista con un utente per corpo
-// (stesse chiavi di $bodies; un utente mancante vuol dire senza token). Ritorna [[codice HTTP, JSON], ...]
-function parallelPost($port, $path, array $bodies, $auth, $timeout = 30)
+// richiesta. $auth: null per nessun token; un solo utente (array con la chiave 'bearer') per tutte le richieste; oppure una
+// lista con un elemento per corpo (stesse chiavi di $bodies), ognuno un utente o null. Ogni altra forma è un errore.
+// Ritorna [[codice HTTP, JSON], ...]
+function parallelPost($port, $path, array $bodies, ?array $auth, $timeout = 30)
 {
+    $single = $auth === null || array_key_exists('bearer', $auth);
+    if (!$single) {
+        if (array_keys($auth) !== array_keys($bodies)) {
+            throw new InvalidArgumentException("auth: la lista deve avere un elemento per ogni corpo (" . count($bodies) . " corpi, " . count($auth) . " elementi)");
+        }
+        foreach ($auth as $one) {
+            authHeader($one);
+        }
+    }
     $start = microtime(true) + 1.0;
     $handles = [];
     foreach ($bodies as $i => $body) {
-        $who = is_array($auth) && !isset($auth['bearer']) ? ($auth[$i] ?? null) : $auth;
+        $who = $single ? $auth : $auth[$i];
         $handles[$i] = startPost($port, $path, $body, $who, $start, $timeout);
     }
     $out = [];
