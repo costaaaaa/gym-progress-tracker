@@ -1,4 +1,5 @@
-// Spostamento di un esercizio e creazione di una scheda: un solo comando con la direzione; al primo e all'ultimo posto non parte nessuna richiesta.
+// Spostamento di un esercizio (un solo comando con la direzione; al primo e all'ultimo posto non parte nessuna richiesta, a spostamento riuscito le schede si rileggono subito),
+// rilettura rimandata di updateExercise (una sola alla volta, annullata allo smontaggio) e creazione di una scheda.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import usePlans from './usePlans';
@@ -12,6 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -61,25 +63,23 @@ describe('moveExercise', () => {
 describe('updateExercise', () => {
   // Se la modifica non risulta nei dati riletti l'hook riprova a rileggere dopo 2 secondi: smontato, non deve più farlo.
   it('smontato l\'hook, la rilettura rimandata dopo una modifica non trovata non parte', async () => {
-    const reads = () => callsTo('read_plans.php').length;
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const hook = await mounted();
     vi.useFakeTimers();
-    const before = reads();
+    const before = callsTo('read_plans.php').length;
     await act(async () => {
       await hook.result.current.updateExercise({ dayId: 11, exercise: { id: 101 } }, { plannedSets: [], rest: 60, notes: '' }, () => {});
     });
-    expect(reads()).toBe(before + 1);
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
     expect(vi.getTimerCount()).toBe(1);
     hook.unmount();
     await vi.advanceTimersByTimeAsync(2000);
-    expect(reads()).toBe(before + 1);
-    logged.mockRestore();
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
   });
 
   // Due modifiche non trovate di fila: la seconda sostituisce la rilettura rimandata della prima, ne resta una sola.
   it('con due modifiche non trovate di fila resta una sola rilettura rimandata, e smontato l\'hook non parte', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     const hook = await mounted();
     vi.useFakeTimers();
     const before = callsTo('read_plans.php').length;
@@ -93,7 +93,6 @@ describe('updateExercise', () => {
     hook.unmount();
     await vi.advanceTimersByTimeAsync(2000);
     expect(callsTo('read_plans.php')).toHaveLength(before + 2);
-    logged.mockRestore();
   });
 });
 
