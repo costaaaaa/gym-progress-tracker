@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import ReportDialog from './ReportDialog';
-import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, itHoldsDismissWhileBusy, onCloseMockState } from '../../test/closeX';
 import { json } from '../../test/dom';
 
 const MEMBERS = [{ username: 'mario88', is_me: true }, { username: 'luca', is_me: false }];
@@ -44,13 +44,5 @@ describe('ReportDialog, la X «Chiudi» in testata', () => {
     expectXBlocked(dialogEl(), onClose);
   });
 
-  it.each(DISMISS_GESTURES)('con l\'invio in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
-    const { onClose, end } = await startSending();
-    dismiss(dialogEl());
-    expect(onClose).not.toHaveBeenCalled();
-    await end();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
-    dismiss(dialogEl());
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
+  itHoldsDismissWhileBusy('con l\'invio in corso', startSending, ({ end }) => end(), onCloseMockState);
 });

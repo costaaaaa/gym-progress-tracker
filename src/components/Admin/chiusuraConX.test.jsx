@@ -3,7 +3,7 @@
 // interne alle sezioni, quindi non c'è un `onClose` da spiare: si guarda se la finestra si chiude davvero.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
-import { expectXInHeader, expectXBlocked, expectDialogStillOpen, closeX, DISMISS_GESTURES } from '../../test/closeX';
+import { expectXInHeader, expectXBlocked, itHoldsDismissWhileBusy, inPageDialogState, closeX } from '../../test/closeX';
 import { json } from '../../test/dom';
 import AdminExercises from './AdminExercises';
 import AdminGroups from './AdminGroups';
@@ -90,13 +90,5 @@ describe.each(CASES)('$name', ({ title, footer, save, list, open, fill }) => {
     expectXBlocked(dialogEl());
   });
 
-  it.each(DISMISS_GESTURES)('con il salvataggio in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
-    const { end } = await startSaving();
-    dismiss(dialogEl());
-    expectDialogStillOpen(dialogEl());
-    await end();
-    await waitFor(() => expect(within(dialogEl()).getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
-    dismiss(dialogEl());
-    await gone();
-  });
+  itHoldsDismissWhileBusy('con il salvataggio in corso', startSaving, ({ end }) => end(), inPageDialogState);
 });

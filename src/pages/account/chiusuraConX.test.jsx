@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
-import { expectXInHeader, expectXBlocked, expectDialogStillOpen, closeX, DISMISS_GESTURES } from '../../test/closeX';
+import { expectXInHeader, expectXBlocked, itHoldsDismissWhileBusy, inPageDialogState, closeX } from '../../test/closeX';
 import PasswordCard from './PasswordCard';
 import ConsentCard from './ConsentCard';
 
@@ -65,16 +65,7 @@ describe('Cambia password', () => {
     expectXBlocked(dialogEl());
   });
 
-  it.each(DISMISS_GESTURES)('con il salvataggio in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
-    const { end } = await startSaving();
-    dismiss(dialogEl());
-    expectDialogStillOpen(dialogEl());
-    await end();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    dismiss(dialogEl());
-    await gone();
-  });
+  itHoldsDismissWhileBusy('con il salvataggio in corso', startSaving, ({ end }) => end(), inPageDialogState);
 });
 
 describe('Revocare il consenso?', () => {
@@ -115,14 +106,5 @@ describe('Revocare il consenso?', () => {
     expectXBlocked(dialogEl());
   });
 
-  it.each(DISMISS_GESTURES)('con la revoca in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
-    const { end } = await startRevoking();
-    dismiss(dialogEl());
-    expectDialogStillOpen(dialogEl());
-    await end();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    dismiss(dialogEl());
-    await gone();
-  });
+  itHoldsDismissWhileBusy('con la revoca in corso', startRevoking, ({ end }) => end(), inPageDialogState);
 });

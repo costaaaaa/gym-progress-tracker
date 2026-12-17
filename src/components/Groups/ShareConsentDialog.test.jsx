@@ -6,7 +6,7 @@ import { useState } from 'react';
 import ShareConsentDialog from './ShareConsentDialog';
 import { json } from '../../test/dom';
 import { dialogReflows } from '../../test/dialogWrap';
-import { closeX, expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
+import { closeX, expectXInHeader, expectXActsLikeCancel, expectXBlocked, itHoldsDismissWhileBusy, onCloseMockState } from '../../test/closeX';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -127,12 +127,5 @@ describe('la X «Chiudi» in testata', () => {
     expectXBlocked(dialogEl(), onClose);
   });
 
-  it.each(DISMISS_GESTURES)('con l\'ingresso in corso %s non chiude; a richiesta finita chiude di nuovo', (_route, dismiss) => {
-    const { onClose, setLoading } = show(true);
-    dismiss(dialogEl());
-    expect(onClose).not.toHaveBeenCalled();
-    setLoading(false);
-    dismiss(dialogEl());
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
+  itHoldsDismissWhileBusy('con l\'ingresso in corso', () => show(true), ({ setLoading }) => setLoading(false), onCloseMockState);
 });

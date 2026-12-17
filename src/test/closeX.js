@@ -1,5 +1,5 @@
-import { expect } from 'vitest';
-import { fireEvent, within } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 // Controlli comuni alle finestre con una scelta (X in testata + pulsanti in fondo). `dialog` è l'elemento `role="dialog"`.
 
@@ -56,4 +56,30 @@ export const expectXBlocked = (dialog, onClose) => {
   fireEvent.click(x);
   if (onClose) expect(onClose).not.toHaveBeenCalled();
   expectDialogStillOpen(dialog);
+};
+
+// Come si controlla che la finestra sia aperta o chiusa (secondo parametro di `itHoldsDismissWhileBusy`), a seconda di chi la chiude:
+// una finestra con un `onClose` finto (il contesto della richiesta ha `onClose`: non chiamato = aperta, chiamato una volta = chiusa)...
+export const onCloseMockState = ({ onClose }, open) => {
+  if (open) expect(onClose).not.toHaveBeenCalled();
+  else expect(onClose).toHaveBeenCalledTimes(1);
+};
+// ...e una finestra dentro una pagina, che si chiude da sé (aperta = non in dissolvenza, chiusa = tolta dal documento)
+export const inPageDialogState = (_context, open) => (open
+  ? expectDialogStillOpen(screen.getByRole('dialog'))
+  : waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()));
+
+// Con la richiesta in corso (e «Annulla» spento) Esc e il clic fuori non chiudono; a richiesta finita «Annulla» si riaccende e il gesto chiude.
+// `start()` porta la finestra alla richiesta in corso e dà il contesto che passa agli altri due, `finish(context)` fa finire la richiesta,
+// `state(context, open)` controlla che la finestra sia aperta (`open` vero) o chiusa.
+export const itHoldsDismissWhileBusy = (what, start, finish, state) => {
+  it.each(DISMISS_GESTURES)(`${what} %s non chiude; a richiesta finita chiude di nuovo`, async (_route, dismiss) => {
+    const context = await start();
+    dismiss(screen.getByRole('dialog'));
+    await state(context, true);
+    await finish(context);
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
+    dismiss(screen.getByRole('dialog'));
+    await state(context, false);
+  });
 };

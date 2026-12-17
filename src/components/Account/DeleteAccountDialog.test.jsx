@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import DeleteAccountDialog from './DeleteAccountDialog';
-import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, itHoldsDismissWhileBusy, onCloseMockState } from '../../test/closeX';
 
 const reply = (status, body) => vi.fn(() => Promise.resolve({ ok: status < 400, status, json: async () => body }));
 const mount = (props = {}) => {
@@ -91,13 +91,5 @@ describe('DeleteAccountDialog: la X «Chiudi» in testata', () => {
     expectXBlocked(dialogEl(), onClose);
   });
 
-  it.each(DISMISS_GESTURES)('con l\'eliminazione in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
-    const { onClose, end } = await startDeleting();
-    dismiss(dialogEl());
-    expect(onClose).not.toHaveBeenCalled();
-    await end();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
-    dismiss(dialogEl());
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
+  itHoldsDismissWhileBusy('con l\'eliminazione in corso', startDeleting, ({ end }) => end(), onCloseMockState);
 });
