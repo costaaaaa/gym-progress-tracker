@@ -67,16 +67,19 @@ describe('DialogTitleWithClose', () => {
     expect(line.display).toBe('flex');
     expect(line.alignItems).toBe('center');
     expect(line.flexShrink).toBe('0');
+    // 8 px a destra: l'anello del fuoco (2 px + 2 px di distanza) resta a 4 px dal bordo del foglio
+    expect(line.marginRight).toBe('8px');
   });
 
-  // Con `dividers` MUI lascia il padding sopra il contenuto anche dopo un DialogTitle: qui uguale
-  it('un contenuto con `dividers` tiene il suo spazio sopra, come dopo il DialogTitle semplice', () => {
-    const paddingTopOfContent = (title) => {
+  // MUI toglie il padding sopra DialogContent quando segue subito un DialogTitle, non con `dividers`: con il Box della X in mezzo la
+  // regola non scatta da sola. Il confronto è con il DialogTitle semplice, non con un numero scritto a mano.
+  describe('lo spazio sopra il contenuto è quello che dà il DialogTitle semplice di MUI', () => {
+    const paddingTopOfContent = (title, contentProps) => {
       const { unmount } = render(
         <ThemeModeProvider>
           <Dialog open aria-labelledby="t">
             {title}
-            <DialogContent dividers>Il contenuto</DialogContent>
+            <DialogContent {...contentProps}>Il contenuto</DialogContent>
           </Dialog>
         </ThemeModeProvider>,
       );
@@ -84,31 +87,20 @@ describe('DialogTitleWithClose', () => {
       unmount();
       return padding;
     };
-    const plain = paddingTopOfContent(<DialogTitle id="t">Percentuali</DialogTitle>);
-    expect(plain).not.toBe('0px');
-    expect(paddingTopOfContent(<DialogTitleWithClose id="t" onClose={() => {}}>Percentuali</DialogTitleWithClose>)).toBe(plain);
-  });
+    const plainTitle = <DialogTitle id="t">Percentuali</DialogTitle>;
+    const titleWithClose = <DialogTitleWithClose id="t" onClose={() => {}}>Percentuali</DialogTitleWithClose>;
 
-  // MUI toglie il padding sopra DialogContent quando segue subito un DialogTitle: con il Box della X in mezzo la regola non scatta
-  // da sola. Il confronto è con il DialogTitle semplice, non con un numero scritto a mano.
-  it('lo spazio tra titolo e contenuto è quello del DialogTitle semplice di MUI', () => {
-    const paddingTopOfContent = (title) => {
-      const { unmount } = render(
-        <ThemeModeProvider>
-          <Dialog open aria-labelledby="t">
-            {title}
-            <DialogContent>Il contenuto</DialogContent>
-          </Dialog>
-        </ThemeModeProvider>,
-      );
-      const padding = getComputedStyle(document.querySelector('.MuiDialogContent-root')).paddingTop;
-      unmount();
-      return padding;
-    };
-    const plain = paddingTopOfContent(<DialogTitle id="t">Percentuali</DialogTitle>);
-    const withClose = paddingTopOfContent(<DialogTitleWithClose id="t" onClose={() => {}}>Percentuali</DialogTitleWithClose>);
-    expect(plain).toBe('0px');
-    expect(withClose).toBe(plain);
+    it('contenuto semplice: niente spazio', () => {
+      const plain = paddingTopOfContent(plainTitle);
+      expect(plain).toBe('0px');
+      expect(paddingTopOfContent(titleWithClose)).toBe(plain);
+    });
+
+    it('contenuto con `dividers`: tiene il suo spazio', () => {
+      const plain = paddingTopOfContent(plainTitle, { dividers: true });
+      expect(plain).not.toBe('0px');
+      expect(paddingTopOfContent(titleWithClose, { dividers: true })).toBe(plain);
+    });
   });
 
   it('la X chiama onClose', () => {

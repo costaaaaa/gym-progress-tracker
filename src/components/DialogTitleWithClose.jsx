@@ -15,6 +15,7 @@ import { DIALOG_TEXT_SX } from '../theme/dialogActionsWrap';
 // Posizione della X: il suo riquadro (X_LINE) è alto quanto la prima riga del titolo (stesso carattere, altezza = interlinea in `em`)
 // e parte dove parte quella riga (i 16 px di padding sopra il `DialogTitle`): la X ci sta centrata, anche con il testo ingrandito, e
 // sporge sopra e sotto senza allungare la testata (un titolo con poco spazio sotto, come «Percentuali», resta alto quanto prima).
+// Carattere e padding sopra sono quelli che MUI dà al `DialogTitle` (h6, 16 px): `sx` non deve cambiarli, o la X si disallinea.
 const X_LINE = {
   typography: 'h6', height: (theme) => `${theme.typography.h6.lineHeight}em`, mt: 2, mr: 1, flexShrink: 0,
   display: 'flex', alignItems: 'center',
