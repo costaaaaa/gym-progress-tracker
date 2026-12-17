@@ -5,7 +5,7 @@ import usePlans from './usePlans';
 import { json } from '../../test/dom';
 
 const day = { id: 11, exercises: [{ id: 101 }, { id: 102 }, { id: 103 }] };
-const reorders = () => fetch.mock.calls.filter(([url]) => String(url).includes('reorder_exercise.php'));
+const callsTo = (part) => fetch.mock.calls.filter(([url]) => String(url).includes(part));
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ records: [] }))));
@@ -26,7 +26,7 @@ describe('moveExercise', () => {
     const { result } = await mounted();
     await act(async () => { await result.current.moveExercise(day, day.exercises[1], 'up'); });
     await act(async () => { await result.current.moveExercise(day, day.exercises[1], 'down'); });
-    expect(reorders().map(([, init]) => JSON.parse(init.body))).toEqual([
+    expect(callsTo('reorder_exercise.php').map(([, init]) => JSON.parse(init.body))).toEqual([
       { day_id: 11, exercise_id: 102, direction: 'up' },
       { day_id: 11, exercise_id: 102, direction: 'down' },
     ]);
@@ -36,30 +36,32 @@ describe('moveExercise', () => {
     const { result } = await mounted();
     await act(async () => { await result.current.moveExercise(day, day.exercises[0], 'up'); });
     await act(async () => { await result.current.moveExercise(day, day.exercises[2], 'down'); });
-    expect(reorders()).toHaveLength(0);
-  });
-
-  // Un timer rimandato farebbe partire la lettura quando il test è già finito e l'ambiente smontato.
-  it('a spostamento riuscito le schede sono già state rilette, senza lavoro rimandato', async () => {
-    const reads = () => fetch.mock.calls.filter(([url]) => String(url).includes('read_plans.php')).length;
-    const { result } = await mounted();
-    const before = reads();
-    await act(async () => { await result.current.moveExercise(day, day.exercises[1], 'up'); });
-    expect(reads()).toBe(before + 1);
+    expect(callsTo('reorder_exercise.php')).toHaveLength(0);
   });
 
   it('il primo può andare giù e l\'ultimo su', async () => {
     const { result } = await mounted();
     await act(async () => { await result.current.moveExercise(day, day.exercises[0], 'down'); });
     await act(async () => { await result.current.moveExercise(day, day.exercises[2], 'up'); });
-    expect(reorders()).toHaveLength(2);
+    expect(callsTo('reorder_exercise.php')).toHaveLength(2);
+  });
+
+  // Provato: la lettura è già stata chiesta a promessa risolta e non resta nessun timer (un lavoro rimandato
+  // farebbe partire la lettura a test finito, con l'ambiente già smontato).
+  it('a spostamento riuscito le schede sono già state rilette e non resta nessun timer', async () => {
+    const { result } = await mounted();
+    vi.useFakeTimers();
+    const before = callsTo('read_plans.php').length;
+    await act(async () => { await result.current.moveExercise(day, day.exercises[1], 'up'); });
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
 describe('updateExercise', () => {
   // Se la modifica non risulta nei dati riletti l'hook riprova a rileggere dopo 2 secondi: smontato, non deve più farlo.
   it('smontato l\'hook, la rilettura rimandata dopo una modifica non trovata non parte', async () => {
-    const reads = () => fetch.mock.calls.filter(([url]) => String(url).includes('read_plans.php')).length;
+    const reads = () => callsTo('read_plans.php').length;
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const hook = await mounted();
     vi.useFakeTimers();
