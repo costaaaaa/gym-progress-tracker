@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -11,6 +11,7 @@ import { equipmentName } from '../../i18n/labels';
 import { primaryMuscleOptions } from '../../utils/muscleRules';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import DialogTitleWithClose from '../DialogTitleWithClose';
 import { ADMIN_CARD_SX, NARROW_FILTER } from '../../theme/adminNarrow';
 
 const STATUS_LABELS = { pending: 'In attesa', approved: 'Approvati', rejected: 'Rifiutati' };
@@ -68,11 +69,11 @@ const ExerciseFormDialog = ({ open, exercise, muscleGroups, equipment, onClose, 
   const primaryMuscleChoices = primaryMuscleOptions(muscleGroup);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+    <Dialog open={open} onClose={() => !saving && onClose()} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <Box component="form" onSubmit={submit}>
-        <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>
+        <DialogTitleWithClose onClose={onClose} blocked={saving} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>
           {exercise ? 'Modifica esercizio' : 'Nuovo esercizio ufficiale'}
-        </DialogTitle>
+        </DialogTitleWithClose>
         <DialogContent>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           <TextField

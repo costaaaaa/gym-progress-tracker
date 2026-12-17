@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Dialog,
-  DialogTitle,
   DialogContent,
   DialogActions,
   Box,
   Button,
   Chip,
   CircularProgress,
-  IconButton,
   List,
   ListItemButton,
   ListItemText,
@@ -17,7 +15,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { Close as CloseIcon, Search as SearchIcon } from '@mui/icons-material';
+import { Search as SearchIcon } from '@mui/icons-material';
 import { rankExerciseMatches } from '../utils/exerciseCatalog';
 import { API_BASE_URL } from '../config';
 import { personalLabel } from '../api/exercises';
@@ -29,6 +27,7 @@ import { radius } from '../theme/radius';
 import { FIELD_INPUT_PADDING_Y } from '../theme/fieldHeight';
 import { FULL_WIDTH_DIALOG_WRAP } from '../theme/dialogActionsWrap';
 import LabelFitField from './LabelFitField';
+import DialogTitleWithClose from './DialogTitleWithClose';
 
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
 const ALL = '__all__';
@@ -116,10 +115,7 @@ const FocusExercisePicker = ({ open, mode, currentExercise, onClose, onPick }) =
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: radius.xxl, ...FULL_WIDTH_DIALOG_WRAP.paperSx } }}>
-      <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1 }}>
-        {mode === 'swap' ? t('picker.swap_title') : t('picker.add_title')}
-        <IconButton onClick={onClose} aria-label={t('common.close')} size="small" sx={{ flexShrink: 0 }}><CloseIcon /></IconButton>
-      </DialogTitle>
+      <DialogTitleWithClose onClose={onClose}>{mode === 'swap' ? t('picker.swap_title') : t('picker.add_title')}</DialogTitleWithClose>
       <DialogContent dividers>
         {mode === 'swap' && currentExercise && (
           <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>

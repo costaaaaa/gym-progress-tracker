@@ -177,8 +177,6 @@ describe('riga degli strumenti della serie', () => {
         const pending = deferred();
         vi.stubGlobal('fetch', vi.fn(() => pending.promise));
         renderPhase(1);
-        // Il fuoco parte dalla riga: se la finestra si chiude, ci torna (è così che staysOpen se ne accorge)
-        row().focus();
         fireEvent.click(row());
         return { dialog: within(await screen.findByRole('dialog')), pending };
       };

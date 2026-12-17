@@ -1,5 +1,5 @@
-import { expect } from 'vitest';
-import { fireEvent, within } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 // Controlli comuni alle finestre con una scelta (X in testata + pulsanti in fondo). `dialog` è l'elemento `role="dialog"`.
 
@@ -39,16 +39,17 @@ export const expectXActsLikeCancel = (dialog, cancelName, onClose) => {
   expect(withoutEvents(onClose.mock.calls)).toEqual(viaX);
 };
 
-// Una finestra che si sta chiudendo resta nel documento per la dissolvenza, quindi cercarla subito dopo il clic non prova niente; ma il
-// fuoco ne è già uscito (torna a chi l'aveva aperta). Aperta davvero vuol dire che il fuoco è ancora dentro.
+// Una finestra che si sta chiudendo resta nel documento per la dissolvenza, quindi cercarla subito dopo il clic non prova niente; ma
+// MUI porta subito a `opacity: 0` (stile in riga) il contenitore e il fondale. Aperta davvero vuol dire che il contenitore non è
+// trasparente: il controllo è sincrono e vale anche per le finestre dentro una pagina, dove il fuoco non ne esce. Non vede una
+// chiusura che parte dopo il gesto (un gestore che chiude dopo un `await`): le guardie di oggi sono tutte sincrone.
 export const expectDialogStillOpen = (dialog) => {
   expect(dialog.isConnected).toBe(true);
-  // Il fuoco sta sul contenitore della finestra (non sul riquadro con `role="dialog"`) o su qualcosa dentro
-  expect(dialog.closest('.MuiDialog-root').contains(document.activeElement)).toBe(true);
+  expect(dialog.closest('.MuiDialog-container').style.opacity).not.toBe('0');
 };
 
 // Con la chiusura bloccata (richiesta in corso) la X è un pulsante normale con aria-disabled e non chiude: `onClose` (un mock, se la
-// finestra lo ha) non parte e la finestra è ancora aperta (fuoco dentro). Per una finestra che si chiude da sé il secondo controllo è l'unico
+// finestra lo ha) non parte e la finestra è ancora aperta (non trasparente). Per una finestra che si chiude da sé il secondo controllo è l'unico
 export const expectXBlocked = (dialog, onClose) => {
   const x = closeX(dialog);
   expect(x.disabled).toBe(false);
@@ -56,4 +57,33 @@ export const expectXBlocked = (dialog, onClose) => {
   fireEvent.click(x);
   if (onClose) expect(onClose).not.toHaveBeenCalled();
   expectDialogStillOpen(dialog);
+};
+
+// Come si controlla che la finestra sia aperta o chiusa (ultimo parametro di `itHoldsDismissWhileBusy`), a seconda di chi la chiude:
+// una finestra con un `onClose` finto (il contesto della richiesta ha `onClose`: non chiamato = aperta, chiamato una volta = chiusa)...
+export const onCloseMockState = {
+  open: ({ onClose }) => expect(onClose).not.toHaveBeenCalled(),
+  closed: ({ onClose }) => expect(onClose).toHaveBeenCalledTimes(1),
+};
+// ...e una finestra dentro una pagina, che si chiude da sé (aperta = non in dissolvenza, chiusa = tolta dal documento)
+export const inPageDialogState = {
+  open: () => expectDialogStillOpen(screen.getByRole('dialog')),
+  closed: () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()),
+};
+
+// Con la richiesta in corso (e «Annulla» spento) Esc e il clic fuori non chiudono; a richiesta finita «Annulla» si riaccende, la finestra
+// è ancora aperta (non l'ha chiusa la fine della richiesta) e il gesto la chiude. `start()` porta la finestra alla richiesta in corso e dà
+// il contesto che passa agli altri, `finish(context)` fa finire la richiesta, `state.open(context)` e `state.closed(context)` controllano
+// che la finestra sia aperta o chiusa.
+export const itHoldsDismissWhileBusy = (what, start, finish, state) => {
+  it.each(DISMISS_GESTURES)(`${what} %s non chiude; a richiesta finita chiude di nuovo`, async (_route, dismiss) => {
+    const context = await start();
+    dismiss(screen.getByRole('dialog'));
+    await state.open(context);
+    await finish(context);
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
+    await state.open(context);
+    dismiss(screen.getByRole('dialog'));
+    await state.closed(context);
+  });
 };

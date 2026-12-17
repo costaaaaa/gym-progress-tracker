@@ -1,7 +1,8 @@
 // Finestra «Elimina account»: stesso flusso e stesse conferme in Account e nella schermata di conferma email.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import DeleteAccountDialog from './DeleteAccountDialog';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, itHoldsDismissWhileBusy, onCloseMockState } from '../../test/closeX';
 
 const reply = (status, body) => vi.fn(() => Promise.resolve({ ok: status < 400, status, json: async () => body }));
 const mount = (props = {}) => {
@@ -56,4 +57,39 @@ describe('DeleteAccountDialog', () => {
     expect(await screen.findByText('Password non corretta.')).toBeTruthy();
     expect(onDeleted).not.toHaveBeenCalled();
   });
+});
+
+describe('DeleteAccountDialog: la X «Chiudi» in testata', () => {
+  const dialogEl = () => screen.getByRole('dialog');
+
+  it('è in testata e i pulsanti in fondo restano', () => {
+    mount();
+    expectXInHeader(dialogEl(), ['Annulla', 'Elimina account']);
+  });
+
+  it('chiude come «Annulla»', () => {
+    const { onClose } = mount();
+    expectXActsLikeCancel(dialogEl(), 'Annulla', onClose);
+  });
+
+  // Elimina con una richiesta che non risponde; `end()` la fa rispondere con un errore (la finestra resta aperta)
+  const startDeleting = async () => {
+    let end;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => {
+      end = () => resolve({ ok: false, status: 400, json: async () => ({ success: false, message: 'Password non corretta.' }) });
+    })));
+    const { onClose } = mount();
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'Segreta!2026' } });
+    fireEvent.click(confirmCheckbox());
+    fireEvent.click(deleteButton());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true));
+    return { onClose, end: () => act(async () => { end(); }) };
+  };
+
+  it('con l\'eliminazione in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
+    const { onClose } = await startDeleting();
+    expectXBlocked(dialogEl(), onClose);
+  });
+
+  itHoldsDismissWhileBusy('con l\'eliminazione in corso', startDeleting, ({ end }) => end(), onCloseMockState);
 });

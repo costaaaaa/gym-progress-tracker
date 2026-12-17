@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   TextField, Typography,
 } from '@mui/material';
 import { errorMessage } from '../../api/exercises';
@@ -9,6 +9,7 @@ import WrapPlaceholderField from '../WrapPlaceholderField';
 import { ADMIN_CARD_SX, ADMIN_SEARCH } from '../../theme/adminNarrow';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import DialogTitleWithClose from '../DialogTitleWithClose';
 
 const formatDate = (value) => new Date(value).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -47,7 +48,7 @@ const RenameDialog = ({ group, onClose, onDone }) => {
     <Dialog open={Boolean(group)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       {group && (
         <Box component="form" onSubmit={submit}>
-          <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>Rinomina il gruppo</DialogTitle>
+          <DialogTitleWithClose onClose={onClose} blocked={saving} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>Rinomina il gruppo</DialogTitleWithClose>
           <DialogContent>
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', mb: 1 }}>

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  Alert, Box, Button, Card, Chip, CircularProgress, Dialog, DialogActions, DialogContent,
   TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { errorMessage } from '../../api/exercises';
 import { adminReportAction, listAdminReports } from '../../api/reports';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import DialogTitleWithClose from '../DialogTitleWithClose';
 import { ADMIN_CARD_SX, NARROW_FILTER } from '../../theme/adminNarrow';
 
 const STATUS_LABELS = { open: 'Aperte', resolved: 'Accolte', dismissed: 'Respinte' };
@@ -70,7 +71,7 @@ const ReportActionDialog = ({ pending, onClose, onDone }) => {
     <Dialog open={Boolean(pending)} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       {action && (
         <Box component="form" onSubmit={submit}>
-          <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{action.title}</DialogTitle>
+          <DialogTitleWithClose onClose={onClose} blocked={saving} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{action.title}</DialogTitleWithClose>
           <DialogContent>
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             {action.hint && (

@@ -1,5 +1,6 @@
-import { Button, Dialog, DialogContent, DialogTitle } from '@mui/material';
+import { Button, Dialog, DialogContent } from '@mui/material';
 import { useTranslation } from 'react-i18next';
+import DialogTitleWithClose from '../DialogTitleWithClose';
 import EmailCodeForm from './EmailCodeForm';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
@@ -11,7 +12,7 @@ const EmailConfirmDialog = ({ open, onClose, onConfirmed }) => {
   const { t } = useTranslation();
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" aria-labelledby={TITLE_ID} PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitle id={TITLE_ID} component="h2">{t('emailconfirm.title')}</DialogTitle>
+      <DialogTitleWithClose id={TITLE_ID} onClose={onClose}>{t('emailconfirm.title')}</DialogTitleWithClose>
       <DialogContent>
         <EmailCodeForm
           autoFocus

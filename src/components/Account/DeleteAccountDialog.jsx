@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import {
-  Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+  Alert, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogContentText,
   FormControlLabel, TextField, Typography,
 } from '@mui/material';
 import { Cancel as CancelIcon, DeleteForever as DeleteForeverIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { API_BASE_URL } from '../../config';
 import PasswordToggle from '../Auth/PasswordToggle';
+import DialogTitleWithClose from '../DialogTitleWithClose';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 // Finestra «Elimina account»: password e conferma, poi delete.php. Usata da Account e dalla schermata di
@@ -82,10 +83,10 @@ const DeleteAccountDialog = ({ open, onClose, onDeleted }) => {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitle sx={{ color: 'error.main', display: 'flex', alignItems: 'center' }}>
+    <Dialog open={open} onClose={() => !deleting && onClose()} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+      <DialogTitleWithClose onClose={onClose} blocked={deleting} sx={{ color: 'error.main', display: 'flex', alignItems: 'center' }}>
         <DeleteForeverIcon sx={{ mr: 1 }} /> {t('account.delete.title')}
-      </DialogTitle>
+      </DialogTitleWithClose>
       <DialogContent>
         <DialogContentText sx={{ mb: 2, color: 'text.primary' }}>
           {t('account.delete.intro')}

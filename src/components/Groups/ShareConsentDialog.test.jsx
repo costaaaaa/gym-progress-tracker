@@ -6,6 +6,7 @@ import { useState } from 'react';
 import ShareConsentDialog from './ShareConsentDialog';
 import { json } from '../../test/dom';
 import { dialogReflows } from '../../test/dialogWrap';
+import { closeX, expectXInHeader, expectXActsLikeCancel, expectXBlocked, itHoldsDismissWhileBusy, onCloseMockState } from '../../test/closeX';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -77,4 +78,54 @@ describe('testo al 200%', () => {
     mount();
     expect(dialogReflows({ grown: true })).toBe(true);
   });
+});
+
+describe('la X «Chiudi» in testata', () => {
+  const user = { id: 1, modules: { levels: true } };
+  const show = (loading = false) => {
+    const onClose = vi.fn();
+    auth.value = { user, updateUser: () => {} };
+    const element = (isLoading) => <ShareConsentDialog open groupName="G" username="u" loading={isLoading} onClose={onClose} onConfirm={onConfirm} />;
+    const { rerender } = render(element(loading));
+    return { onClose, setLoading: (isLoading) => rerender(element(isLoading)) };
+  };
+  const dialogEl = () => screen.getByRole('dialog');
+
+  it('è in testata, i pulsanti in fondo restano e il titolo è il nome della finestra', () => {
+    show();
+    expectXInHeader(dialogEl(), ['Annulla', 'Entra nel gruppo']);
+    expect(screen.getByRole('dialog', { name: 'Entra in «G»' })).toBeTruthy();
+  });
+
+  it('chiude come «Annulla»', () => {
+    const { onClose } = show();
+    expectXActsLikeCancel(dialogEl(), 'Annulla', onClose);
+  });
+
+  // La spunta «Accetto…» è dello stato interno: chiudere con la X la azzera come «Annulla» (se la X fosse sull'`onClose` della
+  // finestra, senza passare da `close`, alla riapertura la spunta resterebbe).
+  it.each([['la X', () => closeX(dialogEl())], ['«Annulla»', () => screen.getByRole('button', { name: 'Annulla' })]])(
+    'chiusa con %s e riaperta, la spunta «Accetto…» è vuota',
+    (_name, control) => {
+      const onClose = vi.fn();
+      auth.value = { user, updateUser: () => {} };
+      const element = (open) => <ShareConsentDialog open={open} groupName="G" username="u" loading={false} onClose={onClose} onConfirm={onConfirm} />;
+      const { rerender } = render(element(true));
+      fireEvent.click(screen.getByRole('checkbox'));
+      expect(screen.getByRole('checkbox').checked).toBe(true);
+      fireEvent.click(control());
+      expect(onClose).toHaveBeenCalledTimes(1);
+      rerender(element(false));
+      rerender(element(true));
+      expect(screen.getByRole('checkbox').checked).toBe(false);
+    },
+  );
+
+  it('con l\'ingresso in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', () => {
+    const { onClose } = show(true);
+    expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true);
+    expectXBlocked(dialogEl(), onClose);
+  });
+
+  itHoldsDismissWhileBusy('con l\'ingresso in corso', () => show(true), ({ setLoading }) => setLoading(false), onCloseMockState);
 });
