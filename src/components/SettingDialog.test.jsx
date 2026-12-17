@@ -5,6 +5,7 @@ import { render, screen, fireEvent, within, waitFor } from '@testing-library/rea
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { expectFocusReturnsToOpenerOnClose } from '../test/focusReturn';
 import SettingDialog from './SettingDialog';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked } from '../test/closeX';
 
 beforeEach(() => localStorage.setItem('themeMode', 'light'));
 
@@ -81,10 +82,10 @@ describe('SettingDialog', () => {
 describe('SettingDialog con onSave', () => {
   const saveButton = () => screen.getByRole('button', { name: 'Salva' });
 
-  it('il piede ha «Annulla» e «Salva» (pieno), da 16 px e almeno 44 px di altezza, e non c\'è la X «Chiudi»', () => {
+  it('il piede ha «Annulla» e «Salva» (pieno), da 16 px e almeno 44 px di altezza, e la X «Chiudi» è in testata', () => {
     show({ onSave: () => {} });
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Annulla', 'Salva']);
-    expect(screen.queryByRole('button', { name: 'Chiudi' })).toBeNull();
+    expectXInHeader(screen.getByRole('dialog'), ['Annulla', 'Salva']);
+    expect(within(screen.getByRole('dialog').querySelector('.MuiDialogActions-root')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Annulla', 'Salva']);
     expect(saveButton().classList.contains('MuiButton-contained')).toBe(true);
     for (const name of ['Annulla', 'Salva']) {
       const style = getComputedStyle(screen.getByRole('button', { name }));
@@ -117,6 +118,18 @@ describe('SettingDialog con onSave', () => {
     fireEvent.click(document.querySelector('.MuiBackdrop-root'));
     expect(onSave).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('la X chiude come «Annulla»', () => {
+    const onClose = vi.fn();
+    show({ onSave: () => {}, onClose });
+    expectXActsLikeCancel(screen.getByRole('dialog'), 'Annulla', onClose);
+  });
+
+  it('con un salvataggio in corso la X è aria-disabled e non chiude', () => {
+    const onClose = vi.fn();
+    show({ onSave: () => {}, onClose, saving: true });
+    expectXBlocked(screen.getByRole('dialog'), onClose);
   });
 
   it('a salvataggio finito «Salva» non è più aria-disabled', () => {
