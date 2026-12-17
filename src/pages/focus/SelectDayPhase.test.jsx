@@ -117,6 +117,17 @@ describe('riga degli strumenti della serie', () => {
     await waitFor(() => expect(document.activeElement).toBe(row()));
   });
 
+  it('«Chiudi» è la X in testata, da 44 px, fuori dal titolo che dà il nome alla finestra; in fondo non c\'è nessun pulsante', async () => {
+    renderPhase(1);
+    fireEvent.click(row());
+    const dialog = await screen.findByRole('dialog', { name: 'Strumenti della serie' });
+    const close = within(dialog).getByRole('button', { name: 'Chiudi' });
+    expect(getComputedStyle(close).height).toBe('44px');
+    expect(within(dialog).getByRole('heading', { name: 'Strumenti della serie' }).contains(close)).toBe(false);
+    expect(dialog.querySelector('.MuiDialogActions-root')).toBeNull();
+    expect(within(dialog).queryAllByRole('button')).toEqual([close]);
+  });
+
   it('Esc chiude la finestra e il fuoco torna alla riga', async () => {
     renderPhase(1);
     row().focus();

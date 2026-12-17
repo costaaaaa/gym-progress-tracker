@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Container, Box, Typography, Button, ButtonBase, Link, Paper, IconButton, Chip, Dialog, DialogTitle, DialogContent, DialogActions
+  Container, Box, Typography, Button, ButtonBase, Link, Paper, IconButton, Chip, Dialog, DialogContent
 } from '@mui/material';
 import {
   PlayArrow as PlayArrowIcon, FitnessCenter as FitnessCenterIcon, ChevronRight as ChevronRightIcon,
@@ -8,6 +8,7 @@ import {
 } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import FocusToolsOptions from '../../components/Focus/FocusToolsOptions';
 import { focusToolsSummary } from '../../utils/focusToolsSummary';
 import { useFocusColors } from './useFocusColors';
@@ -187,14 +188,11 @@ export default function SelectDayPhase({
 
             <Dialog open={toolsOpen} onClose={closeTools} fullWidth maxWidth="xs" aria-labelledby="focus-tools-title"
               PaperProps={{ sx: { bgcolor: colors.bgCard, color: colors.text, borderRadius: radius.xxl } }}>
-              <DialogTitle id="focus-tools-title" sx={{ color: colors.text }}>{t('focus.tools.title')}</DialogTitle>
+              {/* La X, come Esc, non chiude mentre un interruttore salva (aria-disabled e non disabled, che farebbe perdere il fuoco) */}
+              <DialogTitleWithClose id="focus-tools-title" onClose={closeTools} blocked={toolsSaving} sx={{ color: colors.text }}>{t('focus.tools.title')}</DialogTitleWithClose>
               <DialogContent>
                 <FocusToolsOptions idPrefix="focus-tools-dialog" onSavingChange={setToolsSaving} />
               </DialogContent>
-              <DialogActions>
-                {/* Come in Account: aria-disabled e non disabled, che farebbe perdere il fuoco */}
-                <Button onClick={closeTools} aria-disabled={toolsSaving || undefined} sx={{ color: colors.text, minHeight: 44 }}>{t('common.close')}</Button>
-              </DialogActions>
             </Dialog>
           </>
         )}
