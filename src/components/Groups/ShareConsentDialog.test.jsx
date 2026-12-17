@@ -6,6 +6,7 @@ import { useState } from 'react';
 import ShareConsentDialog from './ShareConsentDialog';
 import { json } from '../../test/dom';
 import { dialogReflows } from '../../test/dialogWrap';
+import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -76,5 +77,43 @@ describe('testo al 200%', () => {
   it('il testo si spezza e i pulsanti vanno a capo con la finestra stretta', () => {
     mount();
     expect(dialogReflows({ grown: true })).toBe(true);
+  });
+});
+
+describe('la X «Chiudi» in testata', () => {
+  const user = { id: 1, modules: { levels: true } };
+  const show = (loading = false) => {
+    const onClose = vi.fn();
+    auth.value = { user, updateUser: () => {} };
+    const element = (isLoading) => <ShareConsentDialog open groupName="G" username="u" loading={isLoading} onClose={onClose} onConfirm={onConfirm} />;
+    const { rerender } = render(element(loading));
+    return { onClose, setLoading: (isLoading) => rerender(element(isLoading)) };
+  };
+  const dialogEl = () => screen.getByRole('dialog');
+
+  it('è in testata, i pulsanti in fondo restano e il titolo è il nome della finestra', () => {
+    show();
+    expectXInHeader(dialogEl(), ['Annulla', 'Entra nel gruppo']);
+    expect(screen.getByRole('dialog', { name: 'Entra in «G»' })).toBeTruthy();
+  });
+
+  it('chiude come «Annulla»', () => {
+    const { onClose } = show();
+    expectXActsLikeCancel(dialogEl(), 'Annulla', onClose);
+  });
+
+  it('con l\'ingresso in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', () => {
+    const { onClose } = show(true);
+    expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true);
+    expectXBlocked(dialogEl(), onClose);
+  });
+
+  it.each(DISMISS_GESTURES)('con l\'ingresso in corso %s non chiude; a richiesta finita chiude di nuovo', (_route, dismiss) => {
+    const { onClose, setLoading } = show(true);
+    dismiss(dialogEl());
+    expect(onClose).not.toHaveBeenCalled();
+    setLoading(false);
+    dismiss(dialogEl());
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

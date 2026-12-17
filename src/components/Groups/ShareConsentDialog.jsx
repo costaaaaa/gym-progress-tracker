@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Link, Typography,
+  Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, FormControlLabel, Link, Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { legalPaths } from '../../i18n/paths';
 import GroupVisibilityOptions from './GroupVisibilityOptions';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import DialogTitleWithClose from '../DialogTitleWithClose';
 
 // Consenso all'ingresso in un gruppo: cosa vedranno gli altri membri e cosa no. Lo username si vede sempre; il resto sono
 // le opzioni dell'account, che qui si cambiano e si salvano subito (valgono per tutti i gruppi).
@@ -24,8 +25,8 @@ const ShareConsentDialog = ({ open, groupName, username, loading, onClose, onCon
   };
 
   return (
-    <Dialog open={open} onClose={close} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.consent.title', { name: groupName })}</DialogTitle>
+    <Dialog open={open} onClose={() => !loading && close()} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+      <DialogTitleWithClose onClose={close} blocked={loading} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.consent.title', { name: groupName })}</DialogTitleWithClose>
       <DialogContent>
         <Typography sx={{ fontWeight: 600, mb: 0.5 }}>{t('groups.consent.sees')}</Typography>
         <Box component="ul" sx={{ mt: 0, mb: 2, pl: 2.5, fontSize: '0.875rem' }}>

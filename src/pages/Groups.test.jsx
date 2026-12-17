@@ -4,7 +4,7 @@
 // text.primary #1a1816, text.secondary #6b6663, success #15803d, primary/error #d50000, action.selected rgba(0,0,0,.08).
 import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Groups from './Groups';
 import GroupDetail from './GroupDetail';
@@ -13,6 +13,7 @@ import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { textBelow } from '../test/minText';
 import { dialogReflows } from '../test/dialogWrap';
 import { baseRulesOf, containerRulesOf, inputRulesOf, isInlineContainer, ownRulesOf } from '../test/containerCss';
+import { expectXInHeader, expectXBlocked, expectDialogStillOpenAfterFade, closeX, DISMISS_GESTURES } from '../test/closeX';
 import { json, colorOf, expectNoNestedContainer, expectPageTitleBlock, expectTitleRowButton, expectBackArrow } from '../test/dom';
 
 const auth = vi.hoisted(() => ({ value: null }));
@@ -551,5 +552,64 @@ describe('Gruppi, testo al 200%', () => {
     await mountList();
     fireEvent.click(screen.getByRole('button', { name: 'Crea gruppo' }));
     expect(dialogReflows({ grown: true })).toBe(true);
+  });
+});
+
+// «Nuovo gruppo»: la X «Chiudi» in testata vale «Annulla» ed è bloccata mentre la creazione spegne «Annulla». La finestra sta dentro la
+// pagina, quindi non c'è un `onClose` da spiare: si guarda se si chiude davvero.
+describe('«Nuovo gruppo», la X «Chiudi» in testata', () => {
+  const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  const dialogEl = () => screen.getByRole('dialog');
+  let endCreate;
+  const open = async () => {
+    vi.stubGlobal('fetch', vi.fn((url) => (url.includes('groups/create.php')
+      ? new Promise((resolve) => { endCreate = () => resolve(json({ success: false, message: 'Non riuscito.' }, 400)); })
+      : Promise.resolve(json({ success: true, groups: [group()] })))));
+    render(<MemoryRouter><ThemeModeProvider><Groups /></ThemeModeProvider></MemoryRouter>);
+    await screen.findByText('Palestra Rossi');
+    fireEvent.click(screen.getByRole('button', { name: 'Crea gruppo' }));
+  };
+
+  it('è in testata, i pulsanti in fondo restano e il titolo è il nome della finestra', async () => {
+    await open();
+    expectXInHeader(dialogEl(), ['Annulla', 'Crea']);
+    expect(screen.getByRole('dialog', { name: 'Nuovo gruppo' })).toBeTruthy();
+  });
+
+  it('«Annulla» chiude la finestra', async () => {
+    await open();
+    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Annulla' }));
+    await gone();
+  });
+
+  it('la X chiude la finestra', async () => {
+    await open();
+    fireEvent.click(closeX(dialogEl()));
+    await gone();
+  });
+
+  // Crea con una richiesta che non risponde; `end()` la fa rispondere con un errore (la finestra resta aperta)
+  const startCreating = async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText(/^Nome del gruppo/), { target: { value: 'Amici del sabato' } });
+    fireEvent.click(within(dialogEl()).getByRole('button', { name: 'Crea' }));
+    await waitFor(() => expect(within(dialogEl()).getByRole('button', { name: 'Annulla' }).disabled).toBe(true));
+    return { end: () => act(async () => { endCreate(); }) };
+  };
+
+  it('con la creazione in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
+    await startCreating();
+    expectXBlocked(dialogEl());
+    await expectDialogStillOpenAfterFade();
+  });
+
+  it.each(DISMISS_GESTURES)('con la creazione in corso %s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
+    const { end } = await startCreating();
+    dismiss(dialogEl());
+    await expectDialogStillOpenAfterFade();
+    await end();
+    await waitFor(() => expect(within(dialogEl()).getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
+    dismiss(dialogEl());
+    await gone();
   });
 });

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel,
+  Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, FormControlLabel,
   MenuItem, TextField, ToggleButton, ToggleButtonGroup,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { errorMessage, reportGroup } from '../../api/groups';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
+import DialogTitleWithClose from '../DialogTitleWithClose';
 
 // Segnalazione del nome del gruppo o dello username di un membro (DSA art. 16).
 // Stesse regole del server (groups/report.php): motivo di 10-1000 caratteri e buona fede.
@@ -52,7 +53,7 @@ const ReportDialog = ({ open, group, members, onClose, onSent }) => {
   return (
     <Dialog open={open} onClose={sending ? undefined : onClose} maxWidth="xs" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <Box component="form" onSubmit={submit}>
-        <DialogTitle sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.detail.report.title')}</DialogTitle>
+        <DialogTitleWithClose onClose={onClose} blocked={sending} sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700 }}>{t('groups.detail.report.title')}</DialogTitleWithClose>
         <DialogContent>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
           <ToggleButtonGroup exclusive fullWidth size="small" value={target} onChange={(_, v) => v && setTarget(v)} sx={{ mb: 2 }}>
