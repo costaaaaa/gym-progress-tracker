@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../lib/workout_gamification.php';
+
 class WorkoutHistory
 {
     // Database connection and table name
@@ -14,6 +16,7 @@ class WorkoutHistory
     public $notes;
     public $idempotency_key = null;
     public $day_id = null; // giorno di scheda dell'allenamento (null = non noto), senza chiave esterna
+    public $deleted_rows = 0; // righe cancellate dall'ultimo delete(): 0 se l'allenamento non c'era (più)
 
     // Constructor with database connection
     public function __construct($db)
@@ -199,9 +202,27 @@ class WorkoutHistory
 
         // Execute query
         if ($stmt->execute()) {
+            $this->deleted_rows = $stmt->rowCount();
             return true;
         }
 
         return false;
+    }
+
+    // Dentro una transazione già aperta: toglie a utente ed esercizi quello che l'allenamento aveva dato (XP, livelli,
+    // volume, premi) e lo cancella. Prima la riga di gamification, poi l'allenamento: l'ordine di update_set.php e
+    // update_date.php, che tiene insieme due richieste dello stesso utente. Ritorna i conti di undo_workout_gamification,
+    // oppure null se non c'era niente da cancellare (l'id non esiste, è di un altro utente o l'ha già cancellato
+    // un'altra richiesta); in quel caso undo_workout_gamification non ha tolto nulla.
+    public static function deleteUndoingGamification(PDO $db, int $user_id, int $workout_id): ?array
+    {
+        $undone = undo_workout_gamification($db, $user_id, $workout_id);
+        $workout = new WorkoutHistory($db);
+        $workout->id = $workout_id;
+        $workout->user_id = $user_id;
+        if (!$workout->delete()) {
+            throw new Exception("Impossibile cancellare l'allenamento");
+        }
+        return $workout->deleted_rows > 0 ? $undone : null;
     }
 } 
