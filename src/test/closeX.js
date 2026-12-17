@@ -41,7 +41,8 @@ export const expectXActsLikeCancel = (dialog, cancelName, onClose) => {
 
 // Una finestra che si sta chiudendo resta nel documento per la dissolvenza, quindi cercarla subito dopo il clic non prova niente; ma
 // MUI porta subito a `opacity: 0` (stile in riga) il contenitore e il fondale. Aperta davvero vuol dire che il contenitore non è
-// trasparente: il controllo è sincrono e vale anche per le finestre dentro una pagina, dove il fuoco non ne esce.
+// trasparente: il controllo è sincrono e vale anche per le finestre dentro una pagina, dove il fuoco non ne esce. Non vede una
+// chiusura che parte dopo il gesto (un gestore che chiude dopo un `await`): le guardie di oggi sono tutte sincrone.
 export const expectDialogStillOpen = (dialog) => {
   expect(dialog.isConnected).toBe(true);
   expect(dialog.closest('.MuiDialog-container').style.opacity).not.toBe('0');
@@ -58,28 +59,31 @@ export const expectXBlocked = (dialog, onClose) => {
   expectDialogStillOpen(dialog);
 };
 
-// Come si controlla che la finestra sia aperta o chiusa (secondo parametro di `itHoldsDismissWhileBusy`), a seconda di chi la chiude:
+// Come si controlla che la finestra sia aperta o chiusa (ultimo parametro di `itHoldsDismissWhileBusy`), a seconda di chi la chiude:
 // una finestra con un `onClose` finto (il contesto della richiesta ha `onClose`: non chiamato = aperta, chiamato una volta = chiusa)...
-export const onCloseMockState = ({ onClose }, open) => {
-  if (open) expect(onClose).not.toHaveBeenCalled();
-  else expect(onClose).toHaveBeenCalledTimes(1);
+export const onCloseMockState = {
+  open: ({ onClose }) => expect(onClose).not.toHaveBeenCalled(),
+  closed: ({ onClose }) => expect(onClose).toHaveBeenCalledTimes(1),
 };
 // ...e una finestra dentro una pagina, che si chiude da sé (aperta = non in dissolvenza, chiusa = tolta dal documento)
-export const inPageDialogState = (_context, open) => (open
-  ? expectDialogStillOpen(screen.getByRole('dialog'))
-  : waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()));
+export const inPageDialogState = {
+  open: () => expectDialogStillOpen(screen.getByRole('dialog')),
+  closed: () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()),
+};
 
-// Con la richiesta in corso (e «Annulla» spento) Esc e il clic fuori non chiudono; a richiesta finita «Annulla» si riaccende e il gesto chiude.
-// `start()` porta la finestra alla richiesta in corso e dà il contesto che passa agli altri due, `finish(context)` fa finire la richiesta,
-// `state(context, open)` controlla che la finestra sia aperta (`open` vero) o chiusa.
+// Con la richiesta in corso (e «Annulla» spento) Esc e il clic fuori non chiudono; a richiesta finita «Annulla» si riaccende, la finestra
+// è ancora aperta (non l'ha chiusa la fine della richiesta) e il gesto la chiude. `start()` porta la finestra alla richiesta in corso e dà
+// il contesto che passa agli altri, `finish(context)` fa finire la richiesta, `state.open(context)` e `state.closed(context)` controllano
+// che la finestra sia aperta o chiusa.
 export const itHoldsDismissWhileBusy = (what, start, finish, state) => {
   it.each(DISMISS_GESTURES)(`${what} %s non chiude; a richiesta finita chiude di nuovo`, async (_route, dismiss) => {
     const context = await start();
     dismiss(screen.getByRole('dialog'));
-    await state(context, true);
+    await state.open(context);
     await finish(context);
     await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla' }).disabled).toBe(false));
+    await state.open(context);
     dismiss(screen.getByRole('dialog'));
-    await state(context, false);
+    await state.closed(context);
   });
 };
