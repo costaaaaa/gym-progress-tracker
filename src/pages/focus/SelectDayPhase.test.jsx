@@ -128,6 +128,15 @@ describe('riga degli strumenti della serie', () => {
     expect(within(dialog).queryAllByRole('button')).toEqual([close]);
   });
 
+  // La finestra «Strumenti» non porta DIALOG_TEXT_SX: il titolo si spezza da solo, così a 320 px e al 200% non finisce sotto la X
+  it('il titolo della finestra spezza le parole lunghe anche se la finestra non lo fa', async () => {
+    renderPhase(1);
+    fireEvent.click(row());
+    const dialog = await screen.findByRole('dialog', { name: 'Strumenti della serie' });
+    expect(getComputedStyle(dialog).overflowWrap).not.toBe('anywhere');
+    expect(getComputedStyle(within(dialog).getByRole('heading', { name: 'Strumenti della serie' })).overflowWrap).toBe('anywhere');
+  });
+
   it('Esc chiude la finestra e il fuoco torna alla riga', async () => {
     renderPhase(1);
     row().focus();

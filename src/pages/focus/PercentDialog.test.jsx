@@ -26,6 +26,13 @@ describe('PercentDialog', () => {
     expect(within(dialog).getByText('Il migliore delle ultime 4 sessioni.')).toBeTruthy();
   });
 
+  // Come su `main` (DialogTitle semplice): il titolo ha 4 px sotto (pb: 0.5) e il contenuto 0 sopra, così il nome dell'esercizio sta a 4 px
+  it('lo spazio tra il titolo e il nome dell\'esercizio è quello di prima: 4 px sotto il titolo, 0 sopra il contenuto', () => {
+    mount();
+    expect(getComputedStyle(screen.getByRole('heading', { name: 'Percentuali' })).paddingBottom).toBe('4px');
+    expect(getComputedStyle(document.querySelector('.MuiDialogContent-root')).paddingTop).toBe('0px');
+  });
+
   it('il passo del carico segue l\'attrezzo dell\'esercizio e l\'unità quella passata', () => {
     mount({ oneRmKg: 103.3, equipment: 'manubri' });
     expect(within(screen.getByRole('dialog')).getAllByRole('cell')[0].textContent).toBe('103,5 kg');
