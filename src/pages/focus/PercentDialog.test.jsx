@@ -26,11 +26,18 @@ describe('PercentDialog', () => {
     expect(within(dialog).getByText('Il migliore delle ultime 4 sessioni.')).toBeTruthy();
   });
 
-  // Come su `main` (DialogTitle semplice): il titolo ha 4 px sotto (pb: 0.5) e il contenuto 0 sopra, così il nome dell'esercizio sta a 4 px
-  it('lo spazio tra il titolo e il nome dell\'esercizio è quello di prima: 4 px sotto il titolo, 0 sopra il contenuto', () => {
+  // Come su `main` (DialogTitle semplice): il titolo ha 4 px sotto (pb: 0.5) e il contenuto 0 sopra. Perché il nome dell'esercizio resti
+  // a 4 px la testata non deve allungarsi: il riquadro della X è alto una riga del titolo e parte dove parte quella riga (jsdom non
+  // impagina: la distanza vera si vede solo a schermo)
+  it('il titolo ha 4 px sotto, il contenuto 0 sopra e la X non allunga la testata', () => {
     mount();
-    expect(getComputedStyle(screen.getByRole('heading', { name: 'Percentuali' })).paddingBottom).toBe('4px');
+    const heading = getComputedStyle(screen.getByRole('heading', { name: 'Percentuali' }));
+    expect(heading.paddingBottom).toBe('4px');
     expect(getComputedStyle(document.querySelector('.MuiDialogContent-root')).paddingTop).toBe('0px');
+    const line = getComputedStyle(screen.getByRole('button', { name: 'Chiudi' }).parentElement);
+    expect(line.marginTop).toBe(heading.paddingTop);
+    expect(parseFloat(line.height)).toBeCloseTo(parseFloat(heading.fontSize) * parseFloat(heading.lineHeight), 5);
+    expect(parseFloat(line.marginBottom)).toBe(0);
   });
 
   it('il passo del carico segue l\'attrezzo dell\'esercizio e l\'unità quella passata', () => {

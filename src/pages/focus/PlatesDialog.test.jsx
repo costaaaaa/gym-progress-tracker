@@ -8,6 +8,7 @@ import { plannedPlates } from './platesWords';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import { json } from '../../test/dom';
+import { expectFocusReturnsToOpenerOnClose } from '../../test/focusReturn';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -541,17 +542,10 @@ describe('il perché del suggerimento', () => {
   });
 
   it('chiusa con la X, il fuoco torna al pulsante che aveva aperto la finestra', async () => {
-    onDisableSuggested.mockResolvedValue(true);
-    render(<Page />);
-    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const opener = screen.getByRole('button', { name: 'Riapri' });
-    opener.focus();
-    fireEvent.click(opener);
-    expect(screen.getByRole('dialog', { name: 'Dischi' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(opener);
+    auth.value = { user: { id: 1 }, weightUnit: 'kg', updateUser: () => {} };
+    await expectFocusReturnsToOpenerOnClose(({ open, onClose: close }) => (
+      <PlatesDialog open={open} onClose={close} weightInput="100" weightUnit="kg" barKey="olympic" onChooseBar={onChooseBar} suggestion={UP} />
+    ));
   });
 
   it('l\'errore di un salvataggio fallito non resta quando la finestra si riapre', async () => {

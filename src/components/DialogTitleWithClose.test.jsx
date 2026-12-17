@@ -53,15 +53,40 @@ describe('DialogTitleWithClose', () => {
     expect(getComputedStyle(screen.getByRole('heading')).overflowWrap).toBe('anywhere');
   });
 
-  // Il centro della X (margine sopra + metà dei 44 px) sta sul centro della prima riga del titolo (padding sopra + metà della riga):
-  // i numeri si leggono dallo stile calcolato del titolo, dal tema, non da una cifra scritta qui
-  it('la X è centrata sulla prima riga del titolo a 100%', () => {
+  // jsdom non impagina: si prova che il riquadro della X è una riga come la prima del titolo (stesso carattere e interlinea, letti dallo
+  // stile calcolato del titolo, alto una riga, con sopra lo stesso spazio che il titolo ha come padding) e che la X ci sta centrata.
+  // Così la X segue la prima riga anche con il testo ingrandito e il riquadro non è mai più alto della riga del titolo.
+  it('la X sta centrata in un riquadro alto e posto come la prima riga del titolo', () => {
     mount();
     const heading = getComputedStyle(screen.getByRole('heading'));
-    const close = getComputedStyle(screen.getByRole('button', { name: 'Chiudi' }));
-    const fontSizePx = heading.fontSize.endsWith('rem') ? parseFloat(heading.fontSize) * 16 : parseFloat(heading.fontSize);
-    const firstLineCentre = parseFloat(heading.paddingTop) + (fontSizePx * parseFloat(heading.lineHeight)) / 2;
-    expect(parseFloat(close.marginTop) + parseFloat(close.height) / 2).toBeCloseTo(firstLineCentre, 5);
+    const line = getComputedStyle(screen.getByRole('button', { name: 'Chiudi' }).parentElement);
+    expect(line.fontSize).toBe(heading.fontSize);
+    expect(line.lineHeight).toBe(heading.lineHeight);
+    expect(parseFloat(line.height)).toBeCloseTo(parseFloat(heading.fontSize) * parseFloat(heading.lineHeight), 5);
+    expect(line.marginTop).toBe(heading.paddingTop);
+    expect(line.display).toBe('flex');
+    expect(line.alignItems).toBe('center');
+    expect(line.flexShrink).toBe('0');
+  });
+
+  // Con `dividers` MUI lascia il padding sopra il contenuto anche dopo un DialogTitle: qui uguale
+  it('un contenuto con `dividers` tiene il suo spazio sopra, come dopo il DialogTitle semplice', () => {
+    const paddingTopOfContent = (title) => {
+      const { unmount } = render(
+        <ThemeModeProvider>
+          <Dialog open aria-labelledby="t">
+            {title}
+            <DialogContent dividers>Il contenuto</DialogContent>
+          </Dialog>
+        </ThemeModeProvider>,
+      );
+      const padding = getComputedStyle(document.querySelector('.MuiDialogContent-root')).paddingTop;
+      unmount();
+      return padding;
+    };
+    const plain = paddingTopOfContent(<DialogTitle id="t">Percentuali</DialogTitle>);
+    expect(plain).not.toBe('0px');
+    expect(paddingTopOfContent(<DialogTitleWithClose id="t" onClose={() => {}}>Percentuali</DialogTitleWithClose>)).toBe(plain);
   });
 
   // MUI toglie il padding sopra DialogContent quando segue subito un DialogTitle: con il Box della X in mezzo la regola non scatta
