@@ -2,10 +2,13 @@
 // Eseguito da tests/sostituisci_allenamento_concorrenza.sh (serve un database con lo schema del repo).
 // Argomenti: cartella backend da provare, fase.
 //
-// workout/record_workout.php con replaces_workout_id, con altre richieste dello stesso utente in corso: il lock della riga
-// di gamification è la prima istruzione della transazione di ogni salvataggio, e tutto quello che la sostituzione legge
-// viene dopo. Una seconda connessione tiene quel lock mentre la sostituzione parte e aspetta; quando lo rilascia
-// (dopo aver salvato un altro allenamento, o cancellato quello da sostituire) la sostituzione deve vederlo.
+// workout/record_workout.php con replaces_workout_id, con altre richieste dello stesso utente in corso. Ordine dei lock di
+// ogni salvataggio: se c'è exercise_bars prima la riga dell'utente in gym_users (FOR UPDATE), poi la riga di gamification, e
+// tutto quello che la transazione legge viene dopo (senza exercise_bars la gamification è la prima istruzione).
+// Una seconda connessione tiene il lock di gamification mentre la sostituzione parte e aspetta; quando lo rilascia
+// (dopo aver salvato un altro allenamento, o cancellato quello da sostituire) la sostituzione deve vederlo. Lo stesso per
+// workout_history/delete.php (404 se l'allenamento è sparito nel frattempo). In più, richieste insieme con exercise_bars
+// (sostituzione e salvataggi normali) non vanno in deadlock.
 $backend = $argv[1];
 require $backend . '/config/database.php';
 require __DIR__ . '/lib/http_test.php';
