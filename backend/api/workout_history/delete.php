@@ -42,9 +42,8 @@ try {
     $preview = !empty($data->preview);
     $db->beginTransaction();
     try {
-        $undone = undo_workout_gamification($db, $user_id, (int) $workout_history->id);
-        $deleted = $workout_history->delete();
-        if ($deleted && !$preview) {
+        $undone = WorkoutHistory::deleteUndoingGamification($db, $user_id, (int) $workout_history->id);
+        if ($undone !== null && !$preview) {
             $db->commit();
         } else {
             $db->rollBack();
@@ -54,19 +53,20 @@ try {
         throw $e;
     }
 
-    if ($deleted) {
+    if ($undone === null) {
+        // Cancellato nel frattempo da un'altra richiesta
+        http_response_code(404);
+        echo json_encode([
+            'success' => false,
+            'message' => t_server('history.not_found')
+        ]);
+    } else {
         http_response_code(200);
         echo json_encode(array_merge([
             'success' => true,
             'preview' => $preview,
             'message' => $preview ? t_server('history.delete_preview') : t_server('history.deleted')
         ], $undone));
-    } else {
-        http_response_code(503);
-        echo json_encode([
-            'success' => false,
-            'message' => t_server('history.delete_failed')
-        ]);
     }
 } catch (Exception $e) {
     error_log("Delete workout history error: " . $e->getMessage());
