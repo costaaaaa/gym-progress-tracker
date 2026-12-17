@@ -1,6 +1,6 @@
-// Finestra «Serie fatte» del Focus con il testo al 200% (WCAG 1.4.4): niente scorrimento orizzontale, le righe vanno a capo.
-// jsdom non fa il layout: si controlla la struttura, la prova vera è la misura in browser
-import { describe, it, expect } from 'vitest';
+// Finestra «Serie fatte» del Focus: la X «Chiudi» in testata (niente pulsanti in fondo) e il testo al 200% (WCAG 1.4.4): niente
+// scorrimento orizzontale, le righe vanno a capo. jsdom non fa il layout: si controlla la struttura, la prova vera è la misura in browser
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
@@ -25,7 +25,7 @@ describe('testo al 200%', () => {
     await renderDialog();
     const paper = screen.getByRole('dialog');
     expect(getComputedStyle(paper).overflowWrap).toBe('anywhere');
-    // Nessun contenitore: l'unico bottone in fondo non ha regole a contenitore
+    // Nessun contenitore: non ci sono pulsanti in fondo che vadano a capo
     expect(isInlineContainer(paper)).toBe(false);
   });
 
@@ -55,5 +55,60 @@ describe('testo al 200%', () => {
     expect(containerRulesOf(techniques)).toEqual([
       { query: '(max-width: calc(12rem + 6px - 0.01px))', body: 'grid-template-columns:repeat(1, minmax(0, 1fr));' },
     ]);
+  });
+});
+
+describe('chiusura', () => {
+  const SET = { setNumber: 1, weight: 62.5, reps: 8, intensity_technique: null, is_warmup: false };
+  const show = ({ onClose = noop, onEditSet = noop, startEditing, sets = [SET] } = {}) => {
+    localStorage.setItem('themeMode', 'light');
+    return render(
+      <ThemeModeProvider>
+        <SetsDoneDialog open onClose={onClose} exercise={exercise} weightUnit="kg" techniqueOn onEditSet={onEditSet}
+          startEditing={startEditing} sets={sets} />
+      </ThemeModeProvider>
+    );
+  };
+  const closeButton = () => screen.getByRole('button', { name: 'Chiudi' });
+
+  it('«Chiudi» è la X in testata, da 44 px, fuori dal titolo che dà il nome alla finestra; in fondo non c\'è la riga dei pulsanti', () => {
+    show();
+    const dialog = screen.getByRole('dialog', { name: 'Serie fatte' });
+    expect(getComputedStyle(closeButton()).height).toBe('44px');
+    expect(within(dialog).getByRole('heading', { name: 'Serie fatte' }).contains(closeButton())).toBe(false);
+    expect(dialog.querySelector('.MuiDialogActions-root')).toBeNull();
+    expect(within(dialog).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? 'riga')).toEqual(['Chiudi', 'riga']);
+  });
+
+  it.each([
+    ['la X', () => fireEvent.click(closeButton())],
+    ['Esc', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
+    ['il clic fuori', () => fireEvent.click(document.querySelector('.MuiBackdrop-root'))],
+  ])('%s chiama onClose', (_name, act) => {
+    const onClose = vi.fn();
+    show({ onClose });
+    act();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('con una serie in correzione il titolo e la X restano: la X chiude la finestra, come Esc', () => {
+    const onClose = vi.fn();
+    show({ onClose, startEditing: 1 });
+    expect(screen.getByRole('group', { name: /Serie/ })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Serie fatte' })).toBeTruthy();
+    fireEvent.click(closeButton());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('con la correzione in attesa del server la X è aria-disabled, non disabled, e non chiude (neppure Esc e il clic fuori)', () => {
+    const onClose = vi.fn();
+    show({ onClose, startEditing: 1, onEditSet: () => new Promise(() => {}) });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    expect(closeButton().disabled).toBe(false);
+    expect(closeButton().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(closeButton());
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    fireEvent.click(document.querySelector('.MuiBackdrop-root'));
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

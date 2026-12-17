@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { visuallyHidden } from '@mui/utils';
-import { Box, ButtonBase, Dialog, DialogTitle, DialogContent, DialogActions, Button, Typography } from '@mui/material';
+import { Box, ButtonBase, Dialog, DialogContent, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import { slotLabel } from './slotLabel';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import SetCorrectionForm from '../../components/SetCorrectionForm';
 import { focusSetCorrectionAppearance } from './focusAppearance';
 import useSetCorrection from '../../hooks/useSetCorrection';
@@ -14,7 +15,8 @@ import { radius } from '../../theme/radius';
 import { DIALOG_TEXT_SX } from '../../theme/dialogActionsWrap';
 
 // Le serie fatte dell'esercizio (le saltate non ci sono; dopo il salvataggio dell'allenamento mancano anche quelle senza id sul
-// server), nell'ordine in cui sono state fatte; una alla volta si apre in modifica. Dopo il salvataggio dell'allenamento «Salva»
+// server), nell'ordine in cui sono state fatte; una alla volta si apre in modifica. Si chiude con la X in testata (nessun pulsante in
+// fondo), che con una riga in modifica resta dov'è e chiude tutta la finestra, come Esc. Dopo il salvataggio dell'allenamento «Salva»
 // aspetta il server (bottone occupato, errore nel modulo) e la finestra non si chiude finché non risponde.
 // L'esito si legge qui dentro: la pagina dietro la finestra è nascosta ai lettori di schermo.
 // `announcement` (facoltativo): testo letto dal lettore di schermo in una regione live dentro la finestra, perché la regione della
@@ -25,7 +27,7 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, 
   const { editing, saving, error, message, open, close, save, rowRef } = correction;
   return (
     <>
-      <DialogTitle id="sets-done-title" sx={{ color: colors.text }}>{t('focus.done_sets.title')}</DialogTitle>
+      <DialogTitleWithClose id="sets-done-title" onClose={onClose} blocked={saving} sx={{ color: colors.text }}>{t('focus.done_sets.title')}</DialogTitleWithClose>
       <DialogContent>
         {sets.length === 0 ? (
           <Typography sx={{ color: colors.textSecondary }}>{t('focus.done_sets.empty')}</Typography>
@@ -65,16 +67,11 @@ function SetsDoneContent({ exercise, sets, weightUnit, techniqueOn, correction, 
         <Typography role="status" variant="body2" sx={{ color: colors.text, mt: message ? 1 : 0 }}>{message}</Typography>
         {announcement !== undefined && <Box role="status" sx={visuallyHidden}>{announcement}</Box>}
       </DialogContent>
-      <DialogActions>
-        {/* Occupato ma non spento, come «Salva» nel modulo: il fuoco resta sul bottone */}
-        <Button onClick={saving ? undefined : onClose} aria-disabled={saving || undefined}
-          sx={{ color: colors.text, minHeight: 44, '&[aria-disabled="true"]': { opacity: 0.5 } }}>{t('common.close')}</Button>
-      </DialogActions>
     </>
   );
 }
 
-// Possiede la finestra e lo stato della correzione, così «Chiudi», Esc e lo sfondo leggono lo stesso `saving`: mentre una
+// Possiede la finestra e lo stato della correzione, così la X, Esc e lo sfondo leggono lo stesso `saving`: mentre una
 // correzione aspetta il server la finestra non si chiude (il modulo e l'errore che può arrivare devono restare).
 function SetsDoneDialogSession({ open, onClose, onEditSet, startEditing, ...content }) {
   const { colors } = useFocusColors();
