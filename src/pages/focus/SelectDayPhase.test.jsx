@@ -117,6 +117,26 @@ describe('riga degli strumenti della serie', () => {
     await waitFor(() => expect(document.activeElement).toBe(row()));
   });
 
+  it('«Chiudi» è la X in testata, da 44 px, fuori dal titolo che dà il nome alla finestra; in fondo non c\'è nessun pulsante', async () => {
+    renderPhase(1);
+    fireEvent.click(row());
+    const dialog = await screen.findByRole('dialog', { name: 'Strumenti della serie' });
+    const close = within(dialog).getByRole('button', { name: 'Chiudi' });
+    expect(getComputedStyle(close).height).toBe('44px');
+    expect(within(dialog).getByRole('heading', { name: 'Strumenti della serie' }).contains(close)).toBe(false);
+    expect(dialog.querySelector('.MuiDialogActions-root')).toBeNull();
+    expect(within(dialog).queryAllByRole('button')).toEqual([close]);
+  });
+
+  // La finestra «Strumenti» non porta DIALOG_TEXT_SX: il titolo si spezza da solo, così a 320 px e al 200% non finisce sotto la X
+  it('il titolo della finestra spezza le parole lunghe anche se la finestra non lo fa', async () => {
+    renderPhase(1);
+    fireEvent.click(row());
+    const dialog = await screen.findByRole('dialog', { name: 'Strumenti della serie' });
+    expect(getComputedStyle(dialog).overflowWrap).not.toBe('anywhere');
+    expect(getComputedStyle(within(dialog).getByRole('heading', { name: 'Strumenti della serie' })).overflowWrap).toBe('anywhere');
+  });
+
   it('Esc chiude la finestra e il fuoco torna alla riga', async () => {
     renderPhase(1);
     row().focus();

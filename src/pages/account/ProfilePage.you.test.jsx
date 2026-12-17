@@ -172,9 +172,9 @@ describe('il gruppo «Tu»: le finestre', () => {
 
   it.each([
     ['Data di nascita', 'textbox', ['Annulla', 'Salva']],
-    ['Sesso', 'radiogroup', ['Chiudi']],
+    ['Sesso', 'radiogroup', []],
     ['Inizio allenamento', 'textbox', ['Annulla', 'Salva']],
-  ])('«%s» apre la sua finestra, col titolo come nome, con il suo controllo (%s), a 16 px, e il piede ha %j', async (name, role, buttons) => {
+  ])('«%s» apre la sua finestra, col titolo come nome, con il suo controllo (%s), a 16 px, e i pulsanti in fondo sono %j', async (name, role, buttons) => {
     mockPointer(true);
     await mount();
     const dialog = open(name);
@@ -185,7 +185,9 @@ describe('il gruppo «Tu»: le finestre', () => {
     // la tacca del bordo (legend) non è testo disegnato, e l'etichetta del campo data è ritagliata (la prova sopra)
     expect(textBelow(screen.getByRole('dialog'), 16, '.MuiChip-root, legend, .MuiInputLabel-root')).toEqual([]);
     const footer = screen.getByRole('dialog').querySelector('.MuiDialogActions-root');
-    expect([...footer.querySelectorAll('button')].map((b) => b.textContent)).toEqual(buttons);
+    expect(footer ? [...footer.querySelectorAll('button')].map((b) => b.textContent) : []).toEqual(buttons);
+    // senza «Salva» il piede non c'è e «Chiudi» è la X in testata; con «Salva» la X non c'è
+    expect(screen.queryByRole('button', { name: 'Chiudi' }) !== null).toBe(buttons.length === 0);
   });
 
   it.each([

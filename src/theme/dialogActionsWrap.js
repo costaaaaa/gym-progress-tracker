@@ -14,8 +14,8 @@
 //     dialogo (`Paper`), larga al massimo 600 px: a 200% sono al massimo 18,75rem anche su un tablet.
 // Chi ha dei pulsanti che vanno a capo passa `actionsSx` alla riga dei pulsanti, `paperSx` alla finestra e, con
 // SHRINK_DIALOG_WRAP, `rootSx` alla radice del Dialog (con lo spread quando il componente le accetta: Conferma ripetizioni,
-// Condividi; Uscita, peso suggerito e selettore le passano una per una). Chi ha un solo pulsante (Plus, Serie fatte) usa solo
-// `DIALOG_TEXT_SX` nella sua finestra.
+// Condividi; Uscita, peso suggerito e selettore le passano una per una). Chi ha un solo pulsante (Plus) o nessuno,
+// perché si chiude con la X in testata (Percentuali, Dischi, Serie fatte), usa solo `DIALOG_TEXT_SX` nella sua finestra.
 export const NARROW = '@container (max-width: 19rem)';
 
 export const DIALOG_TEXT_SX = { overflowWrap: 'anywhere' };

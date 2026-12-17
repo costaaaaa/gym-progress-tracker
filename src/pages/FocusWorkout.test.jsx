@@ -3153,7 +3153,7 @@ describe('pallini e «Serie fatte» (F3)', () => {
       await startDay('Push');
       const dialog = await openDone();
       expect(dialog.getByText('Ancora nessuna serie fatta in questo esercizio.')).toBeTruthy();
-      expect(dialog.queryAllByRole('button').map((b) => b.textContent)).toEqual(['Chiudi']);
+      expect(dialog.queryAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Chiudi']);
       await closeDone();
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(document.activeElement).toBe(doneButton());
@@ -3169,7 +3169,7 @@ describe('pallini e «Serie fatte» (F3)', () => {
       click('Salta timer');
       await chooseAction('Salta serie');
       const dialog = await openDone();
-      const rows = dialog.getAllByRole('button').filter((b) => b.textContent !== 'Chiudi');
+      const rows = dialog.getAllByRole('button').filter((b) => b.getAttribute('aria-label') !== 'Chiudi');
       expect(rows.map((b) => b.textContent.replace(/\s/g, ' '))).toEqual(['Riscaldamento 120 kg × 10', 'Serie 160 kg × 5Rest pause']);
       expect(dialog.queryByText('Serie 2')).toBeNull();
       rows.forEach((b) => expect(parseInt(getComputedStyle(b).minHeight, 10)).toBeGreaterThanOrEqual(44));

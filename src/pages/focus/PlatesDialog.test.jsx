@@ -8,6 +8,7 @@ import { plannedPlates } from './platesWords';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import { json } from '../../test/dom';
+import { expectFocusReturnsToOpenerOnClose } from '../../test/focusReturn';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -186,7 +187,8 @@ describe('libbre', () => {
 describe('il disegno', () => {
   it('è decorativo (aria-hidden) e ha un disco disegnato per ogni disco, con l\'etichetta sotto', () => {
     mount({ weight: '95' });
-    const svg = document.querySelector('svg');
+    // il disegno del bilanciere, non l'icona della X in testata
+    const svg = document.querySelector('rect[data-plate]').closest('svg');
     expect(svg.closest('[aria-hidden="true"]')).toBeTruthy();
     expect([...svg.querySelectorAll('rect[data-plate]')].map((r) => r.getAttribute('data-plate'))).toEqual(['20', '15', '2.5']);
     expect([...svg.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['20', '15', '2,5']);
@@ -356,7 +358,25 @@ describe('inglese, chiusura e testo ingrandito', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('la finestra a tutta larghezza con un solo pulsante spezza il testo lungo, come «Serie fatte»', () => {
+  it('«Chiudi» è la X in testata, fuori dal titolo che dà il nome alla finestra: in fondo non c\'è nessun pulsante «Chiudi» né riga dei pulsanti', () => {
+    mount();
+    const dialog = screen.getByRole('dialog', { name: 'Dischi' });
+    const close = within(dialog).getByRole('button', { name: 'Chiudi' });
+    expect(getComputedStyle(close).height).toBe('44px');
+    expect(within(dialog).getByRole('heading', { name: 'Dischi' }).contains(close)).toBe(false);
+    expect(dialog.querySelector('.MuiDialogActions-root')).toBeNull();
+  });
+
+  it.each([
+    ['Esc', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })],
+    ['il clic fuori', () => fireEvent.click(document.querySelector('.MuiBackdrop-root'))],
+  ])('%s chiude, come prima', (_name, act) => {
+    mount();
+    act();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('la finestra a tutta larghezza, senza pulsanti in fondo, spezza il testo lungo come «Serie fatte»', () => {
     mount();
     expect(getComputedStyle(screen.getByRole('dialog')).overflowWrap).toBe('anywhere');
   });
@@ -495,10 +515,16 @@ describe('il perché del suggerimento', () => {
     expect(onDisableSuggested).toHaveBeenCalledTimes(1);
     expect(disable().getAttribute('aria-busy')).toBe('true');
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(screen.getByRole('button', { name: 'Chiudi' }).disabled).toBe(true);
+    // La X è occupata ma non spenta (aria-disabled, non disabled: il fuoco non cade) e non chiude
+    const close = screen.getByRole('button', { name: 'Chiudi' });
+    expect(close.disabled).toBe(false);
+    expect(close.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(close);
+    fireEvent.click(document.querySelector('.MuiBackdrop-root'));
     expect(onClose).not.toHaveBeenCalled();
     finish(false);
     await waitFor(() => expect(disable().getAttribute('aria-busy')).toBe('false'));
+    expect(screen.getByRole('button', { name: 'Chiudi' }).getAttribute('aria-disabled')).toBeNull();
   });
 
   it('l\'avviso c\'è una volta sola, anche se la finestra si riapre', async () => {
@@ -513,6 +539,13 @@ describe('il perché del suggerimento', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(onSuggestedOff).toHaveBeenCalledTimes(1);
+  });
+
+  it('chiusa con la X, il fuoco torna al pulsante che aveva aperto la finestra', async () => {
+    auth.value = { user: { id: 1 }, weightUnit: 'kg', updateUser: () => {} };
+    await expectFocusReturnsToOpenerOnClose(({ open, onClose: close }) => (
+      <PlatesDialog open={open} onClose={close} weightInput="100" weightUnit="kg" barKey="olympic" onChooseBar={onChooseBar} suggestion={UP} />
+    ));
   });
 
   it('l\'errore di un salvataggio fallito non resta quando la finestra si riapre', async () => {

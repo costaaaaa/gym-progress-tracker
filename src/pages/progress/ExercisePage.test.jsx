@@ -386,7 +386,11 @@ describe('tabella delle percentuali (#149)', () => {
     expect(topValue()).toBe('90 kg');
     expect(within(dialog()).getByRole('table', { name: 'Carichi e ripetizioni per percentuale del 1RM' })).toBeTruthy();
     expect(loads()).toEqual(['90', '85', '80', '77,5', '72,5', '67,5', '62,5', '57,5', '55'].map((n) => `${n}${NBSP}kg`));
-    expect(within(dialog()).getByRole('button', { name: 'Chiudi' })).toBeTruthy();
+    // «Chiudi» è la X in testata, fuori dal titolo che dà il nome alla finestra; in fondo non c'è nessun pulsante
+    const close = within(dialog()).getByRole('button', { name: 'Chiudi' });
+    expect(within(dialog()).getAllByRole('button')).toEqual([close]);
+    expect(within(dialog()).getByRole('heading', { name: 'Percentuali' }).contains(close)).toBe(false);
+    expect(dialog().querySelector('.MuiDialogActions-root')).toBeNull();
   });
 
   it('conta solo le ultime quattro sessioni: una più vecchia e più pesante resta fuori', async () => {

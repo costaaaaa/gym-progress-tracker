@@ -1,8 +1,9 @@
-// Il guscio delle finestre delle impostazioni: titolo, «Chiudi» (o «Annulla» e «Salva» per i campi da confermare) e il
-// divieto di chiudere mentre si salva.
+// Il guscio delle finestre delle impostazioni: titolo con la X «Chiudi» in testata (o «Annulla» e «Salva» in fondo per i campi da
+// confermare) e il divieto di chiudere mentre si salva.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
+import { expectFocusReturnsToOpenerOnClose } from '../test/focusReturn';
 import SettingDialog from './SettingDialog';
 
 beforeEach(() => localStorage.setItem('themeMode', 'light'));
@@ -22,11 +23,16 @@ describe('SettingDialog', () => {
     expect(within(dialog).getByText('Il controllo')).toBeTruthy();
   });
 
-  it('«Chiudi» è un pulsante da 16 px e almeno 44 px di altezza', () => {
+  it('«Chiudi» è la X in testata, da 44×44 px, accanto al titolo e non dentro', () => {
     show();
-    const style = getComputedStyle(screen.getByRole('button', { name: 'Chiudi' }));
-    expect(style.fontSize).toBe('16px');
-    expect(parseInt(style.minHeight, 10)).toBeGreaterThanOrEqual(44);
+    const close = screen.getByRole('button', { name: 'Chiudi' });
+    const style = getComputedStyle(close);
+    expect(style.width).toBe('44px');
+    expect(style.height).toBe('44px');
+    expect(close.querySelector('[data-testid="CloseIcon"]')).toBeTruthy();
+    const heading = screen.getByRole('heading', { name: 'Unità di misura' });
+    expect(heading.contains(close)).toBe(false);
+    expect(heading.parentElement.contains(close)).toBe(true);
   });
 
   it('aperta c\'è; chiusa sparisce dal documento', async () => {
@@ -61,18 +67,24 @@ describe('SettingDialog', () => {
     expect(screen.getByRole('button', { name: 'Chiudi' }).getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('senza onSave il piede ha solo «Chiudi»: niente «Annulla» né «Salva»', () => {
+  it('chiusa con la X, il fuoco torna al pulsante che aveva aperto la finestra', () => expectFocusReturnsToOpenerOnClose(
+    ({ open, onClose }) => <SettingDialog open={open} title="Unità di misura" onClose={onClose}><p>Il controllo</p></SettingDialog>,
+  ));
+
+  it('senza onSave non c\'è il piede: l\'unico pulsante è la X «Chiudi» in testata', () => {
     show();
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Chiudi']);
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Chiudi']);
+    expect(screen.getByRole('dialog').querySelector('.MuiDialogActions-root')).toBeNull();
   });
 });
 
 describe('SettingDialog con onSave', () => {
   const saveButton = () => screen.getByRole('button', { name: 'Salva' });
 
-  it('il piede ha «Annulla» e «Salva» (pieno), da 16 px e almeno 44 px di altezza, e non «Chiudi»', () => {
+  it('il piede ha «Annulla» e «Salva» (pieno), da 16 px e almeno 44 px di altezza, e non c\'è la X «Chiudi»', () => {
     show({ onSave: () => {} });
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Annulla', 'Salva']);
+    expect(screen.queryByRole('button', { name: 'Chiudi' })).toBeNull();
     expect(saveButton().classList.contains('MuiButton-contained')).toBe(true);
     for (const name of ['Annulla', 'Salva']) {
       const style = getComputedStyle(screen.getByRole('button', { name }));

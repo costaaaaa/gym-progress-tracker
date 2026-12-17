@@ -25,13 +25,24 @@ const inTheme = (element) => <ThemeModeProvider>{element}</ThemeModeProvider>;
 
 describe('finestre di Account: il testo si spezza e i pulsanti vanno a capo', () => {
   it.each([
-    ['impostazione (Chiudi)', <SettingDialog open title="Unità di misura" onClose={noop}><p>Il controllo</p></SettingDialog>],
     ['impostazione (Annulla e Salva)', <SettingDialog open title="Obiettivo" onClose={noop} onSave={noop}><p>Il controllo</p></SettingDialog>],
     ['cambia indirizzo', <ChangeEmailDialog open onClose={noop} />],
     ['elimina account', <DeleteAccountDialog open onClose={noop} onDeleted={noop} />],
   ])('%s', (_name, element) => {
     render(inTheme(element));
     expect(dialogReflows({ grown: true })).toBe(true);
+  });
+
+  // Senza piede (la X «Chiudi» è in testata) non ci sono pulsanti da mandare a capo: resta il testo che si spezza e il titolo che va a
+  // capo accanto alla X, che non si restringe
+  it('impostazione (la X in testata, senza piede)', () => {
+    render(inTheme(<SettingDialog open title="Unità di misura" onClose={noop}><p>Il controllo</p></SettingDialog>));
+    const paper = screen.getByRole('dialog');
+    expect(getComputedStyle(paper).overflowWrap).toBe('anywhere');
+    expect(isInlineContainer(paper)).toBe(true);
+    expect(paper.querySelector('.MuiDialogActions-root')).toBeNull();
+    expect(getComputedStyle(screen.getByRole('heading')).minWidth).toBe('0px');
+    expect(getComputedStyle(screen.getByRole('button', { name: 'Chiudi' })).flexShrink).toBe('0');
   });
 
   it('codice dell\'email: il testo si spezza (i pulsanti sono già in una riga che va a capo)', () => {

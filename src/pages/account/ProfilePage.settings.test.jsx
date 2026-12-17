@@ -677,10 +677,10 @@ describe('finestra «Strumenti della serie»: durante un salvataggio', () => {
 });
 
 describe('la finestra non porta pulsanti del profilo', () => {
-  it('nella finestra dell\'obiettivo solo 1-7, Default e Chiudi: niente «Annulla» né «Salva»', async () => {
+  it('nella finestra dell\'obiettivo solo la X «Chiudi» in testata, 1-7 e Default: niente «Annulla» né «Salva»', async () => {
     await mount();
     const dialog = open('Obiettivo settimanale');
-    expect(dialog.getAllByRole('button').map((b) => b.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', 'Default (3)', 'Chiudi']);
+    expect(dialog.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Chiudi', '1', '2', '3', '4', '5', '6', '7', 'Default (3)']);
   });
 });
 
