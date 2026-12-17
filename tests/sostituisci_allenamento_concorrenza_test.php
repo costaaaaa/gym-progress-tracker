@@ -82,27 +82,6 @@ function record($user, array $records, array $extra = [], $minutesAgo = 30)
     return api('POST', '/api/workout/record_workout.php', $user, saveBody($records, $extra, $minutesAgo));
 }
 
-// Una richiesta POST in un processo PHP a sé, che parte subito: ritorna l'handle per waitPost()
-function startPost($path, array $body, $auth, $startAt = 0.0)
-{
-    $script = '/tmp/so-par.php';
-    file_put_contents($script, '<?php $t = (float)$argv[1]; while (microtime(true) < $t) usleep(200);
-        $c = stream_context_create(["http" => ["method" => "POST", "header" => "Content-Type: application/json\r\n" . $argv[5], "content" => $argv[3], "ignore_errors" => true, "timeout" => 60]]);
-        $r = file_get_contents("http://127.0.0.1:" . $argv[2] . $argv[4], false, $c);
-        $h = function_exists("http_get_last_response_headers") ? http_get_last_response_headers() : ($http_response_header ?? []);
-        preg_match("/ (\d{3})/", $h[0] ?? "", $m); echo ($m[1] ?? 0), " ", $r;');
-    $pipes = [];
-    $proc = proc_open(['php', $script, (string) $startAt, (string) PORT_A, json_encode($body), $path, "Authorization: Bearer {$auth['bearer']}\r\n"],
-        [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
-    return [$proc, $pipes];
-}
-// [codice HTTP, JSON decodificato, corpo grezzo]
-function waitPost($handle)
-{
-    $raw = stream_get_contents($handle[1][1]);
-    proc_close($handle[0]);
-    return [(int) substr($raw, 0, 3), json_decode(substr($raw, 4), true), substr($raw, 4)];
-}
 // Aspetta (al massimo 10 s) che almeno una richiesta sia ferma su un lock del database
 function waitForLockWait()
 {
@@ -124,7 +103,7 @@ $idA = (int) ($a[1]['id'] ?? 0);
 
 $other->beginTransaction();
 $other->query("SELECT * FROM gym_user_gamification WHERE user_id = {$u['id']} FOR UPDATE");
-$r = startPost('/api/workout/record_workout.php', saveBody(sets($e0, 4, 30, 8, $day), ['replaces_workout_id' => $idA], 30), $u);
+$r = startPost(PORT_A, '/api/workout/record_workout.php', saveBody(sets($e0, 4, 30, 8, $day), ['replaces_workout_id' => $idA], 30), $u, 0.0, 60);
 check('(prova) la sostituzione aspetta un lock', waitForLockWait());
 // L'altra richiesta: un allenamento C di 15 minuti prima di A... con i suoi XP di sessione, già scritto e confermato
 dbSql($other, "INSERT INTO gym_workout_history (user_id, date, time_zone, duration_seconds) SELECT user_id, DATE_ADD(date, INTERVAL 5 MINUTE), time_zone, 1500 FROM gym_workout_history WHERE id = ?", [$idA]);
@@ -147,7 +126,7 @@ $a = record($v, sets($e0, 3, 20, 10, $dayV));
 $idA = (int) ($a[1]['id'] ?? 0);
 $other->beginTransaction();
 $other->query("SELECT * FROM gym_user_gamification WHERE user_id = {$v['id']} FOR UPDATE");
-$r = startPost('/api/workout/record_workout.php', saveBody(sets($e0, 4, 30, 8, $dayV), ['replaces_workout_id' => $idA]), $v);
+$r = startPost(PORT_A, '/api/workout/record_workout.php', saveBody(sets($e0, 4, 30, 8, $dayV), ['replaces_workout_id' => $idA]), $v, 0.0, 60);
 check('(prova) la sostituzione aspetta un lock', waitForLockWait());
 dbSql($other, "DELETE FROM gym_workout_history WHERE id = ?", [$idA]);
 $other->commit();
@@ -155,6 +134,24 @@ $res = waitPost($r);
 check('la sostituzione riesce (201)', $res[0] === 201 && ($res[1]['success'] ?? null) === true, $res[2]);
 check('replaced_workout_id è null: l\'ha cancellato l\'altra richiesta', array_key_exists('replaced_workout_id', $res[1] ?? []) && $res[1]['replaced_workout_id'] === null, $res[2]);
 check('in storico c\'è solo B', (int) scalar("SELECT COUNT(*) FROM gym_workout_history WHERE user_id = ?", [$v['id']]) === 1);
+
+echo "workout_history/delete.php: un'altra richiesta cancella l'allenamento mentre aspetta il lock\n";
+$z = newUser('soconc4');
+$dayZ = makeDay($z, $e0);
+$a = record($z, sets($e0, 3, 20, 10, $dayZ));
+$idA = (int) ($a[1]['id'] ?? 0);
+$gamBefore = rows("SELECT total_xp, level, lifetime_volume_kg FROM gym_user_gamification WHERE user_id = ?", [$z['id']]);
+$other->beginTransaction();
+$other->query("SELECT * FROM gym_user_gamification WHERE user_id = {$z['id']} FOR UPDATE");
+$r = startPost(PORT_A, '/api/workout_history/delete.php', ['id' => $idA], $z, 0.0, 60);
+check('(prova) la cancellazione aspetta un lock', waitForLockWait());
+dbSql($other, "DELETE FROM gym_workout_history WHERE id = ?", [$idA]);
+$other->commit();
+$res = waitPost($r);
+check('404 come per un allenamento già cancellato prima di chiamare', $res[0] === 404 && ($res[1]['success'] ?? null) === false, $res[2]);
+$again = api('POST', '/api/workout_history/delete.php', $z, ['id' => $idA]);
+check('(confronto) la stessa chiamata dopo, senza concorrenza: 404 uguale', $again[0] === 404 && ($again[1]['message'] ?? null) === ($res[1]['message'] ?? 'x'), $again[2]);
+check('XP, livello e volume non toccati dalla richiesta rifiutata', rows("SELECT total_xp, level, lifetime_volume_kg FROM gym_user_gamification WHERE user_id = ?", [$z['id']]) === $gamBefore);
 
 echo "Sostituzione e salvataggio normale dello stesso utente, insieme, con la scelta del bilanciere\n";
 // La sostituzione e il salvataggio che scrivono la scelta del bilanciere (gym_users FOR UPDATE) senza un ordine dei lock in comune
@@ -172,9 +169,9 @@ for ($round = 0; $round < 4; $round++) {
     $idA = (int) ($a[1]['id'] ?? 0);
     $go = microtime(true) + 1.0;
     $handles = [
-        startPost('/api/workout/record_workout.php', saveBody(sets($e0, 3, 25, 10, $dayW), $bars + ['replaces_workout_id' => $idA]), $w, $go),
-        startPost('/api/workout/record_workout.php', saveBody(sets($e0, 3, 22, 10, $dayW), $bars), $w, $go),
-        startPost('/api/workout/record_workout.php', saveBody(sets($e0, 3, 23, 10, $dayW), $bars), $w, $go),
+        startPost(PORT_A, '/api/workout/record_workout.php', saveBody(sets($e0, 3, 25, 10, $dayW), $bars + ['replaces_workout_id' => $idA]), $w, $go, 60),
+        startPost(PORT_A, '/api/workout/record_workout.php', saveBody(sets($e0, 3, 22, 10, $dayW), $bars), $w, $go, 60),
+        startPost(PORT_A, '/api/workout/record_workout.php', saveBody(sets($e0, 3, 23, 10, $dayW), $bars), $w, $go, 60),
     ];
     foreach ($handles as $h) {
         $x = waitPost($h);
