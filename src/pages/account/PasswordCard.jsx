@@ -10,7 +10,6 @@ import {
   DialogActions,
   DialogContent,
   DialogContentText,
-  DialogTitle,
 } from '@mui/material';
 import {
   Lock as LockIcon,
@@ -27,6 +26,7 @@ import useFocusField from '../../hooks/useFocusField';
 import useConfirmPassword from '../../hooks/useConfirmPassword';
 import ConfirmPasswordField from '../../components/Auth/ConfirmPasswordField';
 import PasswordToggle from '../../components/Auth/PasswordToggle';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 // Card della password: quando è stata cambiata l'ultima volta (da `account.password_changed_at`) e la finestra per
@@ -152,8 +152,8 @@ const PasswordCard = ({ account, notify }) => {
         </Box>
       </Card>
 
-      <Dialog open={openPasswordDialog} onClose={handleClosePasswordDialog} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-        <DialogTitle>{t('account.password.change')}</DialogTitle>
+      <Dialog open={openPasswordDialog} onClose={() => !changingPassword && handleClosePasswordDialog()} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+        <DialogTitleWithClose onClose={handleClosePasswordDialog} blocked={changingPassword}>{t('account.password.change')}</DialogTitleWithClose>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
             {t('account.password.intro')}

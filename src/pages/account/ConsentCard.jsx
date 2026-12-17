@@ -8,7 +8,6 @@ import {
   DialogActions,
   DialogContent,
   DialogContentText,
-  DialogTitle,
   Link,
 } from '@mui/material';
 import Switch from '@mui/material/Switch';
@@ -17,6 +16,7 @@ import { useTranslation, Trans } from 'react-i18next';
 import { legalPaths } from '../../i18n/paths';
 import { getConsents, setConsent } from '../../utils/consent';
 import ButtonSpinner from '../../components/ButtonSpinner';
+import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { SWITCH_SLOT } from '../../utils/switchStyles';
 import useDataExport from '../../hooks/useDataExport';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
@@ -110,7 +110,7 @@ const ConsentCard = ({ username, notify }) => {
       </Card>
 
       <Dialog open={revokeDialogOpen} onClose={() => !consentBusy && setRevokeDialogOpen(false)} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-        <DialogTitle>{t('account.revoke.title')}</DialogTitle>
+        <DialogTitleWithClose onClose={() => setRevokeDialogOpen(false)} blocked={consentBusy}>{t('account.revoke.title')}</DialogTitleWithClose>
         <DialogContent>
           <DialogContentText sx={{ mb: 2, color: 'text.primary' }}>
             <Trans i18nKey="account.revoke.body" components={{ strong: <strong /> }} />

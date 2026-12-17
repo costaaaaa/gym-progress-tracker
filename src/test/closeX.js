@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { fireEvent, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 
 // Controlli comuni alle finestre con una scelta (X in testata + pulsanti in fondo). `dialog` è l'elemento `role="dialog"`.
 
@@ -56,4 +56,11 @@ export const expectXBlocked = (dialog, onClose) => {
   fireEvent.click(x);
   if (onClose) expect(onClose).not.toHaveBeenCalled();
   expectDialogStillOpen(dialog);
+};
+
+// Per una finestra senza un `onClose` da spiare (una che sta dentro un'altra componente): una finestra che si chiude resta nel documento
+// per la dissolvenza (225 ms), quindi si aspetta più della dissolvenza e poi la finestra deve esserci ancora.
+export const expectDialogStillOpenAfterFade = async () => {
+  await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
+  expect(screen.getByRole('dialog')).toBeTruthy();
 };
