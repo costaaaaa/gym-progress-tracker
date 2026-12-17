@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   Dialog,
-  DialogTitle,
   DialogContent,
   DialogActions,
   Button,
@@ -24,6 +23,7 @@ import {
 } from '@mui/material';
 import InfoIcon from '@mui/icons-material/Info';
 import { API_BASE_URL } from '../config';
+import DialogTitleWithClose from './DialogTitleWithClose';
 import { useAuth } from '../context/AuthContext';
 import { FIELD_HEIGHT } from '../theme/fieldHeight';
 import { track } from '../utils/analytics';
@@ -214,7 +214,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
 
   return (
     <Dialog open={open} onClose={() => onClose(false)} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitle>{t('record.title')}</DialogTitle>
+      <DialogTitleWithClose onClose={() => onClose(false)}>{t('record.title')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
           <FormControl fullWidth>
@@ -389,7 +389,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
       </DialogActions>
 
       <Dialog open={!!unusualSet} onClose={() => setUnusualSet(null)} sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
-        <DialogTitle>{t('record.confirm_reps', { reps: unusualSet?.reps })}</DialogTitle>
+        <DialogTitleWithClose onClose={() => setUnusualSet(null)}>{t('record.confirm_reps', { reps: unusualSet?.reps })}</DialogTitleWithClose>
         <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
           <Button onClick={() => setUnusualSet(null)}>{t('record.fix')}</Button>
           <Button onClick={handleSubmit} variant="contained">{t('record.confirm_yes')}</Button>

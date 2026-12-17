@@ -1,10 +1,11 @@
 // Inserimento manuale di un allenamento: righe del riscaldamento della scheda (#67)
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import RecordWorkoutDialog from './RecordWorkoutDialog';
 import { json } from '../test/dom';
 import { plannedSets } from '../test/plannedSets';
 import { strayListChildren } from '../test/accessibleNames';
+import { closeX, expectXInHeader, expectXActsLikeCancel } from '../test/closeX';
 
 vi.mock('../utils/analytics', () => ({ track: vi.fn() }));
 // Unità di peso dell'utente: kg salvo i test che la cambiano
@@ -252,5 +253,42 @@ describe('tecniche offerte', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Negative' }));
     expect(second().textContent).toBe('Negative');
     expect(optionsOfRow(1)).not.toContain('Super set');
+  });
+});
+
+describe('chiusura con la X', () => {
+  it('la X «Chiudi» è in testata, «Annulla» e «Salva» restano in fondo', () => {
+    open();
+    expectXInHeader(screen.getByRole('dialog', { name: 'Registra allenamento' }), ['Annulla', 'Salva']);
+  });
+
+  it('la X chiude come «Annulla»: onClose(false)', () => {
+    const onClose = vi.fn();
+    render(<RecordWorkoutDialog open onClose={onClose} activePlan={basePlan} />);
+    const dialog = screen.getByRole('dialog', { name: 'Registra allenamento' });
+    expectXActsLikeCancel(dialog, 'Annulla', onClose);
+    expect(onClose).toHaveBeenCalledWith(false);
+  });
+
+  describe('conferma delle ripetizioni insolite', () => {
+    const NAME = 'Confermi 40 ripetizioni?';
+    const openConfirm = async () => {
+      open();
+      fill(2, '100', '40');
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salva' })); });
+      return screen.getByRole('dialog', { name: NAME });
+    };
+
+    it('la X è in testata, «Correggi» e «Sì, confermo» restano in fondo', async () => {
+      expectXInHeader(await openConfirm(), ['Correggi', 'Sì, confermo']);
+    });
+
+    it('la X chiude come «Correggi»: la conferma sparisce, la finestra resta e non si salva', async () => {
+      const dialog = await openConfirm();
+      fireEvent.click(closeX(dialog));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: NAME })).toBeNull());
+      await waitFor(() => expect(screen.getByRole('dialog', { name: 'Registra allenamento' })).toBeTruthy());
+      expect(fetchMock.mock.calls.some(([url]) => url.includes('record_workout.php'))).toBe(false);
+    });
   });
 });

@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
   Dialog,
-  DialogTitle,
   DialogContent,
   DialogActions,
   TextField,
@@ -20,6 +19,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { API_BASE_URL } from '../config';
+import DialogTitleWithClose from './DialogTitleWithClose';
 import { createExercise, errorMessage, findSimilarExercises, personalLabel } from '../api/exercises';
 import { rankExerciseMatches } from '../utils/exerciseCatalog';
 import { primaryMuscleOptions } from '../utils/muscleRules';
@@ -236,7 +236,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitle>{t('exercise_dialog.title')}</DialogTitle>
+      <DialogTitleWithClose onClose={onClose}>{t('exercise_dialog.title')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
           <FormControl fullWidth>

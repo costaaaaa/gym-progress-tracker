@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Dialog,
-  DialogTitle,
   DialogContent,
   DialogActions,
   Button,
@@ -17,6 +16,7 @@ import { achievementLabel } from '../i18n/labels';
 import { isClockString, clockDay } from '../utils/calendarDay';
 import { isoClock, differentZone, zoneCity } from '../utils/workoutTime';
 import ButtonSpinner from './ButtonSpinner';
+import DialogTitleWithClose from './DialogTitleWithClose';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
 
 // Codici d'errore di update_date.php → testo tradotto (il message del server è solo in italiano)
@@ -136,7 +136,7 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitle>{t('history.date.title')}</DialogTitle>
+      <DialogTitleWithClose onClose={onClose} blocked={loading}>{t('history.date.title')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
           <Typography variant="body1">
