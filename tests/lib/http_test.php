@@ -1,7 +1,8 @@
 <?php
 // Aiuti comuni dei test PHP con database e server (da includere con require, non da eseguire): check(),
-// startTestServer(), call(), authHeader() (l'header Authorization di un utente di prova), startPost() e waitPost() (una POST
-// in un processo a sé, il chiamante intanto fa altro), parallelPost() (più POST allo stesso istante) e finishTest(). Usato dai test PHP lanciati dai rispettivi .sh con
+// startTestServer(), call(), authHeader() (l'header Authorization di un utente di prova), startPost() e
+// waitPost() (una POST in un processo a sé, il chiamante intanto fa altro), parallelPost() (più POST allo
+// stesso istante) e finishTest(). Usato dai test PHP lanciati dai rispettivi .sh con
 // MySQL usa e getta (tests/lib/throwaway_mysql.sh). Alla fine il test stampa
 // «CONTROLLI <n> FALLITI <m>» (finishTest()) e esce con 1 se un controllo è fallito.
 
