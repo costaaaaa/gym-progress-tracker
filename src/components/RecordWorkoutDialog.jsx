@@ -212,9 +212,12 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
     return { SelectDisplayProps: { 'aria-labelledby': undefined, 'aria-label': name }, MenuProps: { MenuListProps: { 'aria-label': name } } };
   };
 
+  const closeWithoutSaving = () => onClose(false);
+  const closeRepsConfirm = () => setUnusualSet(null);
+
   return (
-    <Dialog open={open} onClose={() => onClose(false)} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitleWithClose onClose={() => onClose(false)}>{t('record.title')}</DialogTitleWithClose>
+    <Dialog open={open} onClose={closeWithoutSaving} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+      <DialogTitleWithClose onClose={closeWithoutSaving}>{t('record.title')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1 }}>
           <FormControl fullWidth>
@@ -378,7 +381,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
         {repsError && <Alert severity="error" sx={{ mt: 2 }}>{repsError}</Alert>}
       </DialogContent>
       <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
-        <Button onClick={() => onClose(false)}>{t('common.cancel')}</Button>
+        <Button onClick={closeWithoutSaving}>{t('common.cancel')}</Button>
         <Button 
           onClick={handleSave} 
           variant="contained" 
@@ -388,10 +391,10 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
         </Button>
       </DialogActions>
 
-      <Dialog open={!!unusualSet} onClose={() => setUnusualSet(null)} sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
-        <DialogTitleWithClose onClose={() => setUnusualSet(null)}>{t('record.confirm_reps', { reps: unusualSet?.reps })}</DialogTitleWithClose>
+      <Dialog open={!!unusualSet} onClose={closeRepsConfirm} sx={SHRINK_DIALOG_WRAP.rootSx} PaperProps={{ sx: SHRINK_DIALOG_WRAP.paperSx }}>
+        <DialogTitleWithClose onClose={closeRepsConfirm}>{t('record.confirm_reps', { reps: unusualSet?.reps })}</DialogTitleWithClose>
         <DialogActions sx={SHRINK_DIALOG_WRAP.actionsSx}>
-          <Button onClick={() => setUnusualSet(null)}>{t('record.fix')}</Button>
+          <Button onClick={closeRepsConfirm}>{t('record.fix')}</Button>
           <Button onClick={handleSubmit} variant="contained">{t('record.confirm_yes')}</Button>
         </DialogActions>
       </Dialog>

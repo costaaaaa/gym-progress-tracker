@@ -702,8 +702,7 @@ describe('dischi: la riga sotto i campi', () => {
       const dialog = openWhy();
       fireEvent.click(screen.getByRole('button', { name: 'Non suggerire più' }));
       await waitFor(() => expect(screen.getByRole('button', { name: 'Ok' }).disabled).toBe(true));
-      expectXBlocked(dialog);
-      expect(screen.getByRole('dialog', { name: 'Peso suggerito' })).toBeTruthy();
+      expectXBlocked(dialog); // senza `onClose` finto: la finestra è ancora aperta se il fuoco è ancora dentro
     });
   });
 });

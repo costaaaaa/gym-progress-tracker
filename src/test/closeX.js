@@ -39,12 +39,21 @@ export const expectXActsLikeCancel = (dialog, cancelName, onClose) => {
   expect(withoutEvents(onClose.mock.calls)).toEqual(viaX);
 };
 
-// Con la chiusura bloccata (richiesta in corso) la X è un pulsante normale con aria-disabled e non chiude: `onClose` (un mock) non
-// parte; se la finestra si chiude da sé, chi chiama controlla che resti aperta
+// Una finestra che si sta chiudendo resta nel documento per la dissolvenza, quindi cercarla subito dopo il clic non prova niente; ma il
+// fuoco ne è già uscito (torna a chi l'aveva aperta). Aperta davvero vuol dire che il fuoco è ancora dentro.
+export const expectDialogStillOpen = (dialog) => {
+  expect(dialog.isConnected).toBe(true);
+  // Il fuoco sta sul contenitore della finestra (non sul riquadro con `role="dialog"`) o su qualcosa dentro
+  expect(dialog.closest('.MuiDialog-root').contains(document.activeElement)).toBe(true);
+};
+
+// Con la chiusura bloccata (richiesta in corso) la X è un pulsante normale con aria-disabled e non chiude: `onClose` (un mock, se la
+// finestra lo ha) non parte e la finestra è ancora aperta (fuoco dentro). Per una finestra che si chiude da sé il secondo controllo è l'unico
 export const expectXBlocked = (dialog, onClose) => {
   const x = closeX(dialog);
   expect(x.disabled).toBe(false);
   expect(x.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(x);
   if (onClose) expect(onClose).not.toHaveBeenCalled();
+  expectDialogStillOpen(dialog);
 };

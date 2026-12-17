@@ -85,7 +85,8 @@ describe('SettingDialog con onSave', () => {
   it('il piede ha «Annulla» e «Salva» (pieno), da 16 px e almeno 44 px di altezza, e la X «Chiudi» è in testata', () => {
     show({ onSave: () => {} });
     expectXInHeader(screen.getByRole('dialog'), ['Annulla', 'Salva']);
-    expect(within(screen.getByRole('dialog').querySelector('.MuiDialogActions-root')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Annulla', 'Salva']);
+    // Tutti i pulsanti della finestra, né uno di più né uno di meno (la X non ha testo: si legge l'`aria-label`)
+    expect(within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Chiudi', 'Annulla', 'Salva']);
     expect(saveButton().classList.contains('MuiButton-contained')).toBe(true);
     for (const name of ['Annulla', 'Salva']) {
       const style = getComputedStyle(screen.getByRole('button', { name }));
