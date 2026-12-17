@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE_URL } from '../../config';
 import { samePlannedSets } from '../../utils/plannedSets';
@@ -28,6 +28,10 @@ export default function usePlans() {
 
   const notify = useCallback((message, severity) => setSnackbar({ open: true, message, severity }), []);
   const closeSnackbar = () => setSnackbar((prev) => ({ ...prev, open: false }));
+
+  // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata.
+  const retryTimer = useRef(null);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
 
   useEffect(() => {
     fetchWorkoutPlans();
@@ -338,7 +342,8 @@ export default function usePlans() {
             console.error('ERRORE: La modifica non è stata trovata nei dati recuperati!');
 
             // Riprova il recupero dopo un timeout più lungo
-            setTimeout(async () => {
+            clearTimeout(retryTimer.current);
+            retryTimer.current = setTimeout(async () => {
               await fetchWorkoutPlans();
               notify(t('plans.msg.saved_reload'), 'warning');
             }, 2000);
@@ -379,10 +384,7 @@ export default function usePlans() {
 
       if (response.ok) {
         notify(t('plans.msg.order_updated'), 'success');
-        // Aggiungiamo un timeout per dare tempo al database di aggiornare i dati
-        setTimeout(() => {
-          fetchWorkoutPlans();
-        }, 300);
+        await fetchWorkoutPlans();
       } else {
         throw new Error(data.message || t('plans.msg.server_error'));
       }
