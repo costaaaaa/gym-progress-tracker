@@ -36,6 +36,15 @@ describe('moveExercise', () => {
     expect(reorders()).toHaveLength(0);
   });
 
+  // Un timer rimandato farebbe partire la lettura quando il test è già finito e l'ambiente smontato.
+  it('a spostamento riuscito le schede sono già state rilette, senza lavoro rimandato', async () => {
+    const reads = () => fetch.mock.calls.filter(([url]) => String(url).includes('read_plans.php')).length;
+    const { result } = await mounted();
+    const before = reads();
+    await act(async () => { await result.current.moveExercise(day, day.exercises[1], 'up'); });
+    expect(reads()).toBe(before + 1);
+  });
+
   it('il primo può andare giù e l\'ultimo su', async () => {
     const { result } = await mounted();
     await act(async () => { await result.current.moveExercise(day, day.exercises[0], 'down'); });

@@ -379,10 +379,7 @@ export default function usePlans() {
 
       if (response.ok) {
         notify(t('plans.msg.order_updated'), 'success');
-        // Aggiungiamo un timeout per dare tempo al database di aggiornare i dati
-        setTimeout(() => {
-          fetchWorkoutPlans();
-        }, 300);
+        await fetchWorkoutPlans();
       } else {
         throw new Error(data.message || t('plans.msg.server_error'));
       }
