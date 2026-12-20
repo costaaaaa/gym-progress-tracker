@@ -68,6 +68,15 @@ describe('nomi accessibili', () => {
   });
 });
 
+describe('X «Chiudi» in testata', () => {
+  it('è da 44 × 44 px, come la X delle altre finestre', async () => {
+    await mount();
+    const x = screen.getByRole('button', { name: 'Chiudi' });
+    expect(getComputedStyle(x).width).toBe('44px');
+    expect(getComputedStyle(x).height).toBe('44px');
+  });
+});
+
 // 2.1.1: la foto si sposta anche da tastiera. L'anteprima resta un'immagine; la superficie da trascinare
 // è un elemento a parte, raggiungibile con Tab, che non intercetta il puntatore.
 describe('foto: spostamento da tastiera', () => {
