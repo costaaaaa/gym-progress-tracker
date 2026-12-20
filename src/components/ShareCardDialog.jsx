@@ -325,7 +325,7 @@ const ShareCardDialog = ({ open, onClose, stats, weightUnit, paperSx, actionsSx 
       PaperProps={{ sx: { borderRadius: fullScreen ? 0 : radius.xxl, ...paperSx } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', px: 2, pt: 1.5 }}>
         <Typography id="share-dialog-title" variant="h6" component="h2" sx={{ flex: 1, fontWeight: 700 }}>{t('share.title')}</Typography>
-        <IconButton onClick={onClose} aria-label={t('share.close')}><CloseIcon /></IconButton>
+        <IconButton onClick={onClose} aria-label={t('share.close')} color="inherit" sx={{ width: 44, height: 44, flexShrink: 0 }}><CloseIcon /></IconButton>
       </Box>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, pt: 1 }}>
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'center' }}>
