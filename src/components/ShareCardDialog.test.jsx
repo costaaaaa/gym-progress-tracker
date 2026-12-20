@@ -75,6 +75,13 @@ describe('X «Chiudi» in testata', () => {
     expect(getComputedStyle(x).width).toBe('44px');
     expect(getComputedStyle(x).height).toBe('44px');
   });
+
+  it('prende il colore del testo della finestra (quello del titolo), non il grigio dei pulsanti-icona', async () => {
+    await mount();
+    const x = screen.getByRole('button', { name: 'Chiudi' });
+    const title = screen.getByRole('heading', { level: 2, name: 'Condividi' });
+    expect(getComputedStyle(x).color).toBe(getComputedStyle(title).color);
+  });
 });
 
 // 2.1.1: la foto si sposta anche da tastiera. L'anteprima resta un'immagine; la superficie da trascinare
