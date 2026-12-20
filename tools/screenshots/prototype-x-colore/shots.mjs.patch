@@ -1,0 +1,77 @@
+--- tools/screenshots/shots.mjs	2026-12-20 22:43:07.437158546 +0100
++++ /home/andrea/liftindex-work/chiusura-finestre/prototipo-x-colore/kit/shots.mjs	2026-12-20 22:35:06.703160531 +0100
+@@ -323,12 +323,12 @@
+     custom: [{ id: 'c1', name: 'Bilanciere di casa' }, { id: 'c2', name: 'Bar della palestra' }],
+   },
+ };
+-const user = ({ admin, gratis, email, tierState, modules, plates }) => ({
++const user = ({ admin, gratis, email, tierState, modules, plates, features }) => ({
+   ...(EMAIL_STATES[email ?? 'confermata']),
+   success: true, id: 1, username: 'atleta_demo', email: 'atleta@example.com',
+   created_at: stamp(-900, '10:00:00'), password_changed_at: stamp(-140, '09:00:00'),
+   age: 34, gender: 'M', experience_years: 4, birth_date: '1992-05-14', training_start_date: '2022-01-10',
+-  rest_timer_enabled: true, locale: 'it', language: 'it', features: [], is_admin: admin,
++  rest_timer_enabled: true, locale: 'it', language: 'it', features: features ?? [], is_admin: admin,
+   tier: gratis ? 'free' : 'pro', tier_until: null, tier_last_day: null, signup_code: null,
+   ...(tierState ? TIER_STATES[tierState] : {}),
+   limits: gratis ? LIMITS.gratis : LIMITS.pro,
+@@ -557,11 +557,25 @@
+ const viewports = (process.env.SHOTS_WIDTHS || '390,1440').split(',').map(Number).map((w) => ({ w, h: w >= 1440 ? 900 : 844 }));
+ const themes = ['light', 'dark'];
+ 
++// PROTOTIPO (usa e getta, non nel repo): colore della X «Chiudi» delle finestre, scelto con X_VARIANT=a|b|c.
++// a = come ora (colore del testo, nessuna modifica); b = `action.active` di MUI (com'era nel selettore degli esercizi);
++// c = `text.secondary` del tema. Immagini a densità 2 perché le guarda una persona.
++const X_COLORS = { b: { light: 'rgba(0, 0, 0, 0.54)', dark: '#fff' }, c: { light: '#6b6663', dark: '#a0a0a2' } };
++const xColor = (theme) => X_COLORS[process.env.X_VARIANT]?.[theme];
++
+ async function openPage(vp, theme, opts, tag) {
+   const ctx = await browser.newContext({
+-    viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: 1, reducedMotion: 'reduce',
++    viewport: { width: vp.w, height: vp.h }, deviceScaleFactor: 2, reducedMotion: 'reduce',
+     colorScheme: theme, locale: 'it-IT', timezoneId: 'Europe/Rome',
+   });
++  if (xColor(theme)) await ctx.addInitScript((color) => {
++    const add = () => {
++      const style = document.createElement('style');
++      style.textContent = `.MuiDialog-root button[aria-label="Chiudi"] { color: ${color} !important; }`;
++      document.head.appendChild(style);
++    };
++    if (document.head) add(); else document.addEventListener('DOMContentLoaded', add);
++  }, xColor(theme));
+   await ctx.clock.setFixedTime(NOW);
+   await ctx.addInitScript(({ mode, loggedIn, reminder, today, draft }) => {
+     localStorage.setItem('themeMode', mode);
+@@ -583,7 +597,7 @@
+   await ctx.route('**/backend/**', (route) => {
+     const url = route.request().url();
+     const hit = fixtures.find(([key]) => url.includes(key));
+-    const body = hit ? hit[1]({ admin: opts.admin === true, gratis: opts.gratis === true, email: opts.email, tierState: opts.tierState, codice: opts.codice, modules: opts.modules, plates: opts.plates, url, plans: opts.plans, catalog: opts.catalog, sets: opts.sets === true, statsError: opts.statsError === true, u: UTENTI[opts.utente ?? 'attivo'] }) : fallback;
++    const body = hit ? hit[1]({ admin: opts.admin === true, gratis: opts.gratis === true, email: opts.email, tierState: opts.tierState, codice: opts.codice, modules: opts.modules, plates: opts.plates, features: opts.features, url, plans: opts.plans, catalog: opts.catalog, sets: opts.sets === true, statsError: opts.statsError === true, u: UTENTI[opts.utente ?? 'attivo'] }) : fallback;
+     const { __status: status = 200, ...payload } = body;
+     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
+   });
+@@ -1123,6 +1137,23 @@
+       } finally {
+         await ctx.close();
+       }
++    });
++    // Solo per il confronto della PR 2b (non nel repo): selettore degli esercizi del Focus con un account senza tetti
++    if (want('focus-selettore-cambia')) await attempt(tag, 'focus-selettore-cambia', async () => {
++      const { ctx, page } = await openPage(vp, theme, { loggedIn: true, features: ['focus_session_edit'] }, tag);
++      try {
++        await page.goto(`${base}/focus`, { waitUntil: 'domcontentloaded' });
++        await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).waitFor();
++        await page.getByRole('radio', { name: 'Trazione', exact: true }).click();
++        await page.getByRole('button', { name: 'Inizia allenamento', exact: true }).click();
++        await page.getByRole('button', { name: 'Conferma serie', exact: true }).waitFor();
++        await page.getByRole('button', { name: 'Altre azioni', exact: true }).click();
++        await page.getByRole('menuitem', { name: /Cambia esercizio/ }).click();
++        await page.getByRole('dialog', { name: 'Cambia esercizio' }).waitFor();
++        await snap(page, 'focus-selettore-cambia', tag, page.getByRole('dialog'));
++      } finally {
++        await ctx.close();
++      }
+     });
+ 
+     // Conferma email: finestra del codice, striscia, schermata di blocco, riga «Email» dell'account nei tre stati, cambio indirizzo
