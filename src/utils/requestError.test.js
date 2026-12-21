@@ -13,6 +13,16 @@ describe('requestErrorText', () => {
     expect(requestErrorText(new SyntaxError('Unexpected token < in JSON at position 0'), t, 'riserva')).toBe('[common.error_server]');
   });
 
+  it.each(['AbortError', 'TimeoutError'])('richiesta interrotta (%s): testo tradotto del server', (name) => {
+    expect(requestErrorText(new DOMException('interrotta', name), t, 'riserva')).toBe('[common.error_server]');
+  });
+
+  it('un Error con name AbortError (non un DOMException) vale lo stesso', () => {
+    const error = new Error('interrotta');
+    error.name = 'AbortError';
+    expect(requestErrorText(error, t, 'riserva')).toBe('[common.error_server]');
+  });
+
   it('messaggio del server: resta quello', () => {
     expect(requestErrorText(new Error('Password attuale errata'), t, 'riserva')).toBe('Password attuale errata');
   });
