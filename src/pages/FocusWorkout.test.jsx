@@ -5829,3 +5829,58 @@ describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPho
     expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
   });
 });
+
+describe('campi della serie sopra la tastiera dell\'iPhone', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const repsField = () => screen.getByLabelText('Ripetizioni');
+  const confirmButton = () => screen.getByRole('button', { name: 'Conferma serie' });
+  const spacer = () => weightField().closest('.MuiContainer-root').nextElementSibling ?? null;
+  let scrollY;
+  let scrollBy;
+  // jsdom non fa il layout: il blocco dai campi a «Conferma serie» sta fra 500 e 760 (coordinate di documento), lo scorrimento sposta tutto
+  const placeBlock = () => {
+    const fields = weightField().closest('.MuiFormControl-root').parentElement;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      const [top, bottom] = this === fields ? [500, 700] : this === confirmButton() ? [690, 760] : [0, 0];
+      return { top: top - scrollY, bottom: bottom - scrollY, left: 0, right: 0, width: 0, height: bottom - top };
+    });
+  };
+  beforeEach(() => {
+    scrollY = 0;
+    scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(({ top }) => { scrollY += top; });
+  });
+
+  it('peso a fuoco con la tastiera che si apre: la pagina scorre perché i campi e «Conferma serie» stiano sopra la tastiera', async () => {
+    const viewport = installViewport();
+    await startDay('Push');
+    placeBlock();
+    viewport.setKeyboard(300);
+    expect(scrollBy).toHaveBeenCalledWith({ top: 268, behavior: 'smooth' });
+  });
+
+  it('dalle ripetizioni al peso a tastiera aperta non scorre di nuovo; scrivere non fa scorrere', async () => {
+    const viewport = installViewport();
+    await startDay('Push');
+    placeBlock();
+    viewport.setKeyboard(300);
+    act(() => repsField().focus());
+    fireEvent.change(repsField(), { target: { value: '8' } });
+    act(() => weightField().focus());
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('in fondo alla pagina c\'è uno spazio alto quanto la tastiera finché è aperta, e alla chiusura sparisce', async () => {
+    const viewport = installViewport();
+    await startDay('Push');
+    viewport.setKeyboard(300);
+    expect(spacer().style.height).toBe('300px');
+    viewport.setKeyboard(0);
+    expect(spacer().style.height).toBe('0px');
+  });
+
+  it('senza tastiera (nessun visualViewport) la pagina non scorre', async () => {
+    await startDay('Push');
+    act(() => repsField().focus());
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+});

@@ -35,7 +35,7 @@ import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { explanationText } from './suggestionWords';
 import useDisableSuggested from './useDisableSuggested';
-import { useAfterKeyboard } from './useKeyboard';
+import { useAfterKeyboard, useFieldsAboveKeyboard } from './useKeyboard';
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
 const FIELD_BASIS_REM = 7.5;
@@ -89,6 +89,10 @@ export default function WorkoutPhase({
   const [percentOpen, setPercentOpen] = useState(false);
   const weightRef = useRef(null);
   const afterKeyboard = useAfterKeyboard();
+  // Dai campi a «Conferma serie»: con un campo a fuoco e la tastiera aperta il blocco sta sopra la tastiera; lo spazio in fondo ne dà la corsa
+  const fieldsRef = useRef(null);
+  const confirmRef = useRef(null);
+  const keyboardSpacerRef = useFieldsAboveKeyboard(fieldsRef, confirmRef);
   // Chi ha aperto la finestra «Dischi» con la riga sotto i campi (il bottone che aveva il fuoco); aperta da «⋯» è null, perché «⋯» c'è sempre.
   // La riga può sparire a finestra aperta (un bilanciere eliminato dall'editor): allora, uscita la finestra, il fuoco va al campo del peso
   const platesOpener = useRef(null);
@@ -228,7 +232,7 @@ export default function WorkoutPhase({
 
           {/* Peso e ripetizioni stanno affiancati finché c'è posto per entrambi (base 7,5 rem: con il testo ingrandito non ci stanno più) e poi
               vanno uno sotto l'altro, a tutta larghezza */}
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
+          <Box ref={fieldsRef} sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
             <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weightInput} onChange={(e) => onWeightChange(e.target.value)}
               fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
               sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
@@ -261,7 +265,7 @@ export default function WorkoutPhase({
           {/* Il riscaldamento non ha tecnica di intensità; con lo strumento spento la riga non c'è */}
           {!currentSlot.isWarmup && techniqueOn && <TechniqueRow value={intensityTechniqueInput} onChange={onIntensityChange} />}
 
-          <Button variant="contained" fullWidth size="large" startIcon={<CheckIcon />} onClick={onConfirmSet} disabled={!weightValid || !isValidReps(repsInput)}
+          <Button ref={confirmRef} variant="contained" fullWidth size="large" startIcon={<CheckIcon />} onClick={onConfirmSet} disabled={!weightValid || !isValidReps(repsInput)}
             sx={{ py: 2.5, fontSize: '1.2rem', fontWeight: 700, letterSpacing: 1, bgcolor: colors.success, color: colors.onSuccess, borderRadius: radius.xl,
               boxShadow: 'none', '&:hover': { bgcolor: 'success.dark', boxShadow: 'none' },
               '&:disabled': { bgcolor: colors.bgElevated, color: colors.textSecondary }, mb: 2, transition: 'all 0.3s ease' }}>
@@ -270,6 +274,8 @@ export default function WorkoutPhase({
 
         </Container>
       </Fade>
+      {/* Alto quanto la tastiera finché è aperta (lo dà useFieldsAboveKeyboard) */}
+      <Box ref={keyboardSpacerRef} aria-hidden="true" />
 
       <SetsDoneDialog open={doneOpen} onClose={() => setDoneOpen(false)} exercise={currentExercise} sets={currentExerciseSets}
         weightUnit={weightUnit} techniqueOn={techniqueOn} onEditSet={onEditSet} />
