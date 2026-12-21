@@ -1186,6 +1186,8 @@
   "plans.move_down.aria": "Move {{name}} down",
   "common.back": "Back",
   "common.close": "Close",
+  "common.error_network": "Couldn't connect. Try again.",
+  "common.error_server": "The server isn't responding. Try again shortly.",
   "focus.quit_aria": "Leave the workout",
   "focus.progress_aria": "Workout progress",
   "focus.rest_progress_aria": "Rest progress",
