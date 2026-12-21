@@ -93,3 +93,24 @@ describe('DeleteAccountDialog: la X «Chiudi» in testata', () => {
 
   itHoldsDismissWhileBusy('con l\'eliminazione in corso', startDeleting, ({ end }) => end(), onCloseMockState);
 });
+
+describe('DeleteAccountDialog: errore della richiesta', () => {
+  const deleteWith = (fetchMock) => {
+    vi.stubGlobal('fetch', fetchMock);
+    mount();
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'Segreta!2026' } });
+    fireEvent.click(confirmCheckbox());
+    fireEvent.click(deleteButton());
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    deleteWith(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    deleteWith(vi.fn(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) })));
+    expect(await screen.findByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
+  });
+});

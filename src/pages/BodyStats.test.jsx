@@ -1037,3 +1037,28 @@ describe('righe delle misure, testo al 200%', () => {
     expect(containerRulesOf(value).find((r) => r.query === NARROW)?.body).toContain('margin-left:auto');
   });
 });
+
+describe('consenso alle misure: errore della richiesta', () => {
+  const grantWith = async (failure) => {
+    fetch.mockImplementation((url) => (String(url).endsWith('user/consent.php')
+      ? failure()
+      : Promise.resolve({ ok: true, json: async () => ({ records: [], consent_required: true }) })));
+    render(<BodyStats />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Acconsento al trattamento delle misure corporee' }));
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    await grantWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect((await screen.findByRole('alert')).textContent).toBe('Connessione non riuscita. Riprova.');
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    await grantWith(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    await grantWith(() => Promise.resolve({ ok: false, status: 400, json: async () => ({ success: false, message: 'Consenso non registrato' }) }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Consenso non registrato');
+  });
+});

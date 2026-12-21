@@ -250,3 +250,30 @@ describe('una rilettura dei dati', () => {
     expect(original.mock.calls.filter(([url]) => String(url).includes('user/consent.php'))).toHaveLength(1);
   });
 });
+
+describe('consenso alle misure: errore della richiesta', () => {
+  // Con il consenso dato, l'interruttore apre la revoca; la conferma manda il POST, che qui fallisce
+  const revokeWith = async (failure) => {
+    await mount();
+    const original = fetch.getMockImplementation();
+    fetch.mockImplementation((url, init) => (init?.method === 'POST' && String(url).includes('user/consent.php') ? failure() : original(url, init)));
+    await waitFor(() => expect(screen.getByLabelText('Consenso al trattamento delle misure corporee').checked).toBe(true));
+    fireEvent.click(screen.getByLabelText('Consenso al trattamento delle misure corporee'));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Revoca e cancella le misure' }));
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    await revokeWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    await revokeWith(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }));
+    expect(await screen.findByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    await revokeWith(() => Promise.resolve(json({ success: false, message: 'Revoca non riuscita' }, 400)));
+    expect(await screen.findByText('Revoca non riuscita')).toBeTruthy();
+  });
+});

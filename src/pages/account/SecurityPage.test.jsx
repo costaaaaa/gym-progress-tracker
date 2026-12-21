@@ -208,3 +208,33 @@ describe('password', () => {
     expect(within(dialog).getByLabelText(label).getAttribute('type')).toBe('password');
   });
 });
+
+describe('password: errore della richiesta', () => {
+  const NEW = 'Nuova!Pass2026';
+  const saveWith = async (fetchMock) => {
+    await mount();
+    fireEvent.click(button('Cambia password'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Password attuale/), { target: { value: 'Vecchia!Pass1' } });
+    fireEvent.change(within(dialog).getByLabelText(/^Nuova password/), { target: { value: NEW } });
+    fireEvent.change(within(dialog).getByLabelText(/^Conferma nuova password/), { target: { value: NEW } });
+    vi.stubGlobal('fetch', fetchMock);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    return dialog;
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    const dialog = await saveWith(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Connessione non riuscita. Riprova.');
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    const dialog = await saveWith(vi.fn(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) })));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    const dialog = await saveWith(vi.fn(() => Promise.resolve({ ok: false, status: 400, json: async () => ({ message: 'Password attuale errata' }) })));
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Password attuale errata');
+  });
+});
