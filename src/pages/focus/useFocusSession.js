@@ -23,7 +23,8 @@ import i18n from '../../i18n';
 import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
-import { leaveTextField } from '../../utils/focus';
+import { focusTitle, leaveTextField } from '../../utils/focus';
+import { afterKeyboardCloses } from './useKeyboard';
 import { barExists, exerciseBar } from '../../utils/plates';
 import { plannedPlates } from './platesWords';
 import { bestRecentOneRepMax } from '../../utils/percentTable';
@@ -627,29 +628,51 @@ export default function useFocusSession() {
   // ================================================
   // NAVIGAZIONE TRA ESERCIZI
   // ================================================
+  // Il cambio di schermata è deciso ma non fatto: aspetta la tastiera chiusa, poi i 200 ms dell'esercizio. In quel tempo la serie è già
+  // registrata e i campi sono ancora a schermo: un altro tocco su «Conferma serie», su «Sì, confermo» o sui «Salta» la registrerebbe
+  // di nuovo (o salterebbe l'esercizio dopo). `unlessChanging` li ignora; smontato, il cambio non parte.
+  const changing = useRef(false);
+  const cancelChange = useRef(null);
+  useEffect(() => () => { cancelChange.current?.(); }, []);
+  const unlessChanging = (handler) => (...args) => (changing.current ? undefined : handler(...args));
+
   const goToNextExercise = useCallback(() => {
-    // La tastiera si chiude adesso, non quando la schermata cambia: con il campo ancora a fuoco si chiuderebbe a metà del cambio
+    changing.current = true;
+    // Il fuoco sul titolo adesso, non quando la schermata cambia: con il campo ancora a fuoco la tastiera si chiuderebbe a metà del cambio
     // e la pagina si sposterebbe sotto il dito (il tocco dopo finirebbe su un'altra voce)
-    leaveTextField();
+    focusTitle();
     // Trova il prossimo esercizio non saltato
     let nextIndex = currentExerciseIndex + 1;
     while (nextIndex < totalExercises && skippedExercises.includes(nextIndex)) {
       nextIndex++;
     }
 
-    if (nextIndex >= totalExercises) {
-      // Tutti gli esercizi completati → riepilogo
-      setPhase('summary');
-    } else {
+    const done = () => {
+      changing.current = false;
+      cancelChange.current = null;
+    };
+    // Con la tastiera aperta la schermata nuova compare solo a tastiera chiusa (al più dopo KEYBOARD_WAIT_MS); a tastiera chiusa subito
+    const change = () => {
+      // Una finestra chiusa nel frattempo (le ripetizioni alte) ha riportato il fuoco sul campo
+      leaveTextField();
+      if (nextIndex >= totalExercises) {
+        // Tutti gli esercizi completati → riepilogo
+        done();
+        setPhase('summary');
+        return;
+      }
       // Transizione animata
       setExerciseTransition(false);
-      setTimeout(() => {
-        // Una finestra chiusa nel frattempo (le ripetizioni alte) ha riportato il fuoco sul campo, che qui non è smontato
+      const timer = setTimeout(() => {
         leaveTextField();
+        done();
         enterExercise(nextIndex, selectedDay.exercises[nextIndex]);
         setExerciseTransition(true);
       }, 200);
-    }
+      cancelChange.current = () => clearTimeout(timer);
+    };
+    const stopWaiting = afterKeyboardCloses(change);
+    if (stopWaiting) cancelChange.current = stopWaiting;
   }, [currentExerciseIndex, totalExercises, skippedExercises, selectedDay, enterExercise]);
 
   const handleSkipExercise = () => {
@@ -1106,17 +1129,17 @@ export default function useFocusSession() {
     onRepsChange: setRepsInput,
     intensityTechniqueInput,
     onIntensityChange: setIntensityTechniqueInput,
-    onConfirmSet: handleConfirmSet,
-    onSkipSet: handleSkipSet,
+    onConfirmSet: unlessChanging(handleConfirmSet),
+    onSkipSet: unlessChanging(handleSkipSet),
     onSkipWarmup: handleSkipWarmup,
-    onSkipExercise: handleSkipExercise,
+    onSkipExercise: unlessChanging(handleSkipExercise),
     canEditSession,
     onOpenPicker: openPicker,
     onQuit: handleQuit,
     ...quitDialog,
     repsConfirmOpen: repsConfirmDialog,
     onCloseRepsConfirm: () => setRepsConfirmDialog(false),
-    onConfirmReps: recordSet,
+    onConfirmReps: unlessChanging(recordSet),
     onEditSet: handleEditSet,
   };
   const summary = {

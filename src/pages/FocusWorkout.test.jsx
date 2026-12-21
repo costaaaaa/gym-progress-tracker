@@ -5809,6 +5809,160 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
   });
 });
 
+// L'ultima serie con un tocco vero: il fuoco si sposta già al mousedown, quindi al click il campo spesso non ha più il fuoco ma la
+// tastiera è ancora aperta (si chiude dopo). La schermata nuova compare solo a tastiera chiusa, con lo stesso tetto di tempo
+describe('ultima serie: la schermata nuova aspetta la tastiera chiusa', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const h1 = () => screen.getByRole('heading', { level: 1 });
+  const fill = (weight = '60', reps = '8') => {
+    fireEvent.change(weightField(), { target: { value: weight } });
+    fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: reps } });
+  };
+  const confirm = (options) => tap(screen.getByRole('button', { name: 'Conferma serie' }), options);
+  const loggedSets = () => JSON.parse(localStorage.getItem(DRAFT_KEY)).completedSets[9]?.length ?? 0;
+  // Da cosa riparte la ripresa della bozza (senza orari, che cambiano a ogni giro)
+  const resumeState = ({ completedSets, skippedExercises, currentExerciseIndex, currentSetIndex, phase }) =>
+    ({ completedSets: Object.fromEntries(Object.entries(completedSets).map(([id, sets]) => [id, sets.map(({ setNumber, weight, reps }) => ({ setNumber, weight, reps }))])), skippedExercises, currentExerciseIndex, currentSetIndex, phase });
+  // All'ultima serie di Panca piana (giorno con due esercizi, o uno solo per il riepilogo), con la tastiera aperta se c'è il viewport
+  const toLastSet = async (day, viewport) => {
+    await startDay(day);
+    doSet();
+    click('Salta timer');
+    expect(document.activeElement).toBe(weightField());
+    viewport?.setKeyboard(300);
+    fill();
+  };
+
+  it('senza tastiera il secondo tocco nei 200 ms dell\'esercizio non registra la serie due volte', async () => {
+    await toLastSet('Push completo');
+    confirm();
+    confirm();
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(loggedSets()).toBe(2);
+  });
+
+  it.each(FOCUS_CASES)('esercizio dopo, tocco con il fuoco %s: subito il fuoco sul titolo, la schermata cambia solo a tastiera chiusa', async (focus) => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm({ focus });
+    expect(document.activeElement).toBe(h1());
+    await advance(0.3);
+    expect(h1().textContent).toBe('Panca piana');
+    viewport.setKeyboard(0);
+    await advance(0.1);
+    expect(h1().textContent).toBe('Panca piana');
+    await advance(0.2);
+    expect(h1().textContent).toBe('Croci');
+  });
+
+  it.each(FOCUS_CASES)('riepilogo, tocco con il fuoco %s: la schermata cambia solo a tastiera chiusa, e subito, senza i 200 ms', async (focus) => {
+    const viewport = installViewport();
+    await toLastSet('Push', viewport);
+    confirm({ focus });
+    expect(document.activeElement).toBe(h1());
+    await advance(0.3);
+    expect(h1().textContent).toBe('Panca piana');
+    viewport.setKeyboard(0);
+    expect(h1().textContent).toBe('Riepilogo');
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('se la tastiera non si chiude la schermata cambia comunque, dopo il tetto di tempo e non prima', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push', viewport);
+    confirm();
+    await advance(0.4);
+    expect(h1().textContent).toBe('Panca piana');
+    await advance(0.2);
+    expect(h1().textContent).toBe('Riepilogo');
+  });
+
+  it('con la tastiera chiusa i tempi sono quelli di oggi: riepilogo subito, esercizio dopo 200 ms', async () => {
+    installViewport();
+    await toLastSet('Push');
+    confirm();
+    expect(h1().textContent).toBe('Riepilogo');
+    cleanup();
+    localStorage.clear();
+    installViewport();
+    await toLastSet('Push completo');
+    confirm();
+    await advance(0.19);
+    expect(h1().textContent).toBe('Panca piana');
+    await advance(0.02);
+    expect(h1().textContent).toBe('Croci');
+  });
+
+  it('un secondo tocco su «Conferma serie» durante l\'attesa non registra la serie due volte', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    confirm();
+    await advance(0.3);
+    confirm({ focus: 'field' });
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(loggedSets()).toBe(2);
+  });
+
+  it('un secondo tocco durante l\'attesa non salta nemmeno l\'esercizio dopo', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    confirm();
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    // Panca piana è fatta, non saltata; Croci è la serie 1 di 2
+    expect(screen.getByText(/Esercizio 2 di 2/)).toBeTruthy();
+  });
+
+  it('dalla finestra delle ripetizioni alte: un secondo «Sì, confermo» durante l\'attesa non registra due volte', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    fill('60', '45');
+    confirm();
+    await advance(0.5);
+    const yes = screen.getByRole('button', { name: 'Sì, confermo' });
+    tap(yes);
+    tap(yes);
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(loggedSets()).toBe(2);
+  });
+
+  it('smontato durante l\'attesa la schermata non cambia e la bozza ha la serie una volta', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    const waiting = JSON.stringify(draft().completedSets);
+    cleanup();
+    viewport.setKeyboard(0);
+    await advance(1);
+    expect(JSON.stringify(draft().completedSets)).toEqual(waiting);
+    expect(loggedSets()).toBe(2);
+  });
+
+  it('smontato durante l\'attesa la bozza è la stessa che si salva smontando nei 200 ms senza tastiera', async () => {
+    installViewport();
+    await toLastSet('Push completo');
+    confirm();
+    const within200 = resumeState(draft());
+    cleanup();
+    await advance(1);
+    localStorage.clear();
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    const waiting = resumeState(draft());
+    cleanup();
+    expect(waiting).toEqual(within200);
+  });
+});
+
 describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPhone aperta', () => {
   const weightField = () => screen.getByLabelText('Peso (kg)');
   const withDay = (...exercises) => {

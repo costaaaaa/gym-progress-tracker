@@ -23,17 +23,24 @@ export const scrollToAndFocus = (id) => {
   target?.focus();
 };
 
-// Campo in cui si scrive (con il fuoco apre la tastiera del telefono)
-export const isTextField = (element) => Boolean(element) && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable === true);
+// Campo in cui si scrive (con il fuoco apre la tastiera del telefono): input e textarea. In Focus non ci sono input che la tastiera non
+// la aprono (caselle, radio) né campi contentEditable, quindi il tipo dell'input non si guarda.
+export const isTextField = (element) => Boolean(element) && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA');
 
-// Toglie il fuoco da un campo di testo prima che la schermata cambi, e lo dà al titolo (h1) della pagina: così la tastiera si chiude
-// adesso, non quando il campo viene smontato. La pagina torna in cima: con la tastiera era scorsa e aveva uno spazio in fondo, che
-// sparisce con la tastiera; la nuova schermata parte dal titolo. Se il fuoco non è in un campo non fa niente.
-export const leaveTextField = () => {
+// Il fuoco sul titolo (h1) della pagina e la pagina in cima: per ogni cambio di schermata, senza guardare dov'era il fuoco (il bottone che
+// l'aveva si disattiva e il fuoco cadrebbe sul body). Se c'è un campo di testo a fuoco, il fuoco sul titolo lo toglie dal campo adesso,
+// non quando il campo viene smontato: la tastiera inizia a chiudersi subito e non a metà del cambio. La pagina era scorsa e aveva uno
+// spazio in fondo, che sparisce con la tastiera; la schermata nuova parte dal titolo.
+export const focusTitle = () => {
   const field = focusedElement();
-  if (!isTextField(field)) return;
   const heading = document.querySelector('main h1');
   if (heading) heading.focus();
-  else field.blur();
+  else if (isTextField(field)) field.blur();
   window.scrollTo(0, 0);
+};
+
+// Come focusTitle, ma solo se un campo di testo ha il fuoco: per quando il fuoco è tornato al campo da solo (una finestra chiusa
+// nel frattempo lo riporta dov'era)
+export const leaveTextField = () => {
+  if (isTextField(focusedElement())) focusTitle();
 };

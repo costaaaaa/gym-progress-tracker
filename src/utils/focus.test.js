@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { focusedElement, isKeyboardFocus, isTextField, leaveTextField } from './focus';
+import { focusedElement, focusTitle, isKeyboardFocus, isTextField, leaveTextField } from './focus';
 
 afterEach(() => { document.body.innerHTML = ''; });
 
@@ -71,6 +71,30 @@ describe('leaveTextField', () => {
     leaveTextField();
     expect(document.activeElement).toBe(document.getElementById('b'));
     expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
+  });
+});
+
+describe('focusTitle', () => {
+  const page = '<main><h1 tabindex="-1">Titolo</h1><input id="i"><button id="b">ok</button></main>';
+
+  it.each([['un campo', 'i'], ['un bottone', 'b'], ['niente (il body)', null]])('con il fuoco su %s lo dà al titolo e riporta la pagina in cima', (_name, id) => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    document.body.innerHTML = page;
+    if (id) document.getElementById(id).focus();
+    focusTitle();
+    expect(document.activeElement).toBe(document.querySelector('h1'));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
+  });
+
+  it('senza titolo toglie il fuoco da un campo e riporta comunque la pagina in cima', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    document.body.innerHTML = '<input id="i">';
+    document.getElementById('i').focus();
+    focusTitle();
+    expect(document.activeElement).toBe(document.body);
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
     scrollTo.mockRestore();
   });
 });
