@@ -13,6 +13,7 @@ import { isInlineContainer } from '../test/containerCss';
 import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
 import { closeX, expectXInHeader } from '../test/closeX';
 import { hapticFeedback } from '../utils/vibration';
+import { installViewport } from '../test/visualViewport';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -5754,5 +5755,77 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
     doSet();
     expect(screen.queryByRole('heading', { name: 'Recupero' })).toBeNull();
     expect(document.activeElement).toBe(weightField());
+  });
+});
+
+describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPhone aperta', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const tap = (el) => act(() => { el.click(); });
+  const withDay = (...exercises) => {
+    responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises }] }] });
+  };
+  // Tastiera aperta con il peso a fuoco, come dopo aver scritto nel campo
+  const keyboardUp = async () => {
+    const viewport = installViewport();
+    await startDay('Push');
+    expect(document.activeElement).toBe(weightField());
+    viewport.setKeyboard(300);
+    return viewport;
+  };
+  // Il gesto: il bottone aspetta la tastiera chiusa, poi la finestra si apre senza campi a fuoco
+  const expectWaitsForKeyboard = async (viewport, openOpener, dialogName) => {
+    openOpener();
+    expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull();
+    expect(document.activeElement).not.toBe(weightField());
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(screen.getByRole('dialog', { name: dialogName })).toBeTruthy();
+    expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
+  };
+
+  it('pallini: «Serie fatte» si apre a tastiera chiusa', async () => {
+    const viewport = await keyboardUp();
+    await expectWaitsForKeyboard(viewport, () => tap(screen.getByRole('button', { name: /^Serie fatte/ })), 'Serie fatte');
+  });
+
+  it('X di uscita: la conferma si apre a tastiera chiusa', async () => {
+    const viewport = await keyboardUp();
+    await expectWaitsForKeyboard(viewport, () => tap(screen.getByRole('button', { name: 'Esci dall\'allenamento' })), /Uscire|Esci|Interrompere/);
+  });
+
+  it('riga dei dischi: la finestra «Dischi» si apre a tastiera chiusa e alla chiusura il fuoco torna sulla riga', async () => {
+    withDay({ ...bench, equipment: 'bilanciere', planned_sets: plannedSets(0, [{ min: 5, max: 5 }, { min: 8, max: 8 }]) });
+    responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] });
+    const viewport = installViewport();
+    await startDay('Push');
+    viewport.setKeyboard(300);
+    const row = within(screen.getByTestId('plates-line')).getAllByRole('button')[0];
+    tap(row);
+    expect(screen.queryByRole('dialog', { name: 'Dischi' })).toBeNull();
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(screen.getByRole('dialog', { name: 'Dischi' })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Dischi' })).getByRole('button', { name: 'Chiudi' }));
+    await advance(0.5);
+    expect(document.activeElement).toBe(row);
+  });
+
+  it('«Perché?» del peso suggerito: la spiegazione si apre a tastiera chiusa', async () => {
+    account.user = { focus_tools: { plates: false } };
+    withDay({ ...bench, equipment: 'bilanciere', planned_sets: plannedSets(0, [{ min: 8, max: 8 }, { min: 8, max: 8 }]) });
+    responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }] }] }] });
+    const viewport = installViewport();
+    await startDay('Push');
+    viewport.setKeyboard(300);
+    await expectWaitsForKeyboard(viewport, () => tap(screen.getByRole('button', { name: /^(Perché|Why)\?/ })), 'Peso suggerito');
+  });
+
+  it('«⋯»: il menu si apre a tastiera chiusa e «Salta esercizio» è la voce giusta', async () => {
+    const viewport = await keyboardUp();
+    tap(screen.getByRole('button', { name: 'Altre azioni' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    viewport.setKeyboard(0);
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
   });
 });

@@ -1,0 +1,382 @@
+// Tastiera dell'iPhone: attesa della chiusura prima di aprire una finestra e campi sopra la tastiera.
+// Il viewport è finto (src/test/visualViewport.js); jsdom non fa il layout, quindi le posizioni sono quelle di una scena scritta qui.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
+import { useRef } from 'react';
+import { installViewport } from '../../test/visualViewport';
+import { afterKeyboardCloses, KEYBOARD_WAIT_MS, useAfterKeyboard, useFieldsAboveKeyboard } from './useKeyboard';
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.body.innerHTML = ''; });
+
+const focusField = () => {
+  document.body.insertAdjacentHTML('beforeend', '<input id="field">');
+  const field = document.getElementById('field');
+  field.focus();
+  return field;
+};
+
+describe('afterKeyboardCloses', () => {
+  it('senza visualViewport parte subito, e non c\'è niente da annullare', () => {
+    const field = focusField();
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run)).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('con la tastiera chiusa parte subito e il campo resta com\'è', () => {
+    installViewport();
+    const field = focusField();
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run)).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('con la tastiera aperta ma il fuoco su un bottone parte subito', () => {
+    const { setKeyboard } = installViewport();
+    document.body.innerHTML = '<button id="b">ok</button>';
+    document.getElementById('b').focus();
+    setKeyboard(300);
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run)).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('con la pagina ingrandita a due dita (scale diverso da 1) non aspetta niente', () => {
+    const { setKeyboard } = installViewport({ scale: 2 });
+    focusField();
+    setKeyboard(300);
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run)).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('campo a fuoco e tastiera aperta: toglie il fuoco dal campo e parte solo a tastiera chiusa, una volta sola', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    const field = focusField();
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run)).toBeTypeOf('function');
+    expect(document.activeElement).not.toBe(field);
+    expect(run).not.toHaveBeenCalled();
+    setKeyboard(0);
+    expect(run).toHaveBeenCalledTimes(1);
+    setKeyboard(300);
+    setKeyboard(0);
+    vi.advanceTimersByTime(KEYBOARD_WAIT_MS * 2);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('un resize che lascia la tastiera aperta (cambia solo l\'altezza) non fa partire niente', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    focusField();
+    const run = vi.fn();
+    afterKeyboardCloses(run);
+    setKeyboard(250);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('se la tastiera non si chiude parte comunque dopo il tetto di tempo, non prima', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    focusField();
+    const run = vi.fn();
+    afterKeyboardCloses(run);
+    vi.advanceTimersByTime(KEYBOARD_WAIT_MS - 1);
+    expect(run).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(run).toHaveBeenCalledTimes(1);
+    setKeyboard(0);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('annullata non parte mai, né al resize né al tetto di tempo', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    focusField();
+    const run = vi.fn();
+    afterKeyboardCloses(run)();
+    setKeyboard(0);
+    vi.advanceTimersByTime(KEYBOARD_WAIT_MS * 2);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('useAfterKeyboard', () => {
+  const log = [];
+  function Buttons() {
+    const afterKeyboard = useAfterKeyboard();
+    return (
+      <>
+        <button onClick={() => afterKeyboard(() => log.push('A'))}>A</button>
+        <button onClick={() => afterKeyboard(() => log.push('B'))}>B</button>
+      </>
+    );
+  }
+  const tap = (name) => act(() => { screen.getByRole('button', { name }).click(); });
+  beforeEach(() => { log.length = 0; });
+
+  it('un secondo tocco durante l\'attesa, sullo stesso bottone o su un altro, non fa niente: parte solo il primo', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    render(<Buttons />);
+    focusField();
+    tap('A');
+    tap('A');
+    tap('B');
+    expect(log).toEqual([]);
+    setKeyboard(0);
+    expect(log).toEqual(['A']);
+    tap('B');
+    expect(log).toEqual(['A', 'B']);
+  });
+
+  it('smontato durante l\'attesa non parte niente e non restano ascoltatori né timer', () => {
+    const { viewport, setKeyboard } = installViewport();
+    setKeyboard(300);
+    const remove = vi.spyOn(viewport, 'removeEventListener');
+    const { unmount } = render(<Buttons />);
+    focusField();
+    tap('A');
+    unmount();
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
+    setKeyboard(0);
+    vi.advanceTimersByTime(KEYBOARD_WAIT_MS * 2);
+    expect(log).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('dopo uno smontaggio durante l\'attesa un altro componente può aspettare di nuovo', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    const first = render(<Buttons />);
+    focusField();
+    tap('A');
+    first.unmount();
+    render(<Buttons />);
+    tap('B');
+    setKeyboard(0);
+    expect(log).toEqual(['B']);
+  });
+
+  it('senza tastiera parte subito, come prima', () => {
+    installViewport();
+    render(<Buttons />);
+    focusField();
+    tap('A');
+    expect(log).toEqual(['A']);
+  });
+});
+
+// Scena: la pagina è alta 1200 px (coordinate di documento) e lo scorrimento è `scrollY`; getBoundingClientRect dà le coordinate
+// rispetto al layout viewport (documento meno scrollY), come in Safari
+describe('useFieldsAboveKeyboard', () => {
+  let scrollY;
+  let scrollBy;
+  const spots = {};
+  const place = (id, top, bottom) => { spots[id] = { top, bottom }; };
+  const rectOf = (id) => () => ({ top: spots[id].top - scrollY, bottom: spots[id].bottom - scrollY, left: 0, right: 100, width: 100, height: spots[id].bottom - spots[id].top });
+
+  function Scene() {
+    const startRef = useRef(null);
+    const endRef = useRef(null);
+    const spacerRef = useFieldsAboveKeyboard(startRef, endRef);
+    return (
+      <>
+        <div ref={startRef} data-testid="start">
+          <div className="MuiFormControl-root" data-testid="weight-box"><label htmlFor="weight">Peso</label><input id="weight" /></div>
+          <div className="MuiFormControl-root" data-testid="reps-box"><label htmlFor="reps">Ripetizioni</label><input id="reps" /></div>
+        </div>
+        <button ref={endRef}>Conferma serie</button>
+        <input id="elsewhere" aria-label="altrove" />
+        <div ref={spacerRef} data-testid="spacer" />
+      </>
+    );
+  }
+  const mountScene = () => {
+    render(<Scene />);
+    screen.getByTestId('start').getBoundingClientRect = rectOf('block-top');
+    screen.getByRole('button', { name: 'Conferma serie' }).getBoundingClientRect = rectOf('block-bottom');
+    screen.getByTestId('weight-box').getBoundingClientRect = rectOf('weight');
+    screen.getByTestId('reps-box').getBoundingClientRect = rectOf('reps');
+  };
+  const focusOn = (id) => act(() => { document.getElementById(id).focus(); });
+  const spacerHeight = () => screen.getByTestId('spacer').style.height;
+
+  beforeEach(() => {
+    scrollY = 0;
+    // Il blocco dai campi a «Conferma serie» sta fra 500 e 760 (260 px); il peso fra 520 e 590, le ripetizioni fra 600 e 670
+    place('block-top', 500, 760);
+    place('block-bottom', 500, 760);
+    place('weight', 520, 590);
+    place('reps', 600, 670);
+    scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(({ top }) => { scrollY += top; });
+  });
+
+  it('tastiera già aperta e campo a fuoco: scorre quanto serve perché il blocco stia sopra la tastiera (con 8 px di margine), con animazione', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    mountScene();
+    focusOn('weight');
+    // Parte visibile: da 0 a 500 (800 meno la tastiera); il fondo del blocco (760) deve stare a 492
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(scrollBy).toHaveBeenCalledWith({ top: 268, behavior: 'smooth' });
+  });
+
+  it('il campo prende il fuoco a tastiera chiusa: niente subito, lo scorrimento arriva quando la tastiera si apre', () => {
+    const { setKeyboard } = installViewport();
+    mountScene();
+    focusOn('reps');
+    expect(scrollBy).not.toHaveBeenCalled();
+    setKeyboard(300);
+    expect(scrollBy).toHaveBeenCalledWith({ top: 268, behavior: 'smooth' });
+  });
+
+  it('passare dal peso alle ripetizioni a tastiera aperta non scorre di nuovo: il blocco è già visibile', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    mountScene();
+    focusOn('weight');
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    focusOn('reps');
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('se il blocco è già tutto visibile non scorre', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    place('block-top', 100, 400);
+    place('block-bottom', 100, 400);
+    mountScene();
+    focusOn('weight');
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('se il blocco è sotto il bordo alto della parte visibile scorre all\'indietro', () => {
+    const { setKeyboard } = installViewport({ offsetTop: 0 });
+    setKeyboard(300);
+    scrollY = 900;
+    mountScene();
+    focusOn('weight');
+    // Il blocco sta a -400..-140 rispetto allo schermo: la cima deve tornare a 8
+    expect(scrollBy).toHaveBeenCalledWith({ top: -408, behavior: 'smooth' });
+  });
+
+  it('con offsetTop il bordo della parte visibile si sposta con lei', () => {
+    const { setKeyboard, set } = installViewport();
+    set({ offsetTop: 100 });
+    setKeyboard(300);
+    mountScene();
+    focusOn('weight');
+    // Parte visibile da 100 a 600: il fondo deve stare a 592
+    expect(scrollBy).toHaveBeenCalledWith({ top: 168, behavior: 'smooth' });
+  });
+
+  it('senza tastiera (desktop, nessun visualViewport) non scorre', () => {
+    mountScene();
+    focusOn('weight');
+    expect(scrollBy).not.toHaveBeenCalled();
+    expect(spacerHeight()).toBe('');
+  });
+
+  it('con la tastiera chiusa non scorre', () => {
+    installViewport();
+    mountScene();
+    focusOn('weight');
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('con la pagina ingrandita a due dita (scale diverso da 1) non fa niente, nemmeno lo spazio in fondo', () => {
+    const { setKeyboard } = installViewport({ scale: 2 });
+    setKeyboard(300);
+    mountScene();
+    focusOn('weight');
+    expect(scrollBy).not.toHaveBeenCalled();
+    expect(spacerHeight()).toBe('');
+  });
+
+  it('un campo fuori dal blocco non fa scorrere', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    mountScene();
+    focusOn('elsewhere');
+    expect(scrollBy).not.toHaveBeenCalled();
+  });
+
+  it('chi scorre a mano con la tastiera aperta non viene riportato indietro, nemmeno da un resize piccolo; torna solo con un campo che prende il fuoco o una tastiera di altra altezza', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    mountScene();
+    focusOn('weight');
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    scrollY = 0; // l'utente scorre su a mano
+    setKeyboard(310); // la barra del browser si muove: 10 px non sono una tastiera diversa
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    focusOn('reps'); // un altro campo prende il fuoco: si riposiziona
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: 278, behavior: 'smooth' }); // la tastiera ora è alta 310
+    scrollY = 0;
+    setKeyboard(400); // altra tastiera (più alta)
+    expect(scrollBy).toHaveBeenCalledTimes(3);
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: 368, behavior: 'smooth' });
+  });
+
+  it('se il blocco non ci sta scorre almeno fino al campo a fuoco con la sua etichetta', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(650); // parte visibile alta 150 px: il blocco (260) non ci sta
+    mountScene();
+    focusOn('reps');
+    // Il riquadro delle ripetizioni (600..670) deve stare sopra 142
+    expect(scrollBy).toHaveBeenCalledWith({ top: 528, behavior: 'smooth' });
+    focusOn('weight');
+    // Dopo il primo scorrimento (scrollY 528) il peso è a -8..62: la sua cima deve tornare a 8
+    expect(scrollBy).toHaveBeenLastCalledWith({ top: -16, behavior: 'smooth' });
+  });
+
+  it('con prefers-reduced-motion scorre senza animazione', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    const original = window.matchMedia;
+    window.matchMedia = (query) => ({ ...original(query), matches: query.includes('prefers-reduced-motion') });
+    try {
+      mountScene();
+      focusOn('weight');
+      expect(scrollBy).toHaveBeenCalledWith({ top: 268, behavior: 'auto' });
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it('lo spazio in fondo è alto quanto la tastiera finché è aperta e sparisce alla chiusura', () => {
+    const { setKeyboard } = installViewport();
+    mountScene();
+    expect(spacerHeight()).toBe('');
+    focusOn('weight');
+    setKeyboard(300);
+    expect(spacerHeight()).toBe('300px');
+    setKeyboard(380);
+    expect(spacerHeight()).toBe('380px');
+    setKeyboard(0);
+    expect(spacerHeight()).toBe('0px');
+  });
+
+  it('lo spazio c\'è prima dello scorrimento (altrimenti la pagina non avrebbe la corsa)', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    mountScene();
+    scrollBy.mockImplementation(() => { expect(spacerHeight()).toBe('300px'); });
+    focusOn('weight');
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('smontato toglie gli ascoltatori', () => {
+    const { viewport } = installViewport();
+    const remove = vi.spyOn(viewport, 'removeEventListener');
+    const { unmount } = render(<Scene />);
+    unmount();
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
+  });
+});

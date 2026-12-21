@@ -11,6 +11,7 @@ import { formatWeight } from '../../utils/weightFormat';
 import { DEFAULT_WEIGHT_UNIT, formatWeightInUnit, isWeightUnit, kgToDisplay } from '../../utils/weightUnit';
 import { intlLocale } from '../../i18n/format';
 import { radius } from '../../theme/radius';
+import { useAfterKeyboard } from './useKeyboard';
 
 const NBSP = ' ';
 
@@ -35,6 +36,7 @@ export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey
   const { colors } = useFocusColors();
   const { user } = useAuth();
   const rowRef = useRef(null);
+  const afterKeyboard = useAfterKeyboard();
   const locale = intlLocale();
 
   const unit = isWeightUnit(weightUnit) ? weightUnit : DEFAULT_WEIGHT_UNIT;
@@ -96,7 +98,7 @@ export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey
     <Box data-testid="plates-line"
       sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 44, mt: -1.5, mb: 1, fontSize: '0.9375rem', color: colors.textSecondary }}>
       <Box sx={{ flex: 1, minWidth: 0, py: 0.5, overflowWrap: 'anywhere' }}>
-        <ButtonBase ref={rowRef} onClick={(e) => { e.currentTarget.focus(); onOpen(); }} aria-haspopup="dialog"
+        <ButtonBase ref={rowRef} onClick={(e) => { const row = e.currentTarget; afterKeyboard(() => { row.focus(); onOpen(); }); }} aria-haspopup="dialog"
           aria-label={tail ? t('focus.plates.line_aria', { sentence, tail: tail.aria }) : sentence} sx={rowSx}>
           {body}
           {tail && <><Separator />{tail.node}</>}

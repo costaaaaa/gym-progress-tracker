@@ -35,6 +35,7 @@ import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { explanationText } from './suggestionWords';
 import useDisableSuggested from './useDisableSuggested';
+import { useAfterKeyboard } from './useKeyboard';
 
 // Base dei campi peso e ripetizioni: 7,5 rem (120 px a dimensione normale, due campi stanno in 288 px)
 const FIELD_BASIS_REM = 7.5;
@@ -87,6 +88,7 @@ export default function WorkoutPhase({
   const [platesOpen, setPlatesOpen] = useState(false);
   const [percentOpen, setPercentOpen] = useState(false);
   const weightRef = useRef(null);
+  const afterKeyboard = useAfterKeyboard();
   // Chi ha aperto la finestra «Dischi» con la riga sotto i campi (il bottone che aveva il fuoco); aperta da «⋯» è null, perché «⋯» c'è sempre.
   // La riga può sparire a finestra aperta (un bilanciere eliminato dall'editor): allora, uscita la finestra, il fuoco va al campo del peso
   const platesOpener = useRef(null);
@@ -119,7 +121,7 @@ export default function WorkoutPhase({
           ingrandito va a capo prima del «·» (contatore e tempo restano interi; lo spazio dopo il «·» non si spezza, così il «·» resta con il
           tempo e il contatore, da solo sulla prima riga, è centrato esatto), così X e ••• non escono dallo schermo */}
       <Box sx={{ px: 1, py: 1, display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 44px', alignItems: 'center', columnGap: 0.5, borderBottom: `1px solid ${colors.border}` }}>
-        <IconButton onClick={onQuit} aria-label={t('focus.quit_aria')} sx={{ width: 44, height: 44, color: colors.textSecondary }}><CloseIcon /></IconButton>
+        <IconButton onClick={() => afterKeyboard(onQuit)} aria-label={t('focus.quit_aria')} sx={{ width: 44, height: 44, color: colors.textSecondary }}><CloseIcon /></IconButton>
         <Typography variant="caption" sx={{ ...TABULAR, textAlign: 'center', color: colors.textSecondary }}>
           <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{t('focus.exercise_of', { current: currentExerciseIndex + 1, total: totalExercises })}</Box>
           {' ·\u00a0'}
@@ -148,7 +150,7 @@ export default function WorkoutPhase({
 
           {/* Un solo bottone: i pallini sono disegno, lo stato lo dice il nome (il totale conta tutti i pallini a schermo,
               riscaldamento compreso). Apre le serie fatte */}
-          <ButtonBase onClick={(e) => { e.currentTarget.focus(); setDoneOpen(true); }} aria-haspopup="dialog" aria-label={doneSetsLabel}
+          <ButtonBase onClick={(e) => { const dots = e.currentTarget; afterKeyboard(() => { dots.focus(); setDoneOpen(true); }); }} aria-haspopup="dialog" aria-label={doneSetsLabel}
             sx={{ display: 'flex', justifyContent: 'center', alignContent: 'center', flexWrap: 'wrap', gap: 1.5, rowGap: 1, minHeight: 44, mb: 3, mx: 'auto', px: 1, borderRadius: radius.md }}>
             {dotStatuses.map((status, idx) => {
               const slot = setSlot(currentExercise, idx);

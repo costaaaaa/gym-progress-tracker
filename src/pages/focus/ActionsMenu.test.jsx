@@ -1,10 +1,12 @@
 // Menu «Altre azioni» del Focus con il testo al 200% (WCAG 1.4.4): le voci vanno a capo, non escono dal menu.
 // jsdom non fa il layout: si controlla la struttura, la prova vera è la misura in browser
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import i18n from '../../i18n';
 import ActionsMenu from './ActionsMenu';
+import { installViewport } from '../../test/visualViewport';
+import { KEYBOARD_WAIT_MS } from './useKeyboard';
 
 const noop = () => {};
 const open = async (canEditSession, extra = {}) => {
@@ -116,5 +118,110 @@ describe('voce «Percentuali»', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(screen.getByRole('menuitem', { name: 'Percentages' })).toBeTruthy();
     await i18n.changeLanguage('it');
+  });
+});
+
+describe('apertura con la tastiera dell\'iPhone aperta', () => {
+  const renderMenu = async (props = {}) => {
+    await i18n.changeLanguage('it');
+    render(
+      <ThemeModeProvider>
+        <input aria-label="Peso" />
+        <ActionsMenu currentSlot={{ isWarmup: false, workingIndex: 1 }} canEditSession canSwap
+          onSkipWarmup={noop} onSkipSet={noop} onSkipExercise={noop} onOpenPicker={noop} {...props} />
+      </ThemeModeProvider>
+    );
+  };
+  const tapMore = () => act(() => { screen.getByRole('button', { name: 'Altre azioni' }).click(); });
+  const textFieldFocused = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
+
+  it('campo a fuoco e tastiera aperta: il menu non si apre finché la tastiera non è chiusa; poi si apre senza campi a fuoco', async () => {
+    const { setKeyboard } = installViewport();
+    await renderMenu();
+    setKeyboard(300);
+    screen.getByLabelText('Peso').focus();
+    tapMore();
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(textFieldFocused()).toBe(false);
+    setKeyboard(0);
+    expect(screen.getByRole('menu')).toBeTruthy();
+    expect(textFieldFocused()).toBe(false);
+  });
+
+  it('il fuoco torna su «⋯» alla chiusura, come senza tastiera', async () => {
+    const { setKeyboard } = installViewport();
+    await renderMenu();
+    setKeyboard(300);
+    screen.getByLabelText('Peso').focus();
+    tapMore();
+    setKeyboard(0);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre azioni' }));
+  });
+
+  it('se la tastiera non si chiude, il menu si apre dopo il tetto di tempo', async () => {
+    vi.useFakeTimers();
+    try {
+      const { setKeyboard } = installViewport();
+      await renderMenu();
+      setKeyboard(300);
+      screen.getByLabelText('Peso').focus();
+      tapMore();
+      act(() => { vi.advanceTimersByTime(KEYBOARD_WAIT_MS - 1); });
+      expect(screen.queryByRole('menu')).toBeNull();
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(screen.getByRole('menu')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('un secondo tocco durante l\'attesa non fa danni: il menu si apre una volta sola e resta aperto', async () => {
+    const { setKeyboard } = installViewport();
+    await renderMenu();
+    setKeyboard(300);
+    screen.getByLabelText('Peso').focus();
+    tapMore();
+    tapMore();
+    setKeyboard(0);
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Altre azioni', hidden: true }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('smontato durante l\'attesa non succede niente (nessun errore, nessun menu)', async () => {
+    const { setKeyboard } = installViewport();
+    await renderMenu();
+    setKeyboard(300);
+    screen.getByLabelText('Peso').focus();
+    tapMore();
+    cleanup();
+    setKeyboard(0);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('tastiera chiusa, o campo senza fuoco: si apre subito', async () => {
+    const { setKeyboard } = installViewport();
+    await renderMenu();
+    screen.getByLabelText('Peso').focus();
+    tapMore();
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    setKeyboard(300);
+    tapMore();
+    expect(screen.getByRole('menu')).toBeTruthy();
+  });
+});
+
+// jsdom non fa il layout: la durata della Grow è sempre 0 ms, quindi che il menu non si animi si prova solo in browser (Playwright, WebKit)
+describe('apertura senza animazione', () => {
+  it('chiuso con una voce che apre una finestra, `onExited` parte lo stesso e la finestra si apre una volta', async () => {
+    const onOpenPlates = vi.fn();
+    await open(true, { canPlates: true, onOpenPlates });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Dischi' }));
+    await waitFor(() => expect(onOpenPlates).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+    expect(onOpenPlates).toHaveBeenCalledTimes(1);
   });
 });
