@@ -24,6 +24,7 @@ import { validatePassword } from '../utils/passwordPolicy';
 import { safeNext } from '../utils/safeNext';
 import { DEFAULT_WEIGHT_UNIT, isWeightUnit } from '../utils/weightUnit';
 import { track } from '../utils/analytics';
+import { requestErrorText } from '../utils/requestError';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useTranslation, Trans } from 'react-i18next';
 import DateLocalization from '../i18n/DateLocalization';
@@ -270,7 +271,7 @@ const Register = () => {
         setTimeout(() => navigate(withNext('/login')), 1500);
       }
     } catch (err) {
-      setError(err.message);
+      setError(requestErrorText(err, t));
     } finally {
       setLoading(false);
     }

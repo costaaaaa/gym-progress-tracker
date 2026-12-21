@@ -272,6 +272,22 @@ describe('errori annunciati e focus sul primo campo sbagliato (WCAG 3.3.1, 4.1.3
     expect((await screen.findByRole('alert')).textContent).toBe('Server in manutenzione');
   });
 
+  it('rete assente alla registrazione: il testo tradotto, non quello del browser', async () => {
+    await goToStep2();
+    fireEvent.change(screen.getByLabelText(/^Data di nascita/), { target: { value: '01/01/1990' } });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    submitStep2();
+    expect((await screen.findByRole('alert')).textContent).toBe('Connessione non riuscita. Riprova.');
+  });
+
+  it('risposta che non è JSON alla registrazione (504 in HTML): il server non risponde', async () => {
+    await goToStep2();
+    fireEvent.change(screen.getByLabelText(/^Data di nascita/), { target: { value: '01/01/1990' } });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) })));
+    submitStep2();
+    expect((await screen.findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
+  });
+
   it('correggere un campo del secondo passo toglie il suo errore', async () => {
     await goToStep2();
     fireEvent.click(screen.getByRole('button', { name: 'Registrati' }));
