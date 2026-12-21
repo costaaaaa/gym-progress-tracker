@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import { format, subDays } from 'date-fns';
 import { API_BASE_URL } from '../config';
+import { requestErrorText } from '../utils/requestError';
 import { formatDate } from '../i18n/format';
 import { achievementLabel } from '../i18n/labels';
 import { isClockString, clockDay } from '../utils/calendarDay';
@@ -125,7 +126,7 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
       onClose();
     } catch (error) {
       console.error("Errore nell'aggiornamento della data:", error);
-      setError(error.message || t('history.date.error'));
+      setError(requestErrorText(error, t, t('history.date.error')));
     } finally {
       setLoading(false);
     }

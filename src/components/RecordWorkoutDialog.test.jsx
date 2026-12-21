@@ -141,6 +141,35 @@ describe('salvataggio con il riscaldamento', () => {
   });
 });
 
+describe('errore della richiesta di salvataggio', () => {
+  // Il dialog non mostra l'errore: lo passa a chi lo ha aperto, con onClose(false, testo)
+  const saveFailing = async (answer) => {
+    vi.stubGlobal('fetch', vi.fn(answer));
+    const onClose = vi.fn();
+    render(<RecordWorkoutDialog open onClose={onClose} activePlan={basePlan} />);
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Gambe' }));
+    fill(2, '100', '5');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salva' })); });
+    return onClose;
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    const onClose = await saveFailing(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect(onClose).toHaveBeenCalledWith(false, 'Connessione non riuscita. Riprova.');
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    const onClose = await saveFailing(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }));
+    expect(onClose).toHaveBeenCalledWith(false, 'Il server non risponde. Riprova tra poco.');
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    const onClose = await saveFailing(() => Promise.resolve(json({ message: 'Scheda non trovata' }, 404)));
+    expect(onClose).toHaveBeenCalledWith(false, 'Scheda non trovata');
+  });
+});
+
 describe('ripetizioni insolite', () => {
   const trySave = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salva' })); }); };
   const saved = () => fetchMock.mock.calls.some(([url]) => url.includes('record_workout.php'));
