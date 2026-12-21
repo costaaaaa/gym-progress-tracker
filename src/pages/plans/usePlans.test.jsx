@@ -160,7 +160,7 @@ describe('errori di rete e di lettura: il testo tradotto', () => {
     ['updateExercise', (r) => r.updateExercise({ dayId: 11, exercise: ex }, { plannedSets: [], rest: '60', notes: '' }, () => {})],
     ['moveExercise', (r) => r.moveExercise(day, day.exercises[1], 'up')],
   ];
-  const nonJson = () => Promise.resolve(notJson());
+  const notJsonResponse = () => Promise.resolve(notJson());
   const message = (hook) => hook.result.current.snackbar.message;
   const run = async (command, answer) => {
     const hook = await mounted();
@@ -175,7 +175,7 @@ describe('errori di rete e di lettura: il testo tradotto', () => {
   });
 
   it.each(commands)('%s: risposta che non è JSON mostra «Il server non risponde»', async (_name, command) => {
-    const hook = await run(command, nonJson);
+    const hook = await run(command, notJsonResponse);
     expect(message(hook)).toBe('Il server non risponde. Riprova tra poco.');
   });
 

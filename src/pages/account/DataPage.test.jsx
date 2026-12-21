@@ -287,7 +287,9 @@ describe('consenso alle misure: errore della richiesta', () => {
     });
     await mount();
     const toggle = screen.getByLabelText('Consenso al trattamento delle misure corporee');
-    await waitFor(() => expect(toggle.checked).toBe(false));
+    // Finché i consensi non sono arrivati l'interruttore è spento e disabilitato: si aspetta che sia cliccabile
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    expect(toggle.checked).toBe(false);
     fireEvent.click(toggle);
     expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
     expect(screen.queryByText('Failed to fetch')).toBeNull();
