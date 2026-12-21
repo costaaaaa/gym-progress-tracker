@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import RecordWorkoutDialog from './RecordWorkoutDialog';
-import { json } from '../test/dom';
+import { json, notJson } from '../test/dom';
 import { plannedSets } from '../test/plannedSets';
 import { strayListChildren } from '../test/accessibleNames';
 import { closeX, expectXInHeader, expectXActsLikeCancel } from '../test/closeX';
@@ -160,7 +160,7 @@ describe('errore della richiesta di salvataggio', () => {
   });
 
   it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
-    const onClose = await saveFailing(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }));
+    const onClose = await saveFailing(() => Promise.resolve(notJson()));
     expect(onClose).toHaveBeenCalledWith(false, 'Il server non risponde. Riprova tra poco.');
   });
 

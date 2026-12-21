@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import usePlans from './usePlans';
-import { json } from '../../test/dom';
+import { json, notJson } from '../../test/dom';
 
 const day = { id: 11, exercises: [{ id: 101 }, { id: 102 }, { id: 103 }] };
 const callsTo = (part) => fetch.mock.calls.filter(([url]) => String(url).includes(part));
@@ -160,7 +160,7 @@ describe('errori di rete e di lettura: il testo tradotto', () => {
     ['updateExercise', (r) => r.updateExercise({ dayId: 11, exercise: ex }, { plannedSets: [], rest: '60', notes: '' }, () => {})],
     ['moveExercise', (r) => r.moveExercise(day, day.exercises[1], 'up')],
   ];
-  const nonJson = () => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) });
+  const nonJson = () => Promise.resolve(notJson());
   const message = (hook) => hook.result.current.snackbar.message;
   const run = async (command, answer) => {
     const hook = await mounted();

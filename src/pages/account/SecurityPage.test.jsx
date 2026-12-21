@@ -2,7 +2,7 @@
 // Colori scritti a mano: text.primary #1a1816, text.secondary #6b6663. La fetch è il confine.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, within, fireEvent, waitFor } from '@testing-library/react';
-import { json } from '../../test/dom';
+import { json, notJson } from '../../test/dom';
 import { describedBy } from '../../test/accessibleNames';
 import { renderAccount } from '../../test/accountRoutes';
 
@@ -229,7 +229,7 @@ describe('password: errore della richiesta', () => {
   });
 
   it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
-    const dialog = await saveWith(vi.fn(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) })));
+    const dialog = await saveWith(vi.fn(() => Promise.resolve(notJson())));
     expect((await within(dialog).findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
   });
 

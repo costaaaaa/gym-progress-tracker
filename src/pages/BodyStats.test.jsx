@@ -11,7 +11,7 @@ import { setBrowserTimeZone } from '../test/timeZone';
 import { textBelow } from '../test/minText';
 import { describedBy } from '../test/accessibleNames';
 import { mockPointer } from '../test/pointer';
-import { expectNoNestedContainer, expectDestructiveConfirm, expectChipOn, expectChipOff, withBottomBar, expectNoticeAboveBar, expectNoticeInPlace } from '../test/dom';
+import { notJson, expectNoNestedContainer, expectDestructiveConfirm, expectChipOn, expectChipOff, withBottomBar, expectNoticeAboveBar, expectNoticeInPlace } from '../test/dom';
 
 const account = vi.hoisted(() => ({ weightUnit: 'kg' }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ weightUnit: account.weightUnit }) }));
@@ -1053,7 +1053,7 @@ describe('consenso alle misure: errore della richiesta', () => {
   });
 
   it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
-    await grantWith(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }));
+    await grantWith(() => Promise.resolve(notJson()));
     expect((await screen.findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
   });
 

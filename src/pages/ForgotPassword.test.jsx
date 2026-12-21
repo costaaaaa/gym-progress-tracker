@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ForgotPassword from './ForgotPassword';
 import i18n from '../i18n';
+import { notJson } from '../test/dom';
 
 beforeEach(async () => { await i18n.changeLanguage('it'); });
 afterEach(() => vi.unstubAllGlobals());
@@ -22,7 +23,7 @@ describe('ForgotPassword: errore della richiesta', () => {
   });
 
   it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
-    sendWith(vi.fn(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) })));
+    sendWith(vi.fn(() => Promise.resolve(notJson())));
     expect((await screen.findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
   });
 

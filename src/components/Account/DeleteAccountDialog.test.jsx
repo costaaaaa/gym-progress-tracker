@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import DeleteAccountDialog from './DeleteAccountDialog';
+import { notJson } from '../../test/dom';
 import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, itHoldsDismissWhileBusy, onCloseMockState } from '../../test/closeX';
 
 const reply = (status, body) => vi.fn(() => Promise.resolve({ ok: status < 400, status, json: async () => body }));
@@ -110,7 +111,7 @@ describe('DeleteAccountDialog: errore della richiesta', () => {
   });
 
   it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
-    deleteWith(vi.fn(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) })));
+    deleteWith(vi.fn(() => Promise.resolve(notJson())));
     expect(await screen.findByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
   });
 });

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 
 import { render, screen, fireEvent, act, cleanup, within } from '@testing-library/react';
 import FocusWorkout from './FocusWorkout';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
-import { json, expectNoticeInPlace } from '../test/dom';
+import { json, notJson, expectNoticeInPlace } from '../test/dom';
 import { currentTimeZone } from '../utils/workoutTime';
 import { setBrowserTimeZone } from '../test/timeZone';
 import { DROP, plannedSets, times } from '../test/plannedSets';
@@ -648,7 +648,6 @@ describe('errori e funzioni bloccate', () => {
 
   describe('richiesta che non arriva o non è JSON (testo tradotto al posto di quello del browser)', () => {
     const network = () => Promise.reject(new TypeError('Failed to fetch'));
-    const notJson = () => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')), text: async () => '<html>' });
     const saveFromSummary = async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...savedDraft, selectedDay: pushDay, selectedDayId: 1, phase: 'summary' }));
@@ -666,7 +665,7 @@ describe('errori e funzioni bloccate', () => {
     });
 
     it('caricamento con una risposta 200 che non è JSON', async () => {
-      responses['read_plans.php'] = () => ({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('Unexpected token <')) });
+      responses['read_plans.php'] = () => notJson(200);
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await mount();
       expect(screen.getByText('Errore nel caricamento dei dati: Il server non risponde. Riprova tra poco.')).toBeTruthy();
@@ -680,7 +679,7 @@ describe('errori e funzioni bloccate', () => {
     });
 
     it('salvataggio con una risposta che non è JSON (504 in HTML)', async () => {
-      responses['record_workout.php'] = notJson;
+      responses['record_workout.php'] = () => notJson();
       await saveFromSummary();
       expect(screen.getByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
     });

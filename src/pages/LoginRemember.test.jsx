@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Login from './Login';
 import i18n from '../i18n';
+import { notJson } from '../test/dom';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 
 vi.mock('react-router-dom', async (importOriginal) => ({ ...(await importOriginal()), useNavigate: () => () => {} }));
@@ -96,7 +97,7 @@ describe('Login: errore della richiesta', () => {
   });
 
   it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
-    await submitWith(vi.fn(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) })));
+    await submitWith(vi.fn(() => Promise.resolve(notJson())));
     expect((await screen.findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
   });
 

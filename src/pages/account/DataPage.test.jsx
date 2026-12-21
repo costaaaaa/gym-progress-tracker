@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 import i18n from '../../i18n';
-import { json } from '../../test/dom';
+import { json, notJson } from '../../test/dom';
 import { pinLocalClock } from '../../test/timeZone';
 import { renderAccount } from '../../test/accountRoutes';
 
@@ -268,7 +268,7 @@ describe('consenso alle misure: errore della richiesta', () => {
   });
 
   it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
-    await revokeWith(() => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }));
+    await revokeWith(() => Promise.resolve(notJson()));
     expect(await screen.findByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
   });
 
