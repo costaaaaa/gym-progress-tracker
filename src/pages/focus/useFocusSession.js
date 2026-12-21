@@ -22,6 +22,7 @@ import i18n from '../../i18n';
 import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
+import { leaveTextField } from '../../utils/focus';
 import { barExists, exerciseBar } from '../../utils/plates';
 import { plannedPlates } from './platesWords';
 import { bestRecentOneRepMax } from '../../utils/percentTable';
@@ -626,6 +627,9 @@ export default function useFocusSession() {
   // NAVIGAZIONE TRA ESERCIZI
   // ================================================
   const goToNextExercise = useCallback(() => {
+    // La tastiera si chiude adesso, non quando la schermata cambia: con il campo ancora a fuoco si chiuderebbe a metà del cambio
+    // e la pagina si sposterebbe sotto il dito (il tocco dopo finirebbe su un'altra voce)
+    leaveTextField();
     // Trova il prossimo esercizio non saltato
     let nextIndex = currentExerciseIndex + 1;
     while (nextIndex < totalExercises && skippedExercises.includes(nextIndex)) {
@@ -639,6 +643,8 @@ export default function useFocusSession() {
       // Transizione animata
       setExerciseTransition(false);
       setTimeout(() => {
+        // Una finestra chiusa nel frattempo (le ripetizioni alte) ha riportato il fuoco sul campo, che qui non è smontato
+        leaveTextField();
         enterExercise(nextIndex, selectedDay.exercises[nextIndex]);
         setExerciseTransition(true);
       }, 200);

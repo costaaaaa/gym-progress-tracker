@@ -5679,3 +5679,80 @@ describe('Percentuali in Focus: voce del menu «⋯» e finestra (#149)', () => 
     });
   });
 });
+
+describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima del cambio di schermata', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const h1 = () => screen.getByRole('heading', { level: 1 });
+  // I titoli che prendono il fuoco, con il titolo che c'era in pagina in quel momento: se il fuoco passa al titolo prima che
+  // React cambi la schermata, il titolo è ancora quello dell'esercizio che si lascia
+  const watchHeadingFocus = () => {
+    const seen = [];
+    const onFocus = (event) => { if (event.target.tagName === 'H1') seen.push(event.target.textContent); };
+    document.addEventListener('focusin', onFocus, true);
+    onTestFinished(() => document.removeEventListener('focusin', onFocus, true));
+    return seen;
+  };
+  const lastSetOfBench = async () => {
+    await startDay('Push completo');
+    doSet();
+    click('Salta timer');
+    expect(document.activeElement).toBe(weightField());
+  };
+
+  it('verso l\'esercizio dopo: all\'istante della conferma il fuoco va sul titolo, e il campo non lo riprende', async () => {
+    await lastSetOfBench();
+    doSet();
+    expect(document.activeElement).toBe(h1());
+    expect(h1().textContent).toBe('Panca piana');
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('verso il riepilogo: il titolo dell\'esercizio prende il fuoco prima che la schermata cambi', async () => {
+    await startDay('Push');
+    doSet();
+    click('Salta timer');
+    const seen = watchHeadingFocus();
+    doSet();
+    expect(seen).toEqual(['Panca piana', 'Riepilogo']);
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('dalla finestra delle ripetizioni alte (Sì, confermo): il fuoco non torna al campo', async () => {
+    await lastSetOfBench();
+    fireEvent.change(weightField(), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: '45' } });
+    click('Conferma serie');
+    await advance(0.5);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    click('Sì, confermo');
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('dalla finestra delle ripetizioni alte verso il riepilogo: il fuoco va sul titolo del riepilogo', async () => {
+    await startDay('Push');
+    doSet();
+    click('Salta timer');
+    fireEvent.change(weightField(), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: '45' } });
+    click('Conferma serie');
+    await advance(0.5);
+    click('Sì, confermo');
+    await advance(0.5);
+    expect(document.activeElement).toBe(h1());
+    expect(h1().textContent).toBe('Riepilogo');
+  });
+
+  it('tra due serie dello stesso esercizio il fuoco resta nel campo del peso', async () => {
+    account.user = { rest_timer_enabled: false };
+    responses['user/read.php'] = () => json({ email_verified: true, email_verification: null, pending_email: null, tier: 'free', tier_until: null, tier_last_day: null, signup_code: null, rest_timer_enabled: false, features: [] });
+    await startDay('Push completo');
+    expect(document.activeElement).toBe(weightField());
+    doSet();
+    expect(screen.queryByRole('heading', { name: 'Recupero' })).toBeNull();
+    expect(document.activeElement).toBe(weightField());
+  });
+});

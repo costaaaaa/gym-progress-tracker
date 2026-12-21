@@ -22,3 +22,16 @@ export const scrollToAndFocus = (id) => {
   target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   target?.focus();
 };
+
+// Campo in cui si scrive (con il fuoco apre la tastiera del telefono)
+export const isTextField = (element) => Boolean(element) && (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable === true);
+
+// Toglie il fuoco da un campo di testo prima che la schermata cambi, e lo dà al titolo (h1) della pagina: così la tastiera si chiude
+// adesso, non quando il campo viene smontato. Se il fuoco non è in un campo non fa niente.
+export const leaveTextField = () => {
+  const field = focusedElement();
+  if (!isTextField(field)) return;
+  const heading = document.querySelector('main h1');
+  if (heading) heading.focus();
+  else field.blur();
+};
