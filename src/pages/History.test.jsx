@@ -562,6 +562,15 @@ describe('eliminazione fatta dalla pagina dell\'allenamento', () => {
     expect(screen.getByText('Allenamento bloccato')).toBeTruthy();
   });
 
+  it('con la rete assente la riga torna in lista e l\'errore è il testo tradotto, non quello del browser', async () => {
+    await arriva({ deleted: 7 }, { on: { 'workout_history/delete.php': () => Promise.reject(new TypeError('Failed to fetch')) } });
+    rilasciaFuoco();
+    await passano(10000);
+    expect(screen.getByRole('link', { name: /^Push A/ })).toBeTruthy();
+    expect(screen.getByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+
   it('un altro avviso mentre «Annulla» aspetta sta sopra, senza coprirlo', async () => {
     await arriva({ deleted: 7 }, { plans: [{ ...plan, is_active: false }] });
     fireEvent.click(screen.getByRole('link', { name: 'Registra dal ventaglio' }));

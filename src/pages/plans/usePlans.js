@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { API_BASE_URL } from '../../config';
 import { samePlannedSets } from '../../utils/plannedSets';
+import { requestErrorText } from '../../utils/requestError';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -67,7 +68,7 @@ export default function usePlans() {
       }
     } catch (error) {
       console.error('Error fetching workout plans:', error);
-      notify(t('plans.msg.load_error', { message: error.message }), 'error');
+      notify(t('plans.msg.load_error', { message: requestErrorText(error, t) }), 'error');
     }
   };
 
@@ -119,7 +120,7 @@ export default function usePlans() {
       return data.plan.id;
     } catch (error) {
       console.error('Error creating workout plan:', error);
-      notify(error.message || t('plans.msg.create_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.create_error')), 'error');
       return null;
     }
   };
@@ -147,7 +148,7 @@ export default function usePlans() {
       return true;
     } catch (error) {
       console.error('Error updating workout plan:', error);
-      notify(error.message || t('plans.msg.update_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.update_error')), 'error');
       return false;
     }
   };
@@ -168,7 +169,7 @@ export default function usePlans() {
       }
       throw new Error(data.message);
     } catch (error) {
-      notify(error.message || t('plans.msg.activate_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.activate_error')), 'error');
       return false;
     }
   };
@@ -188,7 +189,7 @@ export default function usePlans() {
       }
       throw new Error(data.message);
     } catch (error) {
-      notify(error.message || t('plans.msg.delete_plan_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.delete_plan_error')), 'error');
       return false;
     }
   };
@@ -208,7 +209,7 @@ export default function usePlans() {
       fetchWorkoutPlans();
       return true;
     } catch (error) {
-      notify(error.message || t('plans.msg.delete_day_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.delete_day_error')), 'error');
       return false;
     }
   };
@@ -245,7 +246,7 @@ export default function usePlans() {
       }
       throw new Error(data.message);
     } catch (error) {
-      notify(error.message || t('plans.msg.add_exercise_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.add_exercise_error')), 'error');
       return false;
     }
   };
@@ -269,7 +270,7 @@ export default function usePlans() {
       }
       throw new Error(data.message);
     } catch (error) {
-      notify(error.message || t('plans.msg.delete_exercise_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.delete_exercise_error')), 'error');
       return false;
     }
   };
@@ -357,7 +358,7 @@ export default function usePlans() {
       }
     } catch (error) {
       console.error('Errore nella modifica dell\'esercizio:', error);
-      notify(error.message || t('plans.msg.edit_exercise_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.edit_exercise_error')), 'error');
       onAnswered();
     }
   };
@@ -390,7 +391,7 @@ export default function usePlans() {
       }
     } catch (error) {
       console.error(`Errore nel riordinamento (${direction === 'up' ? 'su' : 'giù'}):`, error);
-      notify(error.message || t('plans.msg.move_error'), 'error');
+      notify(requestErrorText(error, t, t('plans.msg.move_error')), 'error');
     }
   };
 

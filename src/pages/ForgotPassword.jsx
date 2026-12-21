@@ -4,6 +4,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useTranslation } from 'react-i18next';
+import { requestErrorText } from '../utils/requestError';
 import { useLocalizedPath } from '../i18n/paths';
 import AuthLayout from '../components/Auth/AuthLayout';
 
@@ -32,7 +33,7 @@ const ForgotPassword = () => {
       }
       setMessage(data.message);
     } catch (err) {
-      setError(err.message);
+      setError(requestErrorText(err, t));
     } finally {
       setLoading(false);
     }

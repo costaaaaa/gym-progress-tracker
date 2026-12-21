@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { safeNext } from '../utils/safeNext';
+import { requestErrorText } from '../utils/requestError';
 import { useTranslation } from 'react-i18next';
 import { useLocalizedPath } from '../i18n/paths';
 import AuthLayout from '../components/Auth/AuthLayout';
@@ -63,7 +64,7 @@ const Login = () => {
       // Torna alla pagina richiesta (di default la home)
       navigate(next);
     } catch (err) {
-      setError(err.message);
+      setError(requestErrorText(err, t));
     } finally {
       setLoading(false);
     }

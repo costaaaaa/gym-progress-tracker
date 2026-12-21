@@ -1186,6 +1186,8 @@
   "plans.move_down.aria": "Sposta giù {{name}}",
   "common.back": "Indietro",
   "common.close": "Chiudi",
+  "common.error_network": "Connessione non riuscita. Riprova.",
+  "common.error_server": "Il server non risponde. Riprova tra poco.",
   "focus.quit_aria": "Esci dall'allenamento",
   "focus.progress_aria": "Avanzamento dell'allenamento",
   "focus.rest_progress_aria": "Avanzamento del recupero",

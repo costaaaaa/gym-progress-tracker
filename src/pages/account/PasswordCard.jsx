@@ -20,6 +20,7 @@ import { parseISO, formatDistanceToNow } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import { dateFnsLocale } from '../../i18n/format';
 import { API_BASE_URL } from '../../config';
+import { requestErrorText } from '../../utils/requestError';
 import { validatePassword } from '../../utils/passwordPolicy';
 import { NEUTRAL_OUTLINED } from '../../utils/buttonStyles';
 import useFocusField from '../../hooks/useFocusField';
@@ -127,7 +128,7 @@ const PasswordCard = ({ account, notify }) => {
       if (error.status === 401) {
         setPasswordError(t('account.session_expired'));
       } else {
-        setPasswordError(error.message || t('account.password.error_retry'));
+        setPasswordError(requestErrorText(error, t, t('account.password.error_retry')));
       }
     } finally {
       setChangingPassword(false);

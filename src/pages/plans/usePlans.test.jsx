@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import usePlans from './usePlans';
-import { json } from '../../test/dom';
+import { json, notJson } from '../../test/dom';
 
 const day = { id: 11, exercises: [{ id: 101 }, { id: 102 }, { id: 103 }] };
 const callsTo = (part) => fetch.mock.calls.filter(([url]) => String(url).includes(part));
@@ -144,5 +144,54 @@ describe('plansLoaded', () => {
   it('è falso finché le schede non sono arrivate, poi vero', async () => {
     const { result } = await mounted();
     await waitFor(() => expect(result.current.plansLoaded).toBe(true));
+  });
+});
+
+describe('errori di rete e di lettura: il testo tradotto', () => {
+  const ex = { id: 101 };
+  const commands = [
+    ['createPlan', (r) => r.createPlan({ name: 'A', description: '' }, 2)],
+    ['updatePlan', (r) => r.updatePlan({ id: 1, is_active: 0 }, { name: 'A', description: '' })],
+    ['activatePlan', (r) => r.activatePlan(1)],
+    ['deletePlan', (r) => r.deletePlan(1)],
+    ['deleteDay', (r) => r.deleteDay(day)],
+    ['addExercise', (r) => r.addExercise(11, { id: 5, planned_sets: [], rest: '60', notes: '' })],
+    ['deleteExercise', (r) => r.deleteExercise({ dayId: 11, exercise: ex })],
+    ['updateExercise', (r) => r.updateExercise({ dayId: 11, exercise: ex }, { plannedSets: [], rest: '60', notes: '' }, () => {})],
+    ['moveExercise', (r) => r.moveExercise(day, day.exercises[1], 'up')],
+  ];
+  const notJsonResponse = () => Promise.resolve(notJson());
+  const message = (hook) => hook.result.current.snackbar.message;
+  const run = async (command, answer) => {
+    const hook = await mounted();
+    fetch.mockImplementation(answer);
+    await act(async () => { await command(hook.result.current); });
+    return hook;
+  };
+
+  it.each(commands)('%s: rete assente mostra il testo della rete, non quello del browser', async (_name, command) => {
+    const hook = await run(command, () => Promise.reject(new TypeError('Failed to fetch')));
+    expect(message(hook)).toBe('Connessione non riuscita. Riprova.');
+  });
+
+  it.each(commands)('%s: risposta che non è JSON mostra «Il server non risponde»', async (_name, command) => {
+    const hook = await run(command, notJsonResponse);
+    expect(message(hook)).toBe('Il server non risponde. Riprova tra poco.');
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    const hook = await run((r) => r.activatePlan(1), () => Promise.resolve(json({ message: 'Scheda non trovata' }, 404)));
+    expect(message(hook)).toBe('Scheda non trovata');
+  });
+
+  it('un errore del server senza messaggio mostra il testo di riserva del punto', async () => {
+    const hook = await run((r) => r.activatePlan(1), () => Promise.resolve(json({}, 500)));
+    expect(message(hook)).toBe('Errore nell\'attivazione della scheda');
+  });
+
+  it('la lettura delle schede con la rete assente: avviso con il testo della rete', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    const hook = renderHook(() => usePlans());
+    await waitFor(() => expect(message(hook)).toBe('Errore nel caricamento delle schede: Connessione non riuscita. Riprova.'));
   });
 });

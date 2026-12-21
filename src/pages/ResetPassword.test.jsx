@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ResetPassword from './ResetPassword';
 import i18n from '../i18n';
+import { notJson } from '../test/dom';
 import { describedBy } from '../test/accessibleNames';
 
 beforeEach(() => {
@@ -160,5 +161,30 @@ describe('ResetPassword: conferma con riga riservata', () => {
     fireEvent.change(confirm, { target: { value: 'Nuova!Pass' } });
     fireEvent.blur(confirm);
     expect(describedBy(confirm)).toBe("Passwords don't match");
+  });
+});
+
+describe('ResetPassword: errore della richiesta', () => {
+  const sendWith = async (fetchMock) => {
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = render(<MemoryRouter initialEntries={['/reset-password?token=abc123']}><ResetPassword /></MemoryRouter>);
+    fireEvent.change(container.querySelector('#password'), { target: { value: NEW_PASSWORD } });
+    fireEvent.change(container.querySelector('#confirm'), { target: { value: NEW_PASSWORD } });
+    fireEvent.submit(container.querySelector('form'));
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    await sendWith(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    expect((await screen.findByRole('alert')).textContent).toBe('Connessione non riuscita. Riprova.');
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    await sendWith(vi.fn(() => Promise.resolve(notJson())));
+    expect((await screen.findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    await sendWith(vi.fn(() => Promise.resolve({ ok: false, status: 400, json: async () => ({ message: 'Il link è scaduto' }) })));
+    expect((await screen.findByRole('alert')).textContent).toBe('Il link è scaduto');
   });
 });

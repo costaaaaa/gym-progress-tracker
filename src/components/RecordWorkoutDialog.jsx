@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import InfoIcon from '@mui/icons-material/Info';
 import { API_BASE_URL } from '../config';
+import { requestErrorText } from '../utils/requestError';
 import DialogTitleWithClose from './DialogTitleWithClose';
 import { useAuth } from '../context/AuthContext';
 import { FIELD_HEIGHT } from '../theme/fieldHeight';
@@ -165,7 +166,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
       onClose(true, null, { alreadySaved: !!responseData.already_saved }); // Close with success flag
     } catch (error) {
       console.error('Error recording workout:', error);
-      onClose(false, error.message);
+      onClose(false, requestErrorText(error, t));
     }
   };
 

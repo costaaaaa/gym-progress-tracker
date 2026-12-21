@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import RecordWorkoutDialog from './RecordWorkoutDialog';
-import { json } from '../test/dom';
+import { json, notJson } from '../test/dom';
 import { plannedSets } from '../test/plannedSets';
 import { strayListChildren } from '../test/accessibleNames';
 import { closeX, expectXInHeader, expectXActsLikeCancel } from '../test/closeX';
@@ -138,6 +138,35 @@ describe('salvataggio con il riscaldamento', () => {
     fireEvent.click(toggles()[2]);
     const body = await save();
     expect(body.workout_records.map((r) => [r.set_number, r.is_warmup, r.intensity_technique])).toEqual([[3, true, '']]);
+  });
+});
+
+describe('errore della richiesta di salvataggio', () => {
+  // Il dialog non mostra l'errore: lo passa a chi lo ha aperto, con onClose(false, testo)
+  const saveFailing = async (answer) => {
+    vi.stubGlobal('fetch', vi.fn(answer));
+    const onClose = vi.fn();
+    render(<RecordWorkoutDialog open onClose={onClose} activePlan={basePlan} />);
+    fireEvent.mouseDown(screen.getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Gambe' }));
+    fill(2, '100', '5');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salva' })); });
+    return onClose;
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    const onClose = await saveFailing(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect(onClose).toHaveBeenCalledWith(false, 'Connessione non riuscita. Riprova.');
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    const onClose = await saveFailing(() => Promise.resolve(notJson()));
+    expect(onClose).toHaveBeenCalledWith(false, 'Il server non risponde. Riprova tra poco.');
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    const onClose = await saveFailing(() => Promise.resolve(json({ message: 'Scheda non trovata' }, 404)));
+    expect(onClose).toHaveBeenCalledWith(false, 'Scheda non trovata');
   });
 });
 

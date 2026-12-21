@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import useUndoableDelete from '../../hooks/useUndoableDelete';
 import { API_BASE_URL } from '../../config';
+import { requestErrorText } from '../../utils/requestError';
 
 // L'eliminazione con «Annulla» di un allenamento, che parte dall'id arrivato nello stato di navigazione (`deleted`,
 // quando la sua pagina porta all'elenco). La riga sparisce subito (`hiddenIds`); la richiesta al server parte solo allo scadere
@@ -26,7 +27,7 @@ export default function useUndoableWorkoutDelete(notify) {
         throw new Error(data.message || t('history.delete.error'));
       }
     },
-    onError: (error) => notify(error.message, 'error'),
+    onError: (error) => notify(requestErrorText(error, t), 'error'),
   });
 
   const deletedOnArrival = location.state?.deleted;

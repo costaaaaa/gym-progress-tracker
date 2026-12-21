@@ -6,6 +6,7 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { useTranslation } from 'react-i18next';
 import { useLocalizedPath } from '../i18n/paths';
 import { validatePassword } from '../utils/passwordPolicy';
+import { requestErrorText } from '../utils/requestError';
 import AuthLayout from '../components/Auth/AuthLayout';
 import PasswordToggle from '../components/Auth/PasswordToggle';
 import ConfirmPasswordField from '../components/Auth/ConfirmPasswordField';
@@ -69,7 +70,7 @@ const ResetPassword = () => {
       }
       setDone(true);
     } catch (err) {
-      setError(err.message);
+      setError(requestErrorText(err, t));
     } finally {
       setLoading(false);
     }
