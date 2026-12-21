@@ -6,6 +6,7 @@ import {
 import { Cancel as CancelIcon, DeleteForever as DeleteForeverIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { API_BASE_URL } from '../../config';
+import { requestErrorText } from '../../utils/requestError';
 import PasswordToggle from '../Auth/PasswordToggle';
 import DialogTitleWithClose from '../DialogTitleWithClose';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
@@ -75,7 +76,7 @@ const DeleteAccountDialog = ({ open, onClose, onDeleted }) => {
       if (err.status === 401) {
         setError(t('account.session_expired'));
       } else {
-        setError(err.message || t('account.delete.error_retry'));
+        setError(requestErrorText(err, t, t('account.delete.error_retry')));
       }
     } finally {
       setDeleting(false);

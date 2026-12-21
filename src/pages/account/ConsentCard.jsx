@@ -15,6 +15,7 @@ import { Download as DownloadIcon } from '@mui/icons-material';
 import { useTranslation, Trans } from 'react-i18next';
 import { legalPaths } from '../../i18n/paths';
 import { getConsents, setConsent } from '../../utils/consent';
+import { requestErrorText } from '../../utils/requestError';
 import ButtonSpinner from '../../components/ButtonSpinner';
 import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { SWITCH_SLOT } from '../../utils/switchStyles';
@@ -52,7 +53,7 @@ const ConsentCard = ({ username, notify }) => {
       setHealthConsent(true);
       setHealthConsentOutdated(false);
     } catch (error) {
-      notify(error.message, 'error');
+      notify(requestErrorText(error, t), 'error');
     } finally {
       setConsentBusy(false);
     }
@@ -74,7 +75,7 @@ const ConsentCard = ({ username, notify }) => {
         'success'
       );
     } catch (error) {
-      notify(error.message, 'error');
+      notify(requestErrorText(error, t), 'error');
     } finally {
       setConsentBusy(false);
     }

@@ -65,6 +65,17 @@ describe('spostamento della data', () => {
   });
 });
 
+describe('errore della richiesta di spostamento', () => {
+  it('con la rete assente: il testo tradotto, non quello del browser', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    render(<EditWorkoutDateDialog open onClose={() => {}} workout={workout} onUpdateSuccess={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Nuova data'), { target: { value: '2026-10-19' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+});
+
 describe('giorno futuro nel fuso dell\'allenamento', () => {
   // Roma: 29 ottobre 03:00. A New York è ancora il 28 alle 22:00.
   const nyWorkout = { id: 7, date: '2026-10-28 21:00:00', time_zone: 'America/New_York', started_at: '2026-10-28T21:00:00-04:00' };

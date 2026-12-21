@@ -11,7 +11,7 @@ import { setBrowserTimeZone } from '../test/timeZone';
 import { textBelow } from '../test/minText';
 import { describedBy } from '../test/accessibleNames';
 import { mockPointer } from '../test/pointer';
-import { expectNoNestedContainer, expectDestructiveConfirm, expectChipOn, expectChipOff, withBottomBar, expectNoticeAboveBar, expectNoticeInPlace } from '../test/dom';
+import { notJson, expectNoNestedContainer, expectDestructiveConfirm, expectChipOn, expectChipOff, withBottomBar, expectNoticeAboveBar, expectNoticeInPlace } from '../test/dom';
 
 const account = vi.hoisted(() => ({ weightUnit: 'kg' }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ weightUnit: account.weightUnit }) }));
@@ -1035,5 +1035,30 @@ describe('righe delle misure, testo al 200%', () => {
     expect(containerRulesOf(name).find((r) => r.query === NARROW)?.body).toContain('flex:1 1 4rem');
     expect(containerRulesOf(name).find((r) => r.query === NARROW)?.body).toContain('overflow-wrap:anywhere');
     expect(containerRulesOf(value).find((r) => r.query === NARROW)?.body).toContain('margin-left:auto');
+  });
+});
+
+describe('consenso alle misure: errore della richiesta', () => {
+  const grantWith = async (failure) => {
+    fetch.mockImplementation((url) => (String(url).endsWith('user/consent.php')
+      ? failure()
+      : Promise.resolve({ ok: true, json: async () => ({ records: [], consent_required: true }) })));
+    render(<BodyStats />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Acconsento al trattamento delle misure corporee' }));
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    await grantWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect((await screen.findByRole('alert')).textContent).toBe('Connessione non riuscita. Riprova.');
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    await grantWith(() => Promise.resolve(notJson()));
+    expect((await screen.findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    await grantWith(() => Promise.resolve({ ok: false, status: 400, json: async () => ({ success: false, message: 'Consenso non registrato' }) }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Consenso non registrato');
   });
 });

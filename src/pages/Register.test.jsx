@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Register from './Register';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import i18n from '../i18n';
+import { notJson } from '../test/dom';
 import { describedBy } from '../test/accessibleNames';
 import { mockPointer } from '../test/pointer';
 import { pinLocalClock } from '../test/timeZone';
@@ -270,6 +271,22 @@ describe('errori annunciati e focus sul primo campo sbagliato (WCAG 3.3.1, 4.1.3
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 500, json: async () => ({ message: 'Server in manutenzione' }) })));
     submitStep2();
     expect((await screen.findByRole('alert')).textContent).toBe('Server in manutenzione');
+  });
+
+  it('rete assente alla registrazione: il testo tradotto, non quello del browser', async () => {
+    await goToStep2();
+    fireEvent.change(screen.getByLabelText(/^Data di nascita/), { target: { value: '01/01/1990' } });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    submitStep2();
+    expect((await screen.findByRole('alert')).textContent).toBe('Connessione non riuscita. Riprova.');
+  });
+
+  it('risposta che non è JSON alla registrazione (504 in HTML): il server non risponde', async () => {
+    await goToStep2();
+    fireEvent.change(screen.getByLabelText(/^Data di nascita/), { target: { value: '01/01/1990' } });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(notJson())));
+    submitStep2();
+    expect((await screen.findByRole('alert')).textContent).toBe('Il server non risponde. Riprova tra poco.');
   });
 
   it('correggere un campo del secondo passo toglie il suo errore', async () => {

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Paper, Typography, Button, Alert, Box, Link } from '@mui/material';
 import { setConsent } from '../utils/consent';
+import { requestErrorText } from '../utils/requestError';
 import { useTranslation, Trans } from 'react-i18next';
 import { legalPaths } from '../i18n/paths';
 
@@ -20,7 +21,7 @@ const HealthConsentCard = ({ onGranted, updated = false }) => {
       await setConsent('health_data', 'grant');
       onGranted();
     } catch (err) {
-      setError(err.message);
+      setError(requestErrorText(err, t));
     } finally {
       setLoading(false);
     }

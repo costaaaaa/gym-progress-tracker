@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import DeleteAccountDialog from './DeleteAccountDialog';
+import { notJson } from '../../test/dom';
 import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, itHoldsDismissWhileBusy, onCloseMockState } from '../../test/closeX';
 
 const reply = (status, body) => vi.fn(() => Promise.resolve({ ok: status < 400, status, json: async () => body }));
@@ -92,4 +93,25 @@ describe('DeleteAccountDialog: la X «Chiudi» in testata', () => {
   });
 
   itHoldsDismissWhileBusy('con l\'eliminazione in corso', startDeleting, ({ end }) => end(), onCloseMockState);
+});
+
+describe('DeleteAccountDialog: errore della richiesta', () => {
+  const deleteWith = (fetchMock) => {
+    vi.stubGlobal('fetch', fetchMock);
+    mount();
+    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'Segreta!2026' } });
+    fireEvent.click(confirmCheckbox());
+    fireEvent.click(deleteButton());
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    deleteWith(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    deleteWith(vi.fn(() => Promise.resolve(notJson())));
+    expect(await screen.findByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
+  });
 });

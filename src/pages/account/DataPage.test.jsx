@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 import i18n from '../../i18n';
-import { json } from '../../test/dom';
+import { json, notJson } from '../../test/dom';
 import { pinLocalClock } from '../../test/timeZone';
 import { renderAccount } from '../../test/accountRoutes';
 
@@ -248,5 +248,50 @@ describe('una rilettura dei dati', () => {
     expect(screen.getByLabelText('Consenso al trattamento delle misure corporee').checked).toBe(true);
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(original.mock.calls.filter(([url]) => String(url).includes('user/consent.php'))).toHaveLength(1);
+  });
+});
+
+describe('consenso alle misure: errore della richiesta', () => {
+  // Con il consenso dato, l'interruttore apre la revoca; la conferma manda il POST, che qui fallisce
+  const revokeWith = async (failure) => {
+    await mount();
+    const original = fetch.getMockImplementation();
+    fetch.mockImplementation((url, init) => (init?.method === 'POST' && String(url).includes('user/consent.php') ? failure() : original(url, init)));
+    await waitFor(() => expect(screen.getByLabelText('Consenso al trattamento delle misure corporee').checked).toBe(true));
+    fireEvent.click(screen.getByLabelText('Consenso al trattamento delle misure corporee'));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Revoca e cancella le misure' }));
+  };
+
+  it('rete assente: il testo tradotto, non quello del browser', async () => {
+    await revokeWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+  });
+
+  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+    await revokeWith(() => Promise.resolve(notJson()));
+    expect(await screen.findByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
+  });
+
+  it('il messaggio del server resta quello', async () => {
+    await revokeWith(() => Promise.resolve(json({ success: false, message: 'Revoca non riuscita' }, 400)));
+    expect(await screen.findByText('Revoca non riuscita')).toBeTruthy();
+  });
+
+  // Senza il consenso, l'interruttore lo concede subito (nessuna finestra): è l'altra riga di ConsentCard che mostra l'errore
+  it('concessione con la rete assente: il testo tradotto, non quello del browser', async () => {
+    const original = fetch.getMockImplementation();
+    fetch.mockImplementation((url, init) => {
+      if (!String(url).includes('user/consent.php')) return original(url, init);
+      if (init?.method === 'POST') return Promise.reject(new TypeError('Failed to fetch'));
+      return Promise.resolve(json({ success: true, consents: { terms: { granted: true, version: 1 }, health_data: { granted: false, version: null } } }));
+    });
+    await mount();
+    const toggle = screen.getByLabelText('Consenso al trattamento delle misure corporee');
+    // Finché i consensi non sono arrivati l'interruttore è spento e disabilitato: si aspetta che sia cliccabile
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
   });
 });
