@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { isModuleActive } from '../../hooks/useModule';
 import { fieldToKg, fieldToKgText, weightToField } from '../../utils/weightUnit';
 import { API_BASE_URL } from '../../config';
+import { requestErrorText } from '../../utils/requestError';
 import { hapticFeedback } from '../../utils/vibration';
 import { buildExerciseHistoryIndex, detectPersonalRecords } from '../../utils/workoutMetrics';
 import { plannedOf } from '../../utils/plannedSets';
@@ -327,7 +328,7 @@ export default function useFocusSession() {
       }
     } catch (error) {
       console.error('Errore nel caricamento dati:', error);
-      setSnackbar({ open: true, message: i18n.t('focus.error_load', { message: error.message }), severity: 'error' });
+      setSnackbar({ open: true, message: i18n.t('focus.error_load', { message: requestErrorText(error, i18n.t) }), severity: 'error' });
       if (!resuming) {
         setPhase('select_day');
       }
@@ -938,7 +939,7 @@ export default function useFocusSession() {
 
     } catch (error) {
       console.error('Errore salvataggio:', error);
-      setSnackbar({ open: true, message: error.message || t('focus.save_error'), severity: 'error' });
+      setSnackbar({ open: true, message: requestErrorText(error, t, t('focus.save_error')), severity: 'error' });
     } finally {
       setSaving(false);
     }

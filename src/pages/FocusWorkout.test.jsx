@@ -646,6 +646,52 @@ describe('errori e funzioni bloccate', () => {
     expect(screen.getByText('Errore nel caricamento dei dati: Errore caricamento schede (500)')).toBeTruthy();
   });
 
+  describe('richiesta che non arriva o non è JSON (testo tradotto al posto di quello del browser)', () => {
+    const network = () => Promise.reject(new TypeError('Failed to fetch'));
+    const notJson = () => Promise.resolve({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')), text: async () => '<html>' });
+    const saveFromSummary = async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...savedDraft, selectedDay: pushDay, selectedDayId: 1, phase: 'summary' }));
+      await mount();
+      click('Riprendi allenamento');
+      await act(async () => { click('Salva allenamento'); });
+      await advance(0);
+    };
+
+    it('caricamento con la rete assente', async () => {
+      responses['read_plans.php'] = network;
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount();
+      expect(screen.getByText('Errore nel caricamento dei dati: Connessione non riuscita. Riprova.')).toBeTruthy();
+    });
+
+    it('caricamento con una risposta 200 che non è JSON', async () => {
+      responses['read_plans.php'] = () => ({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('Unexpected token <')) });
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount();
+      expect(screen.getByText('Errore nel caricamento dei dati: Il server non risponde. Riprova tra poco.')).toBeTruthy();
+    });
+
+    it('salvataggio con la rete assente', async () => {
+      responses['record_workout.php'] = network;
+      await saveFromSummary();
+      expect(screen.getByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+      expect(screen.queryByText('Failed to fetch')).toBeNull();
+    });
+
+    it('salvataggio con una risposta che non è JSON (504 in HTML)', async () => {
+      responses['record_workout.php'] = notJson;
+      await saveFromSummary();
+      expect(screen.getByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
+    });
+
+    it('salvataggio con un messaggio del server: resta quello', async () => {
+      responses['record_workout.php'] = () => json({ message: 'Allenamento non valido' }, 400);
+      await saveFromSummary();
+      expect(screen.getByText('Allenamento non valido')).toBeTruthy();
+    });
+  });
+
   it('l\'avviso sta dov\'è di default: in Focus la barra in basso non c\'è e non sale', async () => {
     responses['read_plans.php'] = () => ({ ok: false, status: 500, json: async () => { throw new Error('non json'); }, text: async () => '' });
     vi.spyOn(console, 'error').mockImplementation(() => {});
