@@ -276,4 +276,20 @@ describe('consenso alle misure: errore della richiesta', () => {
     await revokeWith(() => Promise.resolve(json({ success: false, message: 'Revoca non riuscita' }, 400)));
     expect(await screen.findByText('Revoca non riuscita')).toBeTruthy();
   });
+
+  // Senza il consenso, l'interruttore lo concede subito (nessuna finestra): è l'altra riga di ConsentCard che mostra l'errore
+  it('concessione con la rete assente: il testo tradotto, non quello del browser', async () => {
+    const original = fetch.getMockImplementation();
+    fetch.mockImplementation((url, init) => {
+      if (!String(url).includes('user/consent.php')) return original(url, init);
+      if (init?.method === 'POST') return Promise.reject(new TypeError('Failed to fetch'));
+      return Promise.resolve(json({ success: true, consents: { terms: { granted: true, version: 1 }, health_data: { granted: false, version: null } } }));
+    });
+    await mount();
+    const toggle = screen.getByLabelText('Consenso al trattamento delle misure corporee');
+    await waitFor(() => expect(toggle.checked).toBe(false));
+    fireEvent.click(toggle);
+    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
 });
