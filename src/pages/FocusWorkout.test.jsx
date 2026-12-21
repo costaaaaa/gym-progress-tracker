@@ -14,6 +14,7 @@ import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
 import { closeX, expectXInHeader } from '../test/closeX';
 import { hapticFeedback } from '../utils/vibration';
 import { installViewport } from '../test/visualViewport';
+import { tap, FOCUS_CASES } from '../test/tap';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -5810,7 +5811,6 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
 
 describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPhone aperta', () => {
   const weightField = () => screen.getByLabelText('Peso (kg)');
-  const tap = (el) => act(() => { el.click(); });
   const withDay = (...exercises) => {
     responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises }] }] });
   };
@@ -5822,61 +5822,56 @@ describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPho
     viewport.setKeyboard(300);
     return viewport;
   };
-  // Il gesto: il bottone aspetta la tastiera chiusa, poi la finestra si apre senza campi a fuoco
-  const expectWaitsForKeyboard = async (viewport, openOpener, dialogName) => {
-    openOpener();
-    expect(screen.queryByRole('dialog', { name: dialogName })).toBeNull();
-    expect(document.activeElement).not.toBe(weightField());
-    viewport.setKeyboard(0);
-    await advance(0.5);
-    expect(screen.getByRole('dialog', { name: dialogName })).toBeTruthy();
-    expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
-  };
-
-  it('pallini: «Serie fatte» si apre a tastiera chiusa', async () => {
-    const viewport = await keyboardUp();
-    await expectWaitsForKeyboard(viewport, () => tap(screen.getByRole('button', { name: /^Serie fatte/ })), 'Serie fatte');
-  });
-
-  it('X di uscita: la conferma si apre a tastiera chiusa', async () => {
-    const viewport = await keyboardUp();
-    await expectWaitsForKeyboard(viewport, () => tap(screen.getByRole('button', { name: 'Esci dall\'allenamento' })), /Uscire|Esci|Interrompere/);
-  });
-
-  it('riga dei dischi: la finestra «Dischi» si apre a tastiera chiusa e alla chiusura il fuoco torna sulla riga', async () => {
+  const withPlates = async () => {
     withDay({ ...bench, equipment: 'bilanciere', planned_sets: plannedSets(0, [{ min: 5, max: 5 }, { min: 8, max: 8 }]) });
     responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] });
     const viewport = installViewport();
     await startDay('Push');
     viewport.setKeyboard(300);
-    const row = within(screen.getByTestId('plates-line')).getAllByRole('button')[0];
-    tap(row);
-    expect(screen.queryByRole('dialog', { name: 'Dischi' })).toBeNull();
-    viewport.setKeyboard(0);
-    await advance(0.5);
-    expect(screen.getByRole('dialog', { name: 'Dischi' })).toBeTruthy();
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Dischi' })).getByRole('button', { name: 'Chiudi' }));
-    await advance(0.5);
-    expect(document.activeElement).toBe(row);
-  });
-
-  it('«Perché?» del peso suggerito: la spiegazione si apre a tastiera chiusa', async () => {
+    return viewport;
+  };
+  const withWhy = async () => {
     account.user = { focus_tools: { plates: false } };
     withDay({ ...bench, equipment: 'bilanciere', planned_sets: plannedSets(0, [{ min: 8, max: 8 }, { min: 8, max: 8 }]) });
     responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }] }] }] });
     const viewport = installViewport();
     await startDay('Push');
     viewport.setKeyboard(300);
-    await expectWaitsForKeyboard(viewport, () => tap(screen.getByRole('button', { name: /^(Perché|Why)\?/ })), 'Peso suggerito');
+    return viewport;
+  };
+  // Cinque gesti dalla schermata della serie: il bottone, la finestra che si apre e cosa serve per prepararli.
+  // Il tocco è intero (mousedown con il fuoco che si sposta, poi click), nei due casi: il fuoco passa al bottone o resta sul campo
+  const GESTURES = [
+    ['pallini: «Serie fatte»', keyboardUp, () => screen.getByRole('button', { name: /^Serie fatte/ }), () => screen.queryByRole('dialog', { name: 'Serie fatte' })],
+    ['X di uscita', keyboardUp, () => screen.getByRole('button', { name: 'Esci dall\'allenamento' }), () => screen.queryByRole('dialog')],
+    ['riga dei dischi', withPlates, () => within(screen.getByTestId('plates-line')).getAllByRole('button')[0], () => screen.queryByRole('dialog', { name: 'Dischi' })],
+    ['«Perché?» del peso suggerito', withWhy, () => screen.getByRole('button', { name: /^(Perché|Why)\?/ }), () => screen.queryByRole('dialog', { name: 'Peso suggerito' })],
+    ['«⋯»', keyboardUp, () => screen.getByRole('button', { name: 'Altre azioni' }), () => screen.queryByRole('menu')],
+  ];
+  describe.each(GESTURES)('%s', (_name, prepare, opener, opened) => {
+    it.each(FOCUS_CASES)('tocco con il fuoco %s: si apre a tastiera chiusa, senza campi a fuoco, e alla chiusura il fuoco torna sul bottone', async (focus) => {
+      const viewport = await prepare();
+      const button = opener();
+      tap(button, { focus });
+      expect(opened()).toBeNull();
+      viewport.setKeyboard(0);
+      await advance(0.5);
+      const shown = opened();
+      expect(shown).toBeTruthy();
+      expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
+      fireEvent.keyDown(shown, { key: 'Escape' });
+      await advance(0.5);
+      expect(opened()).toBeNull();
+      expect(document.activeElement).toBe(opener());
+    });
   });
 
-  it('«⋯»: il menu si apre a tastiera chiusa e «Salta esercizio» è la voce giusta', async () => {
+  it('«⋯»: dopo l\'attesa «Salta esercizio» è una voce raggiungibile e il menu non si sposta', async () => {
     const viewport = await keyboardUp();
     tap(screen.getByRole('button', { name: 'Altre azioni' }));
     expect(screen.queryByRole('menu')).toBeNull();
     viewport.setKeyboard(0);
-    expect(screen.getByRole('menu')).toBeTruthy();
-    expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
+    expect(screen.getByRole('menuitem', { name: 'Salta esercizio' })).toBeTruthy();
   });
 });
 

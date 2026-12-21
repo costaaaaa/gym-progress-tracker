@@ -50,7 +50,7 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
       {/* Il fuoco va sul bottone prima di aprire: alcuni browser non lo danno al tocco, e il menu lo riporta dove l'ha trovato.
           Con un campo a fuoco e la tastiera aperta si aspetta che la tastiera si chiuda: aprendo il menu mentre si chiude, la pagina si
           sposta e il tocco dopo finisce su un'altra voce (causa probabile, non riprodotta). Il fuoco al bottone va dopo l'attesa. */}
-      <IconButton onClick={(e) => { const button = e.currentTarget; afterKeyboard(() => { button.focus(); setAnchor(button); }); }} aria-label={t('focus.more_actions')} aria-haspopup="menu"
+      <IconButton onClick={(e) => { const button = e.currentTarget; afterKeyboard(button, () => setAnchor(button)); }} aria-label={t('focus.more_actions')} aria-haspopup="menu"
         aria-expanded={open} aria-controls={open ? menuId : undefined} sx={{ width: 44, height: 44, color: colors.textSecondary }}>
         <MoreIcon />
       </IconButton>

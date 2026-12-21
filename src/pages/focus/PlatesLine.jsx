@@ -98,7 +98,7 @@ export default function PlatesLine({ suggestion, weightInput, weightUnit, barKey
     <Box data-testid="plates-line"
       sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 0.5, minHeight: 44, mt: -1.5, mb: 1, fontSize: '0.9375rem', color: colors.textSecondary }}>
       <Box sx={{ flex: 1, minWidth: 0, py: 0.5, overflowWrap: 'anywhere' }}>
-        <ButtonBase ref={rowRef} onClick={(e) => { const row = e.currentTarget; afterKeyboard(() => { row.focus(); onOpen(); }); }} aria-haspopup="dialog"
+        <ButtonBase ref={rowRef} onClick={(e) => afterKeyboard(e.currentTarget, onOpen)} aria-haspopup="dialog"
           aria-label={tail ? t('focus.plates.line_aria', { sentence, tail: tail.aria }) : sentence} sx={rowSx}>
           {body}
           {tail && <><Separator />{tail.node}</>}

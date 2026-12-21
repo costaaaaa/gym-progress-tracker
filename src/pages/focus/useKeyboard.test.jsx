@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { useRef } from 'react';
 import { installViewport } from '../../test/visualViewport';
+import { tap as fullTap, FOCUS_CASES } from '../../test/tap';
 import { afterKeyboardCloses, KEYBOARD_WAIT_MS, useAfterKeyboard, useFieldsAboveKeyboard } from './useKeyboard';
 
 beforeEach(() => { vi.useFakeTimers(); });
@@ -34,13 +35,28 @@ describe('afterKeyboardCloses', () => {
     expect(document.activeElement).toBe(field);
   });
 
-  it('con la tastiera aperta ma il fuoco su un bottone parte subito', () => {
+  // Il browser sposta il fuoco già al mousedown: al click il campo non ha più il fuoco, ma la tastiera si sta ancora chiudendo
+  it('tastiera aperta e fuoco già passato a un bottone: aspetta lo stesso la chiusura e il fuoco resta al bottone', () => {
     const { setKeyboard } = installViewport();
     document.body.innerHTML = '<button id="b">ok</button>';
-    document.getElementById('b').focus();
+    const button = document.getElementById('b');
+    button.focus();
     setKeyboard(300);
     const run = vi.fn();
-    expect(afterKeyboardCloses(run)).toBeNull();
+    expect(afterKeyboardCloses(run)).toBeTypeOf('function');
+    expect(run).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button);
+    setKeyboard(0);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('tastiera aperta e fuoco sul body: aspetta lo stesso la chiusura', () => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run)).toBeTypeOf('function');
+    expect(run).not.toHaveBeenCalled();
+    setKeyboard(0);
     expect(run).toHaveBeenCalledTimes(1);
   });
 
@@ -111,12 +127,12 @@ describe('useAfterKeyboard', () => {
     const afterKeyboard = useAfterKeyboard();
     return (
       <>
-        <button onClick={() => afterKeyboard(() => log.push('A'))}>A</button>
-        <button onClick={() => afterKeyboard(() => log.push('B'))}>B</button>
+        <button onClick={(e) => afterKeyboard(e.currentTarget, () => log.push(`A:${document.activeElement.textContent}`))}>A</button>
+        <button onClick={(e) => afterKeyboard(e.currentTarget, () => log.push(`B:${document.activeElement.textContent}`))}>B</button>
       </>
     );
   }
-  const tap = (name) => act(() => { screen.getByRole('button', { name }).click(); });
+  const tap = (name, options) => fullTap(screen.getByRole('button', { name }), options);
   beforeEach(() => { log.length = 0; });
 
   it('un secondo tocco durante l\'attesa, sullo stesso bottone o su un altro, non fa niente: parte solo il primo', () => {
@@ -129,9 +145,9 @@ describe('useAfterKeyboard', () => {
     tap('B');
     expect(log).toEqual([]);
     setKeyboard(0);
-    expect(log).toEqual(['A']);
+    expect(log).toEqual(['A:A']);
     tap('B');
-    expect(log).toEqual(['A', 'B']);
+    expect(log).toEqual(['A:A', 'B:B']);
   });
 
   it('smontato durante l\'attesa non parte niente e non restano ascoltatori né timer', () => {
@@ -159,7 +175,7 @@ describe('useAfterKeyboard', () => {
     render(<Buttons />);
     tap('B');
     setKeyboard(0);
-    expect(log).toEqual(['B']);
+    expect(log).toEqual(['B:B']);
   });
 
   it('senza tastiera parte subito, come prima', () => {
@@ -167,7 +183,21 @@ describe('useAfterKeyboard', () => {
     render(<Buttons />);
     focusField();
     tap('A');
-    expect(log).toEqual(['A']);
+    expect(log).toEqual(['A:A']);
+  });
+
+  // Il tocco intero, nei due casi: il fuoco passa al bottone già al mousedown (la tastiera si sta chiudendo) o resta sul campo
+  // (Safari iOS non dà il fuoco ai bottoni)
+  it.each(FOCUS_CASES)('tocco intero con il fuoco %s: aspetta la tastiera chiusa e quando parte il fuoco è sul bottone toccato', (focus) => {
+    const { setKeyboard } = installViewport();
+    setKeyboard(300);
+    render(<Buttons />);
+    const field = focusField();
+    tap('A', { focus });
+    expect(log).toEqual([]);
+    expect(document.activeElement).not.toBe(field);
+    setKeyboard(0);
+    expect(log).toEqual(['A:A']);
   });
 });
 

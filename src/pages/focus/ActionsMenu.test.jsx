@@ -7,6 +7,7 @@ import i18n from '../../i18n';
 import ActionsMenu from './ActionsMenu';
 import { installViewport } from '../../test/visualViewport';
 import { KEYBOARD_WAIT_MS } from './useKeyboard';
+import { tap, FOCUS_CASES } from '../../test/tap';
 
 const noop = () => {};
 const open = async (canEditSession, extra = {}) => {
@@ -132,15 +133,16 @@ describe('apertura con la tastiera dell\'iPhone aperta', () => {
       </ThemeModeProvider>
     );
   };
-  const tapMore = () => act(() => { screen.getByRole('button', { name: 'Altre azioni' }).click(); });
+  const tapMore = (options) => tap(screen.getByRole('button', { name: 'Altre azioni' }), options);
   const textFieldFocused = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
 
-  it('campo a fuoco e tastiera aperta: il menu non si apre finché la tastiera non è chiusa; poi si apre senza campi a fuoco', async () => {
+  // Il tocco intero, nei due casi: il fuoco passa a «⋯» già al mousedown (la tastiera si chiude) o resta sul campo (Safari iOS)
+  it.each(FOCUS_CASES)('tocco con il fuoco %s e la tastiera aperta: il menu non si apre finché la tastiera non è chiusa; poi si apre senza campi a fuoco', async (focus) => {
     const { setKeyboard } = installViewport();
     await renderMenu();
     setKeyboard(300);
     screen.getByLabelText('Peso').focus();
-    tapMore();
+    tapMore({ focus });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(textFieldFocused()).toBe(false);
     setKeyboard(0);
@@ -148,12 +150,12 @@ describe('apertura con la tastiera dell\'iPhone aperta', () => {
     expect(textFieldFocused()).toBe(false);
   });
 
-  it('il fuoco torna su «⋯» alla chiusura, come senza tastiera', async () => {
+  it.each(FOCUS_CASES)('tocco con il fuoco %s: il fuoco torna su «⋯» alla chiusura, come senza tastiera', async (focus) => {
     const { setKeyboard } = installViewport();
     await renderMenu();
     setKeyboard(300);
     screen.getByLabelText('Peso').focus();
-    tapMore();
+    tapMore({ focus });
     setKeyboard(0);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
@@ -200,16 +202,26 @@ describe('apertura con la tastiera dell\'iPhone aperta', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('tastiera chiusa, o campo senza fuoco: si apre subito', async () => {
+  it('tastiera chiusa: si apre subito, con o senza un campo a fuoco', async () => {
     const { setKeyboard } = installViewport();
     await renderMenu();
     screen.getByLabelText('Peso').focus();
-    tapMore();
+    tapMore({ focus: 'field' });
     expect(screen.getByRole('menu')).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-    setKeyboard(300);
+    setKeyboard(0);
     tapMore();
+    expect(screen.getByRole('menu')).toBeTruthy();
+  });
+
+  it('tastiera aperta senza campo a fuoco (il tocco ha messo il fuoco sul body): aspetta lo stesso la chiusura', async () => {
+    const { setKeyboard } = installViewport();
+    await renderMenu();
+    setKeyboard(300);
+    tapMore({ focus: 'body' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    setKeyboard(0);
     expect(screen.getByRole('menu')).toBeTruthy();
   });
 });

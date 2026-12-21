@@ -67,7 +67,7 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
         </>
       )}
       <Separator />
-      <ButtonBase ref={whyRef} onClick={() => afterKeyboard(onExplain)} aria-haspopup="dialog" aria-label={t('focus.suggested.why_aria')} sx={linkSx}>
+      <ButtonBase ref={whyRef} onClick={(e) => afterKeyboard(e.currentTarget, onExplain)} aria-haspopup="dialog" aria-label={t('focus.suggested.why_aria')} sx={linkSx}>
         {t('focus.suggested.why')}
       </ButtonBase>
     </Box>
