@@ -30,3 +30,8 @@ window.ResizeObserver = window.ResizeObserver || class {
   unobserve() {}
   disconnect() {}
 };
+
+// jsdom non scorre: window.scrollTo e window.scrollBy scrivono «Not implemented» a ogni chiamata. Vuoti qui; i test che
+// controllano lo scorrimento li spiano con vi.spyOn
+window.scrollTo = () => {};
+window.scrollBy = () => {};

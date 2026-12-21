@@ -5702,9 +5702,12 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
 
   it('verso l\'esercizio dopo: all\'istante della conferma il fuoco va sul titolo, e il campo non lo riprende', async () => {
     await lastSetOfBench();
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     doSet();
     expect(document.activeElement).toBe(h1());
     expect(h1().textContent).toBe('Panca piana');
+    // Nell'esercizio nuovo si parte dall'alto, col titolo visibile
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
     await advance(0.5);
     expect(h1().textContent).toBe('Croci');
     expect(document.activeElement).toBe(h1());
@@ -5715,8 +5718,10 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
     doSet();
     click('Salta timer');
     const seen = watchHeadingFocus();
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     doSet();
     expect(seen).toEqual(['Panca piana', 'Riepilogo']);
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
     expect(document.activeElement).toBe(h1());
   });
 

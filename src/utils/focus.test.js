@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { focusedElement, isKeyboardFocus, isTextField, leaveTextField } from './focus';
 
 afterEach(() => { document.body.innerHTML = ''; });
@@ -45,11 +45,14 @@ describe('isTextField', () => {
 });
 
 describe('leaveTextField', () => {
-  it('con il fuoco in un campo lo dà al titolo della pagina', () => {
+  it('con il fuoco in un campo lo dà al titolo della pagina e riporta la pagina in cima (lo spazio della tastiera sparisce, la pagina resterebbe in fondo)', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     document.body.innerHTML = '<main><h1 tabindex="-1">Titolo</h1><input id="i"></main>';
     document.getElementById('i').focus();
     leaveTextField();
     expect(document.activeElement).toBe(document.querySelector('h1'));
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    scrollTo.mockRestore();
   });
 
   it('senza titolo toglie il fuoco dal campo', () => {
@@ -64,7 +67,10 @@ describe('leaveTextField', () => {
     leaveTextField();
     expect(document.activeElement).toBe(document.body);
     document.getElementById('b').focus();
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     leaveTextField();
     expect(document.activeElement).toBe(document.getElementById('b'));
+    expect(scrollTo).not.toHaveBeenCalled();
+    scrollTo.mockRestore();
   });
 });

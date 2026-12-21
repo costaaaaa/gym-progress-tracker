@@ -367,9 +367,11 @@ describe('useFieldsAboveKeyboard', () => {
     const { setKeyboard } = installViewport();
     setKeyboard(300);
     mountScene();
-    scrollBy.mockImplementation(() => { expect(spacerHeight()).toBe('300px'); });
+    let heightAtScroll;
+    scrollBy.mockImplementation(() => { heightAtScroll = spacerHeight(); });
     focusOn('weight');
     expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(heightAtScroll).toBe('300px');
   });
 
   it('smontato toglie gli ascoltatori', () => {
