@@ -336,22 +336,88 @@ describe('useFieldsAboveKeyboard', () => {
     expect(scrollBy).not.toHaveBeenCalled();
   });
 
+  // Lo scorrimento a mano è un tocco che trascina (o la rotella): quello che fa l'hook con scrollBy non manda questi eventi
+  const userScrolls = () => act(() => { window.dispatchEvent(new Event('touchmove')); });
+
   it('chi scorre a mano con la tastiera aperta non viene riportato indietro, nemmeno da un resize piccolo; torna solo con un campo che prende il fuoco o una tastiera di altra altezza', () => {
     const { setKeyboard } = installViewport();
     setKeyboard(300);
     mountScene();
     focusOn('weight');
     expect(scrollBy).toHaveBeenCalledTimes(1);
+    userScrolls();
     scrollY = 0; // l'utente scorre su a mano
     setKeyboard(310); // la barra del browser si muove: 10 px non sono una tastiera diversa
     expect(scrollBy).toHaveBeenCalledTimes(1);
     focusOn('reps'); // un altro campo prende il fuoco: si riposiziona
     expect(scrollBy).toHaveBeenCalledTimes(2);
     expect(scrollBy).toHaveBeenLastCalledWith({ top: 278, behavior: 'smooth' }); // la tastiera ora è alta 310
+    userScrolls();
     scrollY = 0;
     setKeyboard(400); // altra tastiera (più alta)
     expect(scrollBy).toHaveBeenCalledTimes(3);
     expect(scrollBy).toHaveBeenLastCalledWith({ top: 368, behavior: 'smooth' });
+  });
+
+  // La tastiera si apre in più passi (270, poi 300): finché l'utente non ha scorso a mano la pagina segue anche le differenze piccole
+  it('tastiera che cresce di poco (270 poi 300): il fondo del blocco sta sopra il bordo della tastiera finale', () => {
+    const { setKeyboard } = installViewport();
+    mountScene();
+    focusOn('weight');
+    setKeyboard(270);
+    expect(scrollY).toBe(238); // 760 - 238 = 522 = 530 - 8
+    setKeyboard(300);
+    expect(scrollY).toBe(268); // il fondo a 492, sopra il bordo (500) con il margine
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+  });
+
+  it('lo scorrimento fatto dall\'hook non vale come scorrimento a mano: la tastiera che cresce di poco riposiziona anche dopo i suoi eventi scroll', () => {
+    const { setKeyboard } = installViewport();
+    mountScene();
+    focusOn('weight');
+    setKeyboard(270);
+    act(() => { window.dispatchEvent(new Event('scroll')); });
+    setKeyboard(300);
+    expect(scrollY).toBe(268);
+  });
+
+  it('dopo uno scorrimento a mano la tastiera che cresce di poco non riposiziona', () => {
+    const { setKeyboard } = installViewport();
+    mountScene();
+    focusOn('weight');
+    setKeyboard(270);
+    userScrolls();
+    setKeyboard(300);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    expect(spacerHeight()).toBe('300px');
+  });
+
+  it('pizzicare per ingrandire (scale 1,5) e tornare a 1 non toglie lo spazio in fondo e non scorre più', () => {
+    const { setKeyboard, set, fire } = installViewport();
+    setKeyboard(300);
+    mountScene();
+    focusOn('weight');
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    userScrolls();
+    scrollY = 0;
+    set({ scale: 1.5 });
+    fire();
+    expect(spacerHeight()).toBe('300px');
+    set({ scale: 1 });
+    fire();
+    expect(spacerHeight()).toBe('300px');
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('un campo che prende il fuoco con la pagina ingrandita non toglie lo spazio in fondo', () => {
+    const { setKeyboard, set } = installViewport();
+    setKeyboard(300);
+    mountScene();
+    focusOn('weight');
+    set({ scale: 1.5 });
+    focusOn('reps');
+    expect(spacerHeight()).toBe('300px');
+    expect(scrollBy).toHaveBeenCalledTimes(1);
   });
 
   it('se il blocco non ci sta scorre almeno fino al campo a fuoco con la sua etichetta', () => {

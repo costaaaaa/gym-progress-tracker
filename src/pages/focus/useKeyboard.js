@@ -9,7 +9,7 @@ import { focusedElement, isTextField } from '../../utils/focus';
 export const KEYBOARD_WAIT_MS = 500;
 // Sotto questa altezza non è la tastiera (barre del browser)
 const KEYBOARD_MIN_PX = 120;
-// Una tastiera di altezza diversa (altro tipo di tastiera) cambia almeno di tanto: una differenza minore non riposiziona la pagina
+// Dopo uno scorrimento a mano, una tastiera di altezza diversa (altro tipo di tastiera) cambia almeno di tanto: una differenza minore non riposiziona la pagina
 const KEYBOARD_CHANGE_PX = 40;
 // Aria fra il blocco e il bordo della parte visibile
 const MARGIN_PX = 8;
@@ -85,7 +85,8 @@ export function useAfterKeyboard() {
 
 // Porta nella parte visibile (sopra la tastiera) il blocco che va da `startRef` (inizio dei campi) a `endRef` (fine di «Conferma serie»)
 // quando un campo del blocco prende il fuoco o la tastiera cambia altezza; se il blocco non ci sta, almeno il campo a fuoco con la sua
-// etichetta. Non scorre se è già visibile, a ogni carattere o dopo che l'utente ha scorso a mano. Ritorna il ref di un elemento da
+// etichetta. Non scorre se è già visibile, a ogni carattere, con la pagina ingrandita a due dita, né per un cambio piccolo della
+// tastiera dopo che l'utente ha scorso a mano. Ritorna il ref di un elemento da
 // mettere in fondo alla pagina: ci si dà l'altezza della tastiera finché è aperta, così la pagina ha la corsa per scorrere.
 // Le posizioni di getBoundingClientRect sono quelle del layout viewport, come l'offsetTop del visualViewport.
 export function useFieldsAboveKeyboard(startRef, endRef) {
@@ -95,12 +96,16 @@ export function useFieldsAboveKeyboard(startRef, endRef) {
     if (!viewport) return undefined;
     let lastKeyboard = keyboardHeight();
     let spacer = 0;
+    // L'utente ha scorso a mano dopo l'ultimo riposizionamento: un cambio piccolo della tastiera non riporta la pagina indietro
+    let scrolledByHand = false;
     const setSpacer = (px) => {
       if (px === spacer || !spacerRef.current) return;
       spacer = px;
       spacerRef.current.style.height = `${px}px`;
     };
     const reveal = () => {
+      // Ingrandita a due dita keyboardHeight() vale 0 come a tastiera chiusa, ma non lo è: non si tocca niente
+      if (viewport.scale !== 1) return;
       const keyboard = keyboardHeight();
       setSpacer(keyboard);
       const field = focusedElement();
@@ -118,23 +123,34 @@ export function useFieldsAboveKeyboard(startRef, endRef) {
       window.scrollBy({ top: delta, behavior: reduced ? 'auto' : 'smooth' });
     };
     const onFocusIn = () => {
-      lastKeyboard = keyboardHeight();
+      scrolledByHand = false;
+      lastKeyboard = viewport.scale === 1 ? keyboardHeight() : lastKeyboard;
       reveal();
     };
     const onResize = () => {
+      if (viewport.scale !== 1) return;
       const keyboard = keyboardHeight();
-      if (Math.abs(keyboard - lastKeyboard) < KEYBOARD_CHANGE_PX && (keyboard === 0) === (lastKeyboard === 0)) {
-        setSpacer(keyboard);
-        return;
-      }
+      setSpacer(keyboard);
+      if (keyboard === lastKeyboard) return;
+      // Una tastiera che si apre in più passi (270, poi 300) cambia di poco: finché non si è scorso a mano la pagina la segue; dopo, solo
+      // una tastiera davvero diversa o che si apre/chiude la riporta
+      const small = Math.abs(keyboard - lastKeyboard) < KEYBOARD_CHANGE_PX && (keyboard === 0) === (lastKeyboard === 0);
+      if (small && scrolledByHand) return;
       lastKeyboard = keyboard;
+      scrolledByHand = false;
       reveal();
     };
+    // Scorrere con il dito o la rotella (lo scrollBy dell'hook non manda questi eventi)
+    const onScrollByHand = () => { scrolledByHand = true; };
     document.addEventListener('focusin', onFocusIn);
     viewport.addEventListener('resize', onResize);
+    window.addEventListener('touchmove', onScrollByHand, { passive: true });
+    window.addEventListener('wheel', onScrollByHand, { passive: true });
     return () => {
       document.removeEventListener('focusin', onFocusIn);
       viewport.removeEventListener('resize', onResize);
+      window.removeEventListener('touchmove', onScrollByHand);
+      window.removeEventListener('wheel', onScrollByHand);
     };
   }, [startRef, endRef]);
   return spacerRef;
