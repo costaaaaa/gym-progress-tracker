@@ -6,6 +6,7 @@ import { loginWithNext } from '../utils/safeNext';
 import { isAuthPath } from '../i18n/paths';
 import { DEFAULT_WEIGHT_UNIT, isWeightUnit } from '../utils/weightUnit';
 import { isPlainObject } from '../utils/isPlainObject';
+import { requestTimeoutMs } from '../utils/requestTimeout';
 
 // Crea il contesto di autenticazione
 const AuthContext = createContext(null);
@@ -205,6 +206,8 @@ export const AuthProvider = ({ children }) => {
       // Lingua dell'interfaccia per i messaggi del server
       const target = new URL(requestUrl, window.location.origin);
       const isOurApi = target.origin === window.location.origin && target.pathname.startsWith(API_BASE_URL);
+      // Tempo massimo (utils/requestTimeout.js), letto sugli argomenti originali: null = nessun limite
+      const timeoutMs = requestTimeoutMs(target, args[0], args[1]);
       if (isOurApi) {
         const [input, init] = args;
         const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
@@ -215,7 +218,28 @@ export const AuthProvider = ({ children }) => {
         // Un Request si ricostruisce (metodo e corpo si ereditano), non si può modificare
         args = input instanceof Request ? [new Request(input, { ...init, headers })] : [input, { ...init, headers }];
       }
-      const response = await originalFetch(...args);
+      // Il timer si ferma quando fetch si risolve, cioè arrivano le intestazioni: una risposta lenta a scaricarsi
+      // non viene tagliata
+      let timer;
+      if (timeoutMs !== null) {
+        const controller = new AbortController();
+        timer = setTimeout(() => controller.abort(new DOMException(`Nessuna risposta in ${timeoutMs / 1000} secondi`, 'TimeoutError')), timeoutMs);
+        const [input, init] = args;
+        if (input instanceof Request) {
+          // La Request rifatta col nostro signal: quello di chi chiama continua a fermare la richiesta
+          if (input.signal.aborted) controller.abort(input.signal.reason);
+          else input.signal.addEventListener('abort', () => controller.abort(input.signal.reason), { once: true });
+          args = [new Request(input, { ...init, signal: controller.signal })];
+        } else {
+          args = [input, { ...init, signal: controller.signal }];
+        }
+      }
+      let response;
+      try {
+        response = await originalFetch(...args);
+      } finally {
+        clearTimeout(timer);
+      }
       // Se 401 Unauthorized e non è una chiamata di login o verifica sessione
       if (response.status === 401 && 
           localStorage.getItem('isLoggedIn') === 'true' && 
