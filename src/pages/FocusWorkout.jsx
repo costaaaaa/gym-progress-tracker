@@ -41,7 +41,9 @@ const FocusWorkout = () => {
   const { loading, phase, resumePrompt, selectDay, restTimer, workout, summary, picker, lockedDialog, snackbar } = useFocusSession();
 
   // Al cambio di fase (e dopo il salvataggio) il pulsante premuto sparisce e il focus finirebbe sul <body>: va sul
-  // titolo, ma solo se si è perso. Se un campo l'ha preso da solo (autoFocus del peso) resta lì.
+  // titolo, ma solo se si è perso. Se un campo l'ha preso da solo resta lì (la serie non lo prende: la tastiera si apre solo al tocco).
+  // Al cambio di fase la schermata nuova parte dall'alto, senza ereditare lo scorrimento della precedente (la scelta del giorno può
+  // essere scorsa di centinaia di px): il fuoco non scorre da solo, lo scorrimento è questo.
   // Non alla prima schermata (nessun campo da sostituire) e non mentre carica.
   const mainRef = useRef(null);
   const lastScreen = useRef(null);
@@ -51,7 +53,9 @@ const FocusWorkout = () => {
     const last = lastScreen.current;
     if (last && (last.phase !== phase || last.saved !== saved)) {
       const main = mainRef.current;
-      if (!main?.contains(focusedElement())) main?.querySelector('h1')?.focus();
+      const newPhase = last.phase !== phase;
+      if (!main?.contains(focusedElement())) main?.querySelector('h1')?.focus({ preventScroll: newPhase });
+      if (newPhase) window.scrollTo(0, 0);
     }
     lastScreen.current = { phase, saved };
   }, [loading, phase, saved]);
