@@ -309,7 +309,7 @@ export default function useFocusSession() {
 
       const plansData = await plansRes.json();
       const userData = await userRes.json();
-      // Letto: l'errore di una lettura precedente non vale più, anche se questa non parte da «Riprova» (per esempio al cambio di isLoggedIn)
+      // Letto: l'errore di una lettura precedente non vale più, anche se questa non parte da «Riprova» (in sviluppo, con StrictMode, la lettura iniziale parte due volte)
       setLoadError(null);
 
       // Impostazioni utente
@@ -423,7 +423,6 @@ export default function useFocusSession() {
 
   // «Riprova» dell'errore di lettura: rotella e lettura iniziale da capo
   const retryInitialLoad = () => {
-    setLoadError(null);
     setPhase('loading');
     loadInitialData();
   };

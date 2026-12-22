@@ -166,7 +166,8 @@ describe('Focus: la lettura iniziale che riparte per un\'altra via', () => {
     const view = render(<ThemeModeProvider><FocusWorkout /></ThemeModeProvider>);
     await advance(0);
     expect(screen.getByText(NETWORK)).toBeTruthy();
-    // L'effetto che rilancia la lettura riparte al cambio di isLoggedIn, non da «Riprova»
+    // Nell'app la seconda lettura senza «Riprova» nasce in sviluppo (StrictMode fa partire l'effetto due volte);
+    // qui la si rilancia cambiando isLoggedIn, che è la dipendenza di quell'effetto
     auth.isLoggedIn = false;
     view.rerender(<ThemeModeProvider><FocusWorkout /></ThemeModeProvider>);
     await advance(0);
