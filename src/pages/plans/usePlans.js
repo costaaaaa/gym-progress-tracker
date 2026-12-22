@@ -18,7 +18,8 @@ const activeFirst = (records) => [...records].sort((a, b) => {
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
 // updateExercise e moveExercise non restituiscono nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
 // Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
-// `reloadPlans` la rifà; una rilettura che fallisce dopo dati già letti lascia i dati e avvisa con la notifica.
+// `reloadPlans` la rifà; una rilettura che fallisce dopo dati già letti lascia i dati e, per rete assente, tempo scaduto o
+// risposta illeggibile, avvisa con la notifica; un errore leggibile del server senza `records` resta in silenzio, come prima.
 // `notify` mostra un avviso (anche quello portato da un'altra schermata). Non sa nulla di come la pagina mostra i dati.
 export default function usePlans() {
   const { t } = useTranslation();
