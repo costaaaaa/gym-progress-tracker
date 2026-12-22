@@ -1,4 +1,4 @@
-// Focus: il salvataggio che non riceve risposta si interrompe a 30 secondi (intercettatore vero di AuthProvider, fetch finto sotto).
+// Focus: il salvataggio e la lettura iniziale che non ricevono risposta si interrompono a 30 secondi (intercettatore vero di AuthProvider, fetch finto sotto).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -7,7 +7,7 @@ import { AuthProvider } from '../context/AuthContext';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { json } from '../test/dom';
 import { plannedSets, times } from '../test/plannedSets';
-import { hang, advance } from '../test/hangingFetch';
+import { hang, advance, AfterProvider } from '../test/hangingFetch';
 
 vi.mock('../utils/celebrate', () => ({
   celebrate: () => {}, celebratePR: () => {}, celebrateStreak: () => {}, celebrateLevelUp: () => {},
@@ -22,12 +22,17 @@ const pushDay = { id: 1, name: 'Push', exercises: [bench] };
 
 let saves; // [{ body, signal }] di ogni invio a record_workout.php
 let saveReply;
+let plansReads; // i signal di ogni lettura di read_plans.php
+let plansReply;
 const fetchStub = vi.fn((url, init) => {
   if (String(url).includes('record_workout.php')) {
     saves.push({ body: JSON.parse(init.body), signal: init.signal });
     return saveReply(init.signal);
   }
-  if (String(url).includes('read_plans.php')) return Promise.resolve(json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [pushDay] }] }));
+  if (String(url).includes('read_plans.php')) {
+    plansReads.push(init?.signal);
+    return plansReply(init?.signal, plansReads.length);
+  }
   if (String(url).includes('user/read.php')) return Promise.resolve(json({ success: true, id: 1, username: 'prova', email_verified: true, email_verification: null, pending_email: null, tier: 'free', features: [], rest_timer_enabled: true }));
   return Promise.resolve(json({}, 404));
 });
@@ -36,6 +41,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 20, 18, 0));
   saves = [];
+  plansReads = [];
+  plansReply = () => Promise.resolve(json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [pushDay] }] }));
   window.fetch = fetchStub;
   localStorage.setItem('themeMode', 'light');
   localStorage.setItem('isLoggedIn', 'true');
@@ -111,6 +118,36 @@ describe('Focus: salvataggio senza risposta', () => {
     await advance(29);
     await advance(40);
     expect(saves[0].signal.aborted).toBe(false);
+    expect(screen.queryByText('Il server non risponde. Riprova tra poco.')).toBeNull();
+  });
+});
+
+describe('Focus: lettura iniziale senza risposta', () => {
+  beforeEach(() => localStorage.removeItem(DRAFT_KEY));
+
+  it('rotella fino a 30 secondi, poi il testo del server con «Riprova», che rilegge', async () => {
+    plansReply = (signal, n) => (n === 1 ? hang(signal) : Promise.resolve(json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [pushDay] }] })));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <ThemeModeProvider><MemoryRouter><AuthProvider><AfterProvider><FocusWorkout /></AfterProvider></AuthProvider></MemoryRouter></ThemeModeProvider>
+    );
+    await advance(0);
+    expect(plansReads).toHaveLength(1);
+    await advance(29);
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(screen.queryByText('Il server non risponde. Riprova tra poco.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Riprova' })).toBeNull();
+
+    await advance(1);
+    expect(plansReads[0].aborted).toBe(true);
+    expect(screen.getByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByText('Nessuna scheda attiva')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+    await advance(0);
+    expect(plansReads).toHaveLength(2);
+    expect(screen.getByRole('radio', { name: 'Push' })).toBeTruthy();
     expect(screen.queryByText('Il server non risponde. Riprova tra poco.')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-// L'errore di lettura comune alle tre tab dei Progressi: testo, «Riprova» che chiama il comando, area da 44px.
+// L'errore di lettura comune alle pagine: testo, «Riprova» che chiama il comando, area da 44px.
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import LoadError from './LoadError';
