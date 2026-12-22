@@ -63,6 +63,8 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   // L'errore dell'ultima lettura dell'elenco (null = nessuno): il testo si sceglie al render, nella lingua di quel momento
   const [loadError, setLoadError] = useState(null);
   const groupSlotRef = useRef(null);
+  // Numero dell'ultima lettura dell'elenco: la risposta di una lettura superata (riaperta la finestra, «Riprova») si scarta
+  const readRef = useRef(0);
   const [inputValue, setInputValue] = useState('');
   const [newName, setNewName] = useState('');
   const [newPrimaryMuscle, setNewPrimaryMuscle] = useState('');
@@ -76,6 +78,8 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
     if (open) {
       fetchAllExercises();
     }
+    // Chiusa la finestra (o smontata), la lettura in corso è superata
+    return () => { readRef.current += 1; };
   }, [open]);
 
   // "Forse cercavi": esercizi con un nome simile a quello da creare, chiesti al server mentre si scrive
@@ -118,6 +122,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
 
   // Funzione per caricare tutti gli esercizi dal database
   const fetchAllExercises = async () => {
+    const read = ++readRef.current;
     setLoadingExercises(true);
     try {
       const response = await fetch(`${API_BASE_URL}api/exercise/read_all.php`, {
@@ -126,6 +131,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
       });
       
       const data = await response.json();
+      if (read !== readRef.current) return;
       
       // Il 404 del catalogo vuoto è un elenco vuoto, non un errore (come in useAllExercises)
       const records = response.ok && Array.isArray(data?.records) ? data.records : isEmptyCatalogResponse(response, data) ? [] : null;
@@ -144,12 +150,13 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
         throw new Error(data?.message);
       }
     } catch (error) {
+      if (read !== readRef.current) return;
       console.error('Errore nel caricamento degli esercizi:', error);
       setLoadError(error);
       setAllExercises([]);
       setAvailableMuscleGroups([]);
     } finally {
-      setLoadingExercises(false);
+      if (read === readRef.current) setLoadingExercises(false);
     }
   };
 

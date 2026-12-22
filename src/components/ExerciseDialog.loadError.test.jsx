@@ -150,6 +150,68 @@ describe('ExerciseDialog: lettura dell\'elenco fallita', () => {
   });
 });
 
+// Le risposte delle letture superate (finestra chiusa e riaperta mentre una lettura è ancora in corso) non cambiano quello che si vede
+describe('ExerciseDialog: risposte fuori ordine', () => {
+  const props = { onClose: () => {}, onAdd: () => {}, dayIndex: 0 };
+  // La prima lettura resta appesa (la chiudo io a comando), le successive rispondono con `later`
+  const staleStub = (later) => {
+    let settleFirst;
+    stub(() => new Promise((resolve, reject) => { settleFirst = { resolve, reject }; }), later);
+    return { settle: (kind) => settleFirst[kind === 'ok' ? 'resolve' : 'reject'](kind === 'ok' ? json({ records: RECORDS }) : new TypeError('Failed to fetch')) };
+  };
+  const reopen = async () => {
+    const view = render(<ExerciseDialog open {...props} />);
+    await act(async () => {});
+    view.rerender(<ExerciseDialog open={false} {...props} />);
+    view.rerender(<ExerciseDialog open {...props} />);
+    await act(async () => {});
+  };
+
+  it('la lettura vecchia che fallisce in ritardo non cancella l\'elenco appena riuscito', async () => {
+    const first = staleStub(list);
+    await reopen();
+    expect(group()).toBeTruthy();
+    await act(async () => { first.settle('fail'); });
+    expect(group()).toBeTruthy();
+    expect(screen.queryByText(NETWORK)).toBeNull();
+    expect(screen.queryByRole('button', RETRY)).toBeNull();
+  });
+
+  it('la lettura vecchia che riesce in ritardo non cancella l\'errore dell\'ultima lettura', async () => {
+    const first = staleStub(networkDown);
+    await reopen();
+    expect(screen.getByText(NETWORK)).toBeTruthy();
+    await act(async () => { first.settle('ok'); });
+    expect(screen.getByText(NETWORK)).toBeTruthy();
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+    expect(group()).toBeNull();
+  });
+
+  it('la lettura vecchia che finisce mentre quella nuova è in corso non spegne l\'indicatore', async () => {
+    let answer;
+    const first = staleStub(() => new Promise((resolve) => { answer = () => resolve(json({ records: RECORDS })); }));
+    await reopen();
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    await act(async () => { first.settle('fail'); });
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(screen.queryByText(NETWORK)).toBeNull();
+    await act(async () => { answer(); });
+    expect(group()).toBeTruthy();
+  });
+
+  it('chiusa la finestra durante la lettura, la risposta che arriva dopo la chiusura non cambia la riapertura', async () => {
+    const first = staleStub(list);
+    const view = render(<ExerciseDialog open {...props} />);
+    await act(async () => {});
+    view.rerender(<ExerciseDialog open={false} {...props} />);
+    await act(async () => { first.settle('fail'); });
+    view.rerender(<ExerciseDialog open {...props} />);
+    await act(async () => {});
+    expect(group()).toBeTruthy();
+    expect(screen.queryByText(NETWORK)).toBeNull();
+  });
+});
+
 describe('ExerciseDialog: «Riprova»', () => {
   it('l\'indicatore durante la rilettura, una sola lettura in più, poi l\'elenco e la finestra che funziona', async () => {
     let answer;
