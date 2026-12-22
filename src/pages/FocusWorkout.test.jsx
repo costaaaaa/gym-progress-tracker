@@ -5978,14 +5978,18 @@ describe('ultima serie: la schermata nuova aspetta la tastiera chiusa', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre azioni' }));
   });
 
-  it('smontato durante l\'attesa non resta l\'ascoltatore del viewport', async () => {
+  it('smontato durante l\'attesa l\'ascoltatore messo dall\'attesa del cambio viene tolto', async () => {
     const viewport = installViewport();
+    const add = vi.spyOn(viewport.viewport, 'addEventListener');
     const remove = vi.spyOn(viewport.viewport, 'removeEventListener');
     await toLastSet('Push completo', viewport);
+    add.mockClear();
     confirm();
+    const added = add.mock.calls.filter(([type]) => type === 'resize').map(([, listener]) => listener);
+    expect(added).toHaveLength(1);
     remove.mockClear();
     cleanup();
-    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
+    expect(remove.mock.calls.map(([, listener]) => listener)).toContain(added[0]);
   });
 
   it('smontato durante l\'attesa la bozza è la stessa che si salva smontando nei 200 ms senza tastiera', async () => {
