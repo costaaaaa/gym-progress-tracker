@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
-import { IconButton, Menu, MenuItem, Box } from '@mui/material';
-import { MoreHoriz as MoreIcon, SkipNext as SkipNextIcon, SwapHoriz as SwapIcon, Add as AddIcon, EditOutlined as EditIcon, FitnessCenterOutlined as PlatesIcon, PercentOutlined as PercentIcon } from '@mui/icons-material';
+import { IconButton, Menu, MenuItem, Box, Divider, alpha } from '@mui/material';
+import { MoreHoriz as MoreIcon, SkipNext as SkipNextIcon, FastForward as FastForwardIcon, SwapHoriz as SwapIcon, Add as AddIcon, EditOutlined as EditIcon, FitnessCenterOutlined as PlatesIcon, PercentOutlined as PercentIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import PlusTag from './PlusTag';
@@ -10,7 +10,7 @@ import { useAfterKeyboard } from './useKeyboard';
 // finestra (Correggi, Dischi, Percentuali, Cambia, Aggiungi, Plus) partono a menu chiuso: la finestra ricorda il fuoco su «⋯» e lì lo riporta.
 export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canCorrect, canPlates, canPercent, onSkipWarmup, onSkipSet, onSkipExercise, onCorrectSet, onOpenPlates, onOpenPercent, onOpenPicker }) {
   const { t } = useTranslation();
-  const { colors } = useFocusColors();
+  const { colors, isDarkMode } = useFocusColors();
   const menuId = useId();
   const [anchor, setAnchor] = useState(null);
   const afterClose = useRef(null);
@@ -33,17 +33,53 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
   // Voci come sotto «Conferma serie» prima: in riscaldamento si salta tutto il riscaldamento; dalla seconda serie
   // allenante si salta la serie (saltare la prima equivale a saltare l'esercizio)
   const skips = [
-    currentSlot.isWarmup && { label: t('focus.skip_warmup'), action: onSkipWarmup },
-    currentSlot.workingIndex > 0 && { label: t('focus.skip_set'), action: onSkipSet },
-    { label: t('focus.skip_exercise'), action: onSkipExercise },
+    currentSlot.isWarmup && { label: t('focus.skip_warmup'), Icon: SkipNextIcon, action: onSkipWarmup },
+    currentSlot.workingIndex > 0 && { label: t('focus.skip_set'), Icon: SkipNextIcon, action: onSkipSet },
+    { label: t('focus.skip_exercise'), Icon: FastForwardIcon, action: onSkipExercise },
   ].filter(Boolean);
+  // Solo con serie fatte da correggere; «Dischi» con lo strumento acceso e un esercizio che ha il calcolatore; «Percentuali» con un 1RM
+  // dalle sessioni passate (li decide chi ospita il menu; «Percentuali» non dipende dagli strumenti né dal riscaldamento)
+  const tools = [
+    canCorrect && { label: t('focus.edit_set.menu_item'), Icon: EditIcon, action: onCorrectSet, opensWindow: true },
+    canPlates && { label: t('focus.plates.menu_item'), Icon: PlatesIcon, action: onOpenPlates, opensWindow: true },
+    canPercent && { label: t('percent_table.title'), Icon: PercentIcon, action: onOpenPercent, opensWindow: true },
+  ].filter(Boolean);
+  // Senza Plus nessuna delle due si può usare, e hanno lo stesso aspetto («Plus» a destra): niente motivo da dare. Con Plus, «Cambia» dopo
+  // la prima serie non si può più usare: testo secondario (non una trasparenza, che toglierebbe contrasto) e il motivo sotto
+  const swapBlocked = canEditSession && !canSwap;
   const pickers = [
-    { mode: 'swap', label: t('focus.swap_exercise'), icon: <SwapIcon />, faded: !canSwap },
-    { mode: 'add', label: t('focus.add_exercise'), icon: <AddIcon /> },
+    { mode: 'swap', label: t('focus.swap_exercise'), Icon: SwapIcon, reason: swapBlocked && t('focus.swap_reason') },
+    { mode: 'add', label: t('focus.add_exercise'), Icon: AddIcon },
   ];
-  // Dal tablet in su MUI riporta le voci ad altezza libera: i 44 px valgono a ogni larghezza
+  // Dal tablet in su MUI riporta le voci ad altezza libera: i 48 px valgono a ogni larghezza
   // Con il testo al 200% le voci vanno a capo (MUI di base non lo fa: nowrap) invece di uscire dal menu
-  const itemSx = { minHeight: { xs: 44 }, gap: 1.5, color: colors.text, whiteSpace: 'normal', overflowWrap: 'anywhere' };
+  // A fuoco da tastiera il fondo di MUI (12% di nero) porta il testo secondario di «Cambia» e «Plus» a 4,31 : 1 in chiaro: qui un 8%
+  const itemSx = {
+    minHeight: { xs: 48 }, gap: 1.75, color: colors.text, whiteSpace: 'normal', overflowWrap: 'anywhere',
+    ...(!isDarkMode && { '&.Mui-focusVisible': { backgroundColor: (theme) => alpha(theme.palette.common.black, 0.08) } }),
+  };
+  // `fontSize: 22` sta scritto sull'elemento perché `fontSizeGuard.test.js` accetta i px solo su un elemento che finisce in `Icon`
+  const iconOf = (Icon) => <Icon sx={{ fontSize: 22, color: colors.textSecondary }} />;
+  // Tre gruppi separati da una linea; un gruppo senza voci non lascia la sua. Le linee sono `separator` fra le voci, non contenitori: così
+  // le frecce di MUI (`MenuList`) passano di voce in voce e il menu resta fatto di sole voci e linee
+  const row = ({ label, Icon, action, opensWindow }) => (
+    <MenuItem key={label} onClick={() => choose(action, opensWindow)} sx={itemSx}>
+      {iconOf(Icon)}{label}
+    </MenuItem>
+  );
+  const groups = [skips.map(row), tools.map(row), pickers.map(({ mode, label, Icon, reason }) => (
+    <MenuItem key={mode} onClick={() => choose(() => onOpenPicker(mode), true)} aria-label={canEditSession ? undefined : t('focus.plus_aria', { label })}
+      aria-disabled={reason ? 'true' : undefined} sx={itemSx}>
+      {iconOf(Icon)}
+      {/* Il colore sta sul testo e non sulla voce: la pagina del Focus impone il suo a ogni `.MuiMenuItem-root` con `!important` */}
+      <Box component="span" sx={{ minWidth: 0, ...(reason && { color: colors.textSecondary }) }}>
+        {label}
+        {reason && <Box component="span" sx={{ display: 'block', fontSize: '0.8125rem' }}>{reason}</Box>}
+      </Box>
+      {!canEditSession && <PlusTag sx={{ ml: 'auto', bgcolor: 'transparent', flexShrink: 0 }} />}
+    </MenuItem>
+  ))].filter((group) => group.length > 0);
+  const items = groups.flatMap((group, i) => (i === 0 ? group : [<Divider key={`line-${i}`} component="li" />, ...group]));
 
   return (
     <>
@@ -55,37 +91,8 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
         <MoreIcon />
       </IconButton>
       {/* «Cambia» non disponibile resta raggiungibile con le frecce: toccandola si legge perché */}
-      <Menu MenuListProps={{ id: menuId, disabledItemsFocusable: true }} anchorEl={anchor} open={open} onClose={() => setAnchor(null)} transitionDuration={0} TransitionProps={{ onExited }}>
-        {skips.map(({ label, action }) => (
-          <MenuItem key={label} onClick={() => choose(action)} sx={itemSx}>
-            <SkipNextIcon />{label}
-          </MenuItem>
-        ))}
-        {/* Solo con serie fatte da correggere */}
-        {canCorrect && (
-          <MenuItem onClick={() => choose(onCorrectSet, true)} sx={itemSx}>
-            <EditIcon />{t('focus.edit_set.menu_item')}
-          </MenuItem>
-        )}
-        {/* Solo con lo strumento «Dischi» acceso e un esercizio che ha il calcolatore (lo decide chi ospita il menu) */}
-        {canPlates && (
-          <MenuItem onClick={() => choose(onOpenPlates, true)} sx={itemSx}>
-            <PlatesIcon />{t('focus.plates.menu_item')}
-          </MenuItem>
-        )}
-        {/* Solo con un 1RM dalle sessioni passate (lo decide chi ospita il menu); non dipende dagli strumenti né dal riscaldamento */}
-        {canPercent && (
-          <MenuItem onClick={() => choose(onOpenPercent, true)} sx={itemSx}>
-            <PercentIcon />{t('percent_table.title')}
-          </MenuItem>
-        )}
-        {pickers.map(({ mode, label, icon, faded }) => (
-          <MenuItem key={mode} onClick={() => choose(() => onOpenPicker(mode), true)} aria-label={canEditSession ? undefined : t('focus.plus_aria', { label })}
-            aria-disabled={canEditSession && faded ? 'true' : undefined} sx={itemSx}>
-            <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0, ...(faded && { opacity: 0.45 }) }}>{icon}{label}</Box>
-            {!canEditSession && <PlusTag sx={{ ml: 'auto', bgcolor: 'transparent', flexShrink: 0 }} />}
-          </MenuItem>
-        ))}
+      <Menu MenuListProps={{ id: menuId, disabledItemsFocusable: true, sx: { py: 0.75 } }} anchorEl={anchor} open={open} onClose={() => setAnchor(null)} transitionDuration={0} TransitionProps={{ onExited }}>
+        {items}
       </Menu>
     </>
   );

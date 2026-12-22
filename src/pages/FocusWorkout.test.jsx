@@ -715,18 +715,19 @@ describe('errori e funzioni bloccate', () => {
     expect(menuItem('Aggiungi esercizio (Plus)')).toBeTruthy();
   });
 
-  it('l\'etichetta "Plus" sta fuori dal bottone sbiadito e resta piena, anche dopo una serie fatta', async () => {
+  it('senza Plus, anche dopo una serie fatta, «Cambia» e «Aggiungi» hanno lo stesso aspetto: testo pieno ed etichetta "Plus" piena', async () => {
     await startDay('Push');
     doSet();
     click('Salta timer');
     openMenu();
     await advance(500);
     const swap = within(menuItem('Cambia esercizio (Plus)')).getByText('Cambia esercizio');
-    expect(getComputedStyle(swap).opacity).toBe('0.45');
+    expect(getComputedStyle(swap).opacity).toBe('1');
+    expect(getComputedStyle(swap).color).toBe(getComputedStyle(within(menuItem('Aggiungi esercizio (Plus)')).getByText('Aggiungi esercizio')).color);
+    expect(screen.queryByText('Solo prima della prima serie')).toBeNull();
     const labels = screen.getAllByText('Plus');
     expect(labels).toHaveLength(2);
     labels.forEach((label) => {
-      expect(swap.contains(label)).toBe(false);
       for (let el = label; el && el !== document.body; el = el.parentElement) {
         expect(getComputedStyle(el).opacity).toBe('1');
       }
@@ -1317,7 +1318,7 @@ describe('serie di riscaldamento della scheda (#67)', () => {
       await startDay('Gambe');
       doSet('20', '10');
       click('Salta timer');
-      await chooseAction('Cambia esercizio');
+      await chooseAction('Cambia esercizio Solo prima della prima serie');
       await advance(0);
       expect(screen.getByText('Puoi cambiare l\'esercizio solo prima di aver fatto una serie')).toBeTruthy();
       // Il picker non si è aperto (il catalogo può essere già in cache di modulo: non si guarda la rete)
@@ -2895,15 +2896,17 @@ describe('barra in alto e menu «⋯» (F3)', () => {
     expect(screen.getByText('Croci ai cavi')).toBeTruthy();
   });
 
-  it('dopo una serie fatta «Cambia» resta nel menu, sbiadito, e avvisa come prima', async () => {
+  it('dopo una serie fatta «Cambia» resta nel menu, a testo secondario con il motivo sotto, e avvisa come prima', async () => {
     withLegs();
     pro();
     await startDay('Gambe');
     doSet();
     click('Salta timer');
     openMenu();
-    const swap = menuItem('Cambia esercizio');
-    expect(getComputedStyle(within(swap).getByText('Cambia esercizio')).opacity).toBe('0.45');
+    const swap = menuItem('Cambia esercizio Solo prima della prima serie');
+    expect(getComputedStyle(within(swap).getByText('Cambia esercizio')).opacity).toBe('1');
+    expect(getComputedStyle(within(swap).getByText('Cambia esercizio')).color).not.toBe(getComputedStyle(menuItem('Salta esercizio')).color);
+    expect(within(swap).getByText('Solo prima della prima serie')).toBeTruthy();
     fireEvent.click(swap);
     await advance(500);
     expect(screen.getByText('Puoi cambiare l\'esercizio solo prima di aver fatto una serie')).toBeTruthy();
@@ -2920,7 +2923,7 @@ describe('barra in alto e menu «⋯» (F3)', () => {
     doSet();
     click('Salta timer');
     openMenu();
-    const swap = menuItem('Cambia esercizio');
+    const swap = menuItem('Cambia esercizio Solo prima della prima serie');
     expect(swap.getAttribute('aria-disabled')).toBe('true');
     expect(swap.hasAttribute('disabled')).toBe(false);
     // Con le frecce la voce si raggiunge lo stesso: è da lì che si legge perché non è disponibile
