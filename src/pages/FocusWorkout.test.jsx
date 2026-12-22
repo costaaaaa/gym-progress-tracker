@@ -1478,12 +1478,14 @@ describe('giorno proposto dalla Home', () => {
     expect(dayChoice()).toBe('');
   });
 
-  it('con una bozza da riprendere non si sceglie nulla: nemmeno dopo averla scartata', async () => {
+  it('con una bozza da riprendere la scelta aspetta; scartata la bozza, il giorno proposto è già scelto', async () => {
     mockLocation.state = { suggestedDayId: 1 };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(savedDraft));
     await mount();
+    expect(screen.getByText('Allenamento in sospeso')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
     click('Scarta e inizia nuovo');
-    expect(dayChoice()).toBe('');
+    expect(dayChoice()).toBe('Push');
   });
 });
 
