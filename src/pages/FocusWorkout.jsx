@@ -42,12 +42,16 @@ const FocusWorkout = () => {
 
   // Al cambio di fase (e dopo il salvataggio) il pulsante premuto sparisce e il focus finirebbe sul <body>: va sul
   // titolo, ma solo se si è perso. Se un campo l'ha preso da solo (autoFocus del peso) resta lì.
-  // Non alla prima schermata (nessun campo da sostituire) e non mentre carica.
+  // Non alla prima schermata (nessun campo da sostituire) e non mentre carica; ma la rotella dopo una schermata (il «Riprova»
+  // dell'errore di lettura) la sostituisce: all'uscita dalla rotella il fuoco va sul titolo, anche se la fase è la stessa di prima.
   const mainRef = useRef(null);
   const lastScreen = useRef(null);
   const saved = Boolean(summary.savedResult);
   useEffect(() => {
-    if (loading) return;
+    if (loading) {
+      if (lastScreen.current) lastScreen.current = { phase: 'loading', saved };
+      return;
+    }
     const last = lastScreen.current;
     if (last && (last.phase !== phase || last.saved !== saved)) {
       const main = mainRef.current;

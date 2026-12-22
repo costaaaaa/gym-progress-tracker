@@ -159,6 +159,38 @@ describe('Focus: lettura iniziale fallita', () => {
   });
 });
 
+describe('Focus: il fuoco da tastiera dopo «Riprova»', () => {
+  // Il pulsante premuto sparisce con la rotella: senza una regola il fuoco finisce sul <body>
+  const heading = () => screen.getByRole('heading', { level: 1, name: 'Focus mode' });
+
+  it('lettura riuscita: il fuoco va sul titolo', async () => {
+    stub({ plans: [networkDown, plansOk] });
+    await mount();
+    act(() => screen.getByRole('button', RETRY).focus());
+    fireEvent.click(screen.getByRole('button', RETRY));
+    await advance(0);
+    expect(screen.getByRole('radio', { name: 'Push' })).toBeTruthy();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('lettura fallita di nuovo: il fuoco va sul titolo, non sul <body>', async () => {
+    stub({ plans: [networkDown, () => notJson()] });
+    await mount();
+    act(() => screen.getByRole('button', RETRY).focus());
+    fireEvent.click(screen.getByRole('button', RETRY));
+    await advance(0);
+    expect(screen.getByText(SERVER)).toBeTruthy();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('al primo caricamento della pagina il fuoco non si sposta', async () => {
+    stub();
+    await mount();
+    expect(screen.getByRole('radio', { name: 'Push' })).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 describe('Focus: lettura iniziale fallita con una bozza da riprendere', () => {
   const draft = {
     activePlan: { id: 5, name: 'Push Pull', days: [pushDay] }, selectedDay: pushDay, selectedDayId: 1,
