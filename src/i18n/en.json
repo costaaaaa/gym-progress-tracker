@@ -855,6 +855,7 @@
   "focus.error_user": "Error loading user ({{status}})",
   "focus.no_active_plan_toast": "No active plan found. Activate one from your plans.",
   "focus.error_load": "Error loading data: {{message}}",
+  "focus.load_error": "Couldn't load your workout.",
   "focus.swap_only_before_sets": "You can only swap the exercise before doing a set",
   "focus.swap_reason": "Only before the first set",
   "focus.swapped_to": "Now: {{name}}",

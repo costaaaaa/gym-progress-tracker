@@ -642,11 +642,13 @@ describe('salti e uscita', () => {
 });
 
 describe('errori e funzioni bloccate', () => {
-  it('un errore nel caricamento delle schede si vede nello snackbar', async () => {
-    responses['read_plans.php'] = () => ({ ok: false, status: 500, json: async () => { throw new Error('non json'); }, text: async () => '' });
+  it('un errore nel caricamento delle schede si vede a pagina, con «Riprova»', async () => {
+    responses['read_plans.php'] = () => json({}, 500);
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await mount();
-    expect(screen.getByText('Errore nel caricamento dei dati: Errore caricamento schede (500)')).toBeTruthy();
+    expect(screen.getByText('Errore caricamento schede (500)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Riprova' })).toBeTruthy();
+    expect(screen.queryByText('Nessuna scheda attiva')).toBeNull();
   });
 
   describe('richiesta che non arriva o non è JSON (testo tradotto al posto di quello del browser)', () => {
@@ -664,14 +666,14 @@ describe('errori e funzioni bloccate', () => {
       responses['read_plans.php'] = network;
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await mount();
-      expect(screen.getByText('Errore nel caricamento dei dati: Connessione non riuscita. Riprova.')).toBeTruthy();
+      expect(screen.getByText('Connessione non riuscita. Riprova.')).toBeTruthy();
     });
 
     it('caricamento con una risposta 200 che non è JSON', async () => {
       responses['read_plans.php'] = () => notJson(200);
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await mount();
-      expect(screen.getByText('Errore nel caricamento dei dati: Il server non risponde. Riprova tra poco.')).toBeTruthy();
+      expect(screen.getByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
     });
 
     it('salvataggio con la rete assente', async () => {
@@ -695,10 +697,9 @@ describe('errori e funzioni bloccate', () => {
   });
 
   it('l\'avviso sta dov\'è di default: in Focus la barra in basso non c\'è e non sale', async () => {
-    responses['read_plans.php'] = () => ({ ok: false, status: 500, json: async () => { throw new Error('non json'); }, text: async () => '' });
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: false, days: [pushDay] }] });
     await mount();
-    expectNoticeInPlace(screen.getByText('Errore nel caricamento dei dati: Errore caricamento schede (500)'));
+    expectNoticeInPlace(screen.getByText('Nessuna scheda attiva trovata. Attivane una dalle schede.'));
   });
 
   it('senza scheda attiva avvisa e mostra la schermata senza scheda', async () => {

@@ -81,6 +81,8 @@ export default function useFocusSession() {
   // serie di un esercizio la scrittura arriva solo con l'ingresso nell'esercizio dopo (200 ms), dopo l'ultima dell'allenamento non
   // arriva: in quei casi l'effetto scrive un campo che non si vede o che viene subito sovrascritto.
   const [initialLoadDone, setInitialLoadDone] = useState(false);
+  // L'errore della lettura iniziale (la scelta del giorno lo mostra con «Riprova» al posto di «Nessuna scheda attiva»)
+  const [loadError, setLoadError] = useState(null);
   const recalcWindowOpen = useRef(false);
 
   // Workout state
@@ -282,9 +284,10 @@ export default function useFocusSession() {
           const errorData = await plansRes.json();
           errorMessage = errorData.message || errorMessage;
         } catch {
-          // Se non è JSON, prova a leggere come testo
+          // Se non è JSON (per esempio il 504 in HTML) il server non ha risposto: il testo del server, non lo stato
           const errorText = await plansRes.text().catch(() => '');
           console.error('Risposta non-JSON dai piani:', errorText);
+          throw new SyntaxError(errorMessage);
         }
         throw new Error(errorMessage);
       }
@@ -297,6 +300,7 @@ export default function useFocusSession() {
         } catch {
           const errorText = await userRes.text().catch(() => '');
           console.error('Risposta non-JSON dall\'utente:', errorText);
+          throw new SyntaxError(errorMessage);
         }
         throw new Error(errorMessage);
       }
@@ -333,8 +337,12 @@ export default function useFocusSession() {
       }
     } catch (error) {
       console.error('Errore nel caricamento dati:', error);
-      setSnackbar({ open: true, message: i18n.t('focus.error_load', { message: requestErrorText(error, i18n.t) }), severity: 'error' });
-      if (!resuming) {
+      setLoadError(error);
+      // Con una bozza da riprendere si vede la ripresa, e l'avviso dice che la lettura è fallita; senza, la scelta del
+      // giorno mostra l'errore con «Riprova»
+      if (resuming) {
+        setSnackbar({ open: true, message: i18n.t('focus.error_load', { message: requestErrorText(error, i18n.t) }), severity: 'error' });
+      } else {
         setPhase('select_day');
       }
     } finally {
@@ -407,6 +415,13 @@ export default function useFocusSession() {
 
     setPhase(finishedOn ? 'summary' : (draftToResume.phase || 'workout'));
     setDraftToResume(null);
+  };
+
+  // «Riprova» dell'errore di lettura: rotella e lettura iniziale da capo
+  const retryInitialLoad = () => {
+    setLoadError(null);
+    setPhase('loading');
+    loadInitialData();
   };
 
   const handleDiscardDraft = () => {
@@ -1038,6 +1053,8 @@ export default function useFocusSession() {
     onStart: handleStartWorkout,
     onBack: () => navigate('/'),
     onGoToPlans: () => navigate('/schede'),
+    loadError,
+    onRetry: retryInitialLoad,
   };
   const lastDoneSet = currentExercise ? (completedSets[currentExercise.id] || []).at(-1) : undefined;
   // Suggerimento per la serie in corso (null in riscaldamento, spento o senza storico)
