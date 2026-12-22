@@ -92,20 +92,30 @@ describe('ExerciseDialog: lettura dell\'elenco fallita', () => {
     expect(screen.queryByText(NETWORK)).toBeNull();
   });
 
-  it('riaperta la finestra dopo una lettura riuscita e una fallita: l\'errore, con «Aggiungi» spento anche se un esercizio era scelto', async () => {
+  it('riaperta la finestra con la lettura fallita dopo aver scelto un esercizio: «Aggiungi» spento anche con serie e ripetizioni compilate, e «onAdd» mai chiamato', async () => {
     stub(list, networkDown);
-    const view = render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayIndex={0} />);
+    const onAdd = vi.fn();
+    const view = render(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayIndex={0} />);
     await act(async () => {});
     fireEvent.mouseDown(group());
     fireEvent.click(screen.getByRole('option', { name: 'Petto' }));
     await act(async () => {});
-    view.rerender(<ExerciseDialog open={false} onClose={() => {}} onAdd={() => {}} dayIndex={0} />);
-    view.rerender(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayIndex={0} />);
+    fireEvent.focus(screen.getByLabelText('Nome esercizio'));
+    fireEvent.change(screen.getByLabelText('Nome esercizio'), { target: { value: 'Panca' } });
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('option', { name: 'Panca Piana' }));
+    view.rerender(<ExerciseDialog open={false} onClose={() => {}} onAdd={onAdd} dayIndex={0} />);
+    view.rerender(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayIndex={0} />);
     await act(async () => {});
     expect(screen.getByText(NETWORK)).toBeTruthy();
     expect(group()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Crea' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Aggiungi' }).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Serie'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: '8' } });
+    const add = screen.getByRole('button', { name: 'Aggiungi' });
+    expect(add.disabled).toBe(true);
+    fireEvent.click(add);
+    expect(onAdd).not.toHaveBeenCalled();
   });
 });
 
