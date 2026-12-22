@@ -94,6 +94,12 @@ const startDay = async (dayName) => {
 };
 // Giorno scelto prima dell'allenamento: l'etichetta con aria-checked, '' se nessuna
 const dayChoice = () => screen.queryByRole('radio', { checked: true })?.textContent ?? '';
+// Si tocca il campo del peso: la serie non lo prende da sola
+const touchWeight = () => {
+  const field = screen.getByLabelText('Peso (kg)');
+  act(() => field.focus());
+  expect(document.activeElement).toBe(field);
+};
 const doSet = (weight = '60', reps = '8') => {
   fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: weight } });
   fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: reps } });
@@ -5792,9 +5798,7 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
     await startDay('Push completo');
     doSet();
     click('Salta timer');
-    // Si tocca il campo: la serie non lo prende da sola
-    act(() => weightField().focus());
-    expect(document.activeElement).toBe(weightField());
+    touchWeight();
   };
 
   it('verso l\'esercizio dopo: all\'istante della conferma il fuoco va sul titolo, e il campo non lo riprende', async () => {
@@ -5814,8 +5818,8 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
     await startDay('Push');
     doSet();
     click('Salta timer');
-    // Si tocca il campo (la serie non lo prende da sola): il titolo gli toglie il fuoco alla conferma
-    act(() => weightField().focus());
+    // Il titolo toglie il fuoco al campo alla conferma
+    touchWeight();
     const seen = watchHeadingFocus();
     const scrollTo = vi.spyOn(window, 'scrollTo');
     doSet();
@@ -5855,9 +5859,7 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
     account.user = { rest_timer_enabled: false };
     responses['user/read.php'] = () => json({ email_verified: true, email_verification: null, pending_email: null, tier: 'free', tier_until: null, tier_last_day: null, signup_code: null, rest_timer_enabled: false, features: [] });
     await startDay('Push completo');
-    // Si tocca il campo: la serie non lo prende da sola
-    act(() => weightField().focus());
-    expect(document.activeElement).toBe(weightField());
+    touchWeight();
     doSet();
     expect(screen.queryByRole('heading', { name: 'Recupero' })).toBeNull();
     expect(document.activeElement).toBe(weightField());
@@ -5883,9 +5885,7 @@ describe('ultima serie: la schermata nuova aspetta la tastiera chiusa', () => {
     await startDay(day);
     doSet();
     click('Salta timer');
-    // Si tocca il campo: la serie non lo prende da sola
-    act(() => weightField().focus());
-    expect(document.activeElement).toBe(weightField());
+    touchWeight();
     viewport?.setKeyboard(300);
     fill();
   };
@@ -6089,6 +6089,7 @@ describe('cambio di esercizio in corso: le finestre si aprono a cambio finito', 
     await startDay(day);
     doSet();
     click('Salta timer');
+    touchWeight();
     viewport?.setKeyboard(300);
     fill();
   };
@@ -6272,7 +6273,6 @@ describe('cambio di esercizio in corso: le finestre si aprono a cambio finito', 
 });
 
 describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPhone aperta', () => {
-  const weightField = () => screen.getByLabelText('Peso (kg)');
   const withDay = (...exercises) => {
     responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises }] }] });
   };
@@ -6280,9 +6280,7 @@ describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPho
   const keyboardUp = async () => {
     const viewport = installViewport();
     await startDay('Push');
-    // Si tocca il campo: la serie non lo prende da sola
-    act(() => weightField().focus());
-    expect(document.activeElement).toBe(weightField());
+    touchWeight();
     viewport.setKeyboard(300);
     return viewport;
   };
@@ -6291,6 +6289,7 @@ describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPho
     responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] });
     const viewport = installViewport();
     await startDay('Push');
+    touchWeight();
     viewport.setKeyboard(300);
     return viewport;
   };
@@ -6300,6 +6299,7 @@ describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPho
     responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }] }] }] });
     const viewport = installViewport();
     await startDay('Push');
+    touchWeight();
     viewport.setKeyboard(300);
     return viewport;
   };
