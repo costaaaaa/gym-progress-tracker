@@ -633,6 +633,7 @@ export default function useFocusSession() {
   // di nuovo (o salterebbe l'esercizio dopo). `unlessChanging` li ignora; smontato, il cambio non parte.
   const changing = useRef(false);
   const cancelChange = useRef(null);
+  useEffect(() => () => { cancelChange.current?.(); }, []);
   const unlessChanging = (handler) => (...args) => (changing.current ? undefined : handler(...args));
 
   // `keepFocus`: il gesto viene dal menu «⋯» (Salta esercizio, Salta serie), che riporta da solo il fuoco su «⋯»: a cambio fatto il fuoco
