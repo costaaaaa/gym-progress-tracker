@@ -22,15 +22,18 @@ const REPEATABLE_WRITES = new Set([
   'api/workout_history/update_set.php',
 ]);
 
+// Vero per un indirizzo del nostro backend: stessa origine della pagina, sotto API_BASE_URL.
+// `target` è un URL già risolto. Lo usa anche l'intercettatore di fetch per le intestazioni.
+export const isBackendUrl = (target) => target.origin === window.location.origin && target.pathname.startsWith(API_BASE_URL);
+
 // `target` è l'indirizzo già risolto (URL), `input` il primo argomento di fetch (stringa, URL o Request), `init` il secondo.
 // Ritorna i millisecondi, oppure null se la richiesta non ha tempo massimo.
-// Un Request ha sempre un suo signal anche quando chi lo ha creato non ne ha passato uno: non si può sapere, quindi
-// del Request si legge solo il metodo. Il signal che conta è quello di `init`.
+// Un Request resta senza limite: ha sempre un suo signal, anche quando chi l'ha creato non ne ha passato uno, e non si può
+// sapere se è di chi chiama. Nessuna chiamata dell'app passa un Request a fetch. Per le altre richieste conta il signal di `init`.
 export function requestTimeoutMs(target, input, init) {
-  if (target.origin !== window.location.origin || !target.pathname.startsWith(API_BASE_URL)) return null;
-  if (init?.signal) return null;
+  if (!isBackendUrl(target) || input instanceof Request || init?.signal) return null;
   const path = target.pathname.slice(API_BASE_URL.length);
-  const method = String(init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+  const method = String(init?.method ?? 'GET').toUpperCase();
   if (method === 'GET') return READS_WITHOUT_LIMIT.has(path) ? null : REQUEST_TIMEOUT_MS;
   if (method === 'POST' && REPEATABLE_WRITES.has(path)) return REQUEST_TIMEOUT_MS;
   return null;

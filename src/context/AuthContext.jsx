@@ -6,7 +6,7 @@ import { loginWithNext } from '../utils/safeNext';
 import { isAuthPath } from '../i18n/paths';
 import { DEFAULT_WEIGHT_UNIT, isWeightUnit } from '../utils/weightUnit';
 import { isPlainObject } from '../utils/isPlainObject';
-import { requestTimeoutMs } from '../utils/requestTimeout';
+import { isBackendUrl, requestTimeoutMs } from '../utils/requestTimeout';
 
 // Crea il contesto di autenticazione
 const AuthContext = createContext(null);
@@ -205,7 +205,7 @@ export const AuthProvider = ({ children }) => {
       const requestUrl = typeof args[0] === 'string' ? args[0] : (args[0]?.url ?? String(args[0]));
       // Lingua dell'interfaccia per i messaggi del server
       const target = new URL(requestUrl, window.location.origin);
-      const isOurApi = target.origin === window.location.origin && target.pathname.startsWith(API_BASE_URL);
+      const isOurApi = isBackendUrl(target);
       // Tempo massimo (utils/requestTimeout.js), letto sugli argomenti originali: null = nessun limite
       const timeoutMs = requestTimeoutMs(target, args[0], args[1]);
       if (isOurApi) {
@@ -224,15 +224,7 @@ export const AuthProvider = ({ children }) => {
       if (timeoutMs !== null) {
         const controller = new AbortController();
         timer = setTimeout(() => controller.abort(new DOMException(`Nessuna risposta in ${timeoutMs / 1000} secondi`, 'TimeoutError')), timeoutMs);
-        const [input, init] = args;
-        if (input instanceof Request) {
-          // La Request rifatta col nostro signal: quello di chi chiama continua a fermare la richiesta
-          if (input.signal.aborted) controller.abort(input.signal.reason);
-          else input.signal.addEventListener('abort', () => controller.abort(input.signal.reason), { once: true });
-          args = [new Request(input, { ...init, signal: controller.signal })];
-        } else {
-          args = [input, { ...init, signal: controller.signal }];
-        }
+        args = [args[0], { ...args[1], signal: controller.signal }];
       }
       let response;
       try {

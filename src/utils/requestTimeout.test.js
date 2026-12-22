@@ -1,9 +1,22 @@
 // Regola del tempo massimo: quali richieste verso il nostro backend hanno i 30 secondi e quali restano senza limite.
 import { describe, it, expect } from 'vitest';
-import { requestTimeoutMs, REQUEST_TIMEOUT_MS } from './requestTimeout';
+import { requestTimeoutMs, isBackendUrl, REQUEST_TIMEOUT_MS } from './requestTimeout';
 
 const at = (path) => new URL(path, window.location.origin);
 const api = (path) => at(`/backend/${path}`);
+
+describe('isBackendUrl', () => {
+  it('vero per un indirizzo sotto /backend/ della stessa origine', () => {
+    expect(isBackendUrl(api('api/user/read.php'))).toBe(true);
+  });
+
+  it.each([
+    ['un altro percorso', at('/api/qualcosa')],
+    ['un altro sito con lo stesso percorso', new URL('https://altro.example/backend/api/user/read.php')],
+  ])('falso per %s', (_name, target) => {
+    expect(isBackendUrl(target)).toBe(false);
+  });
+});
 
 describe('requestTimeoutMs', () => {
   it('il tempo massimo è di 30 secondi', () => {
@@ -54,8 +67,11 @@ describe('requestTimeoutMs', () => {
     expect(requestTimeoutMs(api('api/user/update_settings.php'), '/backend/api/user/update_settings.php', {})).toBe(30000);
   });
 
-  it('la chat e ogni altro percorso che non è sotto /backend/ restano senza limite', () => {
+  it('la chat (sta sotto /backend/) resta senza limite perché è un POST non in elenco', () => {
     expect(requestTimeoutMs(at('/backend/chat.php'), '/backend/chat.php', { method: 'POST' })).toBeNull();
+  });
+
+  it('un percorso che non è sotto /backend/ resta senza limite, anche se è un GET', () => {
     expect(requestTimeoutMs(at('/api/qualcosa'), '/api/qualcosa', { method: 'GET' })).toBeNull();
   });
 
@@ -70,23 +86,11 @@ describe('requestTimeoutMs', () => {
     expect(requestTimeoutMs(api('api/user/update_settings.php'), '/backend/api/user/update_settings.php', { method: 'POST', signal })).toBeNull();
   });
 
-  it('un Request come primo argomento: metodo e percorso si leggono dal Request', () => {
-    const read = new Request(api('api/workout/read_plans.php'));
-    const write = new Request(api('api/user_stats/create.php'), { method: 'POST', body: '{}' });
-    const other = new Request(api('api/user/delete.php'), { method: 'POST', body: '{}' });
-    expect(requestTimeoutMs(api('api/workout/read_plans.php'), read, undefined)).toBe(30000);
-    expect(requestTimeoutMs(api('api/user_stats/create.php'), write, undefined)).toBe(30000);
-    expect(requestTimeoutMs(api('api/user/delete.php'), other, undefined)).toBeNull();
-  });
-
-  it('un Request ha sempre un suo signal, anche se chi l\'ha creato non ne ha passato uno: non conta, vale quello di init', () => {
-    const { signal } = new AbortController();
-    const own = new Request(api('api/workout/read_plans.php'), { signal });
-    expect(requestTimeoutMs(api('api/workout/read_plans.php'), own, undefined)).toBe(30000);
-  });
-
-  it('il metodo di init vince su quello del Request', () => {
-    const read = new Request(api('api/user/delete.php'));
-    expect(requestTimeoutMs(api('api/user/delete.php'), read, { method: 'POST' })).toBeNull();
+  it.each([
+    ['una lettura', 'api/workout/read_plans.php', {}],
+    ['una scrittura in elenco', 'api/user_stats/create.php', { method: 'POST', body: '{}' }],
+    ['un Request con un suo signal', 'api/workout/read_plans.php', { signal: new AbortController().signal }],
+  ])('un Request come primo argomento (%s) resta senza limite: non si sa se porta il signal di chi chiama', (_name, path, init) => {
+    expect(requestTimeoutMs(api(path), new Request(api(path), init), undefined)).toBeNull();
   });
 });

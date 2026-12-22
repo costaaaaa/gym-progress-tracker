@@ -137,26 +137,18 @@ describe('AuthProvider: tempo massimo delle richieste', () => {
     expect(backend.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('un Request GET si interrompe a 30 secondi e conserva il suo signal: se chi chiama lo interrompe, la richiesta si ferma', async () => {
+  it('un Request come primo argomento resta senza tempo massimo, ma ha le intestazioni', async () => {
     await install();
     const own = new AbortController();
     const request = new Request(new URL('/backend/api/workout/read_plans.php', window.location.origin), { signal: own.signal });
     const call = track(window.fetch(request));
 
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(call.status).toBe('in corso');
+    expect(backend.mock.calls[0][0].headers.get('X-Locale')).toBeTruthy();
+    expect(vi.getTimerCount()).toBe(0);
     own.abort();
     await vi.advanceTimersByTimeAsync(1);
-    expect(call.status).toBe('rigettata');
-    expect(call.error.name).toBe('AbortError');
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('un Request GET che non risponde si interrompe a 30 secondi', async () => {
-    await install();
-    const call = track(window.fetch(new Request(new URL('/backend/api/workout/read_plans.php', window.location.origin))));
-
-    await vi.advanceTimersByTimeAsync(30000);
-    expect(call.status).toBe('rigettata');
-    expect(call.error.name).toBe('TimeoutError');
+    expect(call.status).toBe('rigettata'); // il signal di chi chiama funziona come prima
   });
 });
