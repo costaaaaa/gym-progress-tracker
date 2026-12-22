@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -20,6 +20,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import { API_BASE_URL } from '../config';
 import DialogTitleWithClose from './DialogTitleWithClose';
+import LoadError from './LoadError';
+import { requestErrorText } from '../utils/requestError';
 import { createExercise, errorMessage, findSimilarExercises, personalLabel } from '../api/exercises';
 import { rankExerciseMatches } from '../utils/exerciseCatalog';
 import { primaryMuscleOptions } from '../utils/muscleRules';
@@ -57,6 +59,9 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   const [exercises, setExercises] = useState([]);
   const [equipmentFilter, setEquipmentFilter] = useState('');
   const [loadingExercises, setLoadingExercises] = useState(false);
+  // L'errore dell'ultima lettura dell'elenco (null = nessuno): il testo si sceglie al render, nella lingua di quel momento
+  const [loadError, setLoadError] = useState(null);
+  const groupSlotRef = useRef(null);
   const [inputValue, setInputValue] = useState('');
   const [newName, setNewName] = useState('');
   const [newPrimaryMuscle, setNewPrimaryMuscle] = useState('');
@@ -102,6 +107,12 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   // Attrezzi presenti nel gruppo scelto, per il filtro
   const groupEquipment = [...new Set(exercises.map(ex => ex.equipment).filter(Boolean))];
 
+  // «Riprova» sparisce durante la lettura: prima il fuoco passa al riquadro della scelta del gruppo, che non sparisce, così non finisce sul <body>
+  const retry = () => {
+    groupSlotRef.current?.focus();
+    fetchAllExercises();
+  };
+
   // Funzione per caricare tutti gli esercizi dal database
   const fetchAllExercises = async () => {
     setLoadingExercises(true);
@@ -113,7 +124,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
       
       const data = await response.json();
       
-      if (data.records && Array.isArray(data.records)) {
+      if (response.ok && Array.isArray(data?.records)) {
         setAllExercises(data.records);
         
         // Estraiamo i gruppi muscolari univoci e formattiamoli
@@ -122,12 +133,14 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
           .sort();
         
         setAvailableMuscleGroups(groups);
+        setLoadError(null);
       } else {
-        setAllExercises([]);
-        setAvailableMuscleGroups([]);
+        // Un errore del server (o una risposta senza elenco) non è «nessun esercizio»: si dice, con «Riprova»
+        throw new Error(data?.message);
       }
     } catch (error) {
       console.error('Errore nel caricamento degli esercizi:', error);
+      setLoadError(error);
       setAllExercises([]);
       setAvailableMuscleGroups([]);
     } finally {
@@ -234,11 +247,25 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
     intInRange(exercise.rest, 0, 3600)
   );
 
+  // L'elenco non c'è ancora (prima lettura, o «Riprova» dopo un errore): l'indicatore al posto della scelta del gruppo
+  const listPending = loadingExercises && (loadError !== null || availableMuscleGroups.length === 0);
+  const loadingBox = (
+    <Box display="flex" alignItems="center" justifyContent="center" p={2}>
+      <CircularProgress size={24} sx={{ mr: 1 }} />
+      <Typography variant="body2">{t('exercise_dialog.loading')}</Typography>
+    </Box>
+  );
+
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
       <DialogTitleWithClose onClose={onClose}>{t('exercise_dialog.title')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+          <Box ref={groupSlotRef} tabIndex={-1} sx={(theme) => ({ '&:focus-visible': { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: '2px' } })}>
+          {listPending ? loadingBox : loadError ? (
+            // I gruppi muscolari vengono dall'elenco: finché non arriva non si sceglie né si crea un esercizio
+            <LoadError message={requestErrorText(loadError, t, t('picker.load_error'))} onRetry={retry} />
+          ) : (
           <FormControl fullWidth>
             <InputLabel id="exercise-muscle-group-label">{t('exercise_dialog.muscle_group')}</InputLabel>
             <Select
@@ -255,6 +282,8 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
               ))}
             </Select>
           </FormControl>
+          )}
+          </Box>
           
           {exercise.muscleGroup && !loadingExercises && groupEquipment.length > 1 && (
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
@@ -276,13 +305,8 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
             </Box>
           )}
 
-          {exercise.muscleGroup && (
-            loadingExercises ? (
-              <Box display="flex" alignItems="center" justifyContent="center" p={2}>
-                <CircularProgress size={24} sx={{ mr: 1 }} />
-                <Typography variant="body2">{t('exercise_dialog.loading')}</Typography>
-              </Box>
-            ) : (
+          {exercise.muscleGroup && !loadError && !listPending && (
+            loadingExercises ? loadingBox : (
               <Autocomplete
                 value={exercises.find(ex => ex.name === exercise.name) || null}
                 onChange={handleExerciseChange}
@@ -316,7 +340,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
             )
           )}
 
-          {exercise.muscleGroup && !loadingExercises && (
+          {exercise.muscleGroup && !loadingExercises && !loadError && (
             <Box>
               <Typography sx={{ fontSize: '0.875rem', fontWeight: 600, mb: 1 }}>{t('exercise_dialog.not_found')}</Typography>
               {/* Il campo non scende sotto la larghezza del suo segnaposto (FieldFitToText): se non ci sta con «Crea» accanto, va sopra a tutta
@@ -429,7 +453,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
         <Button 
           onClick={handleSubmit} 
           variant="contained" 
-          disabled={!isValid}
+          disabled={!isValid || loadError !== null}
         >
           {t('exercise_dialog.add')}
         </Button>
