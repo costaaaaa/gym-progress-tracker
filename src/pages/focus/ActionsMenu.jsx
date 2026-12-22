@@ -1,4 +1,4 @@
-import { cloneElement, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { IconButton, Menu, MenuItem, Box, Divider } from '@mui/material';
 import { MoreHoriz as MoreIcon, SkipNext as SkipNextIcon, FastForward as FastForwardIcon, SwapHoriz as SwapIcon, Add as AddIcon, EditOutlined as EditIcon, FitnessCenterOutlined as PlatesIcon, PercentOutlined as PercentIcon } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
@@ -33,43 +33,42 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
   // Voci come sotto «Conferma serie» prima: in riscaldamento si salta tutto il riscaldamento; dalla seconda serie
   // allenante si salta la serie (saltare la prima equivale a saltare l'esercizio)
   const skips = [
-    currentSlot.isWarmup && { label: t('focus.skip_warmup'), icon: <SkipNextIcon />, action: onSkipWarmup },
-    currentSlot.workingIndex > 0 && { label: t('focus.skip_set'), icon: <SkipNextIcon />, action: onSkipSet },
-    { label: t('focus.skip_exercise'), icon: <FastForwardIcon />, action: onSkipExercise },
+    currentSlot.isWarmup && { label: t('focus.skip_warmup'), Icon: SkipNextIcon, action: onSkipWarmup },
+    currentSlot.workingIndex > 0 && { label: t('focus.skip_set'), Icon: SkipNextIcon, action: onSkipSet },
+    { label: t('focus.skip_exercise'), Icon: FastForwardIcon, action: onSkipExercise },
   ].filter(Boolean);
   // Solo con serie fatte da correggere; «Dischi» con lo strumento acceso e un esercizio che ha il calcolatore; «Percentuali» con un 1RM
   // dalle sessioni passate (li decide chi ospita il menu; «Percentuali» non dipende dagli strumenti né dal riscaldamento)
   const tools = [
-    canCorrect && { label: t('focus.edit_set.menu_item'), icon: <EditIcon />, action: onCorrectSet },
-    canPlates && { label: t('focus.plates.menu_item'), icon: <PlatesIcon />, action: onOpenPlates },
-    canPercent && { label: t('percent_table.title'), icon: <PercentIcon />, action: onOpenPercent },
+    canCorrect && { label: t('focus.edit_set.menu_item'), Icon: EditIcon, action: onCorrectSet },
+    canPlates && { label: t('focus.plates.menu_item'), Icon: PlatesIcon, action: onOpenPlates },
+    canPercent && { label: t('percent_table.title'), Icon: PercentIcon, action: onOpenPercent },
   ].filter(Boolean);
   // Senza Plus nessuna delle due si può usare, e hanno lo stesso aspetto («Plus» a destra): niente motivo da dare. Con Plus, «Cambia» dopo
   // la prima serie non si può più usare: testo secondario (non una trasparenza, che toglierebbe contrasto) e il motivo sotto
   const swapBlocked = canEditSession && !canSwap;
   const pickers = [
-    { mode: 'swap', label: t('focus.swap_exercise'), icon: <SwapIcon />, reason: swapBlocked && t('focus.swap_reason') },
-    { mode: 'add', label: t('focus.add_exercise'), icon: <AddIcon /> },
+    { mode: 'swap', label: t('focus.swap_exercise'), Icon: SwapIcon, reason: swapBlocked && t('focus.swap_reason') },
+    { mode: 'add', label: t('focus.add_exercise'), Icon: AddIcon },
   ];
   // Dal tablet in su MUI riporta le voci ad altezza libera: i 48 px valgono a ogni larghezza
   // Con il testo al 200% le voci vanno a capo (MUI di base non lo fa: nowrap) invece di uscire dal menu
   const itemSx = { minHeight: { xs: 48 }, gap: 1.75, color: colors.text, whiteSpace: 'normal', overflowWrap: 'anywhere' };
-  const iconSx = { fontSize: 22, color: colors.textSecondary, flexShrink: 0 };
-  const withIcon = (icon) => cloneElement(icon, { sx: iconSx });
+  const iconSx = { color: colors.textSecondary, flexShrink: 0 };
   // Tre gruppi separati da una linea; un gruppo senza voci non lascia la sua. Le linee sono `separator` fra le voci, non contenitori: così
   // le frecce di MUI (`MenuList`) passano di voce in voce e il menu resta fatto di sole voci e linee
-  const groups = [skips.map(({ label, icon, action }) => (
+  const groups = [skips.map(({ label, Icon, action }) => (
     <MenuItem key={label} onClick={() => choose(action)} sx={itemSx}>
-      {withIcon(icon)}{label}
+      <Icon sx={{ fontSize: 22, ...iconSx }} />{label}
     </MenuItem>
-  )), tools.map(({ label, icon, action }) => (
+  )), tools.map(({ label, Icon, action }) => (
     <MenuItem key={label} onClick={() => choose(action, true)} sx={itemSx}>
-      {withIcon(icon)}{label}
+      <Icon sx={{ fontSize: 22, ...iconSx }} />{label}
     </MenuItem>
-  )), pickers.map(({ mode, label, icon, reason }) => (
+  )), pickers.map(({ mode, label, Icon, reason }) => (
     <MenuItem key={mode} onClick={() => choose(() => onOpenPicker(mode), true)} aria-label={canEditSession ? undefined : t('focus.plus_aria', { label })}
       aria-disabled={reason ? 'true' : undefined} sx={itemSx}>
-      {withIcon(icon)}
+      <Icon sx={{ fontSize: 22, ...iconSx }} />
       {/* Il colore sta sul testo e non sulla voce: la pagina del Focus impone il suo a ogni `.MuiMenuItem-root` con `!important` */}
       <Box component="span" sx={{ minWidth: 0, ...(reason && { color: colors.textSecondary }) }}>
         {label}
