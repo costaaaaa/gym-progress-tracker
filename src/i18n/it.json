@@ -752,6 +752,7 @@
   "date_picker.switch_to_calendar": "Vista anno aperta, passa alla vista calendario",
   "date_picker.switch_to_year": "Vista calendario aperta, passa alla vista anno",
   "plans.new": "Nuova scheda",
+  "plans.load_error": "Non sono riuscito a leggere le schede.",
   "plans.day_default": "Giorno {{n}}",
   "plans.active_badge": "Attiva",
   "plans.no_exercises": "Nessun esercizio aggiunto",

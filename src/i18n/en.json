@@ -752,6 +752,7 @@
   "date_picker.switch_to_calendar": "year view is open, switch to calendar view",
   "date_picker.switch_to_year": "calendar view is open, switch to year view",
   "plans.new": "New plan",
+  "plans.load_error": "Couldn't load your plans.",
   "plans.day_default": "Day {{n}}",
   "plans.active_badge": "Active",
   "plans.no_exercises": "No exercises added",

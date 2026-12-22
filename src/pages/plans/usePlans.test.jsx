@@ -189,9 +189,25 @@ describe('errori di rete e di lettura: il testo tradotto', () => {
     expect(message(hook)).toBe('Errore nell\'attivazione della scheda');
   });
 
-  it('la lettura delle schede con la rete assente: avviso con il testo della rete', async () => {
+  it('la prima lettura delle schede con la rete assente: l\'errore resta nell\'hook, nessun avviso, schede non lette', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
     const hook = renderHook(() => usePlans());
-    await waitFor(() => expect(message(hook)).toBe('Errore nel caricamento delle schede: Connessione non riuscita. Riprova.'));
+    await waitFor(() => expect(hook.result.current.plansError).toBeInstanceOf(TypeError));
+    expect(hook.result.current.plansLoaded).toBe(false);
+    expect(hook.result.current.snackbar.open).toBe(false);
+  });
+
+  it('una rilettura che fallisce dopo dati già letti tiene i dati, nessun errore di lettura, l\'avviso c\'è', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = await mounted();
+    await waitFor(() => expect(result.current.plansLoaded).toBe(true));
+    fetch.mockImplementation((url) => (String(url).includes('read_plans.php')
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : Promise.resolve(json({ success: true }))));
+    await act(async () => { await result.current.deletePlan(1); });
+    expect(result.current.plansLoaded).toBe(true);
+    expect(result.current.plansError).toBeNull();
+    expect(message({ result })).toBe('Errore nel caricamento delle schede: Connessione non riuscita. Riprova.');
   });
 });

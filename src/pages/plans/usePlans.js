@@ -17,11 +17,15 @@ const activeFirst = (records) => [...records].sort((a, b) => {
 // l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addExercise e deleteExercise
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
 // updateExercise e moveExercise non restituiscono nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
+// Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
+// `reloadPlans` la rifà; una rilettura che fallisce dopo dati già letti lascia i dati e avvisa con la notifica.
 // `notify` mostra un avviso (anche quello portato da un'altra schermata). Non sa nulla di come la pagina mostra i dati.
 export default function usePlans() {
   const { t } = useTranslation();
   const [workoutPlans, setWorkoutPlans] = useState([]);
   const [plansLoaded, setPlansLoaded] = useState(false);
+  const [plansError, setPlansError] = useState(null);
+  const plansLoadedRef = useRef(false);
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   // Piano, limiti e funzioni dell'utente (user/read.php). Se la lettura fallisce restano senza valori: nessun
   // tetto lato client, decide il server (limite accettato).
@@ -64,12 +68,23 @@ export default function usePlans() {
 
       if (data.records) {
         setWorkoutPlans(activeFirst(data.records));
+        plansLoadedRef.current = true;
         setPlansLoaded(true);
+      } else if (!plansLoadedRef.current) {
+        // Un errore del server senza `records` è una lettura fallita come le altre: il suo messaggio, se c'è
+        throw new Error(data.message);
       }
     } catch (error) {
       console.error('Error fetching workout plans:', error);
-      notify(t('plans.msg.load_error', { message: requestErrorText(error, t) }), 'error');
+      if (plansLoadedRef.current) notify(t('plans.msg.load_error', { message: requestErrorText(error, t) }), 'error');
+      else setPlansError(error);
     }
+  };
+
+  // «Riprova» dell'errore di lettura: l'errore sparisce (la pagina torna all'indicatore) e le schede si rileggono
+  const reloadPlans = () => {
+    setPlansError(null);
+    fetchWorkoutPlans();
   };
 
   // Obiettivo a cui tornerebbe la settimana eliminando la scheda attiva; null = non cambia o lettura fallita.
@@ -396,7 +411,7 @@ export default function usePlans() {
   };
 
   return {
-    workoutPlans, plansLoaded, account, snackbar, closeSnackbar, notify,
+    workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify,
     readGoalAfterDelete, createPlan, updatePlan, activatePlan, deletePlan, deleteDay,
     addExercise, deleteExercise, updateExercise, moveExercise,
   };

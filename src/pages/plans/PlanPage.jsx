@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useSnackbarAboveBar } from '../../hooks/useSnackbarAboveBar';
 import ExerciseDialog from '../../components/ExerciseDialog';
+import LoadError from '../../components/LoadError';
+import { requestErrorText } from '../../utils/requestError';
 import { ACTIONS_ROW, DANGER_TEXT, NEUTRAL_OUTLINED, TITLE_ROW_BUTTON, flushTextButtonInActionsRowOnPage } from '../../utils/buttonStyles';
 import ActiveBadge from './ActiveBadge';
 import usePlans from './usePlans';
@@ -26,7 +28,7 @@ const PlanPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const {
-    workoutPlans, plansLoaded, account, snackbar, closeSnackbar, notify, readGoalAfterDelete,
+    workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify, readGoalAfterDelete,
     updatePlan, activatePlan, deletePlan, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const plan = workoutPlans.find((p) => String(p.id) === id);
@@ -242,6 +244,8 @@ const PlanPage = () => {
             onSave={updateExercise}
           />
         </>
+      ) : plansError ? (
+        <LoadError message={requestErrorText(plansError, t, t('plans.load_error'))} onRetry={reloadPlans} />
       ) : (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress /></Box>
       )}

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Box, Typography, Button, Grid, Alert, Snackbar, Card, CardActionArea } from '@mui/material';
+import { Box, Typography, Button, Grid, Alert, Snackbar, Card, CardActionArea, CircularProgress } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
@@ -9,6 +9,8 @@ import { useSnackbarAboveBar } from '../hooks/useSnackbarAboveBar';
 import { TITLE_FONT_FAMILY } from '../utils/fonts';
 import { TITLE_ROW_BUTTON } from '../utils/buttonStyles';
 import LockedRow from '../components/LockedRow';
+import LoadError from '../components/LoadError';
+import { requestErrorText } from '../utils/requestError';
 import usePlans from './plans/usePlans';
 import useArrivalState from './plans/useArrivalState';
 import PlanListCard from './plans/PlanListCard';
@@ -21,7 +23,7 @@ const Plans = () => {
   const noticeSx = useSnackbarAboveBar();
   const navigate = useNavigate();
   usePageMeta(t('nav.plans'), t('plans.meta.description'));
-  const { workoutPlans, account, snackbar, closeSnackbar, notify, createPlan } = usePlans();
+  const { workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify, createPlan } = usePlans();
   useArrivalState(notify);
   const [openDialog, setOpenDialog] = useState(false);
   const allExercisesId = useId();
@@ -47,7 +49,7 @@ const Plans = () => {
           variant="contained"
           startIcon={<AddIcon sx={{ color: 'white' }} fontSize="small" />}
           onClick={() => setOpenDialog(true)}
-          disabled={!account.loaded || atPlanLimit}
+          disabled={!account.loaded || !plansLoaded || atPlanLimit}
           sx={{ ...TITLE_ROW_BUTTON, fontSize: '1rem', fontWeight: 600 }}
         >
           {t('plans.new')}
@@ -58,13 +60,18 @@ const Plans = () => {
       )}
       {readOnlyAbovePlans && <ReadOnlyNotice reason="plans_over_limit" limits={account.limits} isFree={isFree} />}
 
-      <Grid container spacing={2.5}>
-        {workoutPlans.map((plan) => (
-          <Grid item xs={12} md={6} key={plan.id}>
-            <PlanListCard plan={plan} />
-          </Grid>
-        ))}
-      </Grid>
+      {/* Lettura fallita: l'errore al posto dell'elenco, diverso da «nessuna scheda» (un elenco letto e vuoto) */}
+      {plansError && <LoadError message={requestErrorText(plansError, t, t('plans.load_error'))} onRetry={reloadPlans} />}
+      {!plansLoaded && !plansError && <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>}
+      {plansLoaded && (
+        <Grid container spacing={2.5}>
+          {workoutPlans.map((plan) => (
+            <Grid item xs={12} md={6} key={plan.id}>
+              <PlanListCard plan={plan} />
+            </Grid>
+          ))}
+        </Grid>
+      )}
 
       {/* In fondo anche senza schede: l'elenco di tutti gli esercizi si apre sempre da qui */}
       <Card sx={{ mt: 2.5 }}>
