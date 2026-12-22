@@ -287,7 +287,8 @@ export default function useFocusSession() {
           // Se non è JSON (per esempio il 504 in HTML) il server non ha risposto: il testo del server, non lo stato
           const errorText = await plansRes.text().catch(() => '');
           console.error('Risposta non-JSON dai piani:', errorText);
-          throw new SyntaxError(errorMessage);
+          // Il tipo è il segnale: per requestErrorText una risposta illeggibile vale «il server non risponde», il messaggio non si vede
+          throw new SyntaxError('risposta non JSON');
         }
         throw new Error(errorMessage);
       }
@@ -300,7 +301,8 @@ export default function useFocusSession() {
         } catch {
           const errorText = await userRes.text().catch(() => '');
           console.error('Risposta non-JSON dall\'utente:', errorText);
-          throw new SyntaxError(errorMessage);
+          // Il tipo è il segnale: per requestErrorText una risposta illeggibile vale «il server non risponde», il messaggio non si vede
+          throw new SyntaxError('risposta non JSON');
         }
         throw new Error(errorMessage);
       }
