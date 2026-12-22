@@ -50,7 +50,8 @@ export default function useFocusSession() {
   const location = useLocation();
   const suggestedDayId = location.state?.suggestedDayId ?? null;
   const suggestedDayRef = useRef(suggestedDayId);
-  suggestedDayRef.current = suggestedDayId;
+  // Solo un giorno nuovo la cambia: tolto dallo stato della navigazione (vedi sotto), resta quello arrivato, per «Riprova» e per la bozza scartata
+  if (suggestedDayId !== null) suggestedDayRef.current = suggestedDayId;
   const { isLoggedIn, loading: authLoading, weightUnit, user, updateUser } = useAuth();
   // Senza il modulo Livelli i festeggiamenti di streak, livello e traguardi non si mostrano (il server li conta)
   const levelsOn = isModuleActive(user, 'levels');
@@ -219,19 +220,19 @@ export default function useFocusSession() {
     setSelectedDay((current) => current || plan.days[0]);
   }, []);
 
-  // Il giorno proposto dalla Home, se è della scheda attiva, è già scelto (l'utente può cambiarlo, nulla parte da solo);
-  // un giorno che non è della scheda si ignora. Solo setter e ref: stabile.
-  const preselectSuggestedDay = useCallback((plan) => {
-    const suggested = suggestedDayRef.current;
-    if (suggested === null) return;
-    const day = plan?.days?.find((d) => String(d.id) === String(suggested));
+  // Il giorno proposto è già scelto, senza che nulla parta: quello della navigazione (la Home, la pagina della scheda) se è della
+  // scheda attiva, altrimenti `next_day_id` che il server manda con le schede; un giorno che non è della scheda si ignora. Un giorno
+  // già scelto resta (la bozza ripresa prima che arrivino le schede). L'utente può sempre cambiarlo. Solo setter e ref: stabile.
+  const preselectProposedDay = useCallback((plan, nextDayId) => {
+    const inPlan = (id) => (id === null || id === undefined ? undefined : plan?.days?.find((d) => String(d.id) === String(id)));
+    const day = inPlan(suggestedDayRef.current) || inPlan(nextDayId);
     if (!day) return;
-    setSelectedDayId(day.id);
-    setSelectedDay(day);
+    setSelectedDayId((current) => current || day.id);
+    setSelectedDay((current) => current || day);
   }, []);
 
-  // useCallback([clearDraft, preselectOnlyDay, preselectSuggestedDay]): non legge stato reattivo (solo localStorage,
-  // setter, clearDraft, preselectOnlyDay e preselectSuggestedDay, a loro volta stabili), quindi l'effetto sotto si
+  // useCallback([clearDraft, preselectOnlyDay, preselectProposedDay]): non legge stato reattivo (solo localStorage,
+  // setter, clearDraft, preselectOnlyDay e preselectProposedDay, a loro volta stabili), quindi l'effetto sotto si
   // riesegue solo al cambio di isLoggedIn.
   const loadInitialData = useCallback(async () => {
     // Variabile locale, non lo stato `phase`: dopo gli await la closure
@@ -321,11 +322,11 @@ export default function useFocusSession() {
         if (active) {
           setActivePlan(active);
           // Anche con una bozza da riprendere: se l'utente la scarta, prima o dopo l'arrivo dei piani,
-          // il giorno unico è già scelto (Riprendi lo sovrascrive)
+          // il giorno unico e quello proposto sono già scelti (Riprendi li sovrascrive)
           preselectOnlyDay(active);
+          preselectProposedDay(active, plansData.next_day_id);
           // Se non c'è bozza, vai alla selezione giorno
           if (!resuming) {
-            preselectSuggestedDay(active);
             setPhase('select_day');
           }
         } else {
@@ -352,7 +353,7 @@ export default function useFocusSession() {
     } finally {
       setInitialLoadDone(true);
     }
-  }, [clearDraft, preselectOnlyDay, preselectSuggestedDay]);
+  }, [clearDraft, preselectOnlyDay, preselectProposedDay]);
 
   // Il giorno proposto vale una volta: letto (la fase non è più 'loading'), si toglie dallo stato della navigazione, che
   // altrimenti sopravvive a ricarica e tasto indietro e preselezionerebbe un suggerimento vecchio.
