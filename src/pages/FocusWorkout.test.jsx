@@ -15,6 +15,7 @@ import { closeX, expectXInHeader } from '../test/closeX';
 import { hapticFeedback } from '../utils/vibration';
 import { installViewport } from '../test/visualViewport';
 import { tap, FOCUS_CASES } from '../test/tap';
+import { afterKeyboardCloses } from './focus/useKeyboard';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -6127,6 +6128,25 @@ describe('cambio di esercizio in corso: le finestre si aprono a cambio finito', 
     expect(h1().textContent).toBe('Riepilogo');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(h1());
+    // Nessun cambio rimasto in corso: un'attesa nuova parte subito
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run, { stillScreen: true })).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('la riga dei dischi non c\'è più nell\'esercizio nuovo: la finestra «Dischi» non si apre', async () => {
+    responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises: [{ ...bench, equipment: 'bilanciere', planned_sets: plannedSets(0, [{ min: 5, max: 5 }, { min: 8, max: 8 }]) }, fly] }] }] });
+    responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] });
+    const viewport = installViewport();
+    await toLastSet('Push', viewport);
+    const row = within(screen.getByTestId('plates-line')).getAllByRole('button')[0];
+    confirm();
+    tap(row);
+    viewport.setKeyboard(0);
+    await advance(1);
+    expect(h1().textContent).toBe('Croci');
+    expect(screen.queryByTestId('plates-line')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('fatto il cambio un bottone si apre subito: la condizione non resta alzata', async () => {
