@@ -6159,7 +6159,7 @@ describe('cambio di esercizio in corso: le finestre si aprono a cambio finito', 
     expect(items().length).toBeGreaterThan(0);
   });
 
-  it('smontato durante il cambio la condizione cade: in un\'altra schermata il bottone si apre subito', async () => {
+  it('smontato durante il cambio e riaperto Focus: il menu si apre subito', async () => {
     const viewport = installViewport();
     await toLastSet('Push completo', viewport);
     confirm();
