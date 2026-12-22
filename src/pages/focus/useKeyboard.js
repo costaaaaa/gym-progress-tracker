@@ -23,22 +23,18 @@ export const keyboardHeight = () => {
   return covered >= KEYBOARD_MIN_PX ? covered : 0;
 };
 
-// Cambi di schermata in corso (l'esercizio dopo, il riepilogo): finché ce n'è uno, i bottoni che aprono una finestra aspettano. Una finestra
-// aperta prima del cambio si ridisegnerebbe sotto il dito (il menu «⋯» di un esercizio ha altre voci di quello dopo).
-let screenChanges = 0;
+// Cambio di schermata in corso (l'esercizio dopo, il riepilogo): finché c'è, i bottoni che aprono una finestra aspettano. Una finestra
+// aperta prima del cambio si ridisegnerebbe sotto il dito (il menu «⋯» di un esercizio ha altre voci di quello dopo). Uno solo alla volta.
+let screenChanging = false;
 const settledListeners = new Set();
 
-// Segna l'inizio di un cambio di schermata. Ritorna `end`, da chiamare a cambio finito (a schermata nuova a schermo) o annullato: una
-// sola volta conta, le altre non fanno niente.
-export const beginScreenChange = () => {
-  screenChanges += 1;
-  let ended = false;
-  return () => {
-    if (ended) return;
-    ended = true;
-    screenChanges -= 1;
-    [...settledListeners].forEach((listener) => listener());
-  };
+export const isScreenChanging = () => screenChanging;
+
+// Segna l'inizio (true) o la fine (false) del cambio: la fine è a schermata nuova a schermo, o a cambio annullato
+export const setScreenChanging = (on) => {
+  if (screenChanging === on) return;
+  screenChanging = on;
+  if (!on) [...settledListeners].forEach((listener) => listener());
 };
 
 // Fa `run` quando la tastiera è chiusa. Decide la tastiera, non il fuoco: il browser sposta il fuoco già al mousedown, quindi al click
@@ -50,7 +46,7 @@ export const afterKeyboardCloses = (run, { stillScreen = false } = {}) => {
   const viewport = window.visualViewport;
   const keyboardOpen = keyboardHeight() > 0;
   let capped = false;
-  const ready = () => (capped || keyboardHeight() === 0) && (!stillScreen || screenChanges === 0);
+  const ready = () => (capped || keyboardHeight() === 0) && (!stillScreen || !screenChanging);
   if (ready()) {
     run();
     return null;

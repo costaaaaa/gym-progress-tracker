@@ -5,10 +5,11 @@ import { render, screen, act } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import { installViewport } from '../../test/visualViewport';
 import { tap as fullTap, FOCUS_CASES } from '../../test/tap';
-import { afterKeyboardCloses, beginScreenChange, KEYBOARD_WAIT_MS, useAfterKeyboard, useFieldsAboveKeyboard } from './useKeyboard';
+import { afterKeyboardCloses, KEYBOARD_WAIT_MS, setScreenChanging, useAfterKeyboard, useFieldsAboveKeyboard } from './useKeyboard';
 
 beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.body.innerHTML = ''; });
+// Il cambio di schermata è un booleano di modulo: non deve passare da un test all'altro
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.body.innerHTML = ''; setScreenChanging(false); });
 
 const focusField = () => {
   document.body.insertAdjacentHTML('beforeend', '<input id="field">');
@@ -202,15 +203,15 @@ describe('useAfterKeyboard', () => {
 
   // Cambio di schermata in corso (l'esercizio dopo): la finestra aspetta, anche a tastiera chiusa
   describe('con un cambio di schermata in corso', () => {
-    it('a tastiera chiusa aspetta la fine del cambio, e finita parte una volta sola (anche se `end` è chiamata due volte)', () => {
+    it('a tastiera chiusa aspetta la fine del cambio, e finita parte una volta sola (anche se la fine è segnalata due volte)', () => {
       installViewport();
       render(<Buttons />);
-      const end = beginScreenChange();
+      setScreenChanging(true);
       tap('A');
       expect(log).toEqual([]);
-      end();
+      setScreenChanging(false);
       expect(log).toEqual(['A:A']);
-      end();
+      setScreenChanging(false);
       expect(log).toEqual(['A:A']);
     });
 
@@ -219,12 +220,12 @@ describe('useAfterKeyboard', () => {
       setKeyboard(300);
       render(<Buttons />);
       focusField();
-      const end = beginScreenChange();
+      setScreenChanging(true);
       tap('A');
       setKeyboard(0);
       vi.advanceTimersByTime(KEYBOARD_WAIT_MS * 3);
       expect(log).toEqual([]);
-      end();
+      setScreenChanging(false);
       expect(log).toEqual(['A:A']);
     });
 
@@ -233,23 +234,11 @@ describe('useAfterKeyboard', () => {
       setKeyboard(300);
       render(<Buttons />);
       focusField();
-      const end = beginScreenChange();
+      setScreenChanging(true);
       tap('A');
-      end();
+      setScreenChanging(false);
       expect(log).toEqual([]);
       setKeyboard(0);
-      expect(log).toEqual(['A:A']);
-    });
-
-    it('con più cambi in corso parte alla fine dell\'ultimo', () => {
-      installViewport();
-      render(<Buttons />);
-      const first = beginScreenChange();
-      const second = beginScreenChange();
-      tap('A');
-      first();
-      expect(log).toEqual([]);
-      second();
       expect(log).toEqual(['A:A']);
     });
 
@@ -263,11 +252,11 @@ describe('useAfterKeyboard', () => {
         return shown ? <button key="v" onClick={(e) => afterKeyboard(e.currentTarget, () => log.push('V'))}>V</button> : <button key="w" onClick={(e) => afterKeyboard(e.currentTarget, () => log.push('W'))}>W</button>;
       }
       render(<Vanishing />);
-      const end = beginScreenChange();
+      setScreenChanging(true);
       tap('V');
       // Il bottone toccato è sostituito da un altro (schermata nuova): React lo toglie dal documento
       act(() => hide());
-      end();
+      setScreenChanging(false);
       expect(log).toEqual([]);
       tap('W');
       expect(log).toEqual(['W']);
@@ -276,20 +265,20 @@ describe('useAfterKeyboard', () => {
     it('smontato durante il cambio non parte niente e non restano ascoltatori', () => {
       installViewport();
       const { unmount } = render(<Buttons />);
-      const end = beginScreenChange();
+      setScreenChanging(true);
       tap('A');
       unmount();
-      end();
+      setScreenChanging(false);
       expect(log).toEqual([]);
     });
 
     it('senza `stillScreen` afterKeyboardCloses ignora i cambi (è l\'attesa del cambio stesso)', () => {
       installViewport();
-      const end = beginScreenChange();
+      setScreenChanging(true);
       const run = vi.fn();
       expect(afterKeyboardCloses(run)).toBeNull();
       expect(run).toHaveBeenCalledTimes(1);
-      end();
+      setScreenChanging(false);
     });
   });
 });

@@ -24,7 +24,7 @@ import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
 import { focusTitle, leaveTextField } from '../../utils/focus';
-import { afterKeyboardCloses, beginScreenChange, useAfterKeyboard } from './useKeyboard';
+import { afterKeyboardCloses, isScreenChanging, setScreenChanging, useAfterKeyboard } from './useKeyboard';
 import { barExists, exerciseBar } from '../../utils/plates';
 import { plannedPlates } from './platesWords';
 import { bestRecentOneRepMax } from '../../utils/percentTable';
@@ -637,29 +637,21 @@ export default function useFocusSession() {
   // Il cambio di schermata è deciso ma non fatto: aspetta la tastiera chiusa, poi i 200 ms dell'esercizio. In quel tempo la serie è già
   // registrata e i campi sono ancora a schermo: un altro tocco su «Conferma serie», su «Sì, confermo» o sui «Salta» la registrerebbe
   // di nuovo (o salterebbe l'esercizio dopo). `unlessChanging` li ignora; smontato, il cambio non parte.
-  const changing = useRef(false);
   const cancelChange = useRef(null);
-  // Chiude il cambio per i bottoni che aspettano la schermata ferma (beginScreenChange): a schermata nuova a schermo, o annullato
-  const endChange = useRef(null);
   useEffect(() => () => {
     cancelChange.current?.();
-    endChange.current?.();
+    setScreenChanging(false);
   }, []);
-  // La schermata nuova è a schermo: un bottone in attesa si apre con i dati di quella (`endChange` qui, non nel timer, perché lì gli stati
-  // nuovi non sono ancora disegnati)
-  useEffect(() => {
-    endChange.current?.();
-    endChange.current = null;
-  }, [currentExerciseIndex, phase]);
-  const unlessChanging = (handler) => (...args) => (changing.current ? undefined : handler(...args));
+  // La schermata nuova è a schermo: un bottone in attesa si apre con i dati di quella (qui, non nel timer, perché lì gli stati nuovi non
+  // sono ancora disegnati)
+  useEffect(() => { setScreenChanging(false); }, [currentExerciseIndex, phase]);
+  const unlessChanging = (handler) => (...args) => (isScreenChanging() ? undefined : handler(...args));
 
   // `keepFocus`: il gesto viene dal menu «⋯» (Salta esercizio, Salta serie), che riporta da solo il fuoco su «⋯»: a cambio fatto il fuoco
   // si sposta sul titolo solo se è tornato in un campo di testo. Altrimenti (conferma della serie) si sposta sempre: il bottone
   // premuto, o il campo che una finestra chiusa ha riportato a fuoco, non devono tenerlo.
   const goToNextExercise = useCallback(({ keepFocus = false } = {}) => {
-    changing.current = true;
-    endChange.current?.();
-    endChange.current = beginScreenChange();
+    setScreenChanging(true);
     const startedAt = Date.now();
     const settleFocus = keepFocus ? leaveTextField : focusTitle;
     // Il fuoco sul titolo adesso, non quando la schermata cambia: con il campo ancora a fuoco la tastiera si chiuderebbe a metà del cambio
@@ -671,17 +663,12 @@ export default function useFocusSession() {
       nextIndex++;
     }
 
-    const done = () => {
-      changing.current = false;
-      cancelChange.current = null;
-    };
     // Con la tastiera aperta la schermata nuova compare solo a tastiera chiusa (al più dopo KEYBOARD_WAIT_MS); a tastiera chiusa subito
     const change = () => {
       // Una finestra chiusa nel frattempo (le ripetizioni alte) ha riportato il fuoco sul campo o sul bottone
       settleFocus();
       if (nextIndex >= totalExercises) {
         // Tutti gli esercizi completati → riepilogo
-        done();
         setPhase('summary');
         return;
       }
@@ -689,7 +676,6 @@ export default function useFocusSession() {
       setExerciseTransition(false);
       const timer = setTimeout(() => {
         settleFocus();
-        done();
         enterExercise(nextIndex, selectedDay.exercises[nextIndex]);
         setExerciseTransition(true);
       }, Math.max(0, EXERCISE_FADE_MS - (Date.now() - startedAt)));
