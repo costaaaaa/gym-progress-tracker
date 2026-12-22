@@ -1,7 +1,9 @@
-// Il testo che i chiamanti di api/exercises.js ricevono quando la richiesta non arriva a una risposta: rete assente, tempo scaduto,
-// risposta illeggibile. I rifiuti del server con messaggio e le risposte non JSON restano come prima. La fetch è il confine.
+// Il testo che i chiamanti di api/exercises.js ricevono quando la richiesta non arriva a una risposta: rete assente (letture e scritture),
+// tempo massimo scaduto (solo le letture: le scritture di questo modulo non hanno il limite). I rifiuti del server con messaggio e le
+// risposte non JSON restano come prima. La fetch è il confine.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { request, createExercise, listAdminExercises, errorMessage } from './exercises';
+import { createExercise, findSimilarExercises, listAdminExercises, errorMessage } from './exercises';
+import { requestTimeoutMs } from '../utils/requestTimeout';
 import { json, notJson } from '../test/dom';
 import i18n from '../i18n';
 
@@ -15,10 +17,30 @@ afterEach(async () => {
   await i18n.changeLanguage('it');
 });
 
+describe('api/exercises: quali richieste hanno il tempo massimo', () => {
+  const limitOf = async (call) => {
+    const fetchMock = vi.fn(() => Promise.resolve(json({ success: true })));
+    vi.stubGlobal('fetch', fetchMock);
+    await call();
+    const [url, init] = fetchMock.mock.calls[0];
+    return requestTimeoutMs(new URL(url, window.location.origin), url, init);
+  };
+
+  it('le letture ce l\'hanno', async () => {
+    expect(await limitOf(() => listAdminExercises())).toBe(30000);
+    expect(await limitOf(() => findSimilarExercises('panca'))).toBe(30000);
+  });
+
+  it('la creazione no: lì un tempo scaduto non può capitare', async () => {
+    expect(await limitOf(() => createExercise('Panca', 'Petto'))).toBeNull();
+  });
+});
+
 describe('api/exercises: la richiesta che non riceve risposta', () => {
-  it('rete assente: il testo di rete, status 0', async () => {
+  it('rete assente: il testo di rete, status 0 (lettura e scrittura)', async () => {
     reject(new TypeError('Failed to fetch'));
     expect(await createExercise('Panca', 'Petto')).toEqual({ ok: false, status: 0, data: { message: NETWORK } });
+    expect(await findSimilarExercises('panca')).toEqual({ ok: false, status: 0, data: { message: NETWORK } });
   });
 
   it.each(['TimeoutError', 'AbortError'])('%s (nessuna risposta in 30 secondi): «Il server non risponde», status 0', async (name) => {
@@ -26,20 +48,15 @@ describe('api/exercises: la richiesta che non riceve risposta', () => {
     expect(await listAdminExercises()).toEqual({ ok: false, status: 0, data: { message: SERVER } });
   });
 
-  it('risposta illeggibile che lancia (SyntaxError): «Il server non risponde»', async () => {
-    reject(new SyntaxError('Unexpected token <'));
-    expect(await request('exercise/similar.php?name=x')).toEqual({ ok: false, status: 0, data: { message: SERVER } });
-  });
-
   it('errorMessage dà quel testo ai chiamanti', async () => {
     reject(named('TimeoutError'));
-    expect(errorMessage(await createExercise('Panca', 'Petto'))).toBe(SERVER);
+    expect(errorMessage(await listAdminExercises())).toBe(SERVER);
   });
 
   it('il testo segue la lingua del momento', async () => {
     await i18n.changeLanguage('en');
     reject(named('TimeoutError'));
-    expect((await createExercise('Panca', 'Petto')).data.message).toBe('The server isn\'t responding. Try again shortly.');
+    expect((await listAdminExercises()).data.message).toBe('The server isn\'t responding. Try again shortly.');
     reject(new TypeError('Failed to fetch'));
     expect((await createExercise('Panca', 'Petto')).data.message).toBe('Couldn\'t connect. Try again.');
   });

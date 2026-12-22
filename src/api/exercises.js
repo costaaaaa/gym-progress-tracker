@@ -15,7 +15,8 @@ export const request = async (path, options = {}) => {
     const data = await response.json().catch(() => null);
     return { ok: response.ok && data?.success === true, status: response.status, data };
   } catch (error) {
-    // Rete assente: testo di rete; tempo scaduto o risposta illeggibile: il server non risponde (utils/requestError.js)
+    // Rete assente: testo di rete. Richiesta interrotta dal tempo massimo (solo le letture): il server non risponde (utils/requestError.js).
+    // Una risposta non JSON non passa di qui: dà lo `status` HTTP e `data: null`.
     return { ok: false, status: 0, data: { message: requestErrorText(error, i18n.t, i18n.t('exercise.error_connection')) } };
   }
 };

@@ -1,11 +1,11 @@
-// Finestra di scelta dell'esercizio: «Crea» quando è la richiesta di creazione a non arrivare. Il testo dice che cosa è successo (api/exercises.js).
+// Finestra di scelta dell'esercizio: «Crea» quando la richiesta di creazione non arriva (rete assente) o è rifiutata dal server.
+// La creazione non ha il tempo massimo di 30 secondi: un tempo scaduto qui non può capitare (api/exercises.js).
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import ExerciseDialog from './ExerciseDialog';
 import { json } from '../test/dom';
 
 const NETWORK = 'Connessione non riuscita. Riprova.';
-const SERVER = 'Il server non risponde. Riprova tra poco.';
 const RECORDS = [{ id: 2, name: 'Panca Piana', muscle_group: 'petto', equipment: 'bilanciere' }];
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -30,12 +30,6 @@ describe('ExerciseDialog: «Crea» senza risposta', () => {
   it('rete assente: il testo di rete', async () => {
     await create(() => Promise.reject(new TypeError('Failed to fetch')));
     expect(screen.getByText(NETWORK)).toBeTruthy();
-  });
-
-  it('nessuna risposta in 30 secondi (TimeoutError): «Il server non risponde»', async () => {
-    await create(() => Promise.reject(Object.assign(new Error('timeout'), { name: 'TimeoutError' })));
-    expect(screen.getByText(SERVER)).toBeTruthy();
-    expect(screen.queryByText(NETWORK)).toBeNull();
   });
 
   it('un rifiuto del server con messaggio: quel messaggio', async () => {

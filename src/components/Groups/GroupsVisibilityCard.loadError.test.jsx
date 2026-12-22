@@ -61,6 +61,15 @@ describe('Gruppi e visibilità: lettura dell\'elenco fallita', () => {
     expect(screen.queryByText(NONE)).toBeNull();
   });
 
+  it('nessuna risposta in 30 secondi (TimeoutError di listGroups): «Il server non risponde» con «Riprova»', async () => {
+    stub(() => Promise.reject(Object.assign(new Error('timeout'), { name: 'TimeoutError' })));
+    await mount();
+    expect(screen.getByText(SERVER)).toBeTruthy();
+    expect(screen.queryByText(NETWORK)).toBeNull();
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+    expect(screen.queryByText(NONE)).toBeNull();
+  });
+
   it('errore del server con messaggio: il messaggio del server', async () => {
     stub(() => Promise.resolve(json({ success: false, message: 'Gruppi in manutenzione' }, 503)));
     await mount();
@@ -114,7 +123,8 @@ describe('Gruppi e visibilità: lettura dell\'elenco fallita', () => {
   });
 });
 
-// Uscire da un gruppo quando è la richiesta di uscita a non arrivare: il testo dice che cosa è successo (api/groups.js)
+// Uscire da un gruppo quando la richiesta di uscita non arriva (rete assente) o è rifiutata dal server. L'uscita non ha il tempo massimo
+// di 30 secondi: un tempo scaduto qui non può capitare (api/groups.js)
 describe('Gruppi e visibilità: «Esci» senza risposta', () => {
   const leave = async (answer) => {
     vi.stubGlobal('fetch', vi.fn((url) => (String(url).includes('groups/list.php')
@@ -130,12 +140,6 @@ describe('Gruppi e visibilità: «Esci» senza risposta', () => {
     await leave(() => Promise.reject(new TypeError('Failed to fetch')));
     expect(screen.getByText(NETWORK)).toBeTruthy();
     expect(screen.getByText('Palestra Rossi')).toBeTruthy();
-  });
-
-  it('nessuna risposta in 30 secondi (TimeoutError): «Il server non risponde»', async () => {
-    await leave(() => Promise.reject(Object.assign(new Error('timeout'), { name: 'TimeoutError' })));
-    expect(screen.getByText(SERVER)).toBeTruthy();
-    expect(screen.queryByText(NETWORK)).toBeNull();
   });
 
   it('un rifiuto del server con messaggio: quel messaggio', async () => {
