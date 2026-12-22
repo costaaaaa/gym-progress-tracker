@@ -1,7 +1,7 @@
 import { act, fireEvent } from '@testing-library/react';
 
 // Il tocco intero come lo vede la pagina: pointerdown, mousedown, il fuoco che si sposta (il browser lo sposta già al mousedown, non al
-// click), pointerup, mouseup e click. `focus: 'button'` il fuoco passa al bottone toccato; 'field' resta dov'era (Safari iOS non dà il
+// click), pointerup, mouseup e click. `focus: 'button'` il fuoco passa al bottone toccato; 'field' resta dov'era (Safari iOS può non dare il
 // fuoco ai bottoni: il campo di testo resta a fuoco e la tastiera aperta); 'body' lo perde (un elemento non focalizzabile).
 export const tap = (element, { focus = 'button' } = {}) => act(() => {
   fireEvent.pointerDown(element);

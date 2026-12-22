@@ -24,13 +24,16 @@ import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
 import { focusTitle, leaveTextField } from '../../utils/focus';
-import { afterKeyboardCloses } from './useKeyboard';
+import { afterKeyboardCloses, beginScreenChange, useAfterKeyboard } from './useKeyboard';
 import { barExists, exerciseBar } from '../../utils/plates';
 import { plannedPlates } from './platesWords';
 import { bestRecentOneRepMax } from '../../utils/percentTable';
 import { isPlainObject } from '../../utils/isPlainObject';
 import { useSaveFocusTool } from '../../hooks/useSaveFocusTool';
 import { correctSavedSet } from '../../api/setCorrection';
+
+// Dissolvenza dell'esercizio che esce, prima di mostrare quello nuovo
+const EXERCISE_FADE_MS = 200;
 
 // Tecnica con cui parte la serie: quella della scheda, solo se si può ancora scegliere (una tecnica tolta: nessuna)
 const startTechnique = (exercise, index) => {
@@ -546,10 +549,13 @@ export default function useFocusSession() {
     setIntensityTechniqueInput(startTechnique(currentExercise, index));
   };
 
-  const handleConfirmSet = () => {
+  // La finestra delle ripetizioni alte si apre come le altre: a tastiera chiusa, con il fuoco sul bottone (chiudendosi lo riporta lì: sul
+  // campo riaprirebbe la tastiera mentre la schermata cambia). Un secondo tocco nell'attesa non apre né registra niente
+  const afterKeyboard = useAfterKeyboard();
+  const handleConfirmSet = (event) => {
     if (weightKg === null || !isValidReps(repsInput)) return;
     if (repsNeedConfirm(repsInput, plannedSetAt(currentExercise, currentSetIndex))) {
-      setRepsConfirmDialog(true);
+      afterKeyboard(event.currentTarget, () => setRepsConfirmDialog(true));
       return;
     }
     recordSet();
@@ -633,7 +639,18 @@ export default function useFocusSession() {
   // di nuovo (o salterebbe l'esercizio dopo). `unlessChanging` li ignora; smontato, il cambio non parte.
   const changing = useRef(false);
   const cancelChange = useRef(null);
-  useEffect(() => () => { cancelChange.current?.(); }, []);
+  // Chiude il cambio per i bottoni che aspettano la schermata ferma (beginScreenChange): a schermata nuova a schermo, o annullato
+  const endChange = useRef(null);
+  useEffect(() => () => {
+    cancelChange.current?.();
+    endChange.current?.();
+  }, []);
+  // La schermata nuova è a schermo: un bottone in attesa si apre con i dati di quella (`endChange` qui, non nel timer, perché lì gli stati
+  // nuovi non sono ancora disegnati)
+  useEffect(() => {
+    endChange.current?.();
+    endChange.current = null;
+  }, [currentExerciseIndex, phase]);
   const unlessChanging = (handler) => (...args) => (changing.current ? undefined : handler(...args));
 
   // `keepFocus`: il gesto viene dal menu «⋯» (Salta esercizio, Salta serie), che riporta da solo il fuoco su «⋯»: a cambio fatto il fuoco
@@ -641,6 +658,9 @@ export default function useFocusSession() {
   // premuto, o il campo che una finestra chiusa ha riportato a fuoco, non devono tenerlo.
   const goToNextExercise = useCallback(({ keepFocus = false } = {}) => {
     changing.current = true;
+    endChange.current?.();
+    endChange.current = beginScreenChange();
+    const startedAt = Date.now();
     const settleFocus = keepFocus ? leaveTextField : focusTitle;
     // Il fuoco sul titolo adesso, non quando la schermata cambia: con il campo ancora a fuoco la tastiera si chiuderebbe a metà del cambio
     // e la pagina si sposterebbe sotto il dito (il tocco dopo finirebbe su un'altra voce)
@@ -665,14 +685,14 @@ export default function useFocusSession() {
         setPhase('summary');
         return;
       }
-      // Transizione animata
+      // Transizione animata: i 200 ms contano dal tocco, non dalla chiusura della tastiera
       setExerciseTransition(false);
       const timer = setTimeout(() => {
         settleFocus();
         done();
         enterExercise(nextIndex, selectedDay.exercises[nextIndex]);
         setExerciseTransition(true);
-      }, 200);
+      }, Math.max(0, EXERCISE_FADE_MS - (Date.now() - startedAt)));
       cancelChange.current = () => clearTimeout(timer);
     };
     const stopWaiting = afterKeyboardCloses(change);

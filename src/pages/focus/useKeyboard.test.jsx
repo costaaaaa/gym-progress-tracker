@@ -2,10 +2,10 @@
 // Il viewport è finto (src/test/visualViewport.js); jsdom non fa il layout, quindi le posizioni sono quelle di una scena scritta qui.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { installViewport } from '../../test/visualViewport';
 import { tap as fullTap, FOCUS_CASES } from '../../test/tap';
-import { afterKeyboardCloses, KEYBOARD_WAIT_MS, useAfterKeyboard, useFieldsAboveKeyboard } from './useKeyboard';
+import { afterKeyboardCloses, beginScreenChange, KEYBOARD_WAIT_MS, useAfterKeyboard, useFieldsAboveKeyboard } from './useKeyboard';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); document.body.innerHTML = ''; });
@@ -187,7 +187,7 @@ describe('useAfterKeyboard', () => {
   });
 
   // Il tocco intero, nei due casi: il fuoco passa al bottone già al mousedown (la tastiera si sta chiudendo) o resta sul campo
-  // (Safari iOS non dà il fuoco ai bottoni)
+  // (Safari iOS può non dare il fuoco ai bottoni)
   it.each(FOCUS_CASES)('tocco intero con il fuoco %s: aspetta la tastiera chiusa e quando parte il fuoco è sul bottone toccato', (focus) => {
     const { setKeyboard } = installViewport();
     setKeyboard(300);
@@ -198,6 +198,99 @@ describe('useAfterKeyboard', () => {
     expect(document.activeElement).not.toBe(field);
     setKeyboard(0);
     expect(log).toEqual(['A:A']);
+  });
+
+  // Cambio di schermata in corso (l'esercizio dopo): la finestra aspetta, anche a tastiera chiusa
+  describe('con un cambio di schermata in corso', () => {
+    it('a tastiera chiusa aspetta la fine del cambio, e finita parte una volta sola (anche se `end` è chiamata due volte)', () => {
+      installViewport();
+      render(<Buttons />);
+      const end = beginScreenChange();
+      tap('A');
+      expect(log).toEqual([]);
+      end();
+      expect(log).toEqual(['A:A']);
+      end();
+      expect(log).toEqual(['A:A']);
+    });
+
+    it('il tetto di tempo della tastiera non apre prima della fine del cambio', () => {
+      const { setKeyboard } = installViewport();
+      setKeyboard(300);
+      render(<Buttons />);
+      focusField();
+      const end = beginScreenChange();
+      tap('A');
+      setKeyboard(0);
+      vi.advanceTimersByTime(KEYBOARD_WAIT_MS * 3);
+      expect(log).toEqual([]);
+      end();
+      expect(log).toEqual(['A:A']);
+    });
+
+    it('tastiera ancora aperta alla fine del cambio: aspetta anche la tastiera', () => {
+      const { setKeyboard } = installViewport();
+      setKeyboard(300);
+      render(<Buttons />);
+      focusField();
+      const end = beginScreenChange();
+      tap('A');
+      end();
+      expect(log).toEqual([]);
+      setKeyboard(0);
+      expect(log).toEqual(['A:A']);
+    });
+
+    it('con più cambi in corso parte alla fine dell\'ultimo', () => {
+      installViewport();
+      render(<Buttons />);
+      const first = beginScreenChange();
+      const second = beginScreenChange();
+      tap('A');
+      first();
+      expect(log).toEqual([]);
+      second();
+      expect(log).toEqual(['A:A']);
+    });
+
+    it('se il bottone non è più nella schermata a cambio finito non si apre niente e l\'attesa non resta appesa', () => {
+      installViewport();
+      let hide;
+      function Vanishing() {
+        const afterKeyboard = useAfterKeyboard();
+        const [shown, setShown] = useState(true);
+        hide = () => setShown(false);
+        return shown ? <button key="v" onClick={(e) => afterKeyboard(e.currentTarget, () => log.push('V'))}>V</button> : <button key="w" onClick={(e) => afterKeyboard(e.currentTarget, () => log.push('W'))}>W</button>;
+      }
+      render(<Vanishing />);
+      const end = beginScreenChange();
+      tap('V');
+      // Il bottone toccato è sostituito da un altro (schermata nuova): React lo toglie dal documento
+      act(() => hide());
+      end();
+      expect(log).toEqual([]);
+      tap('W');
+      expect(log).toEqual(['W']);
+    });
+
+    it('smontato durante il cambio non parte niente e non restano ascoltatori', () => {
+      installViewport();
+      const { unmount } = render(<Buttons />);
+      const end = beginScreenChange();
+      tap('A');
+      unmount();
+      end();
+      expect(log).toEqual([]);
+    });
+
+    it('senza `stillScreen` afterKeyboardCloses ignora i cambi (è l\'attesa del cambio stesso)', () => {
+      installViewport();
+      const end = beginScreenChange();
+      const run = vi.fn();
+      expect(afterKeyboardCloses(run)).toBeNull();
+      expect(run).toHaveBeenCalledTimes(1);
+      end();
+    });
   });
 });
 

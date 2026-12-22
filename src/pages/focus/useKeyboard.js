@@ -23,55 +23,83 @@ export const keyboardHeight = () => {
   return covered >= KEYBOARD_MIN_PX ? covered : 0;
 };
 
+// Cambi di schermata in corso (l'esercizio dopo, il riepilogo): finché ce n'è uno, i bottoni che aprono una finestra aspettano. Una finestra
+// aperta prima del cambio si ridisegnerebbe sotto il dito (il menu «⋯» di un esercizio ha altre voci di quello dopo).
+let screenChanges = 0;
+const settledListeners = new Set();
+
+// Segna l'inizio di un cambio di schermata. Ritorna `end`, da chiamare a cambio finito (a schermata nuova a schermo) o annullato: una
+// sola volta conta, le altre non fanno niente.
+export const beginScreenChange = () => {
+  screenChanges += 1;
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    screenChanges -= 1;
+    [...settledListeners].forEach((listener) => listener());
+  };
+};
+
 // Fa `run` quando la tastiera è chiusa. Decide la tastiera, non il fuoco: il browser sposta il fuoco già al mousedown, quindi al click
 // il campo può non averlo più (è passato al bottone, o al body) con la tastiera ancora aperta, in chiusura. Se la tastiera è aperta
 // aspetta il resize che riporta l'altezza piena (al più KEYBOARD_WAIT_MS), togliendo il fuoco dal campo se lo ha ancora (Safari iOS
-// non dà il fuoco ai bottoni); a tastiera chiusa `run` parte subito. Ritorna come annullare l'attesa, o null se è già partito.
-export const afterKeyboardCloses = (run) => {
-  if (keyboardHeight() === 0) {
+// può non dare il fuoco ai bottoni); a tastiera chiusa `run` parte subito. Ritorna come annullare l'attesa, o null se è già partito.
+// Con `stillScreen` aspetta anche che nessun cambio di schermata sia in corso (il tetto vale solo per la tastiera).
+export const afterKeyboardCloses = (run, { stillScreen = false } = {}) => {
+  const viewport = window.visualViewport;
+  const keyboardOpen = keyboardHeight() > 0;
+  let capped = false;
+  const ready = () => (capped || keyboardHeight() === 0) && (!stillScreen || screenChanges === 0);
+  if (ready()) {
     run();
     return null;
   }
-  const viewport = window.visualViewport;
   let timer;
   const cancel = () => {
     clearTimeout(timer);
-    viewport.removeEventListener('resize', onResize);
+    viewport?.removeEventListener('resize', check);
+    settledListeners.delete(check);
   };
-  const onResize = () => {
-    if (keyboardHeight() === 0) {
-      cancel();
-      run();
-    }
-  };
-  viewport.addEventListener('resize', onResize);
-  timer = setTimeout(() => {
+  function check() {
+    if (!ready()) return;
     cancel();
     run();
-  }, KEYBOARD_WAIT_MS);
-  const field = focusedElement();
-  if (isTextField(field)) field.blur();
+  }
+  viewport?.addEventListener('resize', check);
+  if (stillScreen) settledListeners.add(check);
+  if (keyboardOpen) {
+    timer = setTimeout(() => {
+      capped = true;
+      check();
+    }, KEYBOARD_WAIT_MS);
+    const field = focusedElement();
+    if (isTextField(field)) field.blur();
+  }
   return cancel;
 };
 
 // La sola attesa in corso, di tutta la schermata: un secondo tocco (sullo stesso bottone o su un altro) mentre si aspetta non apre altro
 let waiting = null;
 
-// Per i bottoni che aprono una finestra dalla schermata della serie: `afterKeyboard(e.currentTarget, () => apri())`. Aspetta la tastiera
-// chiusa, poi dà il fuoco al bottone e apre: la finestra, chiudendosi, riporta il fuoco al bottone (Safari non lo dà al tocco, e senza
-// il bottone avrebbe il body). Il fuoco va dopo l'attesa, non prima: darlo mentre un campo ha il fuoco fa chiudere la tastiera sotto la
-// finestra che si apre. Smontato durante l'attesa, l'attesa si annulla e la finestra non si apre.
+// Per i bottoni che aprono una finestra dalla schermata della serie: `afterKeyboard(e.currentTarget, () => apri())`. Aspetta la schermata
+// ferma (tastiera chiusa e nessun cambio di esercizio in corso), poi dà il fuoco al bottone e apre: la finestra, chiudendosi, riporta il
+// fuoco al bottone (Safari può non darlo al tocco, e senza il bottone avrebbe il body). Il fuoco va dopo l'attesa, non prima: darlo mentre
+// un campo ha il fuoco fa chiudere la tastiera sotto la finestra che si apre. Smontato durante l'attesa, l'attesa si annulla e la
+// finestra non si apre; se il bottone non è più nella schermata nuova non si apre niente.
 export function useAfterKeyboard() {
   const mine = useRef(null);
   useEffect(() => () => { mine.current?.(); }, []);
   return useCallback((button, run) => {
     if (waiting) return;
-    const cancel = afterKeyboardCloses(() => {
+    const open = () => {
       waiting = null;
       mine.current = null;
+      if (!button.isConnected) return;
       button.focus();
       run();
-    });
+    };
+    const cancel = afterKeyboardCloses(open, { stillScreen: true });
     if (!cancel) return;
     const stop = () => {
       cancel();
