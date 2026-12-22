@@ -8,6 +8,7 @@ import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { json } from '../test/dom';
 import { textBelow } from '../test/minText';
 import { mediaStyle } from '../test/mediaStyle';
+import { emptyWeek } from '../test/weeklyStats';
 import i18n from '../i18n';
 
 const account = vi.hoisted(() => ({ weightUnit: 'kg', modules: { recovery: true } }));
@@ -52,16 +53,6 @@ const dashboardStats = {
     // abduttori: nessuna voce → "nessun dato"
     polpacci: { status: 'PRONTO' },
   },
-};
-
-// Settimana senza allenamenti: il server manda tutto a zero
-const ZERO_MUSCLES = Object.fromEntries(Object.keys(dashboardStats.weekly_sets.week).map((m) => [m, 0]));
-const emptyWeek = {
-  success: true,
-  detail: 'full',
-  weekly_volume: { total_weight: 0, total_reps: 0 },
-  weekly_sets: { week: ZERO_MUSCLES, previous_to_date: ZERO_MUSCLES, previous_total: 0 },
-  recovery: {},
 };
 
 const stubFetch = (body) => vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json(body))));
