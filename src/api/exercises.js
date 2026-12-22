@@ -1,5 +1,6 @@
 import { API_BASE_URL } from '../config';
 import i18n from '../i18n';
+import { requestErrorText } from '../utils/requestError';
 
 // Endpoint degli esercizi (backend/api/exercise/ e backend/api/admin/exercises.php). Ogni funzione
 // ritorna { ok, status, data } e non lancia mai: i messaggi d'errore arrivano dal server (data.message), già nella lingua dell'utente.
@@ -13,8 +14,10 @@ export const request = async (path, options = {}) => {
     });
     const data = await response.json().catch(() => null);
     return { ok: response.ok && data?.success === true, status: response.status, data };
-  } catch {
-    return { ok: false, status: 0, data: { message: i18n.t('exercise.error_connection') } };
+  } catch (error) {
+    // Rete assente: testo di rete. Richiesta interrotta dal tempo massimo (solo le letture): il server non risponde (utils/requestError.js).
+    // Una risposta non JSON non passa di qui: dà lo `status` HTTP e `data: null`.
+    return { ok: false, status: 0, data: { message: requestErrorText(error, i18n.t, i18n.t('exercise.error_connection')) } };
   }
 };
 

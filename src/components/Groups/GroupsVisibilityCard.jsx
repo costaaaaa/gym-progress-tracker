@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { Box, Button, Card, Link, Typography } from '@mui/material';
 import { errorMessage, leaveGroup, listGroups, roleLabel } from '../../api/groups';
@@ -8,12 +8,10 @@ import { NEUTRAL_TEXT } from '../../utils/buttonStyles';
 import { scrollToAndFocus } from '../../utils/focus';
 import { useModule } from '../../hooks/useModule';
 import ConfirmDialog from '../ConfirmDialog';
+import LoadError from '../LoadError';
 import GroupVisibilityOptions from './GroupVisibilityOptions';
 import { fieldInRow } from '../../theme/fieldInRow';
-
-const FOCUS_RING = (theme) => ({
-  '&:focus-visible': { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: '2px' },
-});
+import { FOCUS_RING } from '../../theme/focusRing';
 
 // Impostazioni account: cosa mostro agli altri membri (sempre visibile: è un comando di privacy), in quali gruppi sei,
 // uscita con un clic. `notify(messaggio, gravità)` annuncia l'esito dei cambi (la notifica della pagina).
@@ -22,12 +20,21 @@ const GroupsVisibilityCard = ({ notify }) => {
   const { hash } = useLocation();
   const groupsActive = useModule('groups');
   const [groups, setGroups] = useState(null);
+  // La lettura dell'elenco che non è riuscita (null = nessuna): non è «nessun gruppo»
+  const [listFailure, setListFailure] = useState(null);
   const [error, setError] = useState('');
   const [groupToLeave, setGroupToLeave] = useState(null);
 
-  useEffect(() => {
-    listGroups().then((res) => setGroups(res.ok ? res.data.groups : []));
+  const load = useCallback(() => {
+    setGroups(null);
+    setListFailure(null);
+    listGroups().then((res) => {
+      if (res.ok) setGroups(res.data.groups);
+      else setListFailure(res);
+    });
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   // Chi arriva da un collegamento a «Cosa mostro» o all'elenco dei gruppi trova il fuoco sul blocco
   useEffect(() => {
@@ -58,6 +65,7 @@ const GroupsVisibilityCard = ({ notify }) => {
       </Box>
       {error && <Typography sx={{ fontSize: '1rem', color: 'error.main', mb: 1 }}>{error}</Typography>}
       <Box id="groups-list" role="group" aria-label={t('groups.visibility.list')} tabIndex={-1} sx={FOCUS_RING}>
+        {listFailure && <LoadError message={errorMessage(listFailure, t('common.error_server'))} onRetry={load} />}
         {groups?.length === 0 && (
           <Typography sx={{ fontSize: '1rem', color: 'text.secondary' }}>
             {t('groups.visibility.none')}

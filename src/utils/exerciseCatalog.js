@@ -11,6 +11,11 @@ export const EQUIPMENT_LABELS = {
 
 export const equipmentLabel = (slug) => EQUIPMENT_LABELS[slug] || null;
 
+// read_all.php risponde 404 con un messaggio (e senza `success`) quando non c'è nessun esercizio: è un elenco vuoto, non un errore.
+// `data` è il corpo già letto (null se non era JSON).
+export const isEmptyCatalogResponse = (response, data) =>
+  response.status === 404 && typeof data?.message === 'string' && data.success === undefined;
+
 const isWordChar = (ch) => /[\p{L}\p{N}]/u.test(ch);
 
 // Pertinenza di un esercizio per il testo cercato (senza maiuscole né spazi attorno):

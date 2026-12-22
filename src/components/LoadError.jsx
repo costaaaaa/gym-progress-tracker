@@ -1,8 +1,8 @@
 import { Alert, Button } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 
-// Lettura fallita di una pagina (Progressi, Schede, Focus, Livelli): l'errore al posto dei dati e «Riprova», che rilegge.
-// Distinto dal «non c'è niente» di ogni pagina.
+// Lettura fallita di una pagina, di una finestra o di una card: l'errore al posto dei dati e «Riprova», che rilegge.
+// Distinto dal «non c'è niente» del posto dove sta.
 const LoadError = ({ message, onRetry }) => {
   const { t } = useTranslation();
   return (

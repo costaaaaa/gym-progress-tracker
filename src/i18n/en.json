@@ -1323,6 +1323,7 @@
   "modules.groups.help": "Leaderboards with your friends or your gym.",
   "modules.groups_warning_one": "You stay in your group and the other members keep seeing what you chose to show.",
   "modules.groups_warning_other": "You stay in your {{count}} groups and the other members keep seeing what you chose to show.",
+  "modules.groups_unread": "Couldn't read your groups. If you're in a group, you stay in it and the other members keep seeing what you chose to show.",
   "modules.groups_show": "What I show",
   "modules.groups_leave": "Leave the groups",
   "modules.inactive.title": "The {{name}} module is off",

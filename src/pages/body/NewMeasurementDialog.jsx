@@ -11,6 +11,7 @@ import { fieldTextToCmText, lengthUnitLabel, maxLengthInUnit } from '../../utils
 import { BODY_LIMITS, isValueOutOfRange } from '../../utils/bodyStatsRules';
 import useFocusField from '../../hooks/useFocusField';
 import { LENGTH_FIELDS } from './series';
+import { requestErrorText } from '../../utils/requestError';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 
 // Campi del modulo nell'ordine in cui compaiono (il primo con un errore riceve il focus)
@@ -115,6 +116,8 @@ const NewMeasurementDialog = ({ open, onClose, save, onNotify, weightUnit }) => 
       setFormData(emptyForm());
     } else if (result.connection) {
       onNotify(t('body.error.connection'), 'error');
+    } else if (result.error) {
+      onNotify(requestErrorText(result.error, t, t('body.error.save')), 'error');
     } else if (BODY_LIMITS[result.field]) {
       // Con "max" il testo è quello del client (uguale a quello prima dell'invio); il messaggio del server resta il ripiego
       showFieldErrors({ [result.field]: Number.isFinite(result.max) ? t('body.error.range', { max: rangeMax(result.field, result.max) }) : result.message });

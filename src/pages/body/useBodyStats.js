@@ -4,8 +4,9 @@ import { API_BASE_URL } from '../../config';
 // Le misure corporee dell'utente, dal server: `stats` (le righe, [] finché non arrivano), `loading`, `loadFailed` (l'ultima lettura
 // non è riuscita), `consentRequired` (manca il consenso ai dati sulla salute: il server non manda righe) con `consentUpdated` (era
 // stato dato a una versione precedente del testo) e `refresh` (rilegge). `save(payload)` crea una misurazione e, se riesce, rilegge:
-// dà `{ ok: true }`, `{ ok: false, field, max, message }` se il server rifiuta il valore, o `{ ok: false, connection: true }` se la
-// rete non risponde. `remove(id)` elimina una riga e, se riesce, rilegge: dà `{ ok }`. Non sa nulla di come la pagina mostra i dati.
+// dà `{ ok: true }`, `{ ok: false, field, max, message }` se il server rifiuta il valore, `{ ok: false, connection: true }` se la
+// rete non risponde, o `{ ok: false, error }` se la richiesta è partita ma non ha avuto una risposta leggibile (tempo scaduto,
+// pagina HTML). `remove(id)` elimina una riga e, se riesce, rilegge: dà `{ ok }`. Non sa nulla di come la pagina mostra i dati.
 export default function useBodyStats() {
   const [stats, setStats] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +55,8 @@ export default function useBodyStats() {
       return { ok: false, field: result.field, max: result.max, message: result.message };
     } catch (error) {
       console.error('Error saving stats:', error);
-      return { ok: false, connection: true };
+      // Rete assente: `connection`. Tempo scaduto o risposta illeggibile: l'errore, il testo lo sceglie requestErrorText
+      return error instanceof TypeError ? { ok: false, connection: true } : { ok: false, error };
     }
   };
 
