@@ -392,6 +392,18 @@ describe('useFieldsAboveKeyboard', () => {
     expect(spacerHeight()).toBe('300px');
   });
 
+  it('un campo che prende il fuoco azzera lo scorrimento a mano: dopo, la tastiera che cresce di poco riposiziona di nuovo', () => {
+    const { setKeyboard } = installViewport();
+    mountScene();
+    focusOn('weight');
+    setKeyboard(270);
+    userScrolls();
+    focusOn('reps');
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    setKeyboard(300);
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+  });
+
   it('pizzicare per ingrandire (scale 1,5) e tornare a 1 non toglie lo spazio in fondo e non scorre più', () => {
     const { setKeyboard, set, fire } = installViewport();
     setKeyboard(300);

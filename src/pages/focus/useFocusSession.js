@@ -633,11 +633,14 @@ export default function useFocusSession() {
   // di nuovo (o salterebbe l'esercizio dopo). `unlessChanging` li ignora; smontato, il cambio non parte.
   const changing = useRef(false);
   const cancelChange = useRef(null);
-  useEffect(() => () => { cancelChange.current?.(); }, []);
   const unlessChanging = (handler) => (...args) => (changing.current ? undefined : handler(...args));
 
-  const goToNextExercise = useCallback(() => {
+  // `keepFocus`: il gesto viene dal menu «⋯» (Salta esercizio, Salta serie), che riporta da solo il fuoco su «⋯»: a cambio fatto il fuoco
+  // si sposta sul titolo solo se è tornato in un campo di testo. Altrimenti (conferma della serie) si sposta sempre: il bottone
+  // premuto, o il campo che una finestra chiusa ha riportato a fuoco, non devono tenerlo.
+  const goToNextExercise = useCallback(({ keepFocus = false } = {}) => {
     changing.current = true;
+    const settleFocus = keepFocus ? leaveTextField : focusTitle;
     // Il fuoco sul titolo adesso, non quando la schermata cambia: con il campo ancora a fuoco la tastiera si chiuderebbe a metà del cambio
     // e la pagina si sposterebbe sotto il dito (il tocco dopo finirebbe su un'altra voce)
     focusTitle();
@@ -653,8 +656,8 @@ export default function useFocusSession() {
     };
     // Con la tastiera aperta la schermata nuova compare solo a tastiera chiusa (al più dopo KEYBOARD_WAIT_MS); a tastiera chiusa subito
     const change = () => {
-      // Una finestra chiusa nel frattempo (le ripetizioni alte) ha riportato il fuoco sul campo
-      leaveTextField();
+      // Una finestra chiusa nel frattempo (le ripetizioni alte) ha riportato il fuoco sul campo o sul bottone
+      settleFocus();
       if (nextIndex >= totalExercises) {
         // Tutti gli esercizi completati → riepilogo
         done();
@@ -664,7 +667,7 @@ export default function useFocusSession() {
       // Transizione animata
       setExerciseTransition(false);
       const timer = setTimeout(() => {
-        leaveTextField();
+        settleFocus();
         done();
         enterExercise(nextIndex, selectedDay.exercises[nextIndex]);
         setExerciseTransition(true);
@@ -677,7 +680,7 @@ export default function useFocusSession() {
 
   const handleSkipExercise = () => {
     setSkippedExercises(prev => [...prev, currentExerciseIndex]);
-    goToNextExercise();
+    goToNextExercise({ keepFocus: true });
   };
 
   // Aggiunge posizioni alle serie saltate dell'esercizio corrente
@@ -695,7 +698,7 @@ export default function useFocusSession() {
     addSkippedSets([currentSetIndex]);
     const nextSetIndex = currentSetIndex + 1;
     if (nextSetIndex >= totalSlotsForCurrentExercise) {
-      goToNextExercise();
+      goToNextExercise({ keepFocus: true });
     } else {
       // Con un suggerimento per la serie dopo il campo riparte da lì (o dal blocco); senza, il peso già scritto resta
       const hasSuggestion = !!getSuggestions(currentExercise)[setSlot(currentExercise, nextSetIndex).workingIndex];

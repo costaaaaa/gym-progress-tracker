@@ -5934,6 +5934,30 @@ describe('ultima serie: la schermata nuova aspetta la tastiera chiusa', () => {
     expect(loggedSets()).toBe(2);
   });
 
+  it('fatto il cambio si può registrare la serie nell\'esercizio nuovo: la guardia non resta alzata', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    doSet('30', '12');
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)).completedSets[10]).toHaveLength(1);
+  });
+
+  it('dalla finestra delle ripetizioni alte il campo riprende il fuoco durante l\'attesa, ma a tastiera chiusa il fuoco è sul titolo prima dei 200 ms', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    fill('60', '45');
+    confirm();
+    await advance(0.5);
+    tap(screen.getByRole('button', { name: 'Sì, confermo' }));
+    await advance(0.3);
+    viewport.setKeyboard(0);
+    expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
+    expect(document.activeElement).toBe(h1());
+  });
+
   it('smontato durante l\'attesa la schermata non cambia e la bozza ha la serie una volta', async () => {
     const viewport = installViewport();
     await toLastSet('Push completo', viewport);
@@ -5944,6 +5968,24 @@ describe('ultima serie: la schermata nuova aspetta la tastiera chiusa', () => {
     await advance(1);
     expect(JSON.stringify(draft().completedSets)).toEqual(waiting);
     expect(loggedSets()).toBe(2);
+  });
+
+  it('«Salta esercizio» dal menu: a cambio fatto il fuoco resta su «⋯», dove l\'ha riportato il menu', async () => {
+    await startDay('Push completo');
+    await chooseAction('Salta esercizio');
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre azioni' }));
+  });
+
+  it('smontato durante l\'attesa non resta l\'ascoltatore del viewport', async () => {
+    const viewport = installViewport();
+    const remove = vi.spyOn(viewport.viewport, 'removeEventListener');
+    await toLastSet('Push completo', viewport);
+    confirm();
+    remove.mockClear();
+    cleanup();
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
   });
 
   it('smontato durante l\'attesa la bozza è la stessa che si salva smontando nei 200 ms senza tastiera', async () => {
