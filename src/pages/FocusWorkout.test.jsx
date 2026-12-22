@@ -6363,7 +6363,7 @@ describe('campi della serie sopra la tastiera dell\'iPhone', () => {
     const viewport = installViewport();
     await startDay('Push');
     placeBlock();
-    act(() => weightField().focus());
+    touchWeight();
     viewport.setKeyboard(300);
     expect(scrollBy).toHaveBeenCalledWith({ top: 268, behavior: 'smooth' });
   });
@@ -6372,6 +6372,7 @@ describe('campi della serie sopra la tastiera dell\'iPhone', () => {
     const viewport = installViewport();
     await startDay('Push');
     placeBlock();
+    touchWeight();
     viewport.setKeyboard(300);
     act(() => repsField().focus());
     fireEvent.change(repsField(), { target: { value: '8' } });
@@ -6382,6 +6383,7 @@ describe('campi della serie sopra la tastiera dell\'iPhone', () => {
   it('in fondo alla pagina c\'è uno spazio alto quanto la tastiera finché è aperta, e alla chiusura sparisce', async () => {
     const viewport = installViewport();
     await startDay('Push');
+    touchWeight();
     viewport.setKeyboard(300);
     expect(spacer().style.height).toBe('300px');
     viewport.setKeyboard(0);
