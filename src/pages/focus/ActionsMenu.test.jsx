@@ -10,6 +10,7 @@ import { installViewport } from '../../test/visualViewport';
 import { KEYBOARD_WAIT_MS } from './useKeyboard';
 import { tap, FOCUS_CASES } from '../../test/tap';
 import { mediaStyle } from '../../test/mediaStyle';
+import { contrast, over } from '../../test/contrast';
 
 const noop = () => {};
 const open = async (canEditSession, extra = {}) => {
@@ -78,6 +79,17 @@ describe('voce «Dischi»', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(screen.getByRole('menuitem', { name: 'Plates' })).toBeTruthy();
     await i18n.changeLanguage('it');
+  });
+});
+
+describe('voce «Correggi una serie»', () => {
+  it('la finestra si apre a menu chiuso: la voce chiama `onCorrectSet` solo dopo la chiusura del menu', async () => {
+    const onCorrectSet = vi.fn();
+    await open(true, { canCorrect: true, onCorrectSet });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Correggi una serie' }));
+    expect(onCorrectSet).not.toHaveBeenCalled();
+    await waitFor(() => expect(onCorrectSet).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });
 
@@ -428,22 +440,8 @@ describe('«Cambia esercizio» dopo la prima serie', () => {
 
 // Con il fuoco da tastiera la riga prende un fondo: il testo secondario («Cambia» spenta, il suo motivo, «Plus») ci deve stare a 4,5 : 1
 describe('riga a fuoco da tastiera', () => {
-  const channels = (color) => color.match(/[\d.]+/g).map(Number);
-  const luminance = ([r, g, b]) => {
-    const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-  };
   // Il fondo vero della riga: il suo colore (con trasparenza) steso sul fondo del menu
-  const rowBackground = (row) => {
-    const paper = channels(getComputedStyle(row.closest('.MuiPaper-root')).backgroundColor);
-    const [r, g, b, a = 1] = channels(getComputedStyle(row).backgroundColor);
-    return [r, g, b].map((v, i) => v * a + paper[i] * (1 - a));
-  };
-  const ratio = (a, b) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
-  };
-  const contrast = (text, background) => ratio(channels(text), background);
+  const rowBackground = (row) => over(getComputedStyle(row).backgroundColor, getComputedStyle(row.closest('.MuiPaper-root')).backgroundColor);
   // Il fuoco da tastiera: MUI mette `Mui-focusVisible` sulla voce quando il browser dice `:focus-visible`, e jsdom non lo dice mai.
   // La classe si mette a mano, la regola con il fondo è quella vera
   const focusByKey = (name) => {
@@ -480,7 +478,7 @@ describe('riga a fuoco da tastiera', () => {
       await show(true);
       const restBackground = rowBackground(screen.getByRole('menuitem', { name: 'Aggiungi esercizio' }));
       const row = focusByKey(/^Cambia esercizio/);
-      expect(ratio(rowBackground(row), restBackground)).toBeGreaterThanOrEqual(1.1);
+      expect(contrast(rowBackground(row), restBackground)).toBeGreaterThanOrEqual(1.1);
     });
   });
 });

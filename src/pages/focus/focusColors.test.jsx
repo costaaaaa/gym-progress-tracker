@@ -6,21 +6,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { useFocusColors } from './useFocusColors';
 import QuitDialog from './QuitDialog';
 import WarmupBadge from '../../components/WarmupBadge';
-
-const channels = (css) => (css.startsWith('#')
-  ? [1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16))
-  : css.match(/[\d.]+/g).slice(0, 3).map(Number));
-const luminance = (css) => {
-  const [r, g, b] = channels(css).map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a, b) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
+import { contrast, over } from '../../test/contrast';
 
 let colors;
 const Probe = () => {
@@ -59,9 +45,8 @@ describe.each(['light', 'dark'])('colori di Focus in tema %s', (mode) => {
     renderIn(mode, <Probe />);
     const sfondi = mode === 'light' ? ['#ffffff', '#f7f6f5', '#f5f5f5'] : ['#0a0a0b', '#141416', '#222226'];
     sfondi.forEach((bg) => expect(contrast(colors.warningText, bg)).toBeGreaterThanOrEqual(4.5));
-    // warning.muted = rgba(255, 167, 38, 0.15) sopra il fondo
-    const chip = (bg) => channels(bg).map((c, i) => Math.round(c * 0.85 + [255, 167, 38][i] * 0.15));
-    sfondi.forEach((bg) => expect(contrast(colors.warningText, `rgb(${chip(bg).join(',')})`)).toBeGreaterThanOrEqual(4.5));
+    // Il fondo del chip è warning.muted steso sopra
+    sfondi.forEach((bg) => expect(contrast(colors.warningText, over('rgba(255, 167, 38, 0.15)', bg))).toBeGreaterThanOrEqual(4.5));
   });
 
   it('l\'etichetta «Risc.» ha testo e bordo del colore da testo, a 4.5:1', () => {

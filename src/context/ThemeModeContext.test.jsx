@@ -7,6 +7,7 @@ import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { useTheme } from '@mui/material/styles';
 import { BottomNavigation, BottomNavigationAction, Button, CardActionArea, Chip, CircularProgress, CssBaseline, Dialog, DialogActions, DialogContent, IconButton, Link, MenuItem, Slider, Switch, Tab, Tabs, TextField, Typography } from '@mui/material';
 import { ThemeModeProvider, useThemeMode } from './ThemeModeContext';
+import { contrast } from '../test/contrast';
 
 const RED = 'rgb(213, 0, 0)';
 const WHITE = 'rgb(255, 255, 255)';
@@ -155,22 +156,6 @@ describe('tema: token nuovi', () => {
     }
   });
 });
-
-// Rapporto di contrasto WCAG 2.1 tra due colori rgb()/#rrggbb opachi
-const channels = (css) => (css.startsWith('#')
-  ? [1, 3, 5].map((i) => parseInt(css.slice(i, i + 2), 16))
-  : css.match(/[\d.]+/g).slice(0, 3).map(Number));
-const luminance = (css) => {
-  const [r, g, b] = channels(css).map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a, b) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
 
 const PAPER = { light: '#ffffff', dark: '#141416' };
 
