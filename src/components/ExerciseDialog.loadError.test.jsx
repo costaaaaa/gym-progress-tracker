@@ -75,6 +75,37 @@ describe('ExerciseDialog: lettura dell\'elenco fallita', () => {
     expect(group()).toBeNull();
   });
 
+  it('il 404 del catalogo vuoto (messaggio del server, senza success) è un elenco vuoto: nessun errore, nessun «Riprova»', async () => {
+    stub(() => Promise.resolve(json({ message: 'Nessun esercizio trovato.' }, 404)));
+    await open();
+    expect(screen.queryByRole('button', RETRY)).toBeNull();
+    expect(screen.queryByText('Nessun esercizio trovato.')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(group()).toBeTruthy();
+    expect(reads).toBe(1);
+  });
+
+  it('un 404 senza messaggio JSON resta un errore con «Riprova»', async () => {
+    stub(() => Promise.resolve(notJson(404)));
+    await open();
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+    expect(group()).toBeNull();
+  });
+
+  it('un 404 con `success: false` resta un errore con «Riprova»', async () => {
+    stub(() => Promise.resolve(json({ message: 'Errore del server.', success: false }, 404)));
+    await open();
+    expect(screen.getByText('Errore del server.')).toBeTruthy();
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+  });
+
+  it('un 500 resta un errore con «Riprova»', async () => {
+    stub(() => Promise.resolve(json({ message: 'Nessun esercizio trovato.' }, 500)));
+    await open();
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+    expect(group()).toBeNull();
+  });
+
   it('la X chiude come «Annulla», e restano in testata e in fondo', async () => {
     stub(networkDown);
     const onClose = vi.fn();

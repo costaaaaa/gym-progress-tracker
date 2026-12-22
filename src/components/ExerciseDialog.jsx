@@ -23,7 +23,7 @@ import DialogTitleWithClose from './DialogTitleWithClose';
 import LoadError from './LoadError';
 import { requestErrorText } from '../utils/requestError';
 import { createExercise, errorMessage, findSimilarExercises, personalLabel } from '../api/exercises';
-import { rankExerciseMatches } from '../utils/exerciseCatalog';
+import { isEmptyCatalogResponse, rankExerciseMatches } from '../utils/exerciseCatalog';
 import { primaryMuscleOptions } from '../utils/muscleRules';
 import { useTranslation } from 'react-i18next';
 import { muscleLabel, equipmentName } from '../i18n/labels';
@@ -127,11 +127,13 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
       
       const data = await response.json();
       
-      if (response.ok && Array.isArray(data?.records)) {
-        setAllExercises(data.records);
+      // Il 404 del catalogo vuoto è un elenco vuoto, non un errore (come in useAllExercises)
+      const records = response.ok && Array.isArray(data?.records) ? data.records : isEmptyCatalogResponse(response, data) ? [] : null;
+      if (records) {
+        setAllExercises(records);
         
         // Estraiamo i gruppi muscolari univoci e formattiamoli
-        const groups = [...new Set(data.records.map(ex => capitalize(ex.muscle_group)))]
+        const groups = [...new Set(records.map(ex => capitalize(ex.muscle_group)))]
           .filter(Boolean)
           .sort();
         
