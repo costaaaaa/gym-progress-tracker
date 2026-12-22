@@ -170,7 +170,8 @@ describe('ExerciseDialog: «Riprova»', () => {
 });
 
 // Il fuoco da tastiera: «Riprova» sparisce durante la lettura; il fuoco non deve restare sul <body> né uscire dalla finestra.
-// Resta sul riquadro che contiene la scelta del gruppo o l'errore, che non sparisce mai: il Tab seguente va al primo comando.
+// Resta sul riquadro che contiene la scelta del gruppo o l'errore, che non sparisce mai (ruolo «group» e nome «Gruppo muscolare»,
+// così un lettore di schermo non trova un contenitore muto): il Tab seguente va al primo comando.
 describe('ExerciseDialog: il fuoco da tastiera dopo «Riprova»', () => {
   const dialog = () => screen.getByRole('dialog');
   const focusIsInsideTheDialog = () => dialog().contains(document.activeElement) && document.activeElement !== document.body;
@@ -183,6 +184,7 @@ describe('ExerciseDialog: il fuoco da tastiera dopo «Riprova»', () => {
     await act(async () => {});
     expect(focusIsInsideTheDialog()).toBe(true);
     expect(document.activeElement.contains(group())).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Gruppo muscolare' }));
   });
 
   it('lettura fallita di nuovo: il fuoco resta dentro la finestra, sul riquadro del nuovo «Riprova»', async () => {
@@ -193,5 +195,6 @@ describe('ExerciseDialog: il fuoco da tastiera dopo «Riprova»', () => {
     await act(async () => {});
     expect(focusIsInsideTheDialog()).toBe(true);
     expect(document.activeElement.contains(within(dialog()).getByRole('button', RETRY))).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Gruppo muscolare' }));
   });
 });

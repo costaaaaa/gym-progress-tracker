@@ -33,6 +33,7 @@ import { plansPath } from '../i18n/paths';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
 import FieldFitToText from './FieldFitToText';
 import WrapPlaceholderField from './WrapPlaceholderField';
+import { FOCUS_RING } from '../theme/focusRing';
 
 // Il segnaposto del campo del nuovo esercizio: il carattere del campo (corpo del tema) e i 14 px di rientro per lato; al massimo largo
 // quanto il contenuto della finestra (il contenitore è la finestra, 100cqw; il contenuto ha 24 px di margine per lato)
@@ -107,7 +108,9 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   // Attrezzi presenti nel gruppo scelto, per il filtro
   const groupEquipment = [...new Set(exercises.map(ex => ex.equipment).filter(Boolean))];
 
-  // «Riprova» sparisce durante la lettura: prima il fuoco passa al riquadro della scelta del gruppo, che non sparisce, così non finisce sul <body>
+  // «Riprova» sparisce durante la lettura: prima il fuoco passa al riquadro della scelta del gruppo, che non sparisce. Nel browser la
+  // trappola del fuoco del Dialog lo riporterebbe comunque dentro la finestra, ma sul contenitore della finestra; così arriva vicino
+  // al contenuto, su un riquadro con un nome.
   const retry = () => {
     groupSlotRef.current?.focus();
     fetchAllExercises();
@@ -261,7 +264,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
       <DialogTitleWithClose onClose={onClose}>{t('exercise_dialog.title')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-          <Box ref={groupSlotRef} tabIndex={-1} sx={(theme) => ({ '&:focus-visible': { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: '2px' } })}>
+          <Box ref={groupSlotRef} role="group" aria-label={t('exercise_dialog.muscle_group')} tabIndex={-1} sx={FOCUS_RING}>
           {listPending ? loadingBox : loadError ? (
             // I gruppi muscolari vengono dall'elenco: finché non arriva non si sceglie né si crea un esercizio
             <LoadError message={requestErrorText(loadError, t, t('picker.load_error'))} onRetry={retry} />

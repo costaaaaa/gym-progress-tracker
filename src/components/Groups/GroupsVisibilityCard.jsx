@@ -11,10 +11,7 @@ import ConfirmDialog from '../ConfirmDialog';
 import LoadError from '../LoadError';
 import GroupVisibilityOptions from './GroupVisibilityOptions';
 import { fieldInRow } from '../../theme/fieldInRow';
-
-const FOCUS_RING = (theme) => ({
-  '&:focus-visible': { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: '2px' },
-});
+import { FOCUS_RING } from '../../theme/focusRing';
 
 // Impostazioni account: cosa mostro agli altri membri (sempre visibile: è un comando di privacy), in quali gruppi sei,
 // uscita con un clic. `notify(messaggio, gravità)` annuncia l'esito dei cambi (la notifica della pagina).
