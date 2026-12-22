@@ -128,7 +128,7 @@ describe('avviso senza numero (elenco dei gruppi non letto)', () => {
     mount();
     await screen.findByText(UNREAD);
     await act(async () => { await i18n.changeLanguage('en'); });
-    expect(screen.getByText('I couldn\'t read your groups. If you\'re in a group, you stay in it and the other members keep seeing what you chose to show.')).toBeTruthy();
+    expect(screen.getByText('Couldn\'t read your groups. If you\'re in a group, you stay in it and the other members keep seeing what you chose to show.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'What I show' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Leave the groups' })).toBeTruthy();
   });
