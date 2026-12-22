@@ -425,3 +425,62 @@ describe('«Cambia esercizio» dopo la prima serie', () => {
     await i18n.changeLanguage('it');
   });
 });
+
+// Con il fuoco da tastiera la riga prende un fondo: il testo secondario («Cambia» spenta, il suo motivo, «Plus») ci deve stare a 4,5 : 1
+describe('riga a fuoco da tastiera', () => {
+  const channels = (color) => color.match(/[\d.]+/g).map(Number);
+  const luminance = ([r, g, b]) => {
+    const f = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  // Il fondo vero della riga: il suo colore (con trasparenza) steso sul fondo del menu
+  const rowBackground = (row) => {
+    const paper = channels(getComputedStyle(row.closest('.MuiPaper-root')).backgroundColor);
+    const [r, g, b, a = 1] = channels(getComputedStyle(row).backgroundColor);
+    return [r, g, b].map((v, i) => v * a + paper[i] * (1 - a));
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const contrast = (text, background) => ratio(channels(text), background);
+  // Il fuoco da tastiera: MUI mette `Mui-focusVisible` sulla voce quando il browser dice `:focus-visible`, e jsdom non lo dice mai.
+  // La classe si mette a mano, la regola con il fondo è quella vera
+  const focusByKey = (name) => {
+    const row = screen.getByRole('menuitem', { name });
+    act(() => { row.focus(); row.classList.add('Mui-focusVisible'); });
+    return row;
+  };
+
+  describe.each(['light', 'dark'])('tema %s', (mode) => {
+    const show = async (canEditSession) => {
+      localStorage.setItem('themeMode', mode);
+      await open(canEditSession, { canSwap: false });
+    };
+
+    it('con Plus: «Cambia» spenta e il suo motivo restano a 4,5 : 1 sul fondo della riga a fuoco', async () => {
+      await show(true);
+      const row = focusByKey(/^Cambia esercizio/);
+      const background = rowBackground(row);
+      const label = within(row).getByText('Cambia esercizio');
+      expect(contrast(getComputedStyle(label).color, background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(getComputedStyle(within(row).getByText('Solo prima della prima serie')).color, background)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('senza Plus: la scritta «Plus» e le icone restano leggibili sul fondo della riga a fuoco', async () => {
+      await show(false);
+      const row = focusByKey(/^Cambia esercizio/);
+      const background = rowBackground(row);
+      expect(contrast(getComputedStyle(within(row).getByText('Plus')).color, background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(getComputedStyle(row.querySelector('svg')).color, background)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    // Il contorno del fuoco (`:focus-visible`) jsdom non lo valuta: lo misura Playwright. Qui si controlla che il fondo, più chiaro di prima, si veda ancora
+    it('la riga a fuoco ha un fondo che si vede (almeno 1,1 : 1) rispetto a quella a riposo', async () => {
+      await show(true);
+      const restBackground = rowBackground(screen.getByRole('menuitem', { name: 'Aggiungi esercizio' }));
+      const row = focusByKey(/^Cambia esercizio/);
+      expect(ratio(rowBackground(row), restBackground)).toBeGreaterThanOrEqual(1.1);
+    });
+  });
+});
