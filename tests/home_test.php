@@ -236,6 +236,57 @@ check('prima dell\'eliminazione: dopo Z2 viene Z3', dashboard($g)['next_day']['i
 sql("DELETE FROM gym_workout_days WHERE id = ?", [$g2]);
 check('giorno dell\'ultimo allenamento eliminato: next_day torna al primo giorno', dashboard($g)['next_day']['id'] === $g1);
 
+echo "read_plans: next_day_id come il next_day della dashboard\n";
+function readPlans($user)
+{
+    $r = api('GET', '/api/workout/read_plans.php', $user);
+    return $r[0] === 200 ? $r[1] : null;
+}
+// next_day_id di read_plans.php e next_day.id della dashboard devono coincidere (stessa regola, stessa lettura)
+function sameNextDay($user, $expected, $label)
+{
+    $p = readPlans($user);
+    $d = dashboard($user);
+    $fromDashboard = $d !== null ? ($d['next_day']['id'] ?? null) : 'dashboard assente';
+    check("$label: next_day_id " . json_encode($expected), $p !== null && array_key_exists('next_day_id', $p) && $p['next_day_id'] === $expected && $fromDashboard === $expected,
+        json_encode(['read_plans' => $p['next_day_id'] ?? 'assente', 'dashboard' => $fromDashboard]));
+}
+$nu = newUser('honextid');
+sameNextDay($nu, null, 'nessuna scheda');
+$nuInactive = newPlan($nu['id'], ['Spenta'], 0);
+sameNextDay($nu, null, 'solo una scheda non attiva');
+[$u1, $u2, $u3] = newPlan($nu['id'], ['Push', 'Pull', 'Legs']);
+sql("UPDATE gym_workout_plans SET is_active = 0 WHERE user_id = ? AND id <> (SELECT plan_id FROM gym_workout_days WHERE id = ?)", [$nu['id'], $u1]);
+sameNextDay($nu, $u1, 'nessun allenamento: il primo giorno');
+addWorkout($nu['id'], '2026-03-01 10:00:00', null);
+sameNextDay($nu, $u1, 'allenamento senza giorno: il primo');
+addWorkout($nu['id'], '2026-03-02 10:00:00', $u1);
+sameNextDay($nu, $u2, 'ultimo giorno a metà della scheda: il successivo');
+addWorkout($nu['id'], '2026-03-03 10:00:00', $u3);
+sameNextDay($nu, $u1, 'ultimo giorno della scheda: si ricomincia');
+addWorkout($nu['id'], '2026-03-04 10:00:00', $nuInactive[0]);
+sameNextDay($nu, $u1, 'giorno di un\'altra scheda: il primo');
+addWorkout($nu['id'], '2026-03-05 10:00:00', $u2);
+sameNextDay($nu, $u3, 'conta l\'ultimo allenamento');
+// Stesso ordine dei giorni della dashboard: day_order, poi id (day_order uguale)
+$ordUser = newUser('honextidorder');
+sql("INSERT INTO gym_workout_plans (user_id, name, is_active) VALUES (?, 'Scheda', 1)", [$ordUser['id']]);
+$ordPlan = (int) $conn->lastInsertId();
+$ordDays = [];
+foreach ([['B', 2], ['A', 1], ['C', 2]] as [$name, $order]) {
+    sql("INSERT INTO gym_workout_days (plan_id, name, day_order) VALUES (?, ?, ?)", [$ordPlan, $name, $order]);
+    $ordDays[$name] = (int) $conn->lastInsertId();
+}
+sameNextDay($ordUser, $ordDays['A'], 'ordine dei giorni: il primo per day_order');
+addWorkout($ordUser['id'], '2026-03-01 10:00:00', $ordDays['A']);
+sameNextDay($ordUser, $ordDays['B'], 'ordine dei giorni: a pari day_order viene prima l\'id minore');
+addWorkout($ordUser['id'], '2026-03-02 10:00:00', $ordDays['B']);
+sameNextDay($ordUser, $ordDays['C'], 'ordine dei giorni: poi l\'altro con lo stesso day_order');
+$other = newUser('honextidother');
+sameNextDay($other, null, 'un altro utente senza schede');
+check('read_plans: next_day_id è un intero', is_int(readPlans($nu)['next_day_id'] ?? null));
+check('read_plans: le schede restano com\'erano (records con days)', count(readPlans($nu)['records'] ?? []) === 2 && isset(readPlans($nu)['records'][0]['days']));
+
 echo "Dashboard: today, trained_today, week_days nei quattro fusi\n";
 foreach (ZONES as $zone) {
     $tz = new DateTimeZone($zone);

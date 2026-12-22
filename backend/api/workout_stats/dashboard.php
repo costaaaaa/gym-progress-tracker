@@ -16,6 +16,7 @@ require_once '../../lib/weekly_sets.php';
 require_once '../../lib/recovery_rules.php';
 require_once '../../lib/tier_limits.php';
 require_once '../../lib/home_rules.php';
+require_once '../../lib/next_day.php';
 include_once '../../models/WorkoutHistory.php';
 include_once '../../models/WorkoutSet.php';
 include_once '../../models/WorkoutPlan.php';
@@ -67,22 +68,8 @@ try {
     $week_days = week_day_flags($week_dates, $monday->format('Y-m-d'));
     $trained_today = $week_days[$dayOfWeek - 1];
 
-    // Scheda attiva: giorni in ordine con il numero di esercizi (la rotazione è in next_plan_day)
-    $stmt_days = $db->prepare("SELECT wd.id, wd.name, COUNT(we.id) AS exercises
-                        FROM gym_workout_plans wp
-                        JOIN gym_workout_days wd ON wd.plan_id = wp.id
-                        LEFT JOIN gym_workout_exercises we ON we.day_id = wd.id
-                        WHERE wp.user_id = ? AND wp.is_active = 1
-                        GROUP BY wd.id, wd.name, wd.day_order
-                        ORDER BY wd.day_order, wd.id");
-    $stmt_days->execute([$user_id]);
-    $plan_days = array_map(function ($row) {
-        return ['id' => (int) $row['id'], 'name' => $row['name'], 'exercises' => (int) $row['exercises']];
-    }, $stmt_days->fetchAll(PDO::FETCH_ASSOC));
-    $stmt_last = $db->prepare("SELECT day_id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC, id DESC LIMIT 1");
-    $stmt_last->execute([$user_id]);
-    $last_day_id = $stmt_last->fetchColumn();
-    $next_day = next_plan_day($plan_days, $last_day_id === false || $last_day_id === null ? null : (int) $last_day_id);
+    // Giorno della scheda attiva da proporre (la lettura e la rotazione sono in lib/next_day.php)
+    $next_day = user_next_day($db, $user_id);
 
     // Volume settimanale (Recupero grezzo per calcolo sicuro in PHP). Le serie di riscaldamento
     // (#66) non sono allenanti: escluse dal volume.

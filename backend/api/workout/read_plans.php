@@ -15,6 +15,7 @@ include_once '../../config/api_helpers.php';
 include_once '../../models/WorkoutPlan.php';
 include_once '../../models/WorkoutDay.php';
 include_once '../../models/WorkoutExercise.php';
+require_once '../../lib/next_day.php';
 
 try {
     $database = new Database();
@@ -40,6 +41,8 @@ try {
 
     $plans_arr = array();
     $plans_arr["records"] = array();
+    // Il giorno da proporre della scheda attiva (la stessa regola della Home), così il Focus lo sceglie già all'ingresso
+    $plans_arr["next_day_id"] = user_next_day($db, $user_id)['id'] ?? null;
 
     if ($num > 0) {
         $plan_index_by_id = array();
