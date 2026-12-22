@@ -134,21 +134,21 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
       if (read !== readRef.current) return;
       
       // Il 404 del catalogo vuoto è un elenco vuoto, non un errore (come in useAllExercises)
-      const records = response.ok && Array.isArray(data?.records) ? data.records : isEmptyCatalogResponse(response, data) ? [] : null;
-      if (records) {
-        setAllExercises(records);
-        
-        // Estraiamo i gruppi muscolari univoci e formattiamoli
-        const groups = [...new Set(records.map(ex => capitalize(ex.muscle_group)))]
-          .filter(Boolean)
-          .sort();
-        
-        setAvailableMuscleGroups(groups);
-        setLoadError(null);
-      } else {
-        // Un errore del server (o una risposta senza elenco) non è «nessun esercizio»: si dice, con «Riprova»
-        throw new Error(data?.message);
-      }
+      let records;
+      if (response.ok && Array.isArray(data?.records)) records = data.records;
+      else if (isEmptyCatalogResponse(response, data)) records = [];
+      // Un errore del server (o una risposta senza elenco) non è «nessun esercizio»: si dice, con «Riprova»
+      else throw new Error(data?.message);
+
+      setAllExercises(records);
+
+      // Estraiamo i gruppi muscolari univoci e formattiamoli
+      const groups = [...new Set(records.map(ex => capitalize(ex.muscle_group)))]
+        .filter(Boolean)
+        .sort();
+
+      setAvailableMuscleGroups(groups);
+      setLoadError(null);
     } catch (error) {
       if (read !== readRef.current) return;
       console.error('Errore nel caricamento degli esercizi:', error);

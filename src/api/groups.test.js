@@ -3,7 +3,7 @@
 // risposte non JSON restano come prima. La fetch è il confine.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { listGroups, readGroup, leaveGroup, errorMessage } from './groups';
-import { requestTimeoutMs } from '../utils/requestTimeout';
+import { limitOf } from '../test/hangingFetch';
 import { json, notJson } from '../test/dom';
 import i18n from '../i18n';
 
@@ -18,14 +18,6 @@ afterEach(async () => {
 });
 
 describe('api/groups: quali richieste hanno il tempo massimo', () => {
-  const limitOf = async (call) => {
-    const fetchMock = vi.fn(() => Promise.resolve(json({ success: true })));
-    vi.stubGlobal('fetch', fetchMock);
-    await call();
-    const [url, init] = fetchMock.mock.calls[0];
-    return requestTimeoutMs(new URL(url, window.location.origin), url, init);
-  };
-
   it('le letture ce l\'hanno', async () => {
     expect(await limitOf(() => listGroups())).toBe(30000);
     expect(await limitOf(() => readGroup(7))).toBe(30000);

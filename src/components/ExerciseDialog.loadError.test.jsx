@@ -199,15 +199,19 @@ describe('ExerciseDialog: risposte fuori ordine', () => {
     expect(group()).toBeTruthy();
   });
 
-  it('chiusa la finestra durante la lettura, la risposta che arriva dopo la chiusura non cambia la riapertura', async () => {
-    const first = staleStub(list);
+  it('chiusa la finestra durante un «Riprova», la risposta che arriva a finestra chiusa non vale alla riapertura: c\'è l\'indicatore', async () => {
+    let settleRetry;
+    stub(networkDown, () => new Promise((resolve) => { settleRetry = () => resolve(json({ records: RECORDS })); }), () => new Promise(() => {}));
     const view = render(<ExerciseDialog open {...props} />);
     await act(async () => {});
+    fireEvent.click(screen.getByRole('button', RETRY));
+    await act(async () => {});
     view.rerender(<ExerciseDialog open={false} {...props} />);
-    await act(async () => { first.settle('fail'); });
+    await act(async () => { settleRetry(); });
     view.rerender(<ExerciseDialog open {...props} />);
     await act(async () => {});
-    expect(group()).toBeTruthy();
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(group()).toBeNull();
     expect(screen.queryByText(NETWORK)).toBeNull();
   });
 });

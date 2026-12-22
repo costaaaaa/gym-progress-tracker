@@ -1,5 +1,5 @@
 // Salvare una misura (user_stats/create.php è tra le scritture ripetibili, quindi ha il tempo massimo): un salvataggio che non riceve
-// risposta si interrompe a 30 secondi, l'avviso dice che il server non risponde e la finestra torna usabile
+// risposta si interrompe a 30 secondi, l'avviso dice che il server non risponde, la finestra resta aperta con il valore e si può salvare di nuovo
 // (intercettatore vero di AuthProvider, fetch finto sotto, timer finti).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
@@ -64,7 +64,6 @@ describe('salvare una misura senza risposta', () => {
     expect(onNotify).toHaveBeenCalledWith(SERVER, 'error');
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^Peso/).value).toBe('80');
-    expect(screen.getByRole('button', { name: 'Salva' }).disabled).toBe(false);
 
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
     await advance(0);
