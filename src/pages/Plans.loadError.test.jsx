@@ -1,7 +1,8 @@
 // Pagina Schede (/schede) con la lettura delle schede fallita: l'errore con «Riprova» al posto dell'elenco, «Nuova scheda» spenta
 // finché l'elenco non è stato letto, «Riprova» rilegge. La fetch è il confine.
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Plans from './Plans';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
@@ -27,10 +28,12 @@ const stub = (...answers) => {
   vi.stubGlobal('fetch', vi.fn((url) => {
     if (String(url).includes('read_plans.php')) return answers[Math.min(plansReads++, answers.length - 1)]();
     if (String(url).includes('user/read.php')) return Promise.resolve(json(FREE));
+    if (String(url).includes('create_plan.php')) return Promise.resolve(json({ plan: { id: 9 } }, 201));
     return Promise.resolve(json({ success: true }));
   }));
 };
 const renderPlans = () => render(<ThemeModeProvider><MemoryRouter><Plans /></MemoryRouter></ThemeModeProvider>);
+const renderPlansStrict = () => render(<StrictMode><ThemeModeProvider><MemoryRouter><Plans /></MemoryRouter></ThemeModeProvider></StrictMode>);
 const settled = () => act(async () => {});
 
 beforeEach(() => {
@@ -140,5 +143,35 @@ describe('Schede: lettura dell\'elenco fallita', () => {
     await act(async () => { await i18n.changeLanguage('en'); });
     expect(screen.getByText('Couldn\'t connect. Try again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  // In sviluppo (React.StrictMode) l'effetto parte due volte: la prima lettura rifiutata, la seconda riuscita
+  it('prima lettura rifiutata e seconda riuscita (StrictMode): le schede, nessun «Riprova»', async () => {
+    stub(networkDown, ok([mk(1), mk(2)]));
+    renderPlansStrict();
+    expect(await screen.findByText('Scheda 1')).toBeTruthy();
+    await settled();
+    expect(plansReads).toBe(2);
+    expect(screen.getByText('Scheda 2')).toBeTruthy();
+    expect(screen.queryByRole('button', RETRY)).toBeNull();
+    expect(screen.queryByText(NETWORK)).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  // La creazione di una scheda rilegge l'elenco; la rilettura fallisce dopo dati già letti: le schede restano, nessun blocco
+  it('una rilettura che fallisce dopo dati già letti: le schede restano, nessun blocco', async () => {
+    stub(ok([mk(1)]), networkDown);
+    renderPlans();
+    expect(await screen.findByText('Scheda 1')).toBeTruthy();
+    await settled();
+    fireEvent.click(screen.getByRole('button', NEW_PLAN));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
+    await waitFor(() => expect(plansReads).toBe(2));
+    await settled();
+    expect(screen.getByText('Scheda 1')).toBeTruthy();
+    expect(screen.queryByRole('button', RETRY)).toBeNull();
+    expect(screen.queryByText(NETWORK)).toBeNull();
   });
 });

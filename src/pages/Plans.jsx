@@ -60,10 +60,12 @@ const Plans = () => {
       )}
       {readOnlyAbovePlans && <ReadOnlyNotice reason="plans_over_limit" limits={account.limits} isFree={isFree} />}
 
-      {/* Lettura fallita: l'errore al posto dell'elenco, diverso da «nessuna scheda» (un elenco letto e vuoto) */}
-      {plansError && <LoadError message={requestErrorText(plansError, t, t('plans.load_error'))} onRetry={reloadPlans} />}
-      {!plansLoaded && !plansError && <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>}
-      {plansLoaded && (
+      {/* Uno solo alla volta: l'errore di lettura (diverso da «nessuna scheda», un elenco letto e vuoto), la rotella, l'elenco */}
+      {plansError ? (
+        <LoadError message={requestErrorText(plansError, t, t('plans.load_error'))} onRetry={reloadPlans} />
+      ) : !plansLoaded ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>
+      ) : (
         <Grid container spacing={2.5}>
           {workoutPlans.map((plan) => (
             <Grid item xs={12} md={6} key={plan.id}>

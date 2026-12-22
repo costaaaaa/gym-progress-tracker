@@ -70,6 +70,8 @@ export default function usePlans() {
         setWorkoutPlans(activeFirst(data.records));
         plansLoadedRef.current = true;
         setPlansLoaded(true);
+        // Una lettura riuscita chiude l'errore di una precedente, anche se non parte da «Riprova» (StrictMode, azioni che rileggono)
+        setPlansError(null);
       } else if (!plansLoadedRef.current) {
         // Un errore del server senza `records` è una lettura fallita come le altre: il suo messaggio, se c'è
         throw new Error(data.message);
