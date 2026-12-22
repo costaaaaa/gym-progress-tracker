@@ -95,11 +95,26 @@ describe('useBodyStats', () => {
   });
 
   it('save con la rete caduta dà connection, senza rileggere', async () => {
-    replies.create = () => { throw new Error('rete'); };
+    replies.create = () => { throw new TypeError('Failed to fetch'); };
     const { result } = await mount();
     let outcome;
     await act(async () => { outcome = await result.current.save({ weight: '80' }); });
     expect(outcome).toEqual({ ok: false, connection: true });
+    expect(calls('read')).toHaveLength(1);
+  });
+
+  it('save con il tempo scaduto o la risposta illeggibile dà l\'errore, non connection, senza rileggere', async () => {
+    const { result } = await mount();
+    const timeout = Object.assign(new Error('timeout'), { name: 'TimeoutError' });
+    replies.create = () => { throw timeout; };
+    let outcome;
+    await act(async () => { outcome = await result.current.save({ weight: '80' }); });
+    expect(outcome).toEqual({ ok: false, error: timeout });
+    replies.create = () => ({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError('Unexpected token <')) });
+    await act(async () => { outcome = await result.current.save({ weight: '80' }); });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.connection).toBeUndefined();
+    expect(outcome.error).toBeInstanceOf(SyntaxError);
     expect(calls('read')).toHaveLength(1);
   });
 
