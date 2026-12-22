@@ -95,7 +95,7 @@ describe('PlanPage: lettura delle schede fallita', () => {
   it('errore del server senza messaggio e senza `records`: il testo di riserva', async () => {
     stub(() => Promise.resolve(json({}, 500)));
     renderPage();
-    expect(await screen.findByText('Non sono riuscito a leggere le schede.')).toBeTruthy();
+    expect(await screen.findByText('Impossibile caricare le schede.')).toBeTruthy();
     expect(screen.getByRole('button', RETRY)).toBeTruthy();
   });
 

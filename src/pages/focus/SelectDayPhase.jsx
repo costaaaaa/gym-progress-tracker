@@ -66,7 +66,7 @@ export default function SelectDayPhase({
       <Container maxWidth="sm" sx={{ py: 4 }}>
         {!activePlan && loadError ? (
           // La lettura è fallita: non si sa se c'è una scheda attiva, quindi non si dice che non c'è
-          <LoadError message={requestErrorText(loadError, t, t('focus.load_error'))} onRetry={onRetry} />
+          <LoadError message={requestErrorText(loadError, t, t('focus.load_failed'))} onRetry={onRetry} />
         ) : !activePlan ? (
           <Box sx={{ textAlign: 'center', py: 6 }}>
             <FitnessCenterIcon sx={{ fontSize: 64, color: colors.textSecondary, mb: 2 }} />
