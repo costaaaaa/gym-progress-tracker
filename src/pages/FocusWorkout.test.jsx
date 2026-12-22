@@ -16,6 +16,7 @@ import { hapticFeedback } from '../utils/vibration';
 import { installViewport } from '../test/visualViewport';
 import { tap, FOCUS_CASES } from '../test/tap';
 import { afterKeyboardCloses } from './focus/useKeyboard';
+import { isTextField } from '../utils/focus';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -93,6 +94,12 @@ const startDay = async (dayName) => {
 };
 // Giorno scelto prima dell'allenamento: l'etichetta con aria-checked, '' se nessuna
 const dayChoice = () => screen.queryByRole('radio', { checked: true })?.textContent ?? '';
+// Si tocca il campo del peso: la serie non lo prende da sola
+const touchWeight = () => {
+  const field = screen.getByLabelText('Peso (kg)');
+  act(() => field.focus());
+  expect(document.activeElement).toBe(field);
+};
 const doSet = (weight = '60', reps = '8') => {
   fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: weight } });
   fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: reps } });
@@ -1682,15 +1689,58 @@ describe('Focus: struttura della pagina e annunci (WCAG 1.3.1, 2.4.6, 4.1.3)', (
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('al cambio di fase il focus va sul titolo della nuova fase se si perde; se un campo lo prende da solo (autoFocus) resta lì', async () => {
+  it('a ogni cambio di fase il focus va sul titolo della nuova fase, mai su un campo (la tastiera non si apre da sola)', async () => {
     await startDay('Push');
-    expect(document.activeElement).toBe(screen.getByLabelText('Peso (kg)'));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Panca piana' }));
     doSet();
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Recupero' }));
     click('Salta timer');
-    expect(document.activeElement).toBe(screen.getByLabelText('Peso (kg)'));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Panca piana' }));
     doSet();
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Riepilogo' }));
+  });
+
+  it('la serie si apre con il peso precompilato e senza campi a fuoco; al tocco il fuoco va sul campo', async () => {
+    responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 82.5, reps: '8' }] }] }] });
+    await startDay('Push');
+    const weight = screen.getByLabelText('Peso (kg)');
+    expect(weight.value).toBe('82.5');
+    expect(isTextField(document.activeElement)).toBe(false);
+    act(() => weight.focus());
+    expect(document.activeElement).toBe(weight);
+  });
+
+  it('dalla scelta del giorno e dal recupero la schermata nuova parte dall\'alto, anche se la pagina era scorsa', async () => {
+    await mount();
+    fireEvent.click(screen.getByRole('radio', { name: 'Push' }));
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    click('Inizia allenamento');
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    doSet();
+    scrollTo.mockClear();
+    click('Salta timer');
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('il titolo prende il fuoco senza far scorrere la pagina: l\'unico scorrimento è il ritorno in cima', async () => {
+    await mount();
+    fireEvent.click(screen.getByRole('radio', { name: 'Push' }));
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    click('Inizia allenamento');
+    const onTitle = focus.mock.calls.filter((_, i) => focus.mock.contexts[i].tagName === 'H1');
+    expect(onTitle.length).toBeGreaterThan(0);
+    onTitle.forEach(([options]) => expect(options).toEqual({ preventScroll: true }));
+  });
+
+  it('la prima schermata e il caricamento non scorrono la pagina', async () => {
+    const { arrivano } = pianiInRitardo(pushDay);
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    render(<ThemeModeProvider><FocusWorkout /></ThemeModeProvider>);
+    await advance(0);
+    expect(scrollTo).not.toHaveBeenCalled();
+    await act(async () => { arrivano(); });
+    await advance(0);
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it('dopo il salvataggio il pulsante sparisce: il focus va sul titolo, non su body', async () => {
@@ -5750,7 +5800,7 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
     await startDay('Push completo');
     doSet();
     click('Salta timer');
-    expect(document.activeElement).toBe(weightField());
+    touchWeight();
   };
 
   it('verso l\'esercizio dopo: all\'istante della conferma il fuoco va sul titolo, e il campo non lo riprende', async () => {
@@ -5770,6 +5820,8 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
     await startDay('Push');
     doSet();
     click('Salta timer');
+    // Il titolo toglie il fuoco al campo alla conferma
+    touchWeight();
     const seen = watchHeadingFocus();
     const scrollTo = vi.spyOn(window, 'scrollTo');
     doSet();
@@ -5809,7 +5861,7 @@ describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima de
     account.user = { rest_timer_enabled: false };
     responses['user/read.php'] = () => json({ email_verified: true, email_verification: null, pending_email: null, tier: 'free', tier_until: null, tier_last_day: null, signup_code: null, rest_timer_enabled: false, features: [] });
     await startDay('Push completo');
-    expect(document.activeElement).toBe(weightField());
+    touchWeight();
     doSet();
     expect(screen.queryByRole('heading', { name: 'Recupero' })).toBeNull();
     expect(document.activeElement).toBe(weightField());
@@ -5835,7 +5887,7 @@ describe('ultima serie: la schermata nuova aspetta la tastiera chiusa', () => {
     await startDay(day);
     doSet();
     click('Salta timer');
-    expect(document.activeElement).toBe(weightField());
+    touchWeight();
     viewport?.setKeyboard(300);
     fill();
   };
@@ -6039,6 +6091,7 @@ describe('cambio di esercizio in corso: le finestre si aprono a cambio finito', 
     await startDay(day);
     doSet();
     click('Salta timer');
+    touchWeight();
     viewport?.setKeyboard(300);
     fill();
   };
@@ -6222,7 +6275,6 @@ describe('cambio di esercizio in corso: le finestre si aprono a cambio finito', 
 });
 
 describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPhone aperta', () => {
-  const weightField = () => screen.getByLabelText('Peso (kg)');
   const withDay = (...exercises) => {
     responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises }] }] });
   };
@@ -6230,7 +6282,7 @@ describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPho
   const keyboardUp = async () => {
     const viewport = installViewport();
     await startDay('Push');
-    expect(document.activeElement).toBe(weightField());
+    touchWeight();
     viewport.setKeyboard(300);
     return viewport;
   };
@@ -6239,6 +6291,7 @@ describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPho
     responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] });
     const viewport = installViewport();
     await startDay('Push');
+    touchWeight();
     viewport.setKeyboard(300);
     return viewport;
   };
@@ -6248,6 +6301,7 @@ describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPho
     responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }] }] }] });
     const viewport = installViewport();
     await startDay('Push');
+    touchWeight();
     viewport.setKeyboard(300);
     return viewport;
   };
@@ -6311,6 +6365,7 @@ describe('campi della serie sopra la tastiera dell\'iPhone', () => {
     const viewport = installViewport();
     await startDay('Push');
     placeBlock();
+    touchWeight();
     viewport.setKeyboard(300);
     expect(scrollBy).toHaveBeenCalledWith({ top: 268, behavior: 'smooth' });
   });
@@ -6319,6 +6374,7 @@ describe('campi della serie sopra la tastiera dell\'iPhone', () => {
     const viewport = installViewport();
     await startDay('Push');
     placeBlock();
+    touchWeight();
     viewport.setKeyboard(300);
     act(() => repsField().focus());
     fireEvent.change(repsField(), { target: { value: '8' } });
@@ -6329,6 +6385,7 @@ describe('campi della serie sopra la tastiera dell\'iPhone', () => {
   it('in fondo alla pagina c\'è uno spazio alto quanto la tastiera finché è aperta, e alla chiusura sparisce', async () => {
     const viewport = installViewport();
     await startDay('Push');
+    touchWeight();
     viewport.setKeyboard(300);
     expect(spacer().style.height).toBe('300px');
     viewport.setKeyboard(0);
