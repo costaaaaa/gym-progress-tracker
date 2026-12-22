@@ -1,12 +1,13 @@
 // Focus: il salvataggio che non riceve risposta si interrompe a 30 secondi (intercettatore vero di AuthProvider, fetch finto sotto).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import FocusWorkout from './FocusWorkout';
 import { AuthProvider } from '../context/AuthContext';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { json } from '../test/dom';
 import { plannedSets, times } from '../test/plannedSets';
+import { hang, advance } from '../test/hangingFetch';
 
 vi.mock('../utils/celebrate', () => ({
   celebrate: () => {}, celebratePR: () => {}, celebrateStreak: () => {}, celebrateLevelUp: () => {},
@@ -30,11 +31,6 @@ const fetchStub = vi.fn((url, init) => {
   if (String(url).includes('user/read.php')) return Promise.resolve(json({ success: true, id: 1, username: 'prova', email_verified: true, email_verification: null, pending_email: null, tier: 'free', features: [], rest_timer_enabled: true }));
   return Promise.resolve(json({}, 404));
 });
-
-// Nessuna risposta, ma la richiesta si ferma se il suo signal scatta (come fa fetch)
-const hang = (signal) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
-
-const advance = (seconds) => act(async () => { await vi.advanceTimersByTimeAsync(seconds * 1000); });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -61,6 +57,8 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  // Prima lo smontaggio: AuthProvider rimette la fetch che aveva trovato, poi qui torna quella vera
+  cleanup();
   vi.useRealTimers();
   window.fetch = original;
   localStorage.clear();

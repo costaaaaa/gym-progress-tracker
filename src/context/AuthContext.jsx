@@ -224,6 +224,7 @@ export const AuthProvider = ({ children }) => {
       if (timeoutMs !== null) {
         const controller = new AbortController();
         timer = setTimeout(() => controller.abort(new DOMException(`Nessuna risposta in ${timeoutMs / 1000} secondi`, 'TimeoutError')), timeoutMs);
+        // Qui il primo argomento non è mai un Request (la regola gli dà null): il signal può stare in init
         args = [args[0], { ...args[1], signal: controller.signal }];
       }
       let response;

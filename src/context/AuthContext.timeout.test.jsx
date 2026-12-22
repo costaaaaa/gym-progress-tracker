@@ -1,16 +1,14 @@
 // Tempo massimo di 30 secondi nell'intercettatore di window.fetch: si ferma quando arrivano le intestazioni.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, waitFor } from '@testing-library/react';
+import { render, waitFor, cleanup } from '@testing-library/react';
 import { AuthProvider } from './AuthContext';
+import { hang } from '../test/hangingFetch';
 
 const original = window.fetch;
 let backend;
 
-// Una richiesta che non riceve mai risposta, ma si interrompe se il suo signal scatta (come fa fetch)
-const hang = (input, init) => new Promise((_, reject) => {
-  const signal = init?.signal ?? input?.signal;
-  signal?.addEventListener('abort', () => reject(signal.reason));
-});
+// Il backend finto non risponde mai; il signal è quello di init o, per un Request, il suo
+const hangingBackend = (input, init) => hang(init?.signal ?? input?.signal);
 
 // Esito di una promessa, senza aspettarla: 'in corso', 'ok' o l'errore
 const track = (promise) => {
@@ -26,10 +24,12 @@ const install = async () => {
 };
 
 beforeEach(() => {
-  backend = vi.fn(hang);
+  backend = vi.fn(hangingBackend);
   window.fetch = backend;
 });
 afterEach(() => {
+  // Prima lo smontaggio: AuthProvider rimette la fetch che aveva trovato, poi qui torna quella vera
+  cleanup();
   vi.useRealTimers();
   window.fetch = original;
   localStorage.clear();
