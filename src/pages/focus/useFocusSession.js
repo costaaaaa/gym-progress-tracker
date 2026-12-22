@@ -307,6 +307,8 @@ export default function useFocusSession() {
 
       const plansData = await plansRes.json();
       const userData = await userRes.json();
+      // Letto: l'errore di una lettura precedente non vale più, anche se questa non parte da «Riprova» (per esempio al cambio di isLoggedIn)
+      setLoadError(null);
 
       // Impostazioni utente
       setFeatures(Array.isArray(userData.features) ? userData.features : []);

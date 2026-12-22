@@ -9,11 +9,11 @@ import { json, notJson } from '../test/dom';
 import { plannedSets, times } from '../test/plannedSets';
 import i18n from '../i18n';
 
-const { mockNavigate } = vi.hoisted(() => ({ mockNavigate: vi.fn() }));
+const { mockNavigate, auth } = vi.hoisted(() => ({ mockNavigate: vi.fn(), auth: { isLoggedIn: true } }));
 vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal()), useNavigate: () => mockNavigate, useLocation: () => ({ pathname: '/focus', search: '', hash: '', state: null }),
 }));
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ isLoggedIn: true, loading: false, weightUnit: 'kg', user: undefined, updateUser: () => {} }) }));
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ isLoggedIn: auth.isLoggedIn, loading: false, weightUnit: 'kg', user: undefined, updateUser: () => {} }) }));
 vi.mock('../utils/analytics', () => ({ track: () => {} }));
 
 const DRAFT_KEY = 'gym_focus_workout_draft';
@@ -54,6 +54,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(async () => {
+  auth.isLoggedIn = true;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -155,6 +156,26 @@ describe('Focus: lettura iniziale fallita', () => {
     stub({ plans: [() => json({ records: [{ id: 5, name: 'Push Pull', is_active: false, days: [pushDay] }] })] });
     await mount();
     expect(screen.getByText(NO_PLAN)).toBeTruthy();
+    expect(screen.queryByRole('button', RETRY)).toBeNull();
+  });
+});
+
+describe('Focus: la lettura iniziale che riparte per un\'altra via', () => {
+  it('riuscita dopo una fallita: l\'errore non resta a schermo (qui schede lette e nessuna attiva)', async () => {
+    stub({ plans: [networkDown, () => json({ records: [{ id: 5, name: 'Push Pull', is_active: false, days: [pushDay] }] })] });
+    const view = render(<ThemeModeProvider><FocusWorkout /></ThemeModeProvider>);
+    await advance(0);
+    expect(screen.getByText(NETWORK)).toBeTruthy();
+    // L'effetto che rilancia la lettura riparte al cambio di isLoggedIn, non da «Riprova»
+    auth.isLoggedIn = false;
+    view.rerender(<ThemeModeProvider><FocusWorkout /></ThemeModeProvider>);
+    await advance(0);
+    auth.isLoggedIn = true;
+    view.rerender(<ThemeModeProvider><FocusWorkout /></ThemeModeProvider>);
+    await advance(0);
+    expect(reads['read_plans.php']).toBe(2);
+    expect(screen.getByText(NO_PLAN)).toBeTruthy();
+    expect(screen.queryByText(NETWORK)).toBeNull();
     expect(screen.queryByRole('button', RETRY)).toBeNull();
   });
 });
