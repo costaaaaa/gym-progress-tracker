@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Box, Card, CircularProgress, Grid, LinearProgress, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import CheckIcon from '@mui/icons-material/Check';
@@ -16,6 +16,8 @@ import { TITLE_FONT_FAMILY } from '../utils/fonts';
 import { ELLIPSIS_IN_WIDE_BOX } from '../theme/narrowScreens';
 import { radius } from '../theme/radius';
 import BackArrow from '../components/BackArrow';
+import LoadError from '../components/LoadError';
+import { requestErrorText } from '../utils/requestError';
 
 const STATS_NARROW = '@container (max-width: 15rem)';
 
@@ -83,14 +85,26 @@ const LevelsBody = () => {
   const { weightUnit } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  // L'errore della lettura: il testo si sceglie al render, nella lingua di quel momento
+  const [error, setError] = useState(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
     fetch(`${API_BASE_URL}api/gamification/profile.php`, { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then(json => { if (json?.success) setData(json); })
-      .catch(() => {})
+      .then(async (r) => {
+        const body = await r.json();
+        if (!r.ok || !body?.success) throw new Error(body?.message);
+        setData(body);
+      })
+      .catch((e) => {
+        console.error('Errore nel caricamento del profilo:', e);
+        setError(e);
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   if (loading) {
     return (
@@ -101,11 +115,7 @@ const LevelsBody = () => {
   }
 
   if (!data) {
-    return (
-      <Typography color="text.secondary" sx={{ textAlign: 'center', pt: 8 }}>
-        {t('profile.unavailable')}
-      </Typography>
-    );
+    return <LoadError message={requestErrorText(error, t, t('profile.unavailable'))} onRetry={load} />;
   }
 
   const {
