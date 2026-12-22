@@ -23,12 +23,17 @@ import i18n from '../../i18n';
 import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
 import { isSelectableTechnique } from '../../utils/intensityTechniques';
 import { isToolOn } from '../../utils/focusTools';
+import { focusTitle, leaveTextField } from '../../utils/focus';
+import { afterKeyboardCloses, isScreenChanging, setScreenChanging, useAfterKeyboard } from './useKeyboard';
 import { barExists, exerciseBar } from '../../utils/plates';
 import { plannedPlates } from './platesWords';
 import { bestRecentOneRepMax } from '../../utils/percentTable';
 import { isPlainObject } from '../../utils/isPlainObject';
 import { useSaveFocusTool } from '../../hooks/useSaveFocusTool';
 import { correctSavedSet } from '../../api/setCorrection';
+
+// Dissolvenza dell'esercizio che esce, prima di mostrare quello nuovo
+const EXERCISE_FADE_MS = 200;
 
 // Tecnica con cui parte la serie: quella della scheda, solo se si può ancora scegliere (una tecnica tolta: nessuna)
 const startTechnique = (exercise, index) => {
@@ -544,10 +549,13 @@ export default function useFocusSession() {
     setIntensityTechniqueInput(startTechnique(currentExercise, index));
   };
 
-  const handleConfirmSet = () => {
+  // La finestra delle ripetizioni alte si apre come le altre: a tastiera chiusa, con il fuoco sul bottone (chiudendosi lo riporta lì: sul
+  // campo riaprirebbe la tastiera mentre la schermata cambia). Un secondo tocco nell'attesa non apre né registra niente
+  const afterKeyboard = useAfterKeyboard();
+  const handleConfirmSet = (event) => {
     if (weightKg === null || !isValidReps(repsInput)) return;
     if (repsNeedConfirm(repsInput, plannedSetAt(currentExercise, currentSetIndex))) {
-      setRepsConfirmDialog(true);
+      afterKeyboard(event.currentTarget, () => setRepsConfirmDialog(true));
       return;
     }
     recordSet();
@@ -626,29 +634,60 @@ export default function useFocusSession() {
   // ================================================
   // NAVIGAZIONE TRA ESERCIZI
   // ================================================
-  const goToNextExercise = useCallback(() => {
+  // Il cambio di schermata è deciso ma non fatto: aspetta la tastiera chiusa, poi i 200 ms dell'esercizio. In quel tempo la serie è già
+  // registrata e i campi sono ancora a schermo: un altro tocco su «Conferma serie», su «Sì, confermo» o sui «Salta» la registrerebbe
+  // di nuovo (o salterebbe l'esercizio dopo). `unlessChanging` li ignora; smontato, il cambio non parte.
+  const cancelChange = useRef(null);
+  useEffect(() => () => {
+    cancelChange.current?.();
+    setScreenChanging(false);
+  }, []);
+  // La schermata nuova è a schermo: un bottone in attesa si apre con i dati di quella (qui, non nel timer, perché lì gli stati nuovi non
+  // sono ancora disegnati)
+  useEffect(() => { setScreenChanging(false); }, [currentExerciseIndex, phase]);
+  const unlessChanging = (handler) => (...args) => (isScreenChanging() ? undefined : handler(...args));
+
+  // `keepFocus`: il gesto viene dal menu «⋯» (Salta esercizio, Salta serie), che riporta da solo il fuoco su «⋯»: a cambio fatto il fuoco
+  // si sposta sul titolo solo se è tornato in un campo di testo. Altrimenti (conferma della serie) si sposta sempre: il bottone
+  // premuto, o il campo che una finestra chiusa ha riportato a fuoco, non devono tenerlo.
+  const goToNextExercise = useCallback(({ keepFocus = false } = {}) => {
+    setScreenChanging(true);
+    const startedAt = Date.now();
+    const settleFocus = keepFocus ? leaveTextField : focusTitle;
+    // Il fuoco sul titolo adesso, non quando la schermata cambia: con il campo ancora a fuoco la tastiera si chiuderebbe a metà del cambio
+    // e la pagina si sposterebbe sotto il dito (il tocco dopo finirebbe su un'altra voce)
+    focusTitle();
     // Trova il prossimo esercizio non saltato
     let nextIndex = currentExerciseIndex + 1;
     while (nextIndex < totalExercises && skippedExercises.includes(nextIndex)) {
       nextIndex++;
     }
 
-    if (nextIndex >= totalExercises) {
-      // Tutti gli esercizi completati → riepilogo
-      setPhase('summary');
-    } else {
-      // Transizione animata
+    // Con la tastiera aperta la schermata nuova compare solo a tastiera chiusa (al più dopo KEYBOARD_WAIT_MS); a tastiera chiusa subito
+    const change = () => {
+      // Una finestra chiusa nel frattempo (le ripetizioni alte) ha riportato il fuoco sul campo o sul bottone
+      settleFocus();
+      if (nextIndex >= totalExercises) {
+        // Tutti gli esercizi completati → riepilogo
+        setPhase('summary');
+        return;
+      }
+      // Transizione animata: i 200 ms contano dal tocco, non dalla chiusura della tastiera
       setExerciseTransition(false);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        settleFocus();
         enterExercise(nextIndex, selectedDay.exercises[nextIndex]);
         setExerciseTransition(true);
-      }, 200);
-    }
+      }, Math.max(0, EXERCISE_FADE_MS - (Date.now() - startedAt)));
+      cancelChange.current = () => clearTimeout(timer);
+    };
+    const stopWaiting = afterKeyboardCloses(change);
+    if (stopWaiting) cancelChange.current = stopWaiting;
   }, [currentExerciseIndex, totalExercises, skippedExercises, selectedDay, enterExercise]);
 
   const handleSkipExercise = () => {
     setSkippedExercises(prev => [...prev, currentExerciseIndex]);
-    goToNextExercise();
+    goToNextExercise({ keepFocus: true });
   };
 
   // Aggiunge posizioni alle serie saltate dell'esercizio corrente
@@ -666,7 +705,7 @@ export default function useFocusSession() {
     addSkippedSets([currentSetIndex]);
     const nextSetIndex = currentSetIndex + 1;
     if (nextSetIndex >= totalSlotsForCurrentExercise) {
-      goToNextExercise();
+      goToNextExercise({ keepFocus: true });
     } else {
       // Con un suggerimento per la serie dopo il campo riparte da lì (o dal blocco); senza, il peso già scritto resta
       const hasSuggestion = !!getSuggestions(currentExercise)[setSlot(currentExercise, nextSetIndex).workingIndex];
@@ -1100,17 +1139,17 @@ export default function useFocusSession() {
     onRepsChange: setRepsInput,
     intensityTechniqueInput,
     onIntensityChange: setIntensityTechniqueInput,
-    onConfirmSet: handleConfirmSet,
-    onSkipSet: handleSkipSet,
+    onConfirmSet: unlessChanging(handleConfirmSet),
+    onSkipSet: unlessChanging(handleSkipSet),
     onSkipWarmup: handleSkipWarmup,
-    onSkipExercise: handleSkipExercise,
+    onSkipExercise: unlessChanging(handleSkipExercise),
     canEditSession,
     onOpenPicker: openPicker,
     onQuit: handleQuit,
     ...quitDialog,
     repsConfirmOpen: repsConfirmDialog,
     onCloseRepsConfirm: () => setRepsConfirmDialog(false),
-    onConfirmReps: recordSet,
+    onConfirmReps: unlessChanging(recordSet),
     onEditSet: handleEditSet,
   };
   const summary = {

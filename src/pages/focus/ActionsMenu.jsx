@@ -4,6 +4,7 @@ import { MoreHoriz as MoreIcon, SkipNext as SkipNextIcon, SwapHoriz as SwapIcon,
 import { useTranslation } from 'react-i18next';
 import { useFocusColors } from './useFocusColors';
 import PlusTag from './PlusTag';
+import { useAfterKeyboard } from './useKeyboard';
 
 // Il solo «⋯» della barra: le azioni della serie in corso, che stavano sotto «Conferma serie». Le voci che aprono una
 // finestra (Correggi, Dischi, Percentuali, Cambia, Aggiungi, Plus) partono a menu chiuso: la finestra ricorda il fuoco su «⋯» e lì lo riporta.
@@ -13,6 +14,7 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
   const menuId = useId();
   const [anchor, setAnchor] = useState(null);
   const afterClose = useRef(null);
+  const afterKeyboard = useAfterKeyboard();
   const open = Boolean(anchor);
 
   const choose = (action, opensDialog = false) => {
@@ -45,13 +47,15 @@ export default function ActionsMenu({ currentSlot, canEditSession, canSwap, canC
 
   return (
     <>
-      {/* Il fuoco va sul bottone prima di aprire: alcuni browser non lo danno al tocco, e il menu lo riporta dove l'ha trovato */}
-      <IconButton onClick={(e) => { e.currentTarget.focus(); setAnchor(e.currentTarget); }} aria-label={t('focus.more_actions')} aria-haspopup="menu"
+      {/* Il fuoco va sul bottone prima di aprire: alcuni browser non lo danno al tocco, e il menu lo riporta dove l'ha trovato.
+          Con un campo a fuoco e la tastiera aperta si aspetta che la tastiera si chiuda: aprendo il menu mentre si chiude, la pagina si
+          sposta e il tocco dopo finisce su un'altra voce (causa probabile, non riprodotta). Il fuoco al bottone va dopo l'attesa. */}
+      <IconButton onClick={(e) => { const button = e.currentTarget; afterKeyboard(button, () => setAnchor(button)); }} aria-label={t('focus.more_actions')} aria-haspopup="menu"
         aria-expanded={open} aria-controls={open ? menuId : undefined} sx={{ width: 44, height: 44, color: colors.textSecondary }}>
         <MoreIcon />
       </IconButton>
       {/* «Cambia» non disponibile resta raggiungibile con le frecce: toccandola si legge perché */}
-      <Menu MenuListProps={{ id: menuId, disabledItemsFocusable: true }} anchorEl={anchor} open={open} onClose={() => setAnchor(null)} TransitionProps={{ onExited }}>
+      <Menu MenuListProps={{ id: menuId, disabledItemsFocusable: true }} anchorEl={anchor} open={open} onClose={() => setAnchor(null)} transitionDuration={0} TransitionProps={{ onExited }}>
         {skips.map(({ label, action }) => (
           <MenuItem key={label} onClick={() => choose(action)} sx={itemSx}>
             <SkipNextIcon />{label}

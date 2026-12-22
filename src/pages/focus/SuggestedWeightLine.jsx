@@ -7,6 +7,7 @@ import { LINK_BUTTON } from '../../utils/buttonStyles';
 import { MAX_WEIGHT, fieldToKg, formatWeightInUnit, kgToDisplay, roundCents } from '../../utils/weightUnit';
 import { intlLocale } from '../../i18n/format';
 import { radius } from '../../theme/radius';
+import { useAfterKeyboard } from './useKeyboard';
 
 // Il «·» fra le parti: muto per i lettori di schermo; spazi dentro un elemento che non va a capo, così il «·» resta attaccato alla parte
 // prima e la riga si spezza solo dopo di lui
@@ -20,6 +21,7 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
   const { t } = useTranslation();
   const { colors } = useFocusColors();
   const whyRef = useRef(null);
+  const afterKeyboard = useAfterKeyboard();
   const locale = intlLocale();
   const shown = (kg) => formatWeightInUnit(kg, weightUnit, locale);
   const { arrow, line, lineShows } = SUGGESTION_WORDS[suggestion.type];
@@ -65,7 +67,7 @@ export default function SuggestedWeightLine({ suggestion, weightInput, weightUni
         </>
       )}
       <Separator />
-      <ButtonBase ref={whyRef} onClick={onExplain} aria-haspopup="dialog" aria-label={t('focus.suggested.why_aria')} sx={linkSx}>
+      <ButtonBase ref={whyRef} onClick={(e) => afterKeyboard(e.currentTarget, onExplain)} aria-haspopup="dialog" aria-label={t('focus.suggested.why_aria')} sx={linkSx}>
         {t('focus.suggested.why')}
       </ButtonBase>
     </Box>

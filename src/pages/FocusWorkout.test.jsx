@@ -13,6 +13,9 @@ import { isInlineContainer } from '../test/containerCss';
 import { wrapsOnlyInNarrowContainer } from '../test/dialogWrap';
 import { closeX, expectXInHeader } from '../test/closeX';
 import { hapticFeedback } from '../utils/vibration';
+import { installViewport } from '../test/visualViewport';
+import { tap, FOCUS_CASES } from '../test/tap';
+import { afterKeyboardCloses } from './focus/useKeyboard';
 
 const { mockNavigate, mockTrack, mockLocation } = vi.hoisted(() => ({ mockNavigate: vi.fn(), mockTrack: vi.fn(), mockLocation: { state: null } }));
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -5722,5 +5725,613 @@ describe('Percentuali in Focus: voce del menu «⋯» e finestra (#149)', () => 
       expect(percentDialog().queryByRole('textbox')).toBeNull();
       expect(percentDialog().queryByRole('spinbutton')).toBeNull();
     });
+  });
+});
+
+describe('ultima serie con la tastiera aperta: il fuoco lascia il campo prima del cambio di schermata', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const h1 = () => screen.getByRole('heading', { level: 1 });
+  // I titoli che prendono il fuoco, con il titolo che c'era in pagina in quel momento: se il fuoco passa al titolo prima che
+  // React cambi la schermata, il titolo è ancora quello dell'esercizio che si lascia
+  const watchHeadingFocus = () => {
+    const seen = [];
+    const onFocus = (event) => { if (event.target.tagName === 'H1') seen.push(event.target.textContent); };
+    document.addEventListener('focusin', onFocus, true);
+    onTestFinished(() => document.removeEventListener('focusin', onFocus, true));
+    return seen;
+  };
+  const lastSetOfBench = async () => {
+    await startDay('Push completo');
+    doSet();
+    click('Salta timer');
+    expect(document.activeElement).toBe(weightField());
+  };
+
+  it('verso l\'esercizio dopo: all\'istante della conferma il fuoco va sul titolo, e il campo non lo riprende', async () => {
+    await lastSetOfBench();
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    doSet();
+    expect(document.activeElement).toBe(h1());
+    expect(h1().textContent).toBe('Panca piana');
+    // Nell'esercizio nuovo si parte dall'alto, col titolo visibile
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('verso il riepilogo: il titolo dell\'esercizio prende il fuoco prima che la schermata cambi', async () => {
+    await startDay('Push');
+    doSet();
+    click('Salta timer');
+    const seen = watchHeadingFocus();
+    const scrollTo = vi.spyOn(window, 'scrollTo');
+    doSet();
+    expect(seen).toEqual(['Panca piana', 'Riepilogo']);
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('dalla finestra delle ripetizioni alte (Sì, confermo): il fuoco non torna al campo', async () => {
+    await lastSetOfBench();
+    fireEvent.change(weightField(), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: '45' } });
+    click('Conferma serie');
+    await advance(0.5);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    click('Sì, confermo');
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('dalla finestra delle ripetizioni alte verso il riepilogo: il fuoco va sul titolo del riepilogo', async () => {
+    await startDay('Push');
+    doSet();
+    click('Salta timer');
+    fireEvent.change(weightField(), { target: { value: '60' } });
+    fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: '45' } });
+    click('Conferma serie');
+    await advance(0.5);
+    click('Sì, confermo');
+    await advance(0.5);
+    expect(document.activeElement).toBe(h1());
+    expect(h1().textContent).toBe('Riepilogo');
+  });
+
+  it('tra due serie dello stesso esercizio il fuoco resta nel campo del peso', async () => {
+    account.user = { rest_timer_enabled: false };
+    responses['user/read.php'] = () => json({ email_verified: true, email_verification: null, pending_email: null, tier: 'free', tier_until: null, tier_last_day: null, signup_code: null, rest_timer_enabled: false, features: [] });
+    await startDay('Push completo');
+    expect(document.activeElement).toBe(weightField());
+    doSet();
+    expect(screen.queryByRole('heading', { name: 'Recupero' })).toBeNull();
+    expect(document.activeElement).toBe(weightField());
+  });
+});
+
+// L'ultima serie con un tocco vero: il fuoco si sposta già al mousedown, quindi al click il campo spesso non ha più il fuoco ma la
+// tastiera è ancora aperta (si chiude dopo). La schermata nuova compare solo a tastiera chiusa, con lo stesso tetto di tempo
+describe('ultima serie: la schermata nuova aspetta la tastiera chiusa', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const h1 = () => screen.getByRole('heading', { level: 1 });
+  const fill = (weight = '60', reps = '8') => {
+    fireEvent.change(weightField(), { target: { value: weight } });
+    fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: reps } });
+  };
+  const confirm = (options) => tap(screen.getByRole('button', { name: 'Conferma serie' }), options);
+  const loggedSets = () => JSON.parse(localStorage.getItem(DRAFT_KEY)).completedSets[9]?.length ?? 0;
+  // Da cosa riparte la ripresa della bozza (senza orari, che cambiano a ogni giro)
+  const resumeState = ({ completedSets, skippedExercises, currentExerciseIndex, currentSetIndex, phase }) =>
+    ({ completedSets: Object.fromEntries(Object.entries(completedSets).map(([id, sets]) => [id, sets.map(({ setNumber, weight, reps }) => ({ setNumber, weight, reps }))])), skippedExercises, currentExerciseIndex, currentSetIndex, phase });
+  // All'ultima serie di Panca piana (giorno con due esercizi, o uno solo per il riepilogo), con la tastiera aperta se c'è il viewport
+  const toLastSet = async (day, viewport) => {
+    await startDay(day);
+    doSet();
+    click('Salta timer');
+    expect(document.activeElement).toBe(weightField());
+    viewport?.setKeyboard(300);
+    fill();
+  };
+
+  it('senza tastiera il secondo tocco nei 200 ms dell\'esercizio non registra la serie due volte', async () => {
+    await toLastSet('Push completo');
+    confirm();
+    confirm();
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(loggedSets()).toBe(2);
+  });
+
+  it.each(FOCUS_CASES)('esercizio dopo, tocco con il fuoco %s: subito il fuoco sul titolo, la schermata cambia solo a tastiera chiusa', async (focus) => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm({ focus });
+    expect(document.activeElement).toBe(h1());
+    await advance(0.3);
+    expect(h1().textContent).toBe('Panca piana');
+    // I 200 ms dal tocco sono già passati: a tastiera chiusa entra subito
+    viewport.setKeyboard(0);
+    await advance(0.01);
+    expect(h1().textContent).toBe('Croci');
+  });
+
+  it.each(FOCUS_CASES)('riepilogo, tocco con il fuoco %s: la schermata cambia solo a tastiera chiusa, e subito, senza i 200 ms', async (focus) => {
+    const viewport = installViewport();
+    await toLastSet('Push', viewport);
+    confirm({ focus });
+    expect(document.activeElement).toBe(h1());
+    await advance(0.3);
+    expect(h1().textContent).toBe('Panca piana');
+    viewport.setKeyboard(0);
+    expect(h1().textContent).toBe('Riepilogo');
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('se la tastiera non si chiude la schermata cambia comunque, dopo il tetto di tempo e non prima', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push', viewport);
+    confirm();
+    await advance(0.4);
+    expect(h1().textContent).toBe('Panca piana');
+    await advance(0.2);
+    expect(h1().textContent).toBe('Riepilogo');
+  });
+
+  it('con la tastiera chiusa i tempi sono quelli di oggi: riepilogo subito, esercizio dopo 200 ms', async () => {
+    installViewport();
+    await toLastSet('Push');
+    confirm();
+    expect(h1().textContent).toBe('Riepilogo');
+    cleanup();
+    localStorage.clear();
+    installViewport();
+    await toLastSet('Push completo');
+    confirm();
+    await advance(0.19);
+    expect(h1().textContent).toBe('Panca piana');
+    await advance(0.02);
+    expect(h1().textContent).toBe('Croci');
+  });
+
+  it('un secondo tocco su «Conferma serie» durante l\'attesa non registra la serie due volte', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    confirm();
+    await advance(0.3);
+    confirm({ focus: 'field' });
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(loggedSets()).toBe(2);
+  });
+
+  it('un secondo tocco durante l\'attesa non salta nemmeno l\'esercizio dopo', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    confirm();
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    // Panca piana è fatta, non saltata; Croci è la serie 1 di 2
+    expect(screen.getByText(/Esercizio 2 di 2/)).toBeTruthy();
+  });
+
+  it('dalla finestra delle ripetizioni alte: un secondo «Sì, confermo» durante l\'attesa non registra due volte', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    fill('60', '45');
+    confirm();
+    await advance(0.5);
+    const yes = screen.getByRole('button', { name: 'Sì, confermo' });
+    tap(yes);
+    tap(yes);
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(loggedSets()).toBe(2);
+  });
+
+  it('fatto il cambio si può registrare la serie nell\'esercizio nuovo: la guardia non resta alzata', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    doSet('30', '12');
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)).completedSets[10]).toHaveLength(1);
+  });
+
+  it('dalla finestra delle ripetizioni alte il campo riprende il fuoco durante l\'attesa, ma a tastiera chiusa il fuoco è sul titolo prima dei 200 ms', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    fill('60', '45');
+    confirm();
+    await advance(0.5);
+    tap(screen.getByRole('button', { name: 'Sì, confermo' }));
+    await advance(0.3);
+    viewport.setKeyboard(0);
+    expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
+    expect(document.activeElement).toBe(h1());
+  });
+
+  it('smontato durante l\'attesa la schermata non cambia e la bozza ha la serie una volta', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    const waiting = JSON.stringify(draft().completedSets);
+    cleanup();
+    viewport.setKeyboard(0);
+    await advance(1);
+    expect(JSON.stringify(draft().completedSets)).toEqual(waiting);
+    expect(loggedSets()).toBe(2);
+  });
+
+  it('«Salta esercizio» dal menu: a cambio fatto il fuoco resta su «⋯», dove l\'ha riportato il menu', async () => {
+    await startDay('Push completo');
+    await chooseAction('Salta esercizio');
+    await advance(0.5);
+    expect(h1().textContent).toBe('Croci');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Altre azioni' }));
+  });
+
+  it('smontato durante l\'attesa l\'ascoltatore messo dall\'attesa del cambio viene tolto', async () => {
+    const viewport = installViewport();
+    const add = vi.spyOn(viewport.viewport, 'addEventListener');
+    const remove = vi.spyOn(viewport.viewport, 'removeEventListener');
+    await toLastSet('Push completo', viewport);
+    add.mockClear();
+    confirm();
+    const added = add.mock.calls.filter(([type]) => type === 'resize').map(([, listener]) => listener);
+    expect(added).toHaveLength(1);
+    remove.mockClear();
+    cleanup();
+    expect(remove.mock.calls.map(([, listener]) => listener)).toContain(added[0]);
+  });
+
+  it('smontato durante l\'attesa la bozza è la stessa che si salva smontando nei 200 ms senza tastiera', async () => {
+    installViewport();
+    await toLastSet('Push completo');
+    confirm();
+    const within200 = resumeState(draft());
+    cleanup();
+    await advance(1);
+    localStorage.clear();
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    const waiting = resumeState(draft());
+    cleanup();
+    expect(waiting).toEqual(within200);
+  });
+});
+
+// Mentre l'esercizio cambia (tastiera da chiudere, poi i 200 ms) i bottoni che aprono una finestra aspettano la schermata nuova: il menu
+// aperto sull'esercizio vecchio si ridisegnerebbe sotto il dito (le voci salgono di un posto, «Salta serie» sparisce)
+describe('cambio di esercizio in corso: le finestre si aprono a cambio finito', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  // hidden: con un menu aperto il resto della pagina è nascosto agli ausili
+  const h1 = () => screen.getByRole('heading', { level: 1, hidden: true });
+  const more = () => screen.getByRole('button', { name: 'Altre azioni' });
+  const confirm = (options) => tap(screen.getByRole('button', { name: 'Conferma serie' }), options);
+  const items = () => screen.queryAllByRole('menuitem').map((item) => item.textContent.trim());
+  const loggedSets = () => JSON.parse(localStorage.getItem(DRAFT_KEY)).completedSets[9]?.length ?? 0;
+  const fill = (weight = '60', reps = '8') => {
+    fireEvent.change(weightField(), { target: { value: weight } });
+    fireEvent.change(screen.getByLabelText('Ripetizioni'), { target: { value: reps } });
+  };
+  // Le voci del menu nell'istante in cui compare (a passi di 10 ms): è lì che si vede se è già quello dell'esercizio nuovo
+  const itemsWhenMenuAppears = async () => {
+    for (let i = 0; i < 100 && !screen.queryByRole('menu'); i++) await advance(0.01);
+    return { first: items(), title: h1().textContent };
+  };
+  // All'ultima serie di Panca piana (menu con «Salta serie»); Croci è la prima serie (senza «Salta serie»)
+  const toLastSet = async (day, viewport) => {
+    await startDay(day);
+    doSet();
+    click('Salta timer');
+    viewport?.setKeyboard(300);
+    fill();
+  };
+
+  it('«⋯» durante l\'attesa della tastiera: il menu si apre con le voci dell\'esercizio nuovo e non cambia più', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    await advance(0.1);
+    tap(more());
+    expect(screen.queryByRole('menu')).toBeNull();
+    viewport.setKeyboard(0);
+    const { first, title } = await itemsWhenMenuAppears();
+    expect(title).toBe('Croci');
+    expect(first).not.toContain('Salta serie');
+    expect(first.length).toBeGreaterThan(0);
+    await advance(1);
+    expect(items()).toEqual(first);
+  });
+
+  it('«⋯» a tastiera chiusa nei 200 ms del cambio: il menu aspetta l\'esercizio nuovo', async () => {
+    installViewport();
+    await toLastSet('Push completo');
+    confirm();
+    await advance(0.15);
+    tap(more());
+    expect(screen.queryByRole('menu')).toBeNull();
+    const { first, title } = await itemsWhenMenuAppears();
+    expect(title).toBe('Croci');
+    expect(first).not.toContain('Salta serie');
+    expect(first.length).toBeGreaterThan(0);
+    await advance(1);
+    expect(items()).toEqual(first);
+  });
+
+  it('ordine inverso: «⋯» in attesa della tastiera, poi «Conferma serie»: il menu è quello dell\'esercizio nuovo', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    tap(more());
+    confirm();
+    viewport.setKeyboard(0);
+    const { first, title } = await itemsWhenMenuAppears();
+    expect(title).toBe('Croci');
+    expect(first).not.toContain('Salta serie');
+    expect(first.length).toBeGreaterThan(0);
+    await advance(1);
+    expect(items()).toEqual(first);
+  });
+
+  it('i 200 ms contano dal tocco su «Conferma serie», non dalla chiusura della tastiera', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    await advance(0.1);
+    viewport.setKeyboard(0);
+    await advance(0.09);
+    expect(h1().textContent).toBe('Panca piana');
+    await advance(0.02);
+    expect(h1().textContent).toBe('Croci');
+  });
+
+  it('se i 200 ms sono già passati alla chiusura della tastiera, l\'esercizio nuovo entra subito', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    await advance(0.4);
+    viewport.setKeyboard(0);
+    await advance(0.01);
+    expect(h1().textContent).toBe('Croci');
+  });
+
+  it('pallini durante il cambio: la finestra «Serie fatte» è quella dell\'esercizio nuovo', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    await advance(0.1);
+    tap(screen.getByRole('button', { name: /^Serie fatte/ }));
+    viewport.setKeyboard(0);
+    expect(screen.queryByRole('dialog', { name: 'Serie fatte' })).toBeNull();
+    await advance(0.5);
+    const dialog = screen.getByRole('dialog', { name: 'Serie fatte' });
+    expect(h1().textContent).toBe('Croci');
+    expect(dialog.textContent).not.toContain('60');
+  });
+
+  it('verso il riepilogo: nessun menu si apre, e nessuna attesa resta appesa', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push', viewport);
+    confirm();
+    tap(more());
+    viewport.setKeyboard(0);
+    await advance(1);
+    expect(h1().textContent).toBe('Riepilogo');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(h1());
+    // Nessun cambio rimasto in corso: un'attesa nuova parte subito
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run, { stillScreen: true })).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('la riga dei dischi non c\'è più nell\'esercizio nuovo: la finestra «Dischi» non si apre', async () => {
+    responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises: [{ ...bench, equipment: 'bilanciere', planned_sets: plannedSets(0, [{ min: 5, max: 5 }, { min: 8, max: 8 }]) }, fly] }] }] });
+    responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] });
+    const viewport = installViewport();
+    await toLastSet('Push', viewport);
+    const row = within(screen.getByTestId('plates-line')).getAllByRole('button')[0];
+    confirm();
+    tap(row);
+    viewport.setKeyboard(0);
+    await advance(1);
+    expect(h1().textContent).toBe('Croci');
+    expect(screen.queryByTestId('plates-line')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('fatto il cambio un bottone si apre subito: la condizione non resta alzata', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    viewport.setKeyboard(0);
+    await advance(0.5);
+    tap(more());
+    expect(items().length).toBeGreaterThan(0);
+  });
+
+  it('smontato durante il cambio e riaperto Focus: il menu si apre subito', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    cleanup();
+    viewport.setKeyboard(0);
+    localStorage.clear();
+    await startDay('Push completo');
+    tap(more());
+    expect(items().length).toBeGreaterThan(0);
+  });
+
+  it('smontato durante il cambio nessun cambio resta in corso, nemmeno per chi aspetta senza una sessione nuova', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    cleanup();
+    viewport.setKeyboard(0);
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run, { stillScreen: true })).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  describe('ripetizioni alte', () => {
+    const yes = () => screen.queryByRole('button', { name: 'Sì, confermo' });
+    it.each(FOCUS_CASES)('tocco con il fuoco %s: la finestra si apre a tastiera chiusa e alla chiusura il fuoco torna su «Conferma serie»', async (focus) => {
+      const viewport = installViewport();
+      await toLastSet('Push completo', viewport);
+      fill('60', '45');
+      confirm({ focus });
+      expect(yes()).toBeNull();
+      viewport.setKeyboard(0);
+      await advance(0.5);
+      expect(yes()).toBeTruthy();
+      expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
+      fireEvent.keyDown(yes(), { key: 'Escape' });
+      await advance(0.5);
+      expect(yes()).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Conferma serie' }));
+      expect(loggedSets()).toBe(1);
+    });
+
+    it('un secondo tocco nell\'attesa non apre due volte e non registra niente', async () => {
+      const viewport = installViewport();
+      await toLastSet('Push completo', viewport);
+      fill('60', '45');
+      confirm({ focus: 'field' });
+      confirm({ focus: 'field' });
+      viewport.setKeyboard(0);
+      await advance(0.5);
+      expect(screen.queryAllByRole('button', { name: 'Sì, confermo' })).toHaveLength(1);
+      expect(loggedSets()).toBe(1);
+    });
+  });
+});
+
+describe('finestre aperte dalla schermata della serie con la tastiera dell\'iPhone aperta', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const withDay = (...exercises) => {
+    responses['read_plans.php'] = () => json({ records: [{ id: 5, name: 'Push Pull', is_active: true, days: [{ id: 1, name: 'Push', exercises }] }] });
+  };
+  // Tastiera aperta con il peso a fuoco, come dopo aver scritto nel campo
+  const keyboardUp = async () => {
+    const viewport = installViewport();
+    await startDay('Push');
+    expect(document.activeElement).toBe(weightField());
+    viewport.setKeyboard(300);
+    return viewport;
+  };
+  const withPlates = async () => {
+    withDay({ ...bench, equipment: 'bilanciere', planned_sets: plannedSets(0, [{ min: 5, max: 5 }, { min: 8, max: 8 }]) });
+    responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 100, reps: '5' }, { weight: 85, reps: '8' }] }] }] });
+    const viewport = installViewport();
+    await startDay('Push');
+    viewport.setKeyboard(300);
+    return viewport;
+  };
+  const withWhy = async () => {
+    account.user = { focus_tools: { plates: false } };
+    withDay({ ...bench, equipment: 'bilanciere', planned_sets: plannedSets(0, [{ min: 8, max: 8 }, { min: 8, max: 8 }]) });
+    responses['workout_history/read.php'] = () => json({ records: [{ id: 1, date: '2026-10-13', exercises: [{ exercise_id: 3, name: 'Panca piana', sets: [{ weight: 60, reps: '8' }, { weight: 60, reps: '8' }] }] }] });
+    const viewport = installViewport();
+    await startDay('Push');
+    viewport.setKeyboard(300);
+    return viewport;
+  };
+  // Cinque gesti dalla schermata della serie: il bottone, la finestra che si apre e cosa serve per prepararli.
+  // Il tocco è intero (mousedown con il fuoco che si sposta, poi click), nei due casi: il fuoco passa al bottone o resta sul campo
+  const GESTURES = [
+    ['pallini: «Serie fatte»', keyboardUp, () => screen.getByRole('button', { name: /^Serie fatte/ }), () => screen.queryByRole('dialog', { name: 'Serie fatte' })],
+    ['X di uscita', keyboardUp, () => screen.getByRole('button', { name: 'Esci dall\'allenamento' }), () => screen.queryByRole('dialog')],
+    ['riga dei dischi', withPlates, () => within(screen.getByTestId('plates-line')).getAllByRole('button')[0], () => screen.queryByRole('dialog', { name: 'Dischi' })],
+    ['«Perché?» del peso suggerito', withWhy, () => screen.getByRole('button', { name: /^(Perché|Why)\?/ }), () => screen.queryByRole('dialog', { name: 'Peso suggerito' })],
+    ['«⋯»', keyboardUp, () => screen.getByRole('button', { name: 'Altre azioni' }), () => screen.queryByRole('menu')],
+  ];
+  describe.each(GESTURES)('%s', (_name, prepare, opener, opened) => {
+    it.each(FOCUS_CASES)('tocco con il fuoco %s: si apre a tastiera chiusa, senza campi a fuoco, e alla chiusura il fuoco torna sul bottone', async (focus) => {
+      const viewport = await prepare();
+      const button = opener();
+      tap(button, { focus });
+      expect(opened()).toBeNull();
+      viewport.setKeyboard(0);
+      await advance(0.5);
+      const shown = opened();
+      expect(shown).toBeTruthy();
+      expect(['INPUT', 'TEXTAREA']).not.toContain(document.activeElement.tagName);
+      fireEvent.keyDown(shown, { key: 'Escape' });
+      await advance(0.5);
+      expect(opened()).toBeNull();
+      expect(document.activeElement).toBe(opener());
+    });
+  });
+
+  it('«⋯»: dopo l\'attesa «Salta esercizio» è una voce raggiungibile e il menu non si sposta', async () => {
+    const viewport = await keyboardUp();
+    tap(screen.getByRole('button', { name: 'Altre azioni' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    viewport.setKeyboard(0);
+    expect(screen.getByRole('menuitem', { name: 'Salta esercizio' })).toBeTruthy();
+  });
+});
+
+describe('campi della serie sopra la tastiera dell\'iPhone', () => {
+  const weightField = () => screen.getByLabelText('Peso (kg)');
+  const repsField = () => screen.getByLabelText('Ripetizioni');
+  const confirmButton = () => screen.getByRole('button', { name: 'Conferma serie' });
+  const spacer = () => weightField().closest('.MuiContainer-root').nextElementSibling ?? null;
+  let scrollY;
+  let scrollBy;
+  // jsdom non fa il layout: il blocco dai campi a «Conferma serie» sta fra 500 e 760 (coordinate di documento), lo scorrimento sposta tutto
+  const placeBlock = () => {
+    const fields = weightField().closest('.MuiFormControl-root').parentElement;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      const [top, bottom] = this === fields ? [500, 700] : this === confirmButton() ? [690, 760] : [0, 0];
+      return { top: top - scrollY, bottom: bottom - scrollY, left: 0, right: 0, width: 0, height: bottom - top };
+    });
+  };
+  beforeEach(() => {
+    scrollY = 0;
+    scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(({ top }) => { scrollY += top; });
+  });
+
+  it('peso a fuoco con la tastiera che si apre: la pagina scorre perché i campi e «Conferma serie» stiano sopra la tastiera', async () => {
+    const viewport = installViewport();
+    await startDay('Push');
+    placeBlock();
+    viewport.setKeyboard(300);
+    expect(scrollBy).toHaveBeenCalledWith({ top: 268, behavior: 'smooth' });
+  });
+
+  it('dalle ripetizioni al peso a tastiera aperta non scorre di nuovo; scrivere non fa scorrere', async () => {
+    const viewport = installViewport();
+    await startDay('Push');
+    placeBlock();
+    viewport.setKeyboard(300);
+    act(() => repsField().focus());
+    fireEvent.change(repsField(), { target: { value: '8' } });
+    act(() => weightField().focus());
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('in fondo alla pagina c\'è uno spazio alto quanto la tastiera finché è aperta, e alla chiusura sparisce', async () => {
+    const viewport = installViewport();
+    await startDay('Push');
+    viewport.setKeyboard(300);
+    expect(spacer().style.height).toBe('300px');
+    viewport.setKeyboard(0);
+    expect(spacer().style.height).toBe('0px');
+  });
+
+  it('senza tastiera (nessun visualViewport) la pagina non scorre', async () => {
+    await startDay('Push');
+    act(() => repsField().focus());
+    expect(scrollBy).not.toHaveBeenCalled();
   });
 });
