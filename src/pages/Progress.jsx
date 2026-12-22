@@ -17,7 +17,7 @@ import { useFavoriteExercises } from '../hooks/useFavoriteExercises';
 import useExerciseProgress from './progress/useExerciseProgress';
 import ProgressSummary from './progress/ProgressSummary';
 import MuscleGroupCard from './progress/MuscleGroupCard';
-import LoadError from './progress/LoadError';
+import LoadError from '../components/LoadError';
 import WrapPlaceholderField from '../components/WrapPlaceholderField';
 
 // Tab «Esercizi» dei Progressi: il riepilogo, la ricerca, il filtro «Preferiti» e una card per gruppo muscolare; ogni riga

@@ -16,11 +16,13 @@ import { muscleLabel } from '../../i18n/labels';
 import { planSummary } from '../../utils/plannedSets';
 import { TITLE_FONT_FAMILY, CHIP_FONT } from '../../utils/fonts';
 import LogoMark from '../../components/LogoMark';
+import LoadError from '../../components/LoadError';
+import { requestErrorText } from '../../utils/requestError';
 import { radius } from '../../theme/radius';
 import { choiceSx } from '../../theme/choiceSx';
 
 export default function SelectDayPhase({
-  activePlan, selectedDayId, selectedDay, onDayChange, onStart, onBack, onGoToPlans
+  activePlan, selectedDayId, selectedDay, onDayChange, onStart, onBack, onGoToPlans, loadError, onRetry
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
@@ -62,7 +64,10 @@ export default function SelectDayPhase({
       </Box>
 
       <Container maxWidth="sm" sx={{ py: 4 }}>
-        {!activePlan ? (
+        {!activePlan && loadError ? (
+          // La lettura è fallita: non si sa se c'è una scheda attiva, quindi non si dice che non c'è
+          <LoadError message={requestErrorText(loadError, t, t('focus.load_failed'))} onRetry={onRetry} />
+        ) : !activePlan ? (
           <Box sx={{ textAlign: 'center', py: 6 }}>
             <FitnessCenterIcon sx={{ fontSize: 64, color: colors.textSecondary, mb: 2 }} />
             <Typography variant="h6" component="h2" sx={{ color: colors.textSecondary, mb: 2 }}>

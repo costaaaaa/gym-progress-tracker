@@ -1,8 +1,8 @@
 import { Alert, Button } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 
-// Lettura fallita nelle pagine dei Progressi (tab Esercizi, Volume, Corpo e pagina dell'esercizio): l'errore nella pagina
-// e «Riprova», che rilegge. Distinto dal «non c'è niente» di ogni tab.
+// Lettura fallita di una pagina (Progressi, Schede, Focus, Livelli): l'errore al posto dei dati e «Riprova», che rilegge.
+// Distinto dal «non c'è niente» di ogni pagina.
 const LoadError = ({ message, onRetry }) => {
   const { t } = useTranslation();
   return (

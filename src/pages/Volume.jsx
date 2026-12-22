@@ -5,7 +5,7 @@ import { useModule } from '../hooks/useModule';
 import useWeeklyStats from './progress/useWeeklyStats';
 import WeekCard from './progress/WeekCard';
 import MuscleCard from './progress/MuscleCard';
-import LoadError from './progress/LoadError';
+import LoadError from '../components/LoadError';
 
 // Tab «Volume» dei Progressi: la card «Questa settimana» (sempre) e, con il modulo Recupero attivo, la card «Per muscolo».
 // La lettura dei dati è di useWeeklyStats.
