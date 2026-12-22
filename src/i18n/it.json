@@ -1323,6 +1323,7 @@
   "modules.groups.help": "Classifiche con gli amici o con la tua palestra.",
   "modules.groups_warning_one": "Resti nel tuo gruppo e gli altri membri continuano a vedere ciò che hai scelto di mostrare.",
   "modules.groups_warning_other": "Resti nei tuoi {{count}} gruppi e gli altri membri continuano a vedere ciò che hai scelto di mostrare.",
+  "modules.groups_unread": "Non sono riuscito a leggere i tuoi gruppi. Se sei in un gruppo, ci resti e gli altri membri continuano a vedere ciò che hai scelto di mostrare.",
   "modules.groups_show": "Cosa mostro",
   "modules.groups_leave": "Esci dai gruppi",
   "modules.inactive.title": "Il modulo {{name}} non è attivo",

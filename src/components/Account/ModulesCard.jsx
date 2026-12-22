@@ -9,28 +9,34 @@ import ModuleRow from './ModuleRow';
 
 // Avviso sotto la riga dei Gruppi: a Gruppi non attivo serve sapere se si è ancora in qualche gruppo. I collegamenti
 // portano a «Dati e privacy», dove sta la card «Gruppi e visibilità»: lì il fuoco arriva da solo.
+// Se l'elenco dei gruppi non si legge, l'avviso c'è lo stesso, senza il numero: «nessun gruppo» e «non so» non sono la stessa cosa.
 const GroupsNotice = ({ on }) => {
   const { t } = useTranslation();
   const [groupsCount, setGroupsCount] = useState(null);
+  const [unread, setUnread] = useState(false);
 
   useEffect(() => {
-    if (on) {
-      setGroupsCount(null);
-      return undefined;
-    }
+    setGroupsCount(null);
+    setUnread(false);
+    if (on) return undefined;
     let cancelled = false;
     listGroups().then((res) => {
-      if (!cancelled) setGroupsCount(res.ok ? res.data.groups.length : 0);
+      if (cancelled) return;
+      if (res.ok) setGroupsCount(res.data.groups.length);
+      else setUnread(true);
     });
     return () => { cancelled = true; };
   }, [on]);
 
+  const showCount = !on && groupsCount > 0;
+  const showUnread = !on && unread;
+
   return (
     // Sempre nel DOM: l'avviso arriva dopo una lettura asincrona e così viene annunciato
-    <Box role="status" sx={{ mt: !on && groupsCount > 0 ? 1 : 0 }}>
-      {!on && groupsCount > 0 && (
+    <Box role="status" sx={{ mt: showCount || showUnread ? 1 : 0 }}>
+      {(showCount || showUnread) && (
         <>
-          <Typography sx={{ fontSize: '1rem' }}>{t('modules.groups_warning', { count: groupsCount })}</Typography>
+          <Typography sx={{ fontSize: '1rem' }}>{showCount ? t('modules.groups_warning', { count: groupsCount }) : t('modules.groups_unread')}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2 }}>
             <Link component={RouterLink} to="/account/dati#groups-shown" sx={INK_LINK}>{t('modules.groups_show')}</Link>
             <Link component={RouterLink} to="/account/dati#groups-list" sx={INK_LINK}>{t('modules.groups_leave')}</Link>
