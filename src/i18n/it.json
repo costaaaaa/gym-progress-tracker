@@ -855,6 +855,7 @@
   "focus.no_active_plan_toast": "Nessuna scheda attiva trovata. Attivane una dalle schede.",
   "focus.error_load": "Errore nel caricamento dei dati: {{message}}",
   "focus.swap_only_before_sets": "Puoi cambiare l'esercizio solo prima di aver fatto una serie",
+  "focus.swap_reason": "Solo prima della prima serie",
   "focus.swapped_to": "Ora: {{name}}",
   "focus.added_end": "{{name}} aggiunto alla fine",
   "focus.added_after": "{{name}} aggiunto dopo questo esercizio",
