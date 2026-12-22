@@ -185,14 +185,16 @@ describe('Focus: il fuoco da tastiera dopo «Riprova»', () => {
   // Il pulsante premuto sparisce con la rotella: senza una regola il fuoco finisce sul <body>
   const heading = () => screen.getByRole('heading', { level: 1, name: 'Focus mode' });
 
-  it('lettura riuscita: il fuoco va sul titolo', async () => {
+  it('lettura riuscita: il fuoco va sul titolo e la pagina riparte dall\'alto', async () => {
     stub({ plans: [networkDown, plansOk] });
     await mount();
+    const scrollTo = vi.spyOn(window, 'scrollTo');
     act(() => screen.getByRole('button', RETRY).focus());
     fireEvent.click(screen.getByRole('button', RETRY));
     await advance(0);
     expect(screen.getByRole('radio', { name: 'Push' })).toBeTruthy();
     expect(document.activeElement).toBe(heading());
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
   it('lettura fallita di nuovo: il fuoco va sul titolo, non sul <body>', async () => {

@@ -234,7 +234,7 @@ export default function WorkoutPhase({
               vanno uno sotto l'altro, a tutta larghezza */}
           <Box ref={fieldsRef} sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mb: 2 }}>
             <TextField label={t('record.weight', { unit: weightUnitLabel(weightUnit) })} type="number" value={weightInput} onChange={(e) => onWeightChange(e.target.value)}
-              fullWidth autoFocus inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
+              fullWidth inputRef={weightRef} inputProps={{ step: weightStepInUnit(weightUnit), min: 0, max: maxWeightInUnit(MAX_WEIGHT, weightUnit), inputMode: 'decimal' }}
               sx={focusFieldSx(colors, '1.2rem', FIELD_IN_ROW)} />
             <FieldFitToText text={failureTarget ? target : null} basis={failureTarget ? FAILURE_BASIS : FIELD_BASIS_REM}
               // Tetto del segnaposto nascosto: la riga non è più larga di 100vw meno i margini del Container, 16 px per lato sotto i
