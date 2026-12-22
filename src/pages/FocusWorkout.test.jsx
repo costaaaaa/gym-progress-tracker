@@ -6171,6 +6171,17 @@ describe('cambio di esercizio in corso: le finestre si aprono a cambio finito', 
     expect(items().length).toBeGreaterThan(0);
   });
 
+  it('smontato durante il cambio nessun cambio resta in corso, nemmeno per chi aspetta senza una sessione nuova', async () => {
+    const viewport = installViewport();
+    await toLastSet('Push completo', viewport);
+    confirm();
+    cleanup();
+    viewport.setKeyboard(0);
+    const run = vi.fn();
+    expect(afterKeyboardCloses(run, { stillScreen: true })).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   describe('ripetizioni alte', () => {
     const yes = () => screen.queryByRole('button', { name: 'Sì, confermo' });
     it.each(FOCUS_CASES)('tocco con il fuoco %s: la finestra si apre a tastiera chiusa e alla chiusura il fuoco torna su «Conferma serie»', async (focus) => {
