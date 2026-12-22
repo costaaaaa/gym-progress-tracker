@@ -3,8 +3,9 @@
 // Argomenti: cartella backend da provare, fase.
 //
 // Server della Home: il giorno salvato con l'allenamento (record_workout.php) e letto da workout_history/read.php,
-// i quattro campi in più di workout_stats/dashboard.php (today, trained_today, week_days, next_day), le preferenze
-// della Home di user/read.php e user/update_settings.php (home_layout, module_offer, module_offer_answer) e l'export.
+// i quattro campi in più di workout_stats/dashboard.php (today, trained_today, week_days, next_day), lo stesso giorno
+// in workout/read_plans.php (next_day_id), le preferenze della Home di user/read.php e user/update_settings.php
+// (home_layout, module_offer, module_offer_answer) e l'export.
 $backend = $argv[1];
 require $backend . '/config/database.php';
 require __DIR__ . '/lib/http_test.php';

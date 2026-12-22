@@ -3,9 +3,9 @@
 # home.sh — il server della Home, lato server: migrazione 44 (su un database con utenti e allenamenti, rilanciata),
 # il giorno di scheda salvato con l'allenamento (workout/record_workout.php) e letto da workout_history/read.php
 # (day_id e day_name), i quattro campi in più di workout_stats/dashboard.php (today, trained_today, week_days nei
-# fusi UTC, Europe/Rome, America/Los_Angeles e Asia/Tokyo, next_day), le preferenze della Home in user/read.php e
-# user/update_settings.php (home_layout, module_offer, module_offer_answer) e l'export dei dati. Le prove sono in
-# tests/home_test.php; le regole pure sono in tests/home_rules.sh.
+# fusi UTC, Europe/Rome, America/Los_Angeles e Asia/Tokyo, next_day), lo stesso giorno in workout/read_plans.php
+# (next_day_id), le preferenze della Home in user/read.php e user/update_settings.php (home_layout, module_offer,
+# module_offer_answer) e l'export dei dati. Le prove sono in tests/home_test.php; le regole pure in tests/home_rules.sh.
 #
 #   tests/home.sh
 #

@@ -41,7 +41,7 @@ const mount = async () => {
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const dayChoice = () => screen.queryByRole('radio', { checked: true })?.textContent ?? '';
 const startButton = () => screen.getByRole('button', { name: 'Inizia allenamento' });
-// La bozza di un allenamento a metà sul giorno 2 (la scheda ha lì solo «Croci»)
+// La bozza di un allenamento a metà sul giorno 2 (la bozza ha lì solo «Croci», la scheda anche «Panca piana»)
 const draftDay = { id: 2, name: 'Push completo', exercises: [fly] };
 const savedDraft = {
   activePlan: { id: 5, name: 'Push Pull', days: [draftDay] }, selectedDay: draftDay, selectedDayId: 2, completedSets: {}, skippedExercises: [], skippedSets: {},
@@ -83,8 +83,8 @@ describe('giorno proposto dal server (next_day_id)', () => {
   it('il giorno è scelto dalla prima schermata della scelta, nella stessa lettura (il pulsante non cambia più dopo)', async () => {
     stubPlans(plans({ next_day_id: 1 }));
     render(<ThemeModeProvider><FocusWorkout /></ThemeModeProvider>);
-    await advance(0);
-    expect(screen.queryByRole('progressbar')).toBeNull();
+    // Un act alla volta senza far passare il tempo: ci si ferma alla prima schermata con i giorni, prima di ogni timer
+    for (let i = 0; i < 20 && !screen.queryAllByRole('radio').length; i++) await act(async () => {});
     expect(dayChoice()).toBe('Push');
     expect(startButton().disabled).toBe(false);
   });
