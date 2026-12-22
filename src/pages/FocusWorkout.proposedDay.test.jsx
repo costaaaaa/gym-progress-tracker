@@ -152,6 +152,8 @@ describe('giorno proposto e bozza', () => {
     await advance(0);
     expect(screen.getByRole('heading', { name: 'Croci' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Panca piana' })).toBeNull();
+    // e la bozza che si salva da qui in poi è ancora del giorno 2
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)).selectedDayId).toBe(2);
   });
 
   it('una bozza scartata: si torna alla scelta del giorno con il giorno proposto già scelto', async () => {
