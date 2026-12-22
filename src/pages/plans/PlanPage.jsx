@@ -245,7 +245,14 @@ const PlanPage = () => {
           />
         </>
       ) : plansError ? (
-        <LoadError message={requestErrorText(plansError, t, t('plans.load_error'))} onRetry={reloadPlans} />
+        <>
+          {/* Come l'errore della pagina di un esercizio: senza la scheda non c'è il nome, il titolo è quello dell'elenco */}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+            <BackArrow to="/schede" label={t('nav.plans')} />
+            <Typography variant="pageTitle" sx={{ flex: 1, minWidth: 0 }}>{t('nav.plans')}</Typography>
+          </Box>
+          <LoadError message={requestErrorText(plansError, t, t('plans.load_error'))} onRetry={reloadPlans} />
+        </>
       ) : (
         <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress /></Box>
       )}

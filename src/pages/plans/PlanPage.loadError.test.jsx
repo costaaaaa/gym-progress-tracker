@@ -67,6 +67,16 @@ describe('PlanPage: lettura delle schede fallita', () => {
     expect(screen.queryByText('ELENCO')).toBeNull();
   });
 
+  it('con l\'errore la pagina ha un titolo e la freccia che torna all\'elenco', async () => {
+    stub(networkDown);
+    renderPage();
+    await screen.findByText(NETWORK);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Schede');
+    expect(screen.getByRole('link', { name: 'Schede' }).getAttribute('href')).toBe('/schede');
+    fireEvent.click(screen.getByRole('link', { name: 'Schede' }));
+    expect(await screen.findByText('ELENCO')).toBeTruthy();
+  });
+
   it('risposta che non è JSON: «Il server non risponde»', async () => {
     stub(() => Promise.resolve(notJson()));
     renderPage();
