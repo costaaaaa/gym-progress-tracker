@@ -20,7 +20,7 @@ import PeriodChips from './body/PeriodChips';
 import WeightCard from './body/WeightCard';
 import MeasureCard from './body/MeasureCard';
 import BodyHistory from './body/BodyHistory';
-import LoadError from './progress/LoadError';
+import LoadError from '../components/LoadError';
 import NewMeasurementDialog from './body/NewMeasurementDialog';
 import { BODY_COMPOSITION_SERIES, CIRCUMFERENCE_SERIES } from './body/series';
 

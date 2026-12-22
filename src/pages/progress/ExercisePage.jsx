@@ -9,7 +9,7 @@ import useExerciseProgress from './useExerciseProgress';
 import { formatValue, groupLabel } from './exerciseText';
 import ExerciseChart from './ExerciseChart';
 import ExerciseHistory from './ExerciseHistory';
-import LoadError from './LoadError';
+import LoadError from '../../components/LoadError';
 import PercentTable from '../../components/PercentTable';
 import SettingDialog from '../../components/SettingDialog';
 import { NEUTRAL_OUTLINED } from '../../utils/buttonStyles';
