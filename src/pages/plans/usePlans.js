@@ -134,37 +134,20 @@ export default function usePlans() {
     return null;
   }, []);
 
+  // La scheda e i suoi giorni partono in una sola richiesta: il server crea tutto o niente, così un errore non lascia una scheda
+  // senza giorni e riprovare non ne crea una seconda. Nessun tempo massimo: la richiesta non è ripetibile (utils/requestTimeout.js).
   const createPlan = async ({ name, description }, numDays) => {
     try {
+      const days = Array.from({ length: numDays }, (_, i) => ({ name: t('plans.day_default', { n: i + 1 }) }));
       const response = await fetch(`${API_BASE_URL}api/workout/create_plan.php`, {
         method: 'POST',
         headers: JSON_HEADERS,
-        body: JSON.stringify({ name, description })
+        body: JSON.stringify({ name, description, days })
       });
 
       const data = await response.json();
       if (!response.ok) {
         throw new Error(data.message || t('plans.msg.create_error'));
-      }
-
-      const daysToCreate = Array.from({ length: numDays }, (_, i) => ({
-        name: t('plans.day_default', { n: i + 1 }),
-        exercises: []
-      }));
-
-      // Create workout days
-      const daysResponse = await fetch(`${API_BASE_URL}api/workout/create_days.php`, {
-        method: 'POST',
-        headers: JSON_HEADERS,
-        body: JSON.stringify({
-          plan_id: data.plan.id,
-          days: daysToCreate
-        })
-      });
-
-      const daysData = await daysResponse.json();
-      if (!daysResponse.ok) {
-        throw new Error(daysData.message || t('plans.msg.create_days_error'));
       }
 
       fetchWorkoutPlans();

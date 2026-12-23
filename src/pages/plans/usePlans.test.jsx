@@ -313,26 +313,58 @@ describe('updateExercise: salvataggio riuscito', () => {
 });
 
 describe('createPlan', () => {
-  const answer = (daysStatus) => vi.fn((url) => Promise.resolve(
-    String(url).includes('create_plan.php') ? json({ plan: { id: 9 } }, 201)
-      : String(url).includes('create_days.php') ? json({ message: 'no' }, daysStatus)
-        : json({ records: [] }),
+  // La scheda e i suoi giorni partono in una sola richiesta a create_plan.php (tutto o niente, lo decide il server)
+  const answer = (createResponse) => vi.fn((url) => Promise.resolve(
+    String(url).includes('create_plan.php') ? createResponse() : json({ records: [] }),
   ));
+  const bodyOf = ([, init]) => JSON.parse(init.body);
 
-  it('restituisce l\'id della scheda creata', async () => {
-    vi.stubGlobal('fetch', answer(201));
+  it('manda una sola richiesta a create_plan.php con i giorni di nome predefinito e nessuna a create_days.php', async () => {
+    vi.stubGlobal('fetch', answer(() => json({ plan: { id: 9 }, days: [] }, 201)));
     const { result } = await mounted();
+    await act(async () => { await result.current.createPlan({ name: 'A', description: 'd' }, 3); });
+    expect(callsTo('create_plan.php')).toHaveLength(1);
+    expect(callsTo('create_days.php')).toHaveLength(0);
+    expect(bodyOf(callsTo('create_plan.php')[0])).toEqual({
+      name: 'A',
+      description: 'd',
+      days: [{ name: 'Giorno 1' }, { name: 'Giorno 2' }, { name: 'Giorno 3' }],
+    });
+  });
+
+  it('restituisce l\'id della scheda creata e rilegge le schede', async () => {
+    vi.stubGlobal('fetch', answer(() => json({ plan: { id: 9 }, days: [] }, 201)));
+    const { result } = await mounted();
+    const reads = callsTo('read_plans.php').length;
     let id;
     await act(async () => { id = await result.current.createPlan({ name: 'A', description: '' }, 2); });
     expect(id).toBe(9);
+    expect(callsTo('read_plans.php')).toHaveLength(reads + 1);
   });
 
-  it('se i giorni non si creano restituisce null', async () => {
-    vi.stubGlobal('fetch', answer(400));
+  it('rete assente: avviso «Connessione non riuscita. Riprova.», null, e riprovando parte di nuovo una sola richiesta', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', answer(() => Promise.reject(new TypeError('Failed to fetch'))));
     const { result } = await mounted();
     let id;
     await act(async () => { id = await result.current.createPlan({ name: 'A', description: '' }, 2); });
     expect(id).toBeNull();
+    expect(result.current.snackbar.message).toBe('Connessione non riuscita. Riprova.');
+    expect(callsTo('create_plan.php')).toHaveLength(1);
+    await act(async () => { id = await result.current.createPlan({ name: 'A', description: '' }, 2); });
+    expect(id).toBeNull();
+    expect(callsTo('create_plan.php')).toHaveLength(2);
+    expect(callsTo('create_days.php')).toHaveLength(0);
+  });
+
+  it('il tetto (409): il testo del server e null', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', answer(() => json({ success: false, code: 'too_many_days', message: 'Una scheda può avere al massimo 4 giorni.' }, 409)));
+    const { result } = await mounted();
+    let id;
+    await act(async () => { id = await result.current.createPlan({ name: 'A', description: '' }, 2); });
+    expect(id).toBeNull();
+    expect(result.current.snackbar.message).toBe('Una scheda può avere al massimo 4 giorni.');
   });
 });
 
