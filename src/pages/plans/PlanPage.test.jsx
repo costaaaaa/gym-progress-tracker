@@ -630,6 +630,352 @@ describe('elimina giorno', () => {
   });
 });
 
+describe('aggiungi giorno', () => {
+  const ADD = 'Aggiungi giorno';
+  const addButton = () => screen.getByRole('button', { name: ADD });
+  const headings = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+  const body = () => JSON.parse(calls('create_days.php')[0][1].body);
+  const automatic = (days) => () => json({ weekly_goal: null, weekly_goal_default: days });
+  const created = (id, name, order, goal = 3) => () => json({ message: 'Giorni creati', days: [{ id, name, day_order: order }], weekly_goal: goal }, 201);
+  // Le schede come le rilegge il server dopo l'aggiunta
+  const reread = (plan, id, name, order) => () => json({ records: [{ ...plan, days: [...plan.days, { id, name, day_order: order, exercises: [] }] }] });
+  const sevenDays = Array.from({ length: 7 }, (_, i) => day(101 + i));
+  const alerts = () => screen.queryAllByRole('alert').map((a) => a.textContent);
+  const postCount = () => calls('create_days.php').length;
+  afterEach(() => vi.restoreAllMocks());
+
+  describe('il comando', () => {
+    it('compare solo con «Modifica» acceso', async () => {
+      await mount([mk(1)]);
+      expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+      startEdit();
+      expect(addButton()).toBeTruthy();
+      fireEvent.click(toggle());
+      expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+    });
+
+    it('sta dopo l\'ultimo giorno e prima dei comandi della scheda, bordato e con il «+» davanti', async () => {
+      await mount([mk(1)]);
+      startEdit();
+      const lastDay = screen.getByRole('button', { name: 'Elimina giorno Giorno 102' });
+      const planControl = screen.getByRole('button', { name: 'Modifica nome e descrizione' });
+      expect(lastDay.compareDocumentPosition(addButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(addButton().compareDocumentPosition(planControl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(addButton().classList.contains('MuiButton-outlined')).toBe(true);
+      expect(addButton().querySelector('[data-testid="AddIcon"]')).toBeTruthy();
+      expect(parseFloat(getComputedStyle(addButton()).minHeight)).toBeGreaterThanOrEqual(44);
+    });
+
+    it('in una scheda in sola lettura non c\'è', async () => {
+      await mount([mk(1, { read_only: true, read_only_reason: 'plans_over_limit' })]);
+      startEdit();
+      expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+    });
+
+    it('con i giorni al tetto del livello gratuito è spento e sotto dice il tetto, che Plus e Pro lo alzano e il link al confronto', async () => {
+      await mount([mk(1, { days: [day(101), day(102), day(103), day(104)] })]);
+      startEdit();
+      const button = addButton();
+      expect(button.disabled).toBe(true);
+      const line = document.getElementById(button.getAttribute('aria-describedby'));
+      expect(line.textContent).toBe('Una scheda può avere al massimo 4 giorni. Con Plus o Pro il limite è più alto.');
+      expect(screen.getByRole('link', { name: 'Confronta i piani' })).toBeTruthy();
+    });
+
+    it('al tetto di Plus e Pro (14) dice il tetto, senza il livello superiore né il link', async () => {
+      const days = Array.from({ length: 14 }, (_, i) => day(101 + i));
+      await mount([mk(1, { days })], { user: PRO });
+      startEdit();
+      const button = addButton();
+      expect(button.disabled).toBe(true);
+      expect(document.getElementById(button.getAttribute('aria-describedby')).textContent).toBe('Una scheda può avere al massimo 14 giorni.');
+      expect(screen.queryByText(/Con Plus o Pro/)).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Confronta i piani' })).toBeNull();
+    });
+
+    it('sotto il tetto è acceso e non ha nessuna riga', async () => {
+      await mount([mk(1, { days: [day(101), day(102), day(103)] })]);
+      startEdit();
+      expect(addButton().disabled).toBe(false);
+      expect(addButton().hasAttribute('aria-describedby')).toBe(false);
+      expect(screen.queryByText(/al massimo/)).toBeNull();
+    });
+
+    it('senza i limiti dell\'account è acceso: decide il server', async () => {
+      await mount([mk(1, { days: [day(101), day(102), day(103), day(104), day(105)] })], { user: { success: false } });
+      startEdit();
+      expect(addButton().disabled).toBe(false);
+    });
+
+    it('al tetto il tocco non manda nessuna richiesta', async () => {
+      await mount([mk(1, { days: [day(101), day(102), day(103), day(104)] })]);
+      startEdit();
+      fireEvent.click(addButton());
+      await act(async () => {});
+      expect(postCount()).toBe(0);
+    });
+  });
+
+  describe('su una scheda non attiva', () => {
+    const plan = mk(2);
+
+    it('manda una sola richiesta con il nome «Giorno 3» e senza keep_weekly_goal, senza leggere l\'obiettivo', async () => {
+      await mount([plan], { path: '/schede/2' });
+      handlers['create_days.php'] = created(203, 'Giorno 3', 3);
+      handlers['read_plans.php'] = reread(plan, 203, 'Giorno 3', 3);
+      const userReads = calls('user/read.php').length;
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(postCount()).toBe(1));
+      expect(body()).toEqual({ plan_id: 2, days: [{ name: 'Giorno 3' }] });
+      expect(calls('user/read.php')).toHaveLength(userReads);
+      expect(await screen.findByText('Giorno aggiunto.')).toBeTruthy();
+      expect(headings()).toEqual(['Giorno 201', 'Giorno 202', 'Giorno 3']);
+    });
+
+    it('con «Giorno 1» e «Giorno 3» già presenti il nuovo è «Giorno 4»', async () => {
+      const gap = mk(2, { days: [day(201, 'Giorno 1'), day(202, 'Giorno 3')] });
+      await mount([gap], { path: '/schede/2' });
+      handlers['create_days.php'] = created(203, 'Giorno 4', 3);
+      handlers['read_plans.php'] = reread(gap, 203, 'Giorno 4', 3);
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(postCount()).toBe(1));
+      expect(body().days).toEqual([{ name: 'Giorno 4' }]);
+    });
+
+    it('il giorno compare dalla risposta anche se la rilettura cade, senza nessun errore', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([plan], { path: '/schede/2' });
+      handlers['create_days.php'] = created(203, 'Giorno 3', 3);
+      handlers['read_plans.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
+      startEdit();
+      fireEvent.click(addButton());
+      expect(await screen.findByText('Giorno aggiunto.')).toBeTruthy();
+      await waitFor(() => expect(calls('read_plans.php').length).toBeGreaterThan(1));
+      await act(async () => {});
+      expect(headings()).toEqual(['Giorno 201', 'Giorno 202', 'Giorno 3']);
+      expect(alerts()).toEqual(['Giorno aggiunto.']);
+    });
+
+    it('un rifiuto del server (409) mostra il suo testo e non aggiunge nessun giorno', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([plan], { path: '/schede/2' });
+      handlers['create_days.php'] = () => json({ success: false, code: 'too_many_days', message: 'Troppi giorni per questa scheda.' }, 409);
+      startEdit();
+      fireEvent.click(addButton());
+      expect((await screen.findByRole('alert')).textContent).toContain('Troppi giorni per questa scheda.');
+      expect(headings()).toEqual(['Giorno 201', 'Giorno 202']);
+    });
+
+    it('la rete che cade dà l\'errore di rete e nessun giorno', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([plan], { path: '/schede/2' });
+      handlers['create_days.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
+      startEdit();
+      fireEvent.click(addButton());
+      expect((await screen.findByRole('alert')).textContent).toContain('Connessione non riuscita');
+      expect(headings()).toEqual(['Giorno 201', 'Giorno 202']);
+    });
+
+    it('un secondo tocco mentre la richiesta è in corso non ne manda un\'altra', async () => {
+      await mount([plan], { path: '/schede/2' });
+      let answer;
+      handlers['create_days.php'] = () => new Promise((resolve) => { answer = () => resolve(json({ days: [{ id: 203, name: 'Giorno 3', day_order: 3 }], weekly_goal: 2 }, 201)); });
+      handlers['read_plans.php'] = reread(plan, 203, 'Giorno 3', 3);
+      startEdit();
+      fireEvent.click(addButton());
+      fireEvent.click(addButton());
+      await act(async () => {});
+      expect(postCount()).toBe(1);
+      await act(async () => { answer(); });
+      expect(await screen.findByText('Giorno aggiunto.')).toBeTruthy();
+      expect(postCount()).toBe(1);
+    });
+  });
+
+  describe('su una scheda attiva', () => {
+    const plan = mk(1);
+    const open = async (records, goal) => {
+      await mount(records);
+      handlers['user/read.php'] = goal;
+      handlers['read_plans.php'] = reread(records[0], 103, 'Giorno 3', 3);
+      startEdit();
+      fireEvent.click(addButton());
+    };
+
+    it('con l\'obiettivo automatico che cambierebbe chiede cosa fare, senza mandare niente', async () => {
+      await open([plan], automatic(2));
+      const dialog = await screen.findByRole('dialog', { name: 'Obiettivo settimanale' });
+      expect(within(dialog).getByText('L\'obiettivo settimanale segue la scheda: da 2 a 3 allenamenti.')).toBeTruthy();
+      expect(within(dialog).getByRole('button', { name: 'Aggiungi e porta a 3' })).toBeTruthy();
+      expect(within(dialog).getByRole('button', { name: 'Aggiungi e resta a 2' })).toBeTruthy();
+      expect(postCount()).toBe(0);
+    });
+
+    it('«Aggiungi e porta a 3» manda la richiesta senza keep_weekly_goal e avvisa con l\'obiettivo', async () => {
+      await open([plan], automatic(2));
+      handlers['create_days.php'] = created(103, 'Giorno 3', 3, 3);
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi e porta a 3' }));
+      await waitFor(() => expect(postCount()).toBe(1));
+      expect(body()).toEqual({ plan_id: 1, days: [{ name: 'Giorno 3' }] });
+      expect(await screen.findByText('Giorno aggiunto. Obiettivo settimanale: 3 allenamenti.')).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(headings()).toEqual(['Giorno 101', 'Giorno 102', 'Giorno 3']);
+    });
+
+    it('«Aggiungi e resta a 2» manda keep_weekly_goal: true e avvisa che l\'obiettivo resta', async () => {
+      await open([plan], automatic(2));
+      handlers['create_days.php'] = created(103, 'Giorno 3', 3, 2);
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Aggiungi e resta a 2' }));
+      await waitFor(() => expect(postCount()).toBe(1));
+      expect(body()).toEqual({ plan_id: 1, days: [{ name: 'Giorno 3' }], keep_weekly_goal: true });
+      expect(await screen.findByText('Giorno aggiunto. Obiettivo settimanale: 2 allenamenti.')).toBeTruthy();
+    });
+
+    it('la X chiude la finestra senza aggiungere niente', async () => {
+      await open([plan], automatic(2));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Chiudi' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(postCount()).toBe(0);
+      expect(headings()).toEqual(['Giorno 101', 'Giorno 102']);
+    });
+
+    it('se il server rifiuta la finestra resta aperta e l\'errore si vede', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open([plan], automatic(2));
+      handlers['create_days.php'] = () => json({ success: false, code: 'plan_read_only', message: 'Scheda in sola lettura.' }, 409);
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi e resta a 2' }));
+      // la finestra è modale: l'avviso sta fuori dall'albero accessibile finché è aperta
+      expect(await screen.findByText('Scheda in sola lettura.')).toBeTruthy();
+      expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aggiungi e resta a 2' }).disabled).toBe(false);
+    });
+
+    it('con un obiettivo scelto non chiede niente e aggiunge subito', async () => {
+      await mount([plan]);
+      handlers['user/read.php'] = () => json({ weekly_goal: 4, weekly_goal_default: 2 });
+      handlers['create_days.php'] = created(103, 'Giorno 3', 3, 4);
+      handlers['read_plans.php'] = reread(plan, 103, 'Giorno 3', 3);
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(postCount()).toBe(1));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(body()).toEqual({ plan_id: 1, days: [{ name: 'Giorno 3' }] });
+    });
+
+    it('con 7 giorni (l\'obiettivo automatico è già fermo a 7) non legge l\'obiettivo e aggiunge subito', async () => {
+      const seven = mk(1, { days: sevenDays });
+      await mount([seven], { user: PRO });
+      handlers['create_days.php'] = created(108, 'Giorno 8', 8, 7);
+      handlers['read_plans.php'] = reread(seven, 108, 'Giorno 8', 8);
+      const userReads = calls('user/read.php').length;
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(postCount()).toBe(1));
+      expect(calls('user/read.php')).toHaveLength(userReads);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(body().days).toEqual([{ name: 'Giorno 8' }]);
+    });
+
+    it('se la lettura dell\'obiettivo cade avvisa e non aggiunge niente', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open([plan], () => Promise.reject(new TypeError('Failed to fetch')));
+      expect((await screen.findByRole('alert')).textContent).toContain('Connessione non riuscita');
+      expect(postCount()).toBe(0);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('un secondo tocco mentre l\'obiettivo si legge non apre due volte la scelta', async () => {
+      await mount([plan]);
+      let answer;
+      handlers['user/read.php'] = () => new Promise((resolve) => { answer = () => resolve(json({ weekly_goal: null, weekly_goal_default: 2 })); });
+      startEdit();
+      fireEvent.click(addButton());
+      fireEvent.click(addButton());
+      await act(async () => { answer(); });
+      expect(await screen.findAllByRole('dialog')).toHaveLength(1);
+      expect(calls('user/read.php')).toHaveLength(2);
+    });
+  });
+
+  describe('«Elimina giorno» sulla scheda attiva', () => {
+    const openDelete = async (records, goal) => {
+      await mount(records);
+      handlers['user/read.php'] = goal;
+      startEdit();
+      fireEvent.click(screen.getAllByRole('button', { name: /^Elimina giorno/ })[0]);
+      const dialog = await screen.findByRole('dialog');
+      await within(dialog).findByText('Gli allenamenti già fatti restano nella cronologia.');
+      await act(async () => {});
+      return dialog;
+    };
+    const threeDays = mk(1, { days: [day(101), day(102), day(103)] });
+
+    it('con l\'obiettivo automatico dice che passa da 3 a 2 allenamenti', async () => {
+      const dialog = await openDelete([threeDays], automatic(3));
+      expect(within(dialog).getByText('L\'obiettivo settimanale passa da 3 a 2 allenamenti.')).toBeTruthy();
+    });
+
+    it('da 2 giorni a 1 dice «1 allenamento»', async () => {
+      const dialog = await openDelete([mk(1)], automatic(2));
+      expect(within(dialog).getByText('L\'obiettivo settimanale passa da 2 a 1 allenamento.')).toBeTruthy();
+    });
+
+    it('con un obiettivo scelto non ne parla', async () => {
+      const dialog = await openDelete([threeDays], () => json({ weekly_goal: 4, weekly_goal_default: 3 }));
+      expect(within(dialog).queryByText(/L'obiettivo settimanale passa/)).toBeNull();
+    });
+
+    it('con più di 7 giorni (obiettivo fermo a 7) non ne parla e non legge l\'obiettivo', async () => {
+      const nine = mk(1, { days: Array.from({ length: 9 }, (_, i) => day(101 + i)) });
+      await mount([nine], { user: PRO });
+      const userReads = calls('user/read.php').length;
+      startEdit();
+      fireEvent.click(screen.getAllByRole('button', { name: /^Elimina giorno/ })[0]);
+      const dialog = await screen.findByRole('dialog');
+      await within(dialog).findByText('Gli allenamenti già fatti restano nella cronologia.');
+      expect(calls('user/read.php')).toHaveLength(userReads);
+      expect(within(dialog).queryByText(/L'obiettivo settimanale passa/)).toBeNull();
+    });
+
+    it('con la lettura che cade la conferma resta com\'era, senza errori', async () => {
+      const dialog = await openDelete([threeDays], () => Promise.reject(new TypeError('Failed to fetch')));
+      expect(within(dialog).queryByText(/L'obiettivo settimanale passa/)).toBeNull();
+      expect(within(dialog).getByRole('button', { name: 'Elimina' }).disabled).toBe(false);
+      expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    });
+
+    it('su una scheda non attiva non legge l\'obiettivo e non ne parla', async () => {
+      await mount([mk(2)], { path: '/schede/2' });
+      const userReads = calls('user/read.php').length;
+      startEdit();
+      fireEvent.click(screen.getAllByRole('button', { name: /^Elimina giorno/ })[0]);
+      const dialog = await screen.findByRole('dialog');
+      await within(dialog).findByText('Gli allenamenti già fatti restano nella cronologia.');
+      expect(calls('user/read.php')).toHaveLength(userReads);
+      expect(within(dialog).queryByText(/L'obiettivo settimanale passa/)).toBeNull();
+    });
+  });
+
+  it('in inglese i testi sono tradotti', async () => {
+    await i18n.changeLanguage('en');
+    try {
+      await mount([mk(1)]);
+      handlers['user/read.php'] = automatic(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add day' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Weekly goal' });
+      expect(within(dialog).getByText('The weekly goal follows your plan: from 2 to 3 workouts.')).toBeTruthy();
+      expect(within(dialog).getByRole('button', { name: 'Add and raise to 3' })).toBeTruthy();
+      expect(within(dialog).getByRole('button', { name: 'Add and stay at 2' })).toBeTruthy();
+    } finally {
+      await i18n.changeLanguage('it');
+    }
+  });
+});
+
 describe('elimina scheda', () => {
   const CRONOLOGIA = 'Gli allenamenti già fatti restano nella cronologia.';
   const obiettivo = (n) => `L'obiettivo della settimana tornerà a quello predefinito (${n} allenamenti).`;

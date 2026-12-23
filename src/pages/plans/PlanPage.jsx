@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Grid, Snackbar, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import { useNavigate, useParams } from 'react-router-dom';
 import BackArrow from '../../components/BackArrow';
 import { useTranslation } from 'react-i18next';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { useSnackbarAboveBar } from '../../hooks/useSnackbarAboveBar';
 import ExerciseDialog from '../../components/ExerciseDialog';
+import ButtonSpinner from '../../components/ButtonSpinner';
+import LockedRow from '../../components/LockedRow';
 import LoadError from '../../components/LoadError';
 import { requestErrorText } from '../../utils/requestError';
 import { ACTIONS_ROW, DANGER_TEXT, NEUTRAL_OUTLINED, TITLE_ROW_BUTTON, flushTextButtonInActionsRowOnPage } from '../../utils/buttonStyles';
@@ -17,6 +20,7 @@ import ReadOnlyNotice, { readOnlyNoticeReason } from './ReadOnlyNotice';
 import EditPlanDialog from './EditPlanDialog';
 import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
+import AddDayGoalDialog from './AddDayGoalDialog';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 
@@ -29,7 +33,8 @@ const PlanPage = () => {
   const navigate = useNavigate();
   const {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify, readGoalAfterDelete,
-    updatePlan, activatePlan, deletePlan, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
+    readGoalBeforeAddDay, readGoalBeforeDeleteDay,
+    updatePlan, activatePlan, deletePlan, addDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const plan = workoutPlans.find((p) => String(p.id) === id);
   usePageMeta(plan?.name ?? t('nav.plans'), t('plans.meta.description'));
@@ -65,6 +70,16 @@ const PlanPage = () => {
   const [openExerciseDialog, setOpenExerciseDialog] = useState(false);
   const [selectedDayIndex, setSelectedDayIndex] = useState(null);
   const closeEditTimer = useRef();
+
+  // «Aggiungi giorno»: sulla scheda attiva con l'obiettivo automatico che cambierebbe si apre prima la scelta
+  // (AddDayGoalDialog), che a finestra chiusa tiene la sua `goalChoice` ancora 200 ms, a dissolvenza finita. Il tocco
+  // vale una volta finché la lettura o la richiesta sono in corso (`addDayBusy` risponde subito, `addingDay` si vede).
+  const [goalChoice, setGoalChoice] = useState(null);
+  const [openGoalDialog, setOpenGoalDialog] = useState(false);
+  const [addingDay, setAddingDay] = useState(false);
+  const addDayBusy = useRef(false);
+  const closeGoalTimer = useRef();
+  const dayLimitId = useId();
 
   const handleOpenEditPlanDialog = () => {
     setPlanToEdit(plan);
@@ -128,6 +143,33 @@ const PlanPage = () => {
     setOpenExerciseDialog(true);
   };
 
+  const handleAddDay = async () => {
+    if (addDayBusy.current) return;
+    addDayBusy.current = true;
+    setAddingDay(true);
+    try {
+      if (plan.is_active) {
+        const choice = await readGoalBeforeAddDay(plan.days.length);
+        if (choice === undefined) return; // lettura non riuscita: già avvisato, non si aggiunge niente
+        if (choice) {
+          clearTimeout(closeGoalTimer.current);
+          setGoalChoice(choice);
+          setOpenGoalDialog(true);
+          return;
+        }
+      }
+      await addDay(plan);
+    } finally {
+      addDayBusy.current = false;
+      setAddingDay(false);
+    }
+  };
+
+  const handleCloseGoalDialog = () => {
+    setOpenGoalDialog(false);
+    closeGoalTimer.current = setTimeout(() => setGoalChoice(null), 200);
+  };
+
   // Il Focus si apre con il giorno scelto già selezionato
   const handleStart = (day) => navigate('/focus', { state: { suggestedDayId: day.id } });
 
@@ -135,6 +177,8 @@ const PlanPage = () => {
   const readOnly = !!plan?.read_only;
   const noticeReason = plan && readOnlyNoticeReason(plan);
   const active = !!plan?.is_active;
+  const dayLimit = account.limits?.days_per_plan;
+  const atDayLimit = dayLimit != null && (plan?.days?.length ?? 0) >= dayLimit;
 
   return (
     <Box sx={{ pb: 3 }}>
@@ -189,6 +233,32 @@ const PlanPage = () => {
             ))}
           </Grid>
 
+          {editing && !readOnly && (
+            <Box sx={{ mt: 2.5 }}>
+              <Button
+                variant="outlined"
+                color="inherit"
+                startIcon={addingDay ? <ButtonSpinner /> : <AddIcon />}
+                onClick={handleAddDay}
+                disabled={atDayLimit}
+                aria-describedby={atDayLimit ? dayLimitId : undefined}
+                aria-busy={addingDay || undefined}
+                sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600 }}
+              >
+                {t('plans.add_day')}
+              </Button>
+              {atDayLimit && (isFree ? (
+                <LockedRow sx={{ mt: 1.5, mb: 0 }}>
+                  <span id={dayLimitId}>{t('plans.day_limit', { max: dayLimit })} {t('plans.day_limit_free')}</span>
+                </LockedRow>
+              ) : (
+                <Typography id={dayLimitId} sx={{ mt: 1.5, fontSize: '1rem', color: 'text.secondary', lineHeight: 1.5 }}>
+                  {t('plans.day_limit', { max: dayLimit })}
+                </Typography>
+              ))}
+            </Box>
+          )}
+
           {editing && (
             <Box sx={{ ...ACTIONS_ROW, mt: 3 }}>
               <Button variant="outlined" onClick={handleOpenEditPlanDialog} sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600 }}>
@@ -212,6 +282,15 @@ const PlanPage = () => {
             onClose={() => setDayToDelete(null)}
             onDelete={deleteDay}
             features={account.features}
+            goalDays={active ? plan.days.length : null}
+            readGoalBeforeDeleteDay={readGoalBeforeDeleteDay}
+          />
+
+          <AddDayGoalDialog
+            open={openGoalDialog}
+            choice={goalChoice}
+            onClose={handleCloseGoalDialog}
+            onAdd={(keepGoal) => addDay(plan, { keepGoal, showGoal: true })}
           />
 
           <ExerciseDialog
