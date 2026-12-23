@@ -6,7 +6,7 @@ import { render, screen, within, fireEvent, waitFor, act } from '@testing-librar
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import PlanPage from './PlanPage';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
-import { json, colorOf, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../../test/dom';
+import { json, notJson, colorOf, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../../test/dom';
 import { plannedSets, times } from '../../test/plannedSets';
 import { unnamedControls } from '../../test/accessibleNames';
 import { mediaStyle } from '../../test/mediaStyle';
@@ -443,6 +443,24 @@ describe('modifica esercizio', () => {
     expect(body.planned_sets.filter((set) => set.kind === 'warmup')).toHaveLength(3);
     expect(body.planned_sets.filter((set) => set.kind === 'working')).toHaveLength(4);
     for (const key of ['sets', 'warmup_sets', 'reps', 'intensity_technique']) expect(body).not.toHaveProperty(key);
+  });
+
+  it('salvataggio riuscito e rilettura che cade: la finestra si chiude, a schermo i valori salvati e nessun errore', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await mount([forza]);
+    handlers['update_exercise.php'] = () => json({ success: true, workout_exercise: { ...forza.days[0].exercises[0], rest: 75 } });
+    handlers['read_plans.php'] = () => notJson();
+    startEdit();
+    fireEvent.click(screen.getAllByRole('button', { name: /^Modifica esercizio/ })[0]);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Recupero (s)'), { target: { value: '75' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salva modifiche' }));
+    await waitFor(() => expect(screen.getByText('4 × 6-8 · recupero: 75s')).toBeTruthy());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(calls('read_plans.php').length).toBeGreaterThan(1));
+    const alerts = screen.getAllByRole('alert').map((a) => a.textContent).join(' | ');
+    expect(alerts).toContain('Esercizio aggiornato con successo');
+    expect(alerts).not.toMatch(/Errore|Il server non risponde|Connessione/);
   });
 
   it('chiudere la modifica di un esercizio e aprire subito quella di un altro mostra le serie del secondo e permette di salvare', async () => {

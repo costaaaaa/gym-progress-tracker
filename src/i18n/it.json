@@ -838,7 +838,6 @@
   "plans.msg.saving_changes": "Salvataggio modifiche in corso...",
   "plans.msg.exercise_updated": "Esercizio aggiornato con successo",
   "plans.msg.saved_reload": "Modifiche salvate, ricarica la pagina se non vedi i cambiamenti",
-  "plans.msg.refetch_error": "Errore nel recupero dei dati aggiornati",
   "plans.msg.edit_exercise_error": "Errore nella modifica dell'esercizio",
   "plans.msg.order_updated": "Ordine degli esercizi aggiornato",
   "plans.msg.server_error": "Errore nel server",
