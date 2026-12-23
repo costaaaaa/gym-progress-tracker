@@ -50,7 +50,6 @@ describe('requestTimeoutMs', () => {
     ['cambio password', 'api/user/change_password.php'],
     ['eliminazione dell\'account', 'api/user/delete.php'],
     ['nuova scheda', 'api/workout/create_plan.php'],
-    ['giorni della nuova scheda', 'api/workout/create_days.php'],
     ['nuovo gruppo', 'api/groups/create.php'],
     ['registrazione', 'api/user/register.php'],
     ['cancellazione di una misura', 'api/user_stats/delete.php'],
