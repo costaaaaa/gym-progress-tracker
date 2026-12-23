@@ -1,12 +1,8 @@
 <?php
-// Crea una scheda. Corpo JSON: name (obbligatorio), description e is_active (facoltativi) e days (facoltativo).
-// Con days, un array non vuoto di { "name": "..." } (la forma di create_days.php), la scheda e i suoi giorni
-// nascono nella stessa transazione, con day_order da 1: o ci sono tutti o non c'è niente. Si controllano prima,
-// senza creare nulla, il tetto delle schede (409 too_many_plans) e quello dei giorni (409 too_many_days).
-// Risposte: 201 con message e plan (più days: id, name, day_order, se c'era days); 400 per name mancante
-// (workout.plan_create_incomplete) o days presente ma non un array non vuoto di oggetti con name testo non vuoto
-// (workout.days_create_incomplete); 503 workout.plan_create_failed se la creazione fallisce, anche a metà dei giorni.
-// Senza days la richiesta e la risposta sono quelle di sempre (i giorni si creano poi con create_days.php).
+// Crea una scheda. Corpo JSON: name (obbligatorio), description, is_active e days (facoltativi).
+// Con days (array non vuoto di { "name": "..." }, come in create_days.php) scheda e giorni nascono nella stessa
+// transazione: tutti o niente. Risposte: 201 message e plan (più days: id, name, day_order, se c'era days); 400 name
+// mancante o days malformato; 409 too_many_plans / too_many_days, controllati prima di creare; 503 se la creazione fallisce.
 include_once '../../config/cors_headers.php';
 
 include_once '../../config/database.php';
@@ -26,18 +22,17 @@ if (!empty($data->name)) {
     // days presente (anche null o vuoto) va validato; assente = la scheda senza giorni, come sempre
     $day_names = [];
     if (property_exists($data, 'days')) {
-        if (!is_array($data->days) || count($data->days) === 0) {
+        $days = is_array($data->days) ? $data->days : [];
+        foreach ($days as $day) {
+            if (is_object($day) && isset($day->name) && is_string($day->name) && trim($day->name) !== '') {
+                $day_names[] = $day->name;
+            }
+        }
+        // days vuoto, non array o con un elemento senza un nome di testo: non si crea niente
+        if (count($days) === 0 || count($day_names) !== count($days)) {
             http_response_code(400);
             echo json_encode(array("message" => t_server('workout.days_create_incomplete')));
             exit;
-        }
-        foreach ($data->days as $day) {
-            if (!is_object($day) || !isset($day->name) || !is_string($day->name) || trim($day->name) === '') {
-                http_response_code(400);
-                echo json_encode(array("message" => t_server('workout.days_create_incomplete')));
-                exit;
-            }
-            $day_names[] = $day->name;
         }
     }
 

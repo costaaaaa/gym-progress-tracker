@@ -133,7 +133,7 @@ class WorkoutPlan
             }
             $this->days = [];
             $workout_day = new WorkoutDay($this->conn);
-            foreach (array_values($day_names) as $index => $day_name) {
+            foreach ($day_names as $index => $day_name) {
                 $workout_day->plan_id = $this->id;
                 $workout_day->name = $day_name;
                 $workout_day->day_order = $index + 1;

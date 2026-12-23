@@ -67,6 +67,7 @@ echo "con days: scheda e giorni insieme\n";
 [$uid, $token] = newUser('conGiorni');
 [$code, $res] = createPlan($token, ['description' => 'd', 'days' => dayNames(['Giorno 1', 'Giorno 2', 'Giorno 3'])]);
 $planId = (int)($res['plan']['id'] ?? 0);
+$createdMessage = $res['message'] ?? null;
 check('201 con message, plan e days', $code === 201 && isset($res['message']) && $planId > 0 && ($res['plan']['name'] ?? '') === 'Scheda'
     && ($res['plan']['description'] ?? '') === 'd' && is_array($res['days'] ?? null), "codice $code: " . json_encode($res));
 check('la risposta ha i giorni con id, name e day_order da 1', count($res['days'] ?? []) === 3
@@ -85,8 +86,12 @@ check('gli id dei giorni in risposta sono quelli del database', $planId > 0 && c
 echo "senza days: come prima\n";
 [$uid, $token] = newUser('senzaGiorni');
 [$code, $res] = createPlan($token, ['description' => 'd']);
-check('201 con la sola risposta di sempre (message, plan) e nessun giorno creato', $code === 201 && array_keys($res ?? []) === ['message', 'plan']
-    && array_keys($res['plan'] ?? []) === ['id', 'name', 'description', 'is_active'] && planCount($uid) === 1 && dayCountOfUser($uid) === 0, "codice $code: " . json_encode($res));
+check('201 e nessun giorno creato', $code === 201 && planCount($uid) === 1 && dayCountOfUser($uid) === 0, "codice $code");
+// Il corpo esatto di sempre, valori e tipi compresi: solo l'id cambia da una scheda all'altra
+$sameId = $res['plan']['id'] ?? null;
+check('la risposta è quella di sempre: message e plan (id, name, description, is_active), niente days',
+    $res === ['message' => $createdMessage, 'plan' => ['id' => $sameId, 'name' => 'Scheda', 'description' => 'd', 'is_active' => '1']]
+    && is_string($sameId) && (int)$sameId > 0, json_encode($res));
 
 echo "tetti: niente creato\n";
 [$uid, $token] = newUser('tettoGiorni');
