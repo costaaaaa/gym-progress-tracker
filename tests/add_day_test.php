@@ -166,12 +166,39 @@ foreach (['plus' => 'adLockPlus', 'free' => 'adLockFree'] as $tier => $name) {
     }
 }
 
+echo "Un'eliminazione non ancora confermata\n";
+// Un'altra connessione fa quello che fa WorkoutDay::delete() (blocca il giorno e i giorni della scheda, cancella,
+// rinumera) e non conferma: la richiesta aspetta e, a conferma avvenuta, vede i giorni rimasti (nessun buco
+// nell'ordine, e il tetto non conta il giorno eliminato)
+foreach (['plus' => ['adDelPlus', 3], 'free' => ['adDelFree', 4]] as $tier => [$name, $present]) {
+    $u = newUser($name, $tier);
+    $plan = newPlan($u['id'], array_slice(['A', 'B', 'C', 'D'], 0, $present));
+    $ids = array_map('intval', array_column(rows("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order", [$plan]), 'id'));
+    $holder->beginTransaction();
+    $holder->prepare("SELECT plan_id FROM gym_workout_days WHERE id = ? FOR UPDATE")->execute([$ids[1]]);
+    $holder->prepare("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE")->execute([$plan]);
+    $holder->prepare("DELETE FROM gym_workout_days WHERE id = ?")->execute([$ids[1]]);
+    foreach (array_slice($ids, 2) as $i => $id) {
+        $holder->prepare("UPDATE gym_workout_days SET day_order = ? WHERE id = ?")->execute([$i + 2, $id]);
+    }
+    $pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $plan, 'days' => [['name' => 'Dopo']]], $u);
+    sleep(2);
+    check("$tier: con l'eliminazione non confermata la richiesta aspetta: dall'altra connessione i giorni sono ancora $present", dayCount($plan) === $present, 'giorni ' . dayCount($plan));
+    $holder->commit();
+    [$code, $res] = waitPost($pending);
+    $remaining = array_values(array_diff(array_slice(['A', 'B', 'C', 'D'], 0, $present), ['B']));
+    $expected = array_map(fn($n, $i) => [$n, $i + 1], $remaining, array_keys($remaining));
+    $expected[] = ['Dopo', $present];
+    check("$tier: eliminato il secondo e confermato, il giorno nuovo è in fondo e gli ordini sono 1.." . $present, $code === 201 && daysOf($plan) === $expected, "codice $code: " . json_encode(daysOf($plan)) . ' atteso ' . json_encode($expected));
+}
+
 echo "Tetto del livello\n";
 $f = newUser('adF');
 $plan = newPlan($f['id'], ['A', 'B', 'C', 'D']);
 [$code, $res] = addDays($f, $plan, ['E']);
-check('Gratis con 4 giorni: il quinto è 409 too_many_days, limit 4, testo del Gratis', $code === 409 && ($res['code'] ?? '') === 'too_many_days' && ($res['limit'] ?? 0) === 4
-    && ($res['message'] ?? '') === 'Una scheda può avere al massimo 4 giorni. Con Plus o Pro il limite è più alto.', "codice $code: " . json_encode($res));
+ksort($res);
+check('Gratis con 4 giorni: il quinto è 409 con il corpo intero (success, code, limit 4, testo del Gratis)', $code === 409
+    && $res === ['code' => 'too_many_days', 'limit' => 4, 'message' => 'Una scheda può avere al massimo 4 giorni. Con Plus o Pro il limite è più alto.', 'success' => false], "codice $code: " . json_encode($res));
 check('Gratis con 4 giorni: niente creato', dayCount($plan) === 4);
 [$code, $res] = addDays($f, newPlan($f['id'], ['A', 'B', 'C']), ['D', 'E']);
 check('Gratis con 3 giorni + 2: tutta la richiesta o niente (409)', $code === 409 && ($res['code'] ?? '') === 'too_many_days', "codice $code: " . json_encode($res));
@@ -180,7 +207,9 @@ $plan = newPlan($g['id'], array_map(fn($n) => "G$n", range(1, 13)));
 [$code] = addDays($g, $plan, ['G14']);
 check('Plus con 13 giorni: il quattordicesimo è 201', $code === 201 && dayCount($plan) === 14, "codice $code");
 [$code, $res] = addDays($g, $plan, ['G15']);
-check('Plus con 14 giorni: il quindicesimo è 409 con limit 14', $code === 409 && ($res['limit'] ?? 0) === 14 && dayCount($plan) === 14, "codice $code: " . json_encode($res));
+ksort($res);
+check('Plus con 14 giorni: il quindicesimo è 409 con il corpo intero (limit 14, testo senza il livello superiore)', $code === 409 && dayCount($plan) === 14
+    && $res === ['code' => 'too_many_days', 'limit' => 14, 'message' => 'Una scheda può avere al massimo 14 giorni.', 'success' => false], "codice $code: " . json_encode($res));
 
 echo "Sola lettura e proprietà\n";
 $h = newUser('adH');

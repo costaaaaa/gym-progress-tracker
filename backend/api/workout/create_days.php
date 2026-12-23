@@ -1,15 +1,17 @@
 <?php
 // Aggiunge giorni a una scheda. Corpo JSON: plan_id e days (array non vuoto di { "name": "..." }, il nome è di
 // testo e non vuoto), più il campo facoltativo keep_weekly_goal. I giorni nuovi vanno dopo l'ultimo presente
-// (day_order da MAX + 1; da 1 se la scheda è vuota), nell'ordine dato. La scheda è bloccata nella transazione:
-// due richieste insieme non prendono lo stesso ordine né superano il tetto del livello.
+// (day_order da MAX + 1; da 1 se la scheda è vuota), nell'ordine dato. La scheda e i suoi giorni sono bloccati nella
+// transazione (il conteggio e l'ultimo ordine si leggono con una lettura che blocca, quindi dopo le eliminazioni in
+// corso): due richieste insieme non prendono lo stesso ordine né superano il tetto del livello, e un'eliminazione non
+// ancora confermata non lascia un buco nell'ordine. Il livello si legge una volta sola, per il tetto e per il rifiuto.
 // Due modi d'uso: i client che creano la scheda con due richieste la chiamano su una scheda vuota (ordini 1..N,
 // risposta di sempre); la pagina della scheda ci aggiunge un giorno a una scheda che ne ha già.
 // keep_weekly_goal: true = se aggiungere i giorni cambierebbe l'obiettivo settimanale automatico (scheda attiva,
 // nessun obiettivo scelto in vigore), resta quello di prima, fissato da questa settimana
 // (keep_weekly_goal_for_new_days, lib/workout_gamification.php). Negli altri casi il campo è ignorato.
 // Risposte: 201 message, days (id, name, day_order) e weekly_goal (l'obiettivo in vigore dopo l'operazione);
-// 400 plan_id o days mancanti, days vuoto o con un nome mancante o non di testo; 404 scheda non dell'utente;
+// 400 plan_id o days mancanti, days vuoto o con un nome mancante, vuoto (o di soli spazi) o non di testo; 404 scheda non dell'utente;
 // 409 plan_read_only o too_many_days; 503 se la creazione fallisce (non resta niente).
 include_once '../../config/cors_headers.php';
 
@@ -51,14 +53,20 @@ if ($day_names !== null) {
             $db->rollBack();
             api_not_found();
         }
-        $stmt = $db->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ?");
+        // Lettura che blocca (FOR UPDATE): aspetta un'eliminazione di giorno non ancora confermata (WorkoutDay::delete
+        // blocca i giorni e rinumera) e vede i valori confermati. L'ordine dei blocchi è scheda, poi giorni, come in
+        // WorkoutPlan::delete; delete() non prende mai la riga della scheda, quindi non si incrociano.
+        $stmt = $db->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ? FOR UPDATE");
         $stmt->execute([$plan_id]);
         list($present, $last_order) = array_map('intval', $stmt->fetch(PDO::FETCH_NUM));
 
-        // Tutta la richiesta o niente: giorni già presenti + nuovi non superano il tetto del livello
-        if ($present + count($day_names) > user_limits($db, $user_id)['days_per_plan']) {
+        // Tutta la richiesta o niente: giorni già presenti + nuovi non superano il tetto del livello. Il livello si legge
+        // una volta sola e il rifiuto parte da quel valore (stesso corpo di enforce_tier_limit)
+        $tier = user_tier($db, $user_id);
+        $max_days = tierLimits($tier)['days_per_plan'];
+        if ($present + count($day_names) > $max_days) {
             $db->rollBack();
-            enforce_tier_limit($db, $user_id, 'days_per_plan', $present, 'too_many_days', 'workout.too_many_days', count($day_names));
+            api_error(409, 'too_many_days', tier_limit_message($tier, 'workout.too_many_days', $max_days), array('limit' => $max_days));
         }
 
         if ($keep_weekly_goal) {

@@ -739,7 +739,8 @@ function user_limits($db, $user_id)
 // Gratis si usa la variante "<chiave>_free", che dice anche che con Plus o Pro il limite è più alto.
 // I tetti sono un argine all'abuso, non una regola di prodotto: sotto richieste contemporanee due
 // richieste possono superare il tetto di uno (limite accettato, senza transazioni né lock). Vale anche
-// per il tetto WorkoutExercise::MAX_PER_DAY.
+// per il tetto WorkoutExercise::MAX_PER_DAY. Fa eccezione il tetto dei giorni in workout/create_days.php,
+// che lo controlla da sé con la scheda e i suoi giorni bloccati nella transazione (stesso corpo di rifiuto).
 function enforce_tier_limit($db, $user_id, $limit_key, $count, $code, $message_key, $adding = 1)
 {
     $tier = user_tier($db, $user_id);
