@@ -822,7 +822,6 @@
   "plan_editor.error_min": "Un numero da 1 a 250, oppure lascia vuoto",
   "plans.msg.load_error": "Errore nel caricamento delle schede: {{message}}",
   "plans.msg.create_error": "Errore nella creazione della scheda",
-  "plans.msg.create_days_error": "Errore nella creazione dei giorni della scheda",
   "plans.msg.created": "Scheda creata con successo",
   "plans.msg.update_error": "Errore nell'aggiornamento della scheda",
   "plans.msg.updated": "Scheda aggiornata con successo",

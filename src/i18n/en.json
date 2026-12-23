@@ -822,7 +822,6 @@
   "plan_editor.error_min": "A number from 1 to 250, or leave empty",
   "plans.msg.load_error": "Error loading plans: {{message}}",
   "plans.msg.create_error": "Error creating the plan",
-  "plans.msg.create_days_error": "Error creating the plan's days",
   "plans.msg.created": "Plan created successfully",
   "plans.msg.update_error": "Error updating the plan",
   "plans.msg.updated": "Plan updated successfully",

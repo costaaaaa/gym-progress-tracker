@@ -261,15 +261,15 @@ describe('nuova scheda', () => {
     await i18n.changeLanguage(lang);
     try {
       await mount([mk(1)]);
-      handlers['create_plan.php'] = () => json({ plan: { id: 9 } }, 201);
-      handlers['create_days.php'] = () => json({ success: true }, 201);
+      handlers['create_plan.php'] = () => json({ plan: { id: 9 }, days: [] }, 201);
       fireEvent.click(screen.getAllByRole('button', { name: apri })[0]);
       const dialog = await screen.findByRole('dialog');
       expect(within(dialog).getByRole('combobox').textContent).toBe(uno);
       fireEvent.change(within(dialog).getByLabelText(nome), { target: { value: 'Nuova' } });
       fireEvent.click(within(dialog).getByRole('button', { name: crea }));
-      await waitFor(() => expect(calls('create_days.php')).toHaveLength(1));
-      expect(JSON.parse(calls('create_days.php')[0][1].body).days).toEqual([{ name: giorno, exercises: [] }]);
+      await waitFor(() => expect(calls('create_plan.php')).toHaveLength(1));
+      expect(JSON.parse(calls('create_plan.php')[0][1].body).days).toEqual([{ name: giorno }]);
+      expect(calls('create_days.php')).toHaveLength(0);
     } finally {
       await i18n.changeLanguage('it');
     }
@@ -277,14 +277,13 @@ describe('nuova scheda', () => {
 
   it('creata la scheda si va alla sua pagina, con «Modifica» già acceso', async () => {
     await mount([mk(1)]);
-    handlers['create_plan.php'] = () => json({ plan: { id: 9 } }, 201);
-    handlers['create_days.php'] = () => json({ success: true }, 201);
+    handlers['create_plan.php'] = () => json({ plan: { id: 9 }, days: [] }, 201);
     const dialog = await openNew();
     fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
     expect((await screen.findByTestId('pagina')).textContent).toBe('/schede/9 {"edit":true,"notice":"Scheda creata con successo"}');
-    expect(JSON.parse(calls('create_plan.php')[0][1].body)).toEqual({ name: 'Nuova', description: '' });
-    expect(JSON.parse(calls('create_days.php')[0][1].body).plan_id).toBe(9);
+    expect(JSON.parse(calls('create_plan.php')[0][1].body)).toEqual({ name: 'Nuova', description: '', days: [{ name: 'Giorno 1' }] });
+    expect(calls('create_days.php')).toHaveLength(0);
   });
 
   it('arrivando dall\'eliminazione di una scheda l\'avviso si vede una volta e lo stato si toglie', async () => {
@@ -298,10 +297,27 @@ describe('nuova scheda', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('se i giorni non si creano si resta sull\'elenco, con l\'avviso', async () => {
+  it('con la rete assente la finestra resta aperta, con l\'avviso, e riprovando parte una sola richiesta per volta', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     await mount([mk(1)]);
-    handlers['create_plan.php'] = () => json({ plan: { id: 9 } }, 201);
-    handlers['create_days.php'] = () => json({ message: 'Troppi giorni' }, 400);
+    handlers['create_plan.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
+    const dialog = await openNew();
+    fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
+    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(screen.queryByTestId('pagina')).toBeNull();
+    expect(calls('create_plan.php')).toHaveLength(1);
+    handlers['create_plan.php'] = () => json({ plan: { id: 9 }, days: [] }, 201);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
+    expect((await screen.findByTestId('pagina')).textContent).toContain('/schede/9');
+    expect(calls('create_plan.php')).toHaveLength(2);
+    expect(calls('create_days.php')).toHaveLength(0);
+  });
+
+  it('se il tetto dei giorni rifiuta la richiesta si resta sull\'elenco, con il testo del server', async () => {
+    await mount([mk(1)]);
+    handlers['create_plan.php'] = () => json({ success: false, code: 'too_many_days', message: 'Troppi giorni' }, 409);
     const dialog = await openNew();
     fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
