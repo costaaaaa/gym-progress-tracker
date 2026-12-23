@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/WorkoutDay.php';
+
 class WorkoutPlan
 {
     // Database connection and table name
@@ -109,9 +111,11 @@ class WorkoutPlan
     // Crea la scheda facendo in modo che l'utente abbia al massimo una scheda attiva.
     // $requested_active è la richiesta del client: true = attiva (le altre vengono disattivate),
     // false = non attiva, null = non richiesto: nasce attiva solo se l'utente non ne ha nessuna attiva.
-    public function createAtMostOneActive($requested_active)
+    // $day_names (facoltativo): i nomi dei giorni da creare nella stessa transazione, con day_order da 1. Scheda e
+    // giorni nascono insieme o non nasce niente; i giorni creati restano in $this->days (id, name, day_order).
+    public function createAtMostOneActive($requested_active, array $day_names = [])
     {
-        return $this->runLockedForUser("Create plan", function () use ($requested_active) {
+        return $this->runLockedForUser("Create plan", function () use ($requested_active, $day_names) {
             if ($requested_active === null) {
                 // Il lock dell'utente (runLockedForUser) non apre lo snapshot: il COUNT lo apre dopo averlo ottenuto
                 // (REPEATABLE READ) e quindi vede le creazioni e attivazioni già confermate.
@@ -124,7 +128,25 @@ class WorkoutPlan
                     $this->deactivateAllPlans();
                 }
             }
-            return $this->create();
+            if (!$this->create()) {
+                return false;
+            }
+            $this->days = [];
+            $workout_day = new WorkoutDay($this->conn);
+            foreach ($day_names as $index => $day_name) {
+                $workout_day->plan_id = $this->id;
+                $workout_day->name = $day_name;
+                $workout_day->day_order = $index + 1;
+                if (!$workout_day->create()) {
+                    return false;
+                }
+                $this->days[] = array(
+                    "id" => $workout_day->id,
+                    "name" => $workout_day->name,
+                    "day_order" => $workout_day->day_order
+                );
+            }
+            return true;
         });
     }
 
