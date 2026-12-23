@@ -62,7 +62,6 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   const [loadingExercises, setLoadingExercises] = useState(false);
   // L'errore dell'ultima lettura dell'elenco (null = nessuno): il testo si sceglie al render, nella lingua di quel momento
   const [loadError, setLoadError] = useState(null);
-  const groupSlotRef = useRef(null);
   // Numero dell'ultima lettura dell'elenco: la risposta di una lettura superata (riaperta la finestra, «Riprova») si scarta
   const readRef = useRef(0);
   const [inputValue, setInputValue] = useState('');
@@ -111,14 +110,6 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
 
   // Attrezzi presenti nel gruppo scelto, per il filtro
   const groupEquipment = [...new Set(exercises.map(ex => ex.equipment).filter(Boolean))];
-
-  // «Riprova» sparisce durante la lettura: prima il fuoco passa al riquadro della scelta del gruppo, che non sparisce. Nel browser la
-  // trappola del fuoco del Dialog lo riporterebbe comunque dentro la finestra, ma sul contenitore della finestra; così arriva vicino
-  // al contenuto, su un riquadro con un nome.
-  const retry = () => {
-    groupSlotRef.current?.focus();
-    fetchAllExercises();
-  };
 
   // Funzione per caricare tutti gli esercizi dal database
   const fetchAllExercises = async () => {
@@ -273,10 +264,11 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
       <DialogTitleWithClose onClose={onClose}>{t('exercise_dialog.title')}</DialogTitleWithClose>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-          <Box ref={groupSlotRef} role="group" aria-label={t('exercise_dialog.muscle_group')} tabIndex={-1} sx={FOCUS_RING}>
+          <Box role="group" aria-label={t('exercise_dialog.muscle_group')} tabIndex={-1} sx={FOCUS_RING}>
           {listPending ? loadingBox : loadError ? (
-            // I gruppi muscolari vengono dall'elenco: finché non arriva non si sceglie né si crea un esercizio
-            <LoadError message={requestErrorText(loadError, t, t('picker.load_error'))} onRetry={retry} />
+            // I gruppi muscolari vengono dall'elenco: finché non arriva non si sceglie né si crea un esercizio.
+            // «Riprova» sparisce durante la lettura: LoadError porta il fuoco su questo riquadro, che non sparisce
+            <LoadError message={requestErrorText(loadError, t, t('picker.load_error'))} onRetry={fetchAllExercises} />
           ) : (
           <FormControl fullWidth>
             <InputLabel id="exercise-muscle-group-label">{t('exercise_dialog.muscle_group')}</InputLabel>
