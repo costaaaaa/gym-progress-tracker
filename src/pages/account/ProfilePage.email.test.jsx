@@ -212,7 +212,7 @@ describe('«Annulla» del cambio in attesa, dentro la finestra «Email»', () =>
     await waitFor(() => expect(dialog.getByRole('status').textContent).toBe('Cambio di indirizzo annullato.'));
     expect(cancelCalls()).toHaveLength(1);
     expect(cancelCalls()[0].init.method).toBe('POST');
-    expect(auth.refreshEmailState).toHaveBeenCalled();
+    expect(auth.refreshEmailState).toHaveBeenCalledWith('', { pendingEmail: null });
     expect(dialog.getByRole('alert').textContent).toBe('');
     staysOpen();
     expect(dialog.queryByText('In attesa di conferma: nuovo@example.com')).toBeNull();

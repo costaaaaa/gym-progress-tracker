@@ -9,6 +9,8 @@ import ButtonSpinner from '../ButtonSpinner';
 // Attesa fra due invii: il server ne accetta uno ogni 2 minuti
 const RESEND_WAIT_SECONDS = 120;
 const CODE_LENGTH = 6;
+// «Già confermata» (409): l'account è confermato, degli indirizzi la risposta non dice nulla
+const ALREADY_CONFIRMED = { verified: true, blocked: false };
 
 // «1:30»: minuti e secondi, per l'attesa del nuovo codice
 export const formatWait = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -32,7 +34,8 @@ function useSecondsUntil(until) {
 // Campo del codice di 6 cifre arrivato per email, con «Conferma» e «Invia un nuovo codice». Lo stesso
 // componente sta nella finestra (EmailConfirmDialog) e nella schermata di blocco (EmailBlockedScreen).
 // `actions` sono bottoni in più, accanto agli altri (es. «Più tardi»).
-// onConfirmed({ email, changed }) parte a conferma avvenuta e stato già riletto.
+// onConfirmed({ email, changed }) parte a conferma avvenuta, con lo stato già aggiornato dalla risposta del server
+// (la rilettura può non riuscire: lo schermo non aspetta lei).
 const EmailCodeForm = ({ onConfirmed, actions, autoFocus = false }) => {
   const { t } = useTranslation();
   const { emailState, refreshEmailState } = useAuth();
@@ -53,9 +56,10 @@ const EmailCodeForm = ({ onConfirmed, actions, autoFocus = false }) => {
   const pendingEmail = emailState?.pendingEmail ?? null;
   const sentTo = pendingEmail ?? emailState?.email ?? '';
 
-  // `outcome`: il messaggio del server quando la conferma ha anche deciso il codice di registrazione
-  const done = async (email, changed, outcome) => {
-    await refreshEmailState(outcome);
+  // `outcome`: il messaggio del server quando la conferma ha anche deciso il codice di registrazione;
+  // `known`: i campi dello stato dell'email che la risposta ha già detto (vedi refreshEmailState)
+  const done = async (email, changed, known, outcome = '') => {
+    await refreshEmailState(outcome, known);
     setAnnounce(outcome || t('emailconfirm.done'));
     onConfirmed?.({ email, changed });
   };
@@ -79,9 +83,16 @@ const EmailCodeForm = ({ onConfirmed, actions, autoFocus = false }) => {
     const res = await confirmEmailCode(code);
     setConfirming(false);
     if (res.ok) {
-      await done(res.data.email ?? sentTo, pendingEmail !== null, res.data.signup_code ? res.data.message : '');
+      const email = res.data.email ?? sentTo;
+      // Con un codice di registrazione applicato, tier e tier_last_day descrivono l'account dopo la conferma
+      const applied = res.data.signup_code?.status === 'applied' ? res.data.signup_code : null;
+      const known = {
+        verified: true, email: email || null, pendingEmail: null, blocked: false, deadline: null, daysLeft: null,
+        ...(applied && { tierAfterConfirm: { tier: applied.tier, tier_last_day: applied.tier_last_day } }),
+      };
+      await done(email, pendingEmail !== null, known, res.data.signup_code ? res.data.message : '');
     } else if (res.data?.code === 'email_already_verified') {
-      await done(sentTo, false);
+      await done(sentTo, false, ALREADY_CONFIRMED);
     } else {
       setCodeError({
         code: res.status === 0 ? 'network' : res.data?.code,
@@ -105,7 +116,7 @@ const EmailCodeForm = ({ onConfirmed, actions, autoFocus = false }) => {
       setResendUntil(Date.now() + RESEND_WAIT_SECONDS * 1000);
       setAnnounce(t('emailconfirm.resent'));
     } else if (res.data?.code === 'email_already_verified') {
-      await done(sentTo, false);
+      await done(sentTo, false, ALREADY_CONFIRMED);
     } else if (res.data?.code === 'email_resend_wait') {
       setResendUntil(Date.now() + (res.data.retry_after ?? RESEND_WAIT_SECONDS) * 1000);
       setResendError('wait');
