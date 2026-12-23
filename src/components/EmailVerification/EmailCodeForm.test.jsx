@@ -75,7 +75,8 @@ describe('conferma', () => {
     await waitFor(() => expect(onConfirmed).toHaveBeenCalledTimes(1));
     expect(urlOf(0)).toContain('api/user/confirm_email.php');
     expect(bodyOf(0)).toEqual({ code: '123456' });
-    expect(auth.refreshEmailState).toHaveBeenCalled();
+    // Lo schermo segue la risposta: confermata, nessun cambio in attesa, nessuna scadenza, app sbloccata
+    expect(auth.refreshEmailState).toHaveBeenCalledWith('', { verified: true, email: 'mario@example.com', pendingEmail: null, blocked: false, deadline: null, daysLeft: null });
     expect(onConfirmed.mock.calls[0][0]).toMatchObject({ email: 'mario@example.com', changed: false });
   });
 
@@ -86,7 +87,11 @@ describe('conferma', () => {
     type('123456');
     confirm();
     await waitFor(() => expect(onConfirmed).toHaveBeenCalledTimes(1));
-    expect(auth.refreshEmailState).toHaveBeenCalledWith(message);
+    // tier e tier_last_day della risposta descrivono l'account dopo la conferma: arrivano allo schermo con lo stato
+    expect(auth.refreshEmailState).toHaveBeenCalledWith(message, {
+      verified: true, email: 'mario@example.com', pendingEmail: null, blocked: false, deadline: null, daysLeft: null,
+      tierAfterConfirm: { tier: 'plus', tier_last_day: '2027-02-15' },
+    });
   });
 
   it('codice di registrazione non applicato (posti finiti): anche qui vale il messaggio del server', async () => {
@@ -96,7 +101,8 @@ describe('conferma', () => {
     type('123456');
     confirm();
     await waitFor(() => expect(onConfirmed).toHaveBeenCalledTimes(1));
-    expect(auth.refreshEmailState).toHaveBeenCalledWith(message);
+    // Non applicato: il livello della risposta non è quello dell'account, nessun livello scritto
+    expect(auth.refreshEmailState).toHaveBeenCalledWith(message, expect.not.objectContaining({ tierAfterConfirm: expect.anything() }));
   });
 
   it('senza codice di registrazione non c\'è nessun esito speciale', async () => {
@@ -105,7 +111,7 @@ describe('conferma', () => {
     type('123456');
     confirm();
     await waitFor(() => expect(onConfirmed).toHaveBeenCalledTimes(1));
-    expect(auth.refreshEmailState).toHaveBeenCalledWith('');
+    expect(auth.refreshEmailState).toHaveBeenCalledWith('', expect.not.objectContaining({ tierAfterConfirm: expect.anything() }));
   });
 
   it('dopo un cambio di indirizzo in attesa dice che l\'indirizzo è cambiato', async () => {
@@ -116,6 +122,18 @@ describe('conferma', () => {
     confirm();
     await waitFor(() => expect(onConfirmed).toHaveBeenCalled());
     expect(onConfirmed.mock.calls[0][0]).toMatchObject({ email: 'nuovo@example.com', changed: true });
+    // L'indirizzo in attesa diventa quello dell'account
+    expect(auth.refreshEmailState).toHaveBeenCalledWith('', expect.objectContaining({ verified: true, email: 'nuovo@example.com', pendingEmail: null }));
+  });
+
+  it('risposta senza indirizzo: vale quello in attesa, se c\'era', async () => {
+    auth.emailState = { ...auth.emailState, verified: true, pendingEmail: 'nuovo@example.com' };
+    answers(reply(200, { success: true, email_verified: true }));
+    const { onConfirmed } = mount();
+    type('123456');
+    confirm();
+    await waitFor(() => expect(onConfirmed).toHaveBeenCalled());
+    expect(auth.refreshEmailState).toHaveBeenCalledWith('', expect.objectContaining({ email: 'nuovo@example.com', pendingEmail: null }));
   });
 
   it('con meno di 6 cifre non chiama il server e lo dice sul campo', () => {
@@ -216,7 +234,8 @@ describe('conferma', () => {
     type('111111');
     confirm();
     await waitFor(() => expect(onConfirmed).toHaveBeenCalled());
-    expect(auth.refreshEmailState).toHaveBeenCalled();
+    // Senza indirizzi: il 409 non dice nulla di quello dell'account
+    expect(auth.refreshEmailState).toHaveBeenCalledWith('', { verified: true, blocked: false });
   });
 
   it('un errore sconosciuto usa il messaggio del server, o uno generico senza rete', async () => {

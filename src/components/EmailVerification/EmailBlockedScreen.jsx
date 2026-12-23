@@ -14,8 +14,8 @@ import ChangeEmailDialog from './ChangeEmailDialog';
 
 // Dal giorno 8 senza email confermata il layout mostra questa schermata al posto di ogni pagina dell'app:
 // codice e reinvio (non in finestra), correzione dell'indirizzo, esporta i dati, elimina l'account, esci.
-// Sono le sole cose che il server accetta ancora. A conferma avvenuta lo stato si rilegge e il layout
-// rimette le pagine: l'app riparte senza ricaricare.
+// Sono le sole cose che il server accetta ancora. A conferma avvenuta lo stato si aggiorna con la risposta del
+// server (poi si rilegge) e il layout rimette le pagine: l'app riparte senza ricaricare.
 const EmailBlockedScreen = () => {
   const { t } = useTranslation();
   const { user, logout } = useAuth();

@@ -16,7 +16,7 @@ const TITLE_ID = 'email-change-title';
 
 // «Cambia indirizzo»: nuovo indirizzo e password. Account non confermato: l'indirizzo cambia subito; account
 // confermato: il nuovo resta «in attesa» finché non si scrive il codice. onChanged({ mode, email, pendingEmail })
-// parte a cambio accettato (stato già riletto); chi la usa apre la finestra del codice.
+// parte a cambio accettato (stato già aggiornato dalla risposta del server); chi la usa apre la finestra del codice.
 const ChangeEmailDialog = ({ open, onClose, onChanged }) => {
   const { t } = useTranslation();
   const { emailState, refreshEmailState } = useAuth();
@@ -58,7 +58,10 @@ const ChangeEmailDialog = ({ open, onClose, onChanged }) => {
     setBusy(false);
 
     if (res.ok) {
-      await refreshEmailState();
+      // «immediate»: il nuovo indirizzo è quello dell'account; «pending»: resta quello di prima e il nuovo è in attesa
+      await refreshEmailState('', res.data.mode === 'immediate'
+        ? { email: res.data.email ?? null, pendingEmail: null }
+        : { pendingEmail: res.data.pending_email ?? null });
       onClose();
       onChanged?.({ mode: res.data.mode, email: res.data.email ?? null, pendingEmail: res.data.pending_email ?? null });
       return;

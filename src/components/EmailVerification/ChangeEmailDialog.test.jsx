@@ -54,7 +54,8 @@ describe('Cambia indirizzo', () => {
     submit();
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith({ mode: 'immediate', email: 'nuovo@example.com', pendingEmail: null }));
     expect(onClose).toHaveBeenCalled();
-    expect(auth.refreshEmailState).toHaveBeenCalled();
+    // «immediate»: il nuovo indirizzo è quello dell'account, nessun cambio in attesa
+    expect(auth.refreshEmailState).toHaveBeenCalledWith('', { email: 'nuovo@example.com', pendingEmail: null });
     expect(String(fetchMock.mock.calls[0][0])).toContain('api/user/change_email.php');
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: 'Nuovo@Example.com', password: 'Segreta!2026' });
   });
@@ -65,6 +66,8 @@ describe('Cambia indirizzo', () => {
     fill();
     submit();
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith({ mode: 'pending', email: null, pendingEmail: 'nuovo@example.com' }));
+    // «pending»: l'indirizzo dell'account resta, il nuovo è in attesa
+    expect(auth.refreshEmailState).toHaveBeenCalledWith('', { pendingEmail: 'nuovo@example.com' });
   });
 
   it('indirizzo non valido: errore sul campo indirizzo, senza chiamare il server', () => {

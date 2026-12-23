@@ -27,6 +27,15 @@ const emailStateFrom = (data) => ({
   outcome: '',
 });
 
+// Attesa prima del secondo tentativo di leggere lo stato dell'email all'accesso
+const LOGIN_RETRY_MS = 5000;
+
+// Annulla il secondo tentativo di lettura dell'accesso: il timer già partito e quello che la prima lettura, ancora in corso, farebbe partire
+const cancelLoginRetry = (retry) => {
+  retry.session += 1;
+  clearTimeout(retry.timer);
+};
+
 // Scrive la copia dell'utente in localStorage e restituisce lo stesso valore, da usare dentro setUser: tutte le modifiche passano da qui
 const cacheUser = (next) => {
   localStorage.setItem('user', JSON.stringify(next));
@@ -55,21 +64,40 @@ export const AuthProvider = ({ children }) => {
   // E per i dischi (preferenze e scelte dei bilancieri)
   const platesSavedAt = useRef(0);
 
-  // Rilegge lo stato della conferma. Non fa mai uscire l'utente: se la lettura non riesce, resta lo stato di prima.
+  // Numero delle letture di read.php riuscite (anche se superate da una più nuova): il secondo tentativo dell'accesso non parte se nel frattempo ne è riuscita una
+  const readsOk = useRef(0);
+  // Secondo tentativo di lettura dell'accesso: numero dell'accesso in corso (cambia a ogni accesso e a ogni uscita) e timer
+  const loginRetry = useRef({ session: 0, timer: null });
+
+  // Rilegge lo stato della conferma. Non fa mai uscire l'utente: se la lettura non riesce, resta lo stato di prima (o quello che `known` ha scritto).
+  // Torna true se la lettura è riuscita (success), false se no.
   // `outcome`: il messaggio del server quando la conferma ha anche deciso il codice di registrazione («Plus attivo
   // fino al…»); resta solo nello stato letto adesso e sparisce alla rilettura successiva.
-  const refreshEmailState = useCallback((arg) => {
+  // `known`: i campi dello stato che la risposta di un'operazione riuscita (conferma, cambio o annullamento) ha già
+  // detto. Si scrivono subito, sopra lo stato di adesso, e poi parte sempre una lettura nuova (anche con una già in
+  // corso e anche senza messaggio): se riesce vale quello che dice il server, se fallisce resta quello che la risposta
+  // ha detto. Ogni scrittura riparte dallo stato senza `tierAfterConfirm`: resta solo se `known` lo porta. Senza uno
+  // stato già letto si scrive solo quando `known` dice se l'email è confermata (`verified`): per il resto non si
+  // saprebbe da dove partire (scadenza, giorni rimasti) e si lascia alla rilettura.
+  const refreshEmailState = useCallback((arg, known) => {
     // Usato anche come gestore di click: solo una stringa è un messaggio
     const outcome = typeof arg === 'string' ? arg : '';
-    if (refreshing.current && typeof arg !== 'string') return refreshing.current;
-    // Una lettura già in corso potrebbe essere precedente alla conferma: con un messaggio se ne fa una nuova e la vecchia non scrive più
-    // (se la nuova fallisce resta lo stato di prima: lo sistema la rilettura successiva)
+    if (refreshing.current && typeof arg !== 'string' && !known) return refreshing.current;
+    // Una lettura già in corso potrebbe essere precedente alla conferma: con un messaggio o con `known` se ne fa una nuova e la vecchia non scrive più
+    // (se la nuova fallisce resta quello che la risposta ha detto, o lo stato di prima: lo sistema la rilettura successiva)
     const mine = ++lastRead.current;
+    if (known) {
+      setEmailState((prev) => {
+        const base = prev ?? ('verified' in known ? emailStateFrom({}) : null);
+        return base ? { ...base, tierAfterConfirm: undefined, ...known, outcome } : prev;
+      });
+    }
     const run = (async () => {
       try {
         const response = await fetch(`${API_BASE_URL}api/user/read.php`, { method: 'GET', credentials: 'include' });
-        if (!response.ok) return;
+        if (!response.ok) return false;
         const data = await response.json();
+        if (data.success) readsOk.current += 1;
         if (data.success && mine === lastRead.current) {
           setEmailState({ ...emailStateFrom(data), outcome });
           // Campi di user riletti da read.php: il login risponde senza l'unità di peso (i moduli li porta già), senza la visibilità nei gruppi e senza gli strumenti della serie.
@@ -103,8 +131,10 @@ export const AuthProvider = ({ children }) => {
             return changed ? cacheUser({ ...prev, ...fresh }) : prev;
           });
         }
+        return data.success === true;
       } catch (error) {
         console.error('Errore lettura stato email:', error);
+        return false;
       } finally {
         if (refreshing.current === run) refreshing.current = null;
       }
@@ -166,12 +196,27 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem('isLoggedIn', 'true');
     setIsLoggedIn(true);
     setUser(userData);
-    // Il login risponde con id, username, lingua e moduli: lo stato della conferma si legge subito
-    refreshEmailState();
+    // Il login risponde con id, username, lingua e moduli: lo stato della conferma si legge subito.
+    // Se la lettura non riesce, un solo secondo tentativo dopo 5 secondi (niente testo a schermo): non parte se
+    // intanto si è usciti o un'altra lettura è riuscita
+    cancelLoginRetry(loginRetry.current);
+    const session = loginRetry.current.session;
+    const readsBefore = readsOk.current;
+    refreshEmailState().then((ok) => {
+      if (ok || session !== loginRetry.current.session) return;
+      loginRetry.current.timer = setTimeout(() => {
+        if (readsOk.current === readsBefore) refreshEmailState();
+      }, LOGIN_RETRY_MS);
+    });
   };
+
+  // Allo smontaggio il secondo tentativo dell'accesso non parte più
+  useEffect(() => () => cancelLoginRetry(loginRetry.current), []);
 
   // Chiude la sessione e porta al login
   const endSession = async (loginUrl) => {
+    // L'uscita annulla il secondo tentativo di lettura dell'accesso
+    cancelLoginRetry(loginRetry.current);
     try {
       // Chiamata al backend per distruggere la sessione
       await fetch(`${API_BASE_URL}api/user/logout.php`, {

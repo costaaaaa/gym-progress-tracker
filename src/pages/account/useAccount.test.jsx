@@ -112,6 +112,18 @@ describe('useAccount: livello dopo la conferma dell\'email', () => {
     expect(hook.notify).not.toHaveBeenCalled();
   });
 
+  it('conferma con un codice di registrazione applicato: il livello è quello della risposta, anche se la rilettura fallisce', async () => {
+    const fetchMock = vi.fn().mockReturnValueOnce(Promise.resolve(json(details()))).mockImplementationOnce(() => Promise.reject(new TypeError('Failed to fetch')));
+    vi.stubGlobal('fetch', fetchMock);
+    const hook = await mount();
+    auth.emailState = emailState({ verified: true, tierAfterConfirm: { tier: 'plus', tier_last_day: '2027-02-15' } });
+    hook.rerender();
+    await waitFor(() => expect(hook.result.current.account).toMatchObject({ tier: 'plus', tier_last_day: '2027-02-15' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2)); // la rilettura parte lo stesso, per il resto
+    await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
+    expect(hook.result.current.account).toMatchObject({ tier: 'plus', tier_last_day: '2027-02-15' });
+  });
+
   it('un cambio dello stato dell\'email che non conferma né cambia indirizzo non rilegge', async () => {
     const fetchMock = stubReads(Promise.resolve(json(details())));
     const hook = await mount();

@@ -72,7 +72,9 @@ export default function useAccount(notify) {
   // Il livello cambia con la conferma dell'email (codice di registrazione che parte) e con l'indirizzo che diventa
   // quello dell'account: quando lo stato dell'email cambia in questo modo si rilegge solo il livello, senza far
   // tornare la pagina in caricamento
-  // (Resta una seconda lettura di read.php a ogni conferma: il livello non sta in AuthContext in questa PR.)
+  // Con un codice di registrazione applicato la risposta della conferma porta già il livello dell'account dopo la
+  // conferma (`emailState.tierAfterConfirm`): sta a schermo subito, anche se la lettura che segue non riesce. La lettura
+  // di read.php resta (una seconda a ogni conferma: il livello non sta in AuthContext) e porta il resto.
   const lastEmailState = useRef(emailState);
   // Solo l'ultima lettura scrive; allo smontaggio il contatore avanza e una risposta in volo non scrive più
   const tierRead = useRef(0);
@@ -84,6 +86,7 @@ export default function useAccount(notify) {
     const confirmed = !before.verified && emailState.verified;
     const addressChanged = before.email !== emailState.email;
     if (!confirmed && !addressChanged) return;
+    if (emailState.tierAfterConfirm) setAccount((prev) => (prev ? { ...prev, ...emailState.tierAfterConfirm } : prev));
     const mine = ++tierRead.current;
     fetch(`${API_BASE_URL}api/user/read.php`, { method: 'GET', credentials: 'include' })
       .then((response) => (response.ok ? response.json() : null))
