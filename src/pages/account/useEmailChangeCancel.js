@@ -4,10 +4,10 @@ import { cancelEmailChange } from '../../api/emailVerification';
 import useSettingSave from '../../hooks/useSettingSave';
 
 // L'annullamento del cambio di indirizzo in attesa, fatto dentro la finestra «Email»: `run()` chiede al server di
-// toglierlo, aggiorna lo stato dell'email con la risposta (la riga non mostra più il cambio, anche se la rilettura non riesce) e lascia l'esito nella finestra: `status`
-// («Cambio di indirizzo annullato.») o `error` (rete assente, messaggio del server o testo generico). Torna true se è
-// riuscito. `saving` è vero mentre la richiesta è in corso (la finestra non si chiude e una seconda richiesta è
-// ignorata); `clearOutcome()` svuota l'esito alla riapertura.
+// toglierlo, aggiorna lo stato dell'email con la risposta (la riga non mostra più il cambio, anche se la rilettura
+// non riesce) e lascia l'esito nella finestra: `status` («Cambio di indirizzo annullato.») o `error` (rete assente,
+// messaggio del server o testo generico). Torna true se è riuscito. `saving` è vero mentre la richiesta è in corso
+// (la finestra non si chiude e una seconda richiesta è ignorata); `clearOutcome()` svuota l'esito alla riapertura.
 export default function useEmailChangeCancel() {
   const { t } = useTranslation();
   const { refreshEmailState } = useAuth();
