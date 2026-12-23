@@ -1,0 +1,317 @@
+<?php
+// Eseguito da tests/add_day.sh (serve un database con lo schema del repo).
+// Argomenti: cartella backend da provare, fase.
+//
+// Aggiungere giorni a una scheda che ne ha già (workout/create_days.php): i giorni nuovi vanno dopo l'ultimo
+// presente, i nomi si controllano come in create_plan.php, il tetto del livello e la sola lettura valgono come
+// prima, il campo facoltativo keep_weekly_goal lascia com'è l'obiettivo settimanale automatico, e
+// workout/read_plans.php ed export.php ordinano i giorni anche per id. Avvia il server integrato di PHP sul
+// backend (4 processi, per le richieste contemporanee) e chiama gli endpoint veri; la regola dell'obiettivo
+// si prova anche direttamente, con «adesso» fissato, nei quattro fusi.
+$backend = $argv[1];
+require $backend . '/config/database.php';
+require $backend . '/lib/workout_gamification.php';
+require __DIR__ . '/lib/http_test.php';
+require __DIR__ . '/lib/server_test.php';
+
+const PORT_A = 8095;
+const ZONES = ['UTC', 'Europe/Rome', 'America/Los_Angeles', 'Asia/Tokyo'];
+
+foreach (['RL_WORKOUT_SAVE_USER_MAX', 'RL_REGISTER_MAX'] as $v) {
+    putenv("$v=1000");
+}
+putenv('MAIL_DRIVER=log');
+
+startServer($backend, PORT_A, '/tmp/ad-a.log', ['PHP_CLI_SERVER_WORKERS' => '4']);
+
+$conn = (new Database())->getConnection();
+
+function scalar($query, $params = [])
+{
+    global $conn;
+    return dbScalar($conn, $query, $params);
+}
+function rows($query, $params = [])
+{
+    global $conn;
+    return dbRows($conn, $query, $params);
+}
+function sql($query, $params = [])
+{
+    global $conn;
+    dbSql($conn, $query, $params);
+}
+function api($method, $path, $auth = null, $body = null, $extra = [])
+{
+    return httpApi(PORT_A, $method, $path, $auth, $body, $extra);
+}
+// Account di prova (Gratis se $tier è 'free': 4 giorni per scheda). Ritorna ['id' =>, 'bearer' =>]
+function newUser($name, $tier = 'free')
+{
+    global $conn;
+    sql("INSERT INTO gym_users (username, email, password, tier) VALUES (?, ?, ?, ?)",
+        [$name, "$name@example.test", password_hash('Prova!AddDay2026', PASSWORD_DEFAULT), $tier]);
+    $id = (int) $conn->lastInsertId();
+    $token = bin2hex(random_bytes(16));
+    sql("INSERT INTO gym_api_tokens (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 1 DAY))", [$id, hash('sha256', $token)]);
+    return ['id' => $id, 'bearer' => $token];
+}
+// Scheda con i giorni di $names (day_order 1..n). Ritorna l'id della scheda
+function newPlan($userId, array $names, $active = 1)
+{
+    global $conn;
+    sql("INSERT INTO gym_workout_plans (user_id, name, is_active) VALUES (?, 'Scheda', ?)", [$userId, $active]);
+    $plan = (int) $conn->lastInsertId();
+    foreach ($names as $i => $name) {
+        sql("INSERT INTO gym_workout_days (plan_id, name, day_order) VALUES (?, ?, ?)", [$plan, $name, $i + 1]);
+    }
+    return $plan;
+}
+function daysOf($planId)
+{
+    return array_map(fn($r) => [$r['name'], (int) $r['day_order']],
+        rows("SELECT name, day_order FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id", [$planId]));
+}
+function dayCount($planId)
+{
+    return (int) scalar("SELECT COUNT(*) FROM gym_workout_days WHERE plan_id = ?", [$planId]);
+}
+function addDays($user, $planId, array $names, array $extra = [], array $headers = [])
+{
+    return api('POST', '/api/workout/create_days.php', $user, ['plan_id' => $planId, 'days' => array_map(fn($n) => ['name' => $n], $names)] + $extra, $headers);
+}
+function yearweek($zone, $modify = 'now')
+{
+    return (int) (new DateTime($modify, new DateTimeZone($zone)))->format('oW');
+}
+function changes($userId)
+{
+    return array_map(fn($r) => [(int) $r['from_yearweek'], $r['goal'] === null ? null : (int) $r['goal']],
+        rows("SELECT from_yearweek, goal FROM gym_weekly_goal_changes WHERE user_id = ? ORDER BY from_yearweek", [$userId]));
+}
+function setChange($userId, $yearweek, $goal)
+{
+    sql("INSERT INTO gym_weekly_goal_changes (user_id, from_yearweek, goal) VALUES (?, ?, ?)", [$userId, $yearweek, $goal]);
+}
+
+echo "Dopo l'ultimo giorno presente\n";
+$a = newUser('adA');
+$plan = newPlan($a['id'], ['Giorno 1', 'Giorno 2', 'Giorno 3']);
+[$code, $res] = addDays($a, $plan, ['Giorno 4']);
+check('3 giorni + 1: 201 con message, days e weekly_goal', $code === 201 && isset($res['message']) && is_array($res['days'] ?? null) && array_key_exists('weekly_goal', $res), "codice $code: " . json_encode($res));
+check('il giorno nuovo ha ordine 4 e il nome dato, nella risposta con id, name e day_order',
+    count($res['days'] ?? []) === 1 && array_keys($res['days'][0] ?? []) === ['id', 'name', 'day_order']
+    && $res['days'][0]['name'] === 'Giorno 4' && (int) $res['days'][0]['day_order'] === 4
+    && (int) $res['days'][0]['id'] === (int) scalar("SELECT id FROM gym_workout_days WHERE plan_id = ? AND day_order = 4", [$plan]), json_encode($res['days'] ?? null));
+check('nel database: i tre giorni di prima e il quarto', daysOf($plan) === [['Giorno 1', 1], ['Giorno 2', 2], ['Giorno 3', 3], ['Giorno 4', 4]], json_encode(daysOf($plan)));
+check('weekly_goal è un intero: i giorni della scheda attiva, 4', ($res['weekly_goal'] ?? null) === 4, json_encode($res['weekly_goal'] ?? null));
+
+echo "Scheda vuota: come per i client che creano la scheda con due richieste\n";
+$b = newUser('adB');
+$plan = newPlan($b['id'], []);
+[$code, $res] = addDays($b, $plan, ['Giorno 1', 'Giorno 2', 'Giorno 3']);
+check('scheda vuota + 3 giorni: 201 e ordini 1..3 nell\'ordine dato', $code === 201 && daysOf($plan) === [['Giorno 1', 1], ['Giorno 2', 2], ['Giorno 3', 3]]
+    && array_map(fn($d) => (int) $d['day_order'], $res['days'] ?? []) === [1, 2, 3], "codice $code: " . json_encode($res));
+
+echo "Dopo un'eliminazione\n";
+$c = newUser('adC');
+$plan = newPlan($c['id'], ['Primo', 'Secondo', 'Terzo']);
+$second = (int) scalar("SELECT id FROM gym_workout_days WHERE plan_id = ? AND day_order = 2", [$plan]);
+[$code] = api('POST', '/api/workout/delete_day.php', $c, ['day_id' => $second]);
+check('eliminato il secondo di tre giorni', $code === 200 && daysOf($plan) === [['Primo', 1], ['Terzo', 2]], "codice $code");
+[$code, $res] = addDays($c, $plan, ['Nuovo']);
+check('il giorno aggiunto ha ordine 3', $code === 201 && daysOf($plan) === [['Primo', 1], ['Terzo', 2], ['Nuovo', 3]], "codice $code: " . json_encode(daysOf($plan)));
+
+echo "Richieste contemporanee\n";
+$d = newUser('adD', 'plus');
+$plan = newPlan($d['id'], ['A', 'B', 'C']);
+$res = parallelPost(PORT_A, '/api/workout/create_days.php', [
+    ['plan_id' => $plan, 'days' => [['name' => 'X']]],
+    ['plan_id' => $plan, 'days' => [['name' => 'Y']]],
+    ['plan_id' => $plan, 'days' => [['name' => 'Z']]],
+], $d);
+$orders = array_map(fn($r) => (int) $r['day_order'], rows("SELECT day_order FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order", [$plan]));
+check('tre richieste insieme: tutte 201', count(array_filter($res, fn($x) => $x[0] === 201)) === 3, json_encode($res));
+check('tre richieste insieme: ordini 1..6, nessuno doppio', $orders === [1, 2, 3, 4, 5, 6], json_encode($orders));
+$e = newUser('adE');
+$plan = newPlan($e['id'], ['A', 'B', 'C']);
+$res = parallelPost(PORT_A, '/api/workout/create_days.php', [
+    ['plan_id' => $plan, 'days' => [['name' => 'X']]],
+    ['plan_id' => $plan, 'days' => [['name' => 'Y']]],
+], $e);
+$codes = array_map(fn($x) => $x[0], $res);
+sort($codes);
+check('Gratis con 3 giorni e due richieste insieme: una 201 e una 409', $codes === [201, 409], json_encode($res));
+check('Gratis: la scheda resta al tetto di 4 giorni', dayCount($plan) === 4, 'giorni ' . dayCount($plan));
+
+echo "Tetto del livello\n";
+$f = newUser('adF');
+$plan = newPlan($f['id'], ['A', 'B', 'C', 'D']);
+[$code, $res] = addDays($f, $plan, ['E']);
+check('Gratis con 4 giorni: il quinto è 409 too_many_days, limit 4, testo del Gratis', $code === 409 && ($res['code'] ?? '') === 'too_many_days' && ($res['limit'] ?? 0) === 4
+    && ($res['message'] ?? '') === 'Una scheda può avere al massimo 4 giorni. Con Plus o Pro il limite è più alto.', "codice $code: " . json_encode($res));
+check('Gratis con 4 giorni: niente creato', dayCount($plan) === 4);
+[$code, $res] = addDays($f, newPlan($f['id'], ['A', 'B', 'C']), ['D', 'E']);
+check('Gratis con 3 giorni + 2: tutta la richiesta o niente (409)', $code === 409 && ($res['code'] ?? '') === 'too_many_days', "codice $code: " . json_encode($res));
+$g = newUser('adG', 'plus');
+$plan = newPlan($g['id'], array_map(fn($n) => "G$n", range(1, 13)));
+[$code] = addDays($g, $plan, ['G14']);
+check('Plus con 13 giorni: il quattordicesimo è 201', $code === 201 && dayCount($plan) === 14, "codice $code");
+[$code, $res] = addDays($g, $plan, ['G15']);
+check('Plus con 14 giorni: il quindicesimo è 409 con limit 14', $code === 409 && ($res['limit'] ?? 0) === 14 && dayCount($plan) === 14, "codice $code: " . json_encode($res));
+
+echo "Sola lettura e proprietà\n";
+$h = newUser('adH');
+$plan = newPlan($h['id'], ['A', 'B', 'C', 'D', 'E']);
+[$code, $res] = addDays($h, $plan, ['F']);
+check('scheda in sola lettura (5 giorni sul Gratis): 409 plan_read_only', $code === 409 && ($res['code'] ?? '') === 'plan_read_only' && dayCount($plan) === 5, "codice $code: " . json_encode($res));
+$other = newUser('adOther');
+[$code] = addDays($other, $plan, ['X']);
+check('scheda di un altro utente: 404 e niente creato', $code === 404 && dayCount($plan) === 5, "codice $code");
+[$code] = addDays($other, 999999, ['X']);
+check('scheda inesistente: 404', $code === 404, "codice $code");
+
+echo "Nomi\n";
+$i = newUser('adI');
+$plan = newPlan($i['id'], ['A']);
+$bad = [
+    'nome mancante' => [['titolo' => 'B']],
+    'nome vuoto' => [['name' => '']],
+    'nome di soli spazi' => [['name' => '   ']],
+    'nome numero' => [['name' => 7]],
+    'nome array' => [['name' => ['x']]],
+    'nome null' => [['name' => null]],
+    'elemento che non è un oggetto' => ['B'],
+    'uno buono e uno senza nome' => [['name' => 'B'], ['titolo' => 'C']],
+    'days vuoto' => [],
+    'days non array' => 'B',
+];
+foreach ($bad as $desc => $days) {
+    [$code, $res] = api('POST', '/api/workout/create_days.php', $i, ['plan_id' => $plan, 'days' => $days]);
+    check("$desc: 400 days_create_incomplete e niente creato", $code === 400 && ($res['message'] ?? '') === 'Impossibile creare i giorni di allenamento. Dati incompleti.' && dayCount($plan) === 1, "codice $code: " . json_encode($res));
+}
+[$code] = api('POST', '/api/workout/create_days.php', $i, ['days' => [['name' => 'B']]]);
+check('senza plan_id: 400', $code === 400 && dayCount($plan) === 1, "codice $code");
+[$code, $res] = addDays($i, $plan, ['  Con spazi  ']);
+check('il nome si salva senza spazi ai lati, come in create_plan.php', $code === 201 && ($res['days'][0]['name'] ?? '') === 'Con spazi' && daysOf($plan)[1][0] === 'Con spazi', "codice $code: " . json_encode($res));
+
+echo "Obiettivo settimanale: tetto a 7\n";
+$j = newUser('adJ', 'plus');
+$plan = newPlan($j['id'], array_map(fn($n) => "G$n", range(1, 7)));
+[$code, $res] = addDays($j, $plan, ['G8']);
+check('scheda attiva da 7 giorni + 1: 201 e obiettivo automatico 7', $code === 201 && ($res['weekly_goal'] ?? null) === 7, "codice $code: " . json_encode($res));
+$plan2 = newPlan($j['id'], ['A'], 0);
+[$code, $res] = addDays($j, $plan2, ['B']);
+check('scheda non attiva: l\'obiettivo in risposta è quello della scheda attiva (7)', $code === 201 && ($res['weekly_goal'] ?? null) === 7, "codice $code: " . json_encode($res));
+
+echo "Obiettivo settimanale: keep_weekly_goal\n";
+foreach (ZONES as $zone) {
+    $tz = ["X-Timezone: $zone"];
+    $thisWeek = yearweek($zone);
+
+    $k = newUser('adKeep' . md5($zone));
+    $plan = newPlan($k['id'], ['A', 'B', 'C']);
+    [$code, $res] = addDays($k, $plan, ['D'], ['keep_weekly_goal' => true], $tz);
+    check("$zone: con keep_weekly_goal l'obiettivo resta 3 e il giorno c'è", $code === 201 && ($res['weekly_goal'] ?? null) === 3 && dayCount($plan) === 4, "codice $code: " . json_encode($res));
+    check("$zone: scritto come obiettivo scelto da questa settimana (non dal lunedì dopo)", changes($k['id']) === [[$thisWeek, 3]], json_encode(changes($k['id'])));
+    $profile = api('GET', '/api/user/read.php', $k, null, $tz);
+    check("$zone: user/read.php: weekly_goal 3 scelto, default 4", ($profile[1]['weekly_goal'] ?? null) === 3 && ($profile[1]['weekly_goal_default'] ?? null) === 4, json_encode(array_intersect_key($profile[1] ?? [], ['weekly_goal' => 1, 'weekly_goal_default' => 1])));
+
+    $n = newUser('adNoKeep' . md5($zone));
+    $plan = newPlan($n['id'], ['A', 'B', 'C']);
+    [$code, $res] = addDays($n, $plan, ['D'], [], $tz);
+    check("$zone: senza keep_weekly_goal l'obiettivo diventa 4 e non si scrive niente", $code === 201 && ($res['weekly_goal'] ?? null) === 4 && changes($n['id']) === [], "codice $code: " . json_encode($res) . ' ' . json_encode(changes($n['id'])));
+}
+
+$l = newUser('adL');
+$plan = newPlan($l['id'], ['A', 'B', 'C']);
+setChange($l['id'], yearweek('Europe/Rome', '-2 weeks'), 5);
+[$code, $res] = addDays($l, $plan, ['D'], ['keep_weekly_goal' => true]);
+check('obiettivo scelto in vigore (5): keep_weekly_goal non scrive niente e l\'obiettivo resta 5', $code === 201 && ($res['weekly_goal'] ?? null) === 5 && count(changes($l['id'])) === 1, "codice $code: " . json_encode($res) . ' ' . json_encode(changes($l['id'])));
+
+$m = newUser('adM');
+$plan = newPlan($m['id'], ['A', 'B', 'C'], 0);
+newPlan($m['id'], ['X']);
+[$code, $res] = addDays($m, $plan, ['D'], ['keep_weekly_goal' => true]);
+check('scheda non attiva: keep_weekly_goal non scrive niente, l\'obiettivo è quello della scheda attiva (1)', $code === 201 && ($res['weekly_goal'] ?? null) === 1 && changes($m['id']) === [], "codice $code: " . json_encode($res));
+
+$o = newUser('adO');
+$plan = newPlan($o['id'], ['A', 'B', 'C']);
+$nextWeek = yearweek('Europe/Rome', '+1 week');
+setChange($o['id'], $nextWeek, 6);
+[$code, $res] = addDays($o, $plan, ['D'], ['keep_weekly_goal' => true]);
+check('un cambio già fissato per il lunedì dopo resta, e quello di adesso si aggiunge', $code === 201 && ($res['weekly_goal'] ?? null) === 3
+    && count(changes($o['id'])) === 2 && in_array([$nextWeek, 6], changes($o['id']), true), "codice $code: " . json_encode($res) . ' ' . json_encode(changes($o['id'])));
+
+$p = newUser('adP');
+$plan = newPlan($p['id'], ['A', 'B', 'C']);
+$thisWeekRome = yearweek('Europe/Rome');
+sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 3)", [$p['id'], $thisWeekRome]);
+sql("INSERT INTO gym_user_gamification (user_id, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 1, 1, ?, 0)", [$p['id'], $thisWeekRome]);
+[$code, $res] = addDays($p, $plan, ['D'], ['keep_weekly_goal' => true]);
+check('una settimana già chiusa resta chiusa, con il suo obiettivo e la sua serie', $code === 201
+    && rows("SELECT yearweek, goal FROM gym_streak_weeks WHERE user_id = ?", [$p['id']]) === [['yearweek' => $thisWeekRome, 'goal' => 3]]
+    && (int) scalar("SELECT current_streak_weeks FROM gym_user_gamification WHERE user_id = ?", [$p['id']]) === 1, "codice $code");
+
+$q = newUser('adQ');
+$plan = newPlan($q['id'], ['A', 'B', 'C']);
+[$code] = addDays($q, $plan, ['D'], ['keep_weekly_goal' => 'si']);
+check('keep_weekly_goal che non è true: ignorato', $code === 201 && changes($q['id']) === [], "codice $code");
+
+echo "Obiettivo settimanale: la regola, con «adesso» fissato\n";
+// Giovedì 17 dicembre 2026 (settimana 202651) e domenica 20 dicembre alle 23:30, in ogni fuso: il cambio vale dalla
+// settimana in corso, non dal lunedì dopo come un cambio di valore fatto a mano (goalChangeStartMonday)
+foreach (ZONES as $zone) {
+    foreach (['2026-12-17 14:00:00' => 'giovedì', '2026-12-20 23:30:00' => 'domenica sera', '2026-12-14 00:10:00' => 'lunedì'] as $when => $label) {
+        $now = new DateTime($when, new DateTimeZone($zone));
+        $u = newUser('adR' . md5($zone . $when));
+        $plan = newPlan($u['id'], ['A', 'B', 'C']);
+        keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 1, $now);
+        $week = (int) $now->format('oW');
+        $nextWeekYw = (int) (clone $now)->modify('+7 days')->format('oW');
+        check("$zone, $label: obiettivo 3 scelto da questa settimana ($week), vale anche la settimana dopo",
+            changes($u['id']) === [[$week, 3]] && (chosen_weekly_goals($conn, [$u['id']], $week)[$u['id']] ?? null) === 3
+            && (chosen_weekly_goals($conn, [$u['id']], $nextWeekYw)[$u['id']] ?? null) === 3, json_encode(changes($u['id'])));
+        keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 1, $now);
+        check("$zone, $label: una seconda chiamata non cambia niente", changes($u['id']) === [[$week, 3]]);
+    }
+}
+$now = new DateTime('2026-12-17 14:00:00', new DateTimeZone('UTC'));
+$u = newUser('adS');
+$plan = newPlan($u['id'], array_map(fn($n) => "G$n", range(1, 7)));
+keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 1, $now);
+check('già 7 giorni: l\'obiettivo non cambierebbe, niente scritto', changes($u['id']) === []);
+$u = newUser('adT');
+$plan = newPlan($u['id'], ['A', 'B', 'C', 'D', 'E', 'F']);
+keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 2, $now);
+check('6 giorni + 2: da 6 a 7, resta 6', changes($u['id']) === [[202651, 6]], json_encode(changes($u['id'])));
+$u = newUser('adU');
+$plan = newPlan($u['id'], []);
+keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 3, $now);
+check('scheda attiva vuota + 3: da 3 (senza giorni) a 3, niente scritto', changes($u['id']) === []);
+$u = newUser('adV');
+$plan = newPlan($u['id'], ['A', 'B']);
+setChange($u['id'], 202651, null);
+keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 1, $now);
+check('un «torna al default» di questa settimana non è una scelta: si sostituisce con 2', changes($u['id']) === [[202651, 2]], json_encode(changes($u['id'])));
+
+echo "Ordine stabile dei giorni\n";
+$w = newUser('adW');
+sql("INSERT INTO gym_workout_plans (user_id, name, is_active) VALUES (?, 'Doppi', 1)", [$w['id']]);
+$plan = (int) $conn->lastInsertId();
+foreach ([['Primo', 1], ['Secondo', 1], ['Terzo', 2], ['Quarto', 2], ['Quinto', 1]] as [$name, $order]) {
+    sql("INSERT INTO gym_workout_days (plan_id, name, day_order) VALUES (?, ?, ?)", [$plan, $name, $order]);
+}
+[$code, $res] = api('GET', '/api/workout/read_plans.php', $w);
+$names = array_map(fn($d) => $d['name'], $res['records'][0]['days'] ?? []);
+check('read_plans.php: stesso day_order → ordine di id', $code === 200 && $names === ['Primo', 'Secondo', 'Quinto', 'Terzo', 'Quarto'], json_encode($names));
+[$code, $res] = api('GET', '/api/user/export.php', $w);
+$exported = [];
+foreach ($res['workout_plans'] ?? $res['plans'] ?? [] as $p) {
+    foreach ($p['days'] ?? [] as $d) {
+        $exported[] = $d['name'];
+    }
+}
+check('export.php: stesso day_order → ordine di id', $code === 200 && $exported === ['Primo', 'Secondo', 'Quinto', 'Terzo', 'Quarto'], "codice $code: " . json_encode($exported));
+
+finishTest();

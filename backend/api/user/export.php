@@ -88,7 +88,7 @@ try {
         array($user_id));
     $days = export_rows($db,
         "SELECT d.id, d.plan_id, d.name, d.day_order FROM gym_workout_days d
-         JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? ORDER BY d.plan_id, d.day_order",
+         JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? ORDER BY d.plan_id, d.day_order, d.id",
         array($user_id));
     $planExercises = export_rows($db,
         "SELECT we.id, we.day_id, e.name AS exercise, e.muscle_group, we.rest, we.notes, we.position

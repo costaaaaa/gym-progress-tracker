@@ -22,14 +22,9 @@ if (!empty($data->name)) {
     // days presente (anche null o vuoto) va validato; assente = la scheda senza giorni, come sempre
     $day_names = [];
     if (property_exists($data, 'days')) {
-        $days = is_array($data->days) ? $data->days : [];
-        foreach ($days as $day) {
-            if (is_object($day) && isset($day->name) && is_string($day->name) && trim($day->name) !== '') {
-                $day_names[] = $day->name;
-            }
-        }
         // days vuoto, non array o con un elemento senza un nome di testo: non si crea niente
-        if (count($days) === 0 || count($day_names) !== count($days)) {
+        $day_names = workout_day_names($data->days);
+        if ($day_names === null) {
             http_response_code(400);
             echo json_encode(array("message" => t_server('workout.days_create_incomplete')));
             exit;

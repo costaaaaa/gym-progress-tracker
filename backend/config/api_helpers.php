@@ -442,6 +442,24 @@ function workout_plan_belongs_to_user($db, $plan_id, $user_id)
     return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
 }
 
+// Nomi dei giorni di una richiesta (days di create_plan.php e create_days.php): array non vuoto di oggetti
+// { "name": "..." } con il nome di testo non vuoto. Ritorna l'elenco dei nomi, nell'ordine dato, o null se
+// $days è vuoto, non è un array o ha un elemento senza un nome di testo (la richiesta è da rifiutare con 400).
+function workout_day_names($days)
+{
+    if (!is_array($days) || count($days) === 0) {
+        return null;
+    }
+    $names = [];
+    foreach ($days as $day) {
+        if (!is_object($day) || !isset($day->name) || !is_string($day->name) || trim($day->name) === '') {
+            return null;
+        }
+        $names[] = $day->name;
+    }
+    return $names;
+}
+
 function workout_day_belongs_to_user($db, $day_id, $user_id)
 {
     $query = "SELECT wd.id
