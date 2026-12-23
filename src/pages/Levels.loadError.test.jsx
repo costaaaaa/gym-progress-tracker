@@ -2,8 +2,9 @@
 // La fetch è il confine.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import Levels from './Levels';
+import Layout from '../components/Layout/Layout';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { json, notJson } from '../test/dom';
 import i18n from '../i18n';
@@ -105,5 +106,49 @@ describe('Livelli: lettura del profilo fallita', () => {
     await act(async () => { await i18n.changeLanguage('en'); });
     expect(screen.getByText('Couldn\'t connect. Try again.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+});
+
+// Il fuoco da tastiera dopo «Riprova»: la pagina sta dentro il Layout vero, il cui <main id="main-content" tabindex="-1"> è il
+// contenitore più vicino che può riceverlo. «Riprova» sparisce durante la rilettura: senza lo spostamento il fuoco finirebbe sul <body>.
+describe('Livelli nel Layout: il fuoco da tastiera dopo «Riprova»', () => {
+  const renderInLayout = () => render(
+    <ThemeModeProvider>
+      <MemoryRouter initialEntries={['/livelli']}>
+        <Routes><Route element={<Layout />}><Route path="/livelli" element={<Levels />} /></Route></Routes>
+      </MemoryRouter>
+    </ThemeModeProvider>,
+  );
+  const clickRetryWithKeyboardFocus = async () => {
+    const retry = await screen.findByRole('button', RETRY);
+    retry.focus();
+    expect(document.activeElement).toBe(retry);
+    fireEvent.click(retry);
+  };
+
+  it('durante la rilettura e a lettura riuscita il fuoco è sul <main>, mai sul <body>', async () => {
+    let answer;
+    stub(networkDown, () => new Promise((resolve) => { answer = () => resolve(json(profile)); }));
+    renderInLayout();
+    await clickRetryWithKeyboardFocus();
+    await settled();
+    const main = screen.getByRole('main');
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(document.activeElement).toBe(main);
+    expect(main.id).toBe('main-content');
+    await act(async () => { answer(); });
+    expect(await screen.findByText('Livello 7')).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(main.contains(document.activeElement)).toBe(true);
+  });
+
+  it('a lettura fallita di nuovo il fuoco resta nel <main> e «Riprova» è di nuovo a schermo', async () => {
+    stub(networkDown, () => Promise.resolve(notJson()));
+    renderInLayout();
+    await clickRetryWithKeyboardFocus();
+    expect(await screen.findByText(SERVER)).toBeTruthy();
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
   });
 });
