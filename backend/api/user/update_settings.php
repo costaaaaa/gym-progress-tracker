@@ -187,7 +187,7 @@ try {
     $weekly_goal_given = property_exists($data, 'weekly_goal');
     if ($weekly_goal_given) {
         $wg = $data->weekly_goal;
-        if ($wg !== null && !(is_int($wg) && $wg >= 1 && $wg <= 7)) {
+        if ($wg !== null && !(is_int($wg) && $wg >= 1 && $wg <= WEEKLY_GOAL_MAX)) {
             http_response_code(400);
             echo json_encode(['success' => false, 'code' => 'weekly_goal_invalid', 'message' => t_server('settings.weekly_goal_invalid')]);
             exit;
