@@ -66,7 +66,8 @@ if ($day_names !== null) {
         $max_days = tierLimits($tier)['days_per_plan'];
         if ($present + count($day_names) > $max_days) {
             $db->rollBack();
-            api_error(409, 'too_many_days', tier_limit_message($tier, 'workout.too_many_days', $max_days), array('limit' => $max_days));
+            $message = tier_limit_message($tier, 'workout.too_many_days', $max_days);
+            api_error(409, 'too_many_days', $message, array('limit' => $max_days));
         }
 
         if ($keep_weekly_goal) {
