@@ -59,14 +59,18 @@ afterEach(() => {
 // Al posto delle pagine: la schermata di blocco se l'app è bloccata, altrimenti la riga «Email» dell'account con la
 // finestra «Cambia indirizzo», il livello e l'avviso di esito
 const Page = ({ changeDialog = false }) => {
-  const { emailState } = useAuth();
+  const { emailState, openEmailDialog } = useAuth();
   const pendingCancel = useEmailChangeCancel();
   const [changeOpen, setChangeOpen] = useState(changeDialog);
-  const { account } = useAccount(() => {});
+  const { account, patchAccount } = useAccount(() => {});
   return (
     <>
       <EmailGate />
       <output data-testid="tier">{account ? `${account.tier}|${account.tier_last_day}` : ''}</output>
+      <output data-testid="email-state">{JSON.stringify(emailState)}</output>
+      <button onClick={() => patchAccount({ tier: 'pro', tier_last_day: null })}>livello pro</button>
+      <button onClick={() => setChangeOpen(true)}>apri il cambio</button>
+      <button onClick={openEmailDialog}>apri il codice</button>
       {emailState?.blocked ? (
         <EmailBlockedScreen />
       ) : (
@@ -90,21 +94,71 @@ const writeCode = (code = '123456') => {
   fireEvent.click(screen.getByRole('button', { name: 'Conferma' }));
 };
 
+const changeTo = async (address) => {
+  fireEvent.change(screen.getByLabelText(/^Nuovo indirizzo email/), { target: { value: address } });
+  fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'Segreta!2026' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cambia indirizzo' }));
+};
+
 describe('conferma del codice, la rilettura cade', () => {
-  it('nella schermata di blocco: il blocco sparisce e la riga dell\'account dice «Confermata» con l\'indirizzo del server, anche con un cambio in attesa', async () => {
-    await mountPage({ ...blocked, pending_email: 'nuovo@example.com' });
+  it('nella schermata di blocco: il blocco sparisce e la riga dell\'account dice «Confermata» con l\'indirizzo del server', async () => {
+    await mountPage(blocked);
     expect(screen.getByRole('heading', { name: BLOCKED_TITLE })).toBeTruthy();
-    operations['confirm_email.php'] = () => json({ success: true, message: 'Indirizzo email aggiornato.', email_verified: true, email: 'nuovo@example.com' });
+    operations['confirm_email.php'] = () => json({ success: true, message: 'Email confermata.', email_verified: true, email: 'mario@example.com' });
     readFailsNow();
 
     writeCode();
 
     await waitFor(() => expect(screen.queryByRole('heading', { name: BLOCKED_TITLE })).toBeNull());
     expect(screen.getByText('Confermata')).toBeTruthy();
+    expect(screen.getByText('mario@example.com')).toBeTruthy();
+    expect(screen.queryByText('Da confermare')).toBeNull();
+  });
+
+  it('account confermato con un cambio in attesa, codice dalla finestra di conferma: la riga mostra il nuovo indirizzo come confermato e l\'avviso dice che è cambiato', async () => {
+    await mountPage({ pending_email: 'nuovo@example.com' });
+    expect(screen.getByText('In attesa di conferma: nuovo@example.com')).toBeTruthy();
+    operations['confirm_email.php'] = () => json({ success: true, message: 'Indirizzo email aggiornato.', email_verified: true, email: 'nuovo@example.com' });
+    readFailsNow();
+    fireEvent.click(screen.getByText('apri il codice'));
+    await screen.findByRole('dialog', { name: 'Conferma la tua email' });
+
+    writeCode();
+
+    expect(await screen.findByText('Indirizzo email aggiornato: nuovo@example.com.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Conferma la tua email' })).toBeNull());
+    expect(screen.getByText('Confermata')).toBeTruthy();
     expect(screen.getByText('nuovo@example.com')).toBeTruthy();
     expect(screen.queryByText('mario@example.com')).toBeNull();
     expect(screen.queryByText(/In attesa di conferma/)).toBeNull();
-    expect(screen.queryByText('Da confermare')).toBeNull();
+  });
+
+  it('il livello della risposta non resta nello stato: una conferma successiva senza codice di registrazione non lo ricopia', async () => {
+    await mountPage(blocked);
+    operations['confirm_email.php'] = () => json({
+      success: true, message: 'Email confermata. Plus attivo fino al 15 febbraio 2027.', email_verified: true, email: 'mario@example.com',
+      signup_code: { status: 'applied', tier: 'plus', tier_last_day: '2027-02-15' },
+    });
+    readFailsNow();
+    writeCode();
+    await waitFor(() => expect(screen.getByTestId('tier').textContent).toBe('plus|2027-02-15'));
+    // il livello cambia per un'altra strada
+    fireEvent.click(screen.getByText('livello pro'));
+    expect(screen.getByTestId('tier').textContent).toBe('pro|null');
+    // cambio di indirizzo in attesa e conferma del cambio, senza codice di registrazione
+    operations['change_email.php'] = () => json({ success: true, mode: 'pending', email: null, pending_email: 'nuovo@example.com' });
+    fireEvent.click(screen.getByText('apri il cambio'));
+    await changeTo('nuovo@example.com');
+    await screen.findByText('In attesa di conferma: nuovo@example.com');
+    operations['confirm_email.php'] = () => json({ success: true, message: 'Indirizzo email aggiornato.', email_verified: true, email: 'nuovo@example.com' });
+    fireEvent.click(screen.getByText('apri il codice'));
+    await screen.findByRole('dialog', { name: 'Conferma la tua email' });
+    writeCode();
+
+    await waitFor(() => expect(screen.queryByText(/In attesa di conferma/)).toBeNull());
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByTestId('tier').textContent).toBe('pro|null');
+    expect(JSON.parse(screen.getByTestId('email-state').textContent)).not.toHaveProperty('tierAfterConfirm');
   });
 
   it('con un codice di registrazione applicato: il livello a schermo è quello della risposta e c\'è il messaggio del server', async () => {
@@ -138,12 +192,6 @@ describe('conferma del codice, la rilettura cade', () => {
 });
 
 describe('cambio e annullamento dell\'indirizzo, la rilettura cade', () => {
-  const changeTo = async (address) => {
-    fireEvent.change(screen.getByLabelText(/^Nuovo indirizzo email/), { target: { value: address } });
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'Segreta!2026' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cambia indirizzo' }));
-  };
-
   it('cambio «pending»: la riga mostra l\'indirizzo in attesa', async () => {
     await mountPage({}, { changeDialog: true });
     operations['change_email.php'] = () => json({ success: true, mode: 'pending', email: null, pending_email: 'nuovo@example.com' });
@@ -192,6 +240,7 @@ const Probe = () => {
       <output data-testid="state">{JSON.stringify(emailState)}</output>
       <button onClick={() => refreshEmailState()}>semplice</button>
       <button onClick={() => refreshEmailState('', { pendingEmail: null })}>annulla</button>
+      <button onClick={() => refreshEmailState(undefined, { pendingEmail: null })}>annulla senza messaggio</button>
       <button onClick={() => refreshEmailState('', { verified: true, email: 'nuovo@example.com', pendingEmail: null, blocked: false })}>conferma</button>
     </div>
   );
@@ -218,6 +267,21 @@ describe('refreshEmailState con i campi della risposta', () => {
     await act(async () => { pending[0](json(readBody({ pending_email: 'nuovo@example.com' }))); }); // vecchia: il cambio c'è ancora
     expect(stateOf().pendingEmail).toBeNull();
     await act(async () => { pending[1](json(readBody())); });
+    expect(stateOf().pendingEmail).toBeNull();
+  });
+
+  it('senza messaggio, con una lettura già in corso, i campi noti si scrivono lo stesso e la lettura vecchia non li copre', async () => {
+    await mountProbe({ pending_email: 'nuovo@example.com' });
+    const pending = [];
+    readReply = () => new Promise((resolve) => pending.push(resolve));
+    fireEvent.click(screen.getByText('semplice')); // lettura vecchia, in volo
+    await waitFor(() => expect(pending.length).toBe(1));
+
+    fireEvent.click(screen.getByText('annulla senza messaggio'));
+
+    await waitFor(() => expect(stateOf().pendingEmail).toBeNull());
+    await waitFor(() => expect(pending.length).toBe(2)); // parte una lettura nuova
+    await act(async () => { pending[0](json(readBody({ pending_email: 'nuovo@example.com' }))); });
     expect(stateOf().pendingEmail).toBeNull();
   });
 
@@ -298,6 +362,21 @@ describe('accesso: seconda rilettura', () => {
 
     expect(reads()).toBe(2);
     expect(stateOf()).toMatchObject({ verified: false, daysLeft: 5 });
+  });
+
+  it('due accessi nei 5 secondi: un solo secondo tentativo in tutto', async () => {
+    mountLogin();
+    readReply = fetchFails;
+    fireEvent.click(screen.getByText('entra'));
+    await tick();
+    fireEvent.click(screen.getByText('entra'));
+    await tick();
+    expect(reads()).toBe(2);
+
+    await tick(5000);
+    await tick(60000);
+
+    expect(reads()).toBe(3);
   });
 
   it('un solo secondo tentativo: se anche questo cade non ce ne sono altri', async () => {
