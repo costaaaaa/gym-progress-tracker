@@ -50,13 +50,6 @@ class WorkoutDay {
         return false;
     }
 
-    // Numero di giorni della scheda (per il tetto del livello, lib/tier_limits.php)
-    public function countByPlan($plan_id) {
-        $stmt = $this->conn->prepare("SELECT COUNT(*) FROM " . $this->table_name . " WHERE plan_id = ?");
-        $stmt->execute([(int)$plan_id]);
-        return (int)$stmt->fetchColumn();
-    }
-
     // Read one workout day
     public function readOne() {
         // Query to read single record
