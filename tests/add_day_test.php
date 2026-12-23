@@ -144,6 +144,28 @@ sort($codes);
 check('Gratis con 3 giorni e due richieste insieme: una 201 e una 409', $codes === [201, 409], json_encode($res));
 check('Gratis: la scheda resta al tetto di 4 giorni', dayCount($plan) === 4, 'giorni ' . dayCount($plan));
 
+echo "La scheda è bloccata mentre si aggiunge\n";
+// Un'altra connessione tiene il blocco della scheda e aggiunge un giorno; la richiesta deve aspettare e, quando
+// il blocco cade, vedere quel giorno: ordine 5 sul Plus, e sul Gratis il tetto già raggiunto
+$holder = (new Database())->getConnection();
+foreach (['plus' => 'adLockPlus', 'free' => 'adLockFree'] as $tier => $name) {
+    $u = newUser($name, $tier);
+    $plan = newPlan($u['id'], ['A', 'B', 'C']);
+    $holder->beginTransaction();
+    $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE")->execute([$plan]);
+    $pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $plan, 'days' => [['name' => 'Dopo']]], $u);
+    sleep(2);
+    check("$tier: la richiesta aspetta il blocco della scheda: ancora 3 giorni", dayCount($plan) === 3, 'giorni ' . dayCount($plan));
+    $holder->prepare("INSERT INTO gym_workout_days (plan_id, name, day_order) VALUES (?, 'Prima', 4)")->execute([$plan]);
+    $holder->commit();
+    [$code, $res] = waitPost($pending);
+    if ($tier === 'plus') {
+        check('plus: finito il blocco la richiesta vede il giorno di prima e va dopo (ordine 5)', $code === 201 && daysOf($plan)[4] === ['Dopo', 5] && dayCount($plan) === 5, "codice $code: " . json_encode(daysOf($plan)));
+    } else {
+        check('free: finito il blocco la richiesta vede il tetto raggiunto (409 too_many_days) e non crea niente', $code === 409 && ($res['code'] ?? '') === 'too_many_days' && dayCount($plan) === 4, "codice $code: " . json_encode($res));
+    }
+}
+
 echo "Tetto del livello\n";
 $f = newUser('adF');
 $plan = newPlan($f['id'], ['A', 'B', 'C', 'D']);
