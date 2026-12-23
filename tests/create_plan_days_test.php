@@ -71,7 +71,7 @@ check('201 con message, plan e days', $code === 201 && isset($res['message']) &&
     && ($res['plan']['description'] ?? '') === 'd' && is_array($res['days'] ?? null), "codice $code: " . json_encode($res));
 check('la risposta ha i giorni con id, name e day_order da 1', count($res['days'] ?? []) === 3
     && array_keys($res['days'][0] ?? []) === ['id', 'name', 'day_order']
-    && ($res['days'][1]['name'] ?? '') === 'Giorno 2' && array_map(fn($d) => $d['day_order'], $res['days'] ?? []) === [1, 2, 3], json_encode($res['days'] ?? null));
+    && ($res['days'][1]['name'] ?? '') === 'Giorno 2' && array_map(fn($d) => (int)$d['day_order'], $res['days'] ?? []) === [1, 2, 3], json_encode($res['days'] ?? null));
 check('nel database: una scheda con i 3 giorni nell\'ordine dato', planCount($uid) === 1
     && daysOf($planId) === [['Giorno 1', 1], ['Giorno 2', 2], ['Giorno 3', 3]], json_encode(daysOf($planId)));
 check('gli id dei giorni in risposta sono quelli del database', $planId > 0 && count($res['days'] ?? []) === 3 && array_map(fn($d) => (int)$d['id'], $res['days'] ?? [])
