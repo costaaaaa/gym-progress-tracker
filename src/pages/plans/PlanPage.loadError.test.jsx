@@ -161,3 +161,45 @@ describe('PlanPage: lettura delle schede fallita', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 });
+
+// Il fuoco da tastiera dopo «Riprova»: il bottone sparisce durante la rilettura, il fuoco passa al contenitore con tabindex="-1"
+// (nell'app è il <main> del Layout) invece di finire sul <body>
+describe('PlanPage: il fuoco da tastiera dopo «Riprova»', () => {
+  const renderInMain = () => render(
+    <ThemeModeProvider>
+      <MemoryRouter initialEntries={['/schede/1']}>
+        <main tabIndex={-1}><Routes><Route path="/schede/:id" element={<PlanPage />} /></Routes></main>
+      </MemoryRouter>
+    </ThemeModeProvider>,
+  );
+  const clickRetryWithKeyboardFocus = async () => {
+    const retry = await screen.findByRole('button', RETRY);
+    retry.focus();
+    fireEvent.click(retry);
+  };
+
+  it('rilettura riuscita: durante la rilettura e dopo il fuoco è nel <main>, non sul <body>', async () => {
+    let answer;
+    stub(networkDown, () => new Promise((resolve) => { answer = () => resolve(json({ records: [mk(1)] })); }));
+    renderInMain();
+    await clickRetryWithKeyboardFocus();
+    await settled();
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    await act(async () => { answer(); });
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Scheda 1');
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+  });
+
+  it('rilettura fallita di nuovo: il fuoco resta nel <main> e «Riprova» è di nuovo a schermo', async () => {
+    stub(networkDown, () => Promise.resolve(notJson()));
+    renderInMain();
+    await clickRetryWithKeyboardFocus();
+    expect(await screen.findByText(SERVER)).toBeTruthy();
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+  });
+});
+

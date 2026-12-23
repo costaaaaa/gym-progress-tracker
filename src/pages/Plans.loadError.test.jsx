@@ -175,3 +175,39 @@ describe('Schede: lettura dell\'elenco fallita', () => {
     expect(screen.queryByText(NETWORK)).toBeNull();
   });
 });
+
+// Il fuoco da tastiera dopo «Riprova»: il bottone sparisce durante la rilettura, il fuoco passa al contenitore con tabindex="-1"
+// (nell'app è il <main> del Layout) invece di finire sul <body>
+describe('Schede: il fuoco da tastiera dopo «Riprova»', () => {
+  const renderInMain = () => render(<ThemeModeProvider><MemoryRouter><main tabIndex={-1}><Plans /></main></MemoryRouter></ThemeModeProvider>);
+  const clickRetryWithKeyboardFocus = async () => {
+    const retry = await screen.findByRole('button', RETRY);
+    retry.focus();
+    fireEvent.click(retry);
+  };
+
+  it('rilettura riuscita: durante la rilettura e dopo il fuoco è nel <main>, non sul <body>', async () => {
+    let answer;
+    stub(networkDown, () => new Promise((resolve) => { answer = () => resolve(json({ records: [mk(1)] })); }));
+    renderInMain();
+    await clickRetryWithKeyboardFocus();
+    await settled();
+    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    await act(async () => { answer(); });
+    expect(await screen.findByRole('link', { name: /Scheda 1/ })).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+  });
+
+  it('rilettura fallita di nuovo: il fuoco resta nel <main> e «Riprova» è di nuovo a schermo', async () => {
+    stub(networkDown, () => Promise.resolve(notJson()));
+    renderInMain();
+    await clickRetryWithKeyboardFocus();
+    expect(await screen.findByText(SERVER)).toBeTruthy();
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+  });
+});
+
