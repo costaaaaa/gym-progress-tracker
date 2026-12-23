@@ -1,5 +1,7 @@
 // Spostamento di un esercizio (un solo comando con la direzione; al primo e all'ultimo posto non parte nessuna richiesta, a spostamento riuscito le schede si rileggono subito),
 // rilettura rimandata di updateExercise (parte una volta sola, 2 secondi dopo l'ultima modifica non trovata, con l'avviso; annullata allo smontaggio),
+// salvataggio riuscito di updateExercise (valori salvati subito a schermo, rilettura in sottofondo ritentata dopo 2 e 5 secondi senza errori;
+// dopo un salvataggio più recente le letture di quello prima non scrivono e non avvisano),
 // creazione di una scheda e `plansLoaded`.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -113,6 +115,264 @@ describe('updateExercise', () => {
     expect(callsTo('read_plans.php')).toHaveLength(before + 3);
     expect(hook.result.current.snackbar.severity).toBe('warning');
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// Il salvataggio di un esercizio è riuscito: l'esito non dipende dalla rilettura delle schede che segue.
+describe('updateExercise: salvataggio riuscito', () => {
+  const dayId = 11;
+  const target = { dayId, exercise: { id: 101 } };
+  const oldSets = [{ set_number: 1, kind: 'working', reps_min: 8, reps_max: 8, to_failure: false, intensity_technique: null }];
+  const newSets = [
+    { set_number: 1, kind: 'working', reps_min: 6, reps_max: 8, to_failure: false, intensity_technique: null },
+    { set_number: 2, kind: 'working', reps_min: 6, reps_max: 8, to_failure: false, intensity_technique: null },
+  ];
+  const values = { plannedSets: newSets, rest: '90', notes: 'Pausa in basso' };
+  const exerciseOf = (extra = {}) => ({ id: 101, exercise_name: 'Panca', rest: 60, notes: '', planned_sets: oldSets, ...extra });
+  const planWith = (exercise) => ({ id: 1, name: 'Scheda', is_active: 1, days: [{ id: dayId, exercises: [exercise, { id: 102, exercise_name: 'Croci', rest: 45, notes: '', planned_sets: oldSets }] }] });
+  const saved = exerciseOf({ rest: 90, notes: 'Pausa in basso', planned_sets: newSets });
+  // Un secondo salvataggio dello stesso esercizio e la risposta del server
+  const second = { plannedSets: newSets, rest: '120', notes: 'Secondo' };
+  const secondSaved = { ...saved, rest: 120, notes: 'Secondo' };
+  const exerciseNow = (hook, id = 101) => hook.result.current.workoutPlans[0].days[0].exercises.find((e) => e.id === id);
+  const lastSnackbar = (hook) => hook.result.current.snackbar;
+
+  // Prima lettura: l'esercizio com'era. Poi `reads` risponde, una voce per lettura (l'ultima si ripete).
+  const setUp = async ({ update = () => Promise.resolve(json({ success: true, workout_exercise: saved })), reads = [] } = {}) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let readCount = 0;
+    vi.stubGlobal('fetch', vi.fn((url, init) => {
+      if (String(url).includes('update_exercise.php')) return update(init);
+      if (String(url).includes('read_plans.php')) {
+        const answer = readCount === 0 ? () => Promise.resolve(json({ records: [planWith(exerciseOf())] })) : reads[Math.min(readCount - 1, reads.length - 1)];
+        readCount += 1;
+        return answer();
+      }
+      return Promise.resolve(json({ success: true }));
+    }));
+    const hook = renderHook(() => usePlans());
+    await waitFor(() => expect(hook.result.current.plansLoaded).toBe(true));
+    await waitFor(() => expect(hook.result.current.account.loaded).toBe(true));
+    return hook;
+  };
+  const reject = () => Promise.reject(new TypeError('Failed to fetch'));
+  const save = async (hook, onAnswered, v = values) => {
+    await act(async () => { await hook.result.current.updateExercise(target, v, onAnswered); });
+  };
+
+  it('rilettura che cade: nessun errore, una sola risposta, avviso di riuscita e valori salvati a schermo', async () => {
+    const hook = await setUp({ reads: [reject] });
+    const onAnswered = vi.fn();
+    await save(hook, onAnswered);
+    await act(async () => {});
+    expect(onAnswered).toHaveBeenCalledTimes(1);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
+    expect(exerciseNow(hook)).toEqual(saved);
+    expect(exerciseNow(hook, 102).rest).toBe(45);
+  });
+
+  it('i valori a schermo sono quelli della risposta del server, fusi sull\'esercizio che c\'è', async () => {
+    const fromServer = { ...saved, notes: 'Scritto dal server' };
+    const hook = await setUp({ update: () => Promise.resolve(json({ success: true, workout_exercise: fromServer })), reads: [reject] });
+    await save(hook, vi.fn());
+    expect(exerciseNow(hook).notes).toBe('Scritto dal server');
+    expect(exerciseNow(hook).exercise_name).toBe('Panca');
+  });
+
+  it.each([
+    ['la risposta non ha l\'esercizio', { success: true }],
+    ['l\'esercizio della risposta è un altro', { success: true, workout_exercise: { ...saved, id: 999, notes: 'altro' } }],
+    ['le serie della risposta non sono un elenco', { success: true, workout_exercise: { ...saved, planned_sets: null, notes: 'rotto' } }],
+  ])('%s: a schermo i valori inviati', async (_, body) => {
+    const hook = await setUp({ update: () => Promise.resolve(json(body)), reads: [reject] });
+    await save(hook, vi.fn());
+    expect(exerciseNow(hook)).toEqual({ ...exerciseOf(), rest: 90, notes: 'Pausa in basso', planned_sets: newSets });
+  });
+
+  it('la rilettura viene ritentata dopo 2 secondi: se riesce lo stato è quello riletto', async () => {
+    const reread = planWith(exerciseOf({ rest: 90, notes: 'Pausa in basso', planned_sets: newSets, muscle_group: 'Petto' }));
+    const hook = await setUp({ reads: [reject, () => Promise.resolve(json({ records: [reread] }))] });
+    vi.useFakeTimers();
+    const before = callsTo('read_plans.php').length;
+    await save(hook, vi.fn());
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
+    await act(() => vi.advanceTimersByTimeAsync(1999));
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(callsTo('read_plans.php')).toHaveLength(before + 2);
+    expect(exerciseNow(hook).muscle_group).toBe('Petto');
+    expect(lastSnackbar(hook).severity).toBe('success');
+    await act(() => vi.advanceTimersByTimeAsync(60000));
+    expect(callsTo('read_plans.php')).toHaveLength(before + 2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['rete assente', reject],
+    ['risposta che non è JSON', () => Promise.resolve(notJson())],
+    ['risposta senza records', () => Promise.resolve(json({ message: 'Errore' }, 500))],
+  ])('%s: tre letture in tutto (subito, dopo 2 s, dopo altri 5 s), poi basta e in silenzio, con i valori salvati a schermo', async (_, failure) => {
+    const hook = await setUp({ reads: [failure] });
+    vi.useFakeTimers();
+    const before = callsTo('read_plans.php').length;
+    await save(hook, vi.fn());
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(callsTo('read_plans.php')).toHaveLength(before + 2);
+    await act(() => vi.advanceTimersByTimeAsync(4999));
+    expect(callsTo('read_plans.php')).toHaveLength(before + 2);
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(callsTo('read_plans.php')).toHaveLength(before + 3);
+    await act(() => vi.advanceTimersByTimeAsync(120000));
+    expect(callsTo('read_plans.php')).toHaveLength(before + 3);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
+    expect(exerciseNow(hook)).toEqual(saved);
+  });
+
+  it('rilettura riuscita ma senza la modifica: l\'avviso giallo dopo una nuova lettura a 2 secondi', async () => {
+    const stale = planWith(exerciseOf());
+    const hook = await setUp({ reads: [() => Promise.resolve(json({ records: [stale] }))] });
+    vi.useFakeTimers();
+    const before = callsTo('read_plans.php').length;
+    await save(hook, vi.fn());
+    expect(exerciseNow(hook)).toEqual(saved);
+    expect(lastSnackbar(hook).severity).toBe('success');
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(callsTo('read_plans.php')).toHaveLength(before + 2);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Modifiche salvate, ricarica la pagina se non vedi i cambiamenti', severity: 'warning' });
+  });
+
+  it('rilettura riuscita con la modifica: lo stato è quello riletto, nessun avviso giallo', async () => {
+    const reread = planWith(exerciseOf({ rest: 90, notes: 'Pausa in basso', planned_sets: newSets, muscle_group: 'Petto' }));
+    const hook = await setUp({ reads: [() => Promise.resolve(json({ records: [reread] }))] });
+    vi.useFakeTimers();
+    await save(hook, vi.fn());
+    expect(exerciseNow(hook).muscle_group).toBe('Petto');
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('salvataggio rifiutato dal server: l\'errore del server, una sola risposta, stato invariato, nessuna rilettura', async () => {
+    const hook = await setUp({ update: () => Promise.resolve(json({ message: 'Recupero non valido' }, 400)) });
+    const before = callsTo('read_plans.php').length;
+    const onAnswered = vi.fn();
+    await save(hook, onAnswered);
+    expect(onAnswered).toHaveBeenCalledTimes(1);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Recupero non valido', severity: 'error' });
+    expect(exerciseNow(hook)).toEqual(exerciseOf());
+    expect(callsTo('read_plans.php')).toHaveLength(before);
+  });
+
+  it('salvataggio rigettato dalla rete: il testo della rete, una sola risposta, stato invariato', async () => {
+    const hook = await setUp({ update: reject });
+    const before = callsTo('read_plans.php').length;
+    const onAnswered = vi.fn();
+    await save(hook, onAnswered);
+    expect(onAnswered).toHaveBeenCalledTimes(1);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Connessione non riuscita. Riprova.', severity: 'error' });
+    expect(exerciseNow(hook)).toEqual(exerciseOf());
+    expect(callsTo('read_plans.php')).toHaveLength(before);
+  });
+
+  it('due salvataggi di fila: la rilettura del primo, che arriva dopo il secondo, non copre i valori del secondo', async () => {
+    const firstReread = planWith(saved);
+    let releaseFirst;
+    const held = () => new Promise((resolve) => { releaseFirst = () => resolve(json({ records: [firstReread] })); });
+    let updates = 0;
+    const hook = await setUp({
+      update: () => Promise.resolve(json({ success: true, workout_exercise: updates++ === 0 ? saved : secondSaved })),
+      reads: [held, () => Promise.resolve(json({ records: [planWith(secondSaved)] }))],
+    });
+    await save(hook, vi.fn());
+    await save(hook, vi.fn(), second);
+    expect(exerciseNow(hook).notes).toBe('Secondo');
+    await act(async () => { releaseFirst(); });
+    expect(exerciseNow(hook)).toEqual(secondSaved);
+  });
+
+  // La nuova lettura a 2 secondi appartiene al primo salvataggio: dopo il secondo, se partisse e cadesse, resterebbe un errore di caricamento
+  it('modifica non trovata, poi un secondo salvataggio riuscito: la nuova lettura a 2 secondi del primo non parte', async () => {
+    let updates = 0;
+    const hook = await setUp({
+      update: () => Promise.resolve(json({ success: true, workout_exercise: updates++ === 0 ? saved : secondSaved })),
+      reads: [() => Promise.resolve(json({ records: [planWith(exerciseOf())] })), () => Promise.resolve(json({ records: [planWith(secondSaved)] })), reject],
+    });
+    vi.useFakeTimers();
+    await save(hook, vi.fn());
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    await save(hook, vi.fn(), second);
+    const before = callsTo('read_plans.php').length;
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(callsTo('read_plans.php')).toHaveLength(before);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
+    expect(exerciseNow(hook)).toEqual(secondSaved);
+  });
+
+  // La nuova lettura a 2 secondi del primo salvataggio è già partita quando arriva il secondo: qualunque sia il suo esito, non conta più
+  it.each([
+    ['cade', (settle) => settle.reject(new TypeError('Failed to fetch'))],
+    ['arriva con i dati vecchi', (settle) => settle.resolve(json({ records: [planWith(exerciseOf())] }))],
+  ])('modifica non trovata, nuova lettura in corso, poi un secondo salvataggio riuscito: la lettura che %s non tocca né i valori né l\'avviso', async (_, finish) => {
+    let settle;
+    const held = () => new Promise((resolve, reject) => { settle = { resolve, reject }; });
+    let updates = 0;
+    const hook = await setUp({
+      update: () => Promise.resolve(json({ success: true, workout_exercise: updates++ === 0 ? saved : secondSaved })),
+      reads: [() => Promise.resolve(json({ records: [planWith(exerciseOf())] })), held, () => Promise.resolve(json({ records: [planWith(secondSaved)] }))],
+    });
+    vi.useFakeTimers();
+    await save(hook, vi.fn());
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await save(hook, vi.fn(), second);
+    await act(async () => { finish(settle); });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(exerciseNow(hook)).toEqual(secondSaved);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
+  });
+
+  it('modifica non trovata e nuova lettura a 2 secondi che cade: solo l\'avviso giallo, nessun errore di caricamento', async () => {
+    const hook = await setUp({ reads: [() => Promise.resolve(json({ records: [planWith(exerciseOf())] })), reject] });
+    vi.useFakeTimers();
+    await save(hook, vi.fn());
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Modifiche salvate, ricarica la pagina se non vedi i cambiamenti', severity: 'warning' });
+    expect(console.error.mock.calls.flat().join(' ')).not.toMatch(/Error fetching workout plans/);
+    expect(exerciseNow(hook)).toEqual(saved);
+  });
+
+  it('se onAnswered lancia, il salvataggio riuscito è comunque a schermo e la rilettura è partita', async () => {
+    const hook = await setUp({ reads: [() => Promise.resolve(json({ records: [planWith(saved)] }))] });
+    const before = callsTo('read_plans.php').length;
+    await act(async () => {
+      await hook.result.current.updateExercise(target, values, () => { throw new Error('finestra già chiusa'); }).catch(() => {});
+    });
+    expect(exerciseNow(hook)).toEqual(saved);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
+  });
+
+  it('smontato l\'hook con un tentativo in attesa, dopo non parte nessuna lettura', async () => {
+    const hook = await setUp({ reads: [reject] });
+    vi.useFakeTimers();
+    const before = callsTo('read_plans.php').length;
+    await save(hook, vi.fn());
+    expect(vi.getTimerCount()).toBe(1);
+    hook.unmount();
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
+  });
+
+  it('smontato l\'hook mentre la prima rilettura è in corso, non si pianifica nessun tentativo', async () => {
+    let failFirst;
+    const hook = await setUp({ reads: [() => new Promise((_, rej) => { failFirst = () => rej(new TypeError('Failed to fetch')); })] });
+    vi.useFakeTimers();
+    const before = callsTo('read_plans.php').length;
+    await save(hook, vi.fn());
+    hook.unmount();
+    await act(async () => { failFirst(); });
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
   });
 });
 
