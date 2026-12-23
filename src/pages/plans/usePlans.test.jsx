@@ -1,6 +1,7 @@
 // Spostamento di un esercizio (un solo comando con la direzione; al primo e all'ultimo posto non parte nessuna richiesta, a spostamento riuscito le schede si rileggono subito),
 // rilettura rimandata di updateExercise (parte una volta sola, 2 secondi dopo l'ultima modifica non trovata, con l'avviso; annullata allo smontaggio),
-// salvataggio riuscito di updateExercise (valori salvati subito a schermo, rilettura in sottofondo ritentata dopo 2 e 5 secondi, mai un errore),
+// salvataggio riuscito di updateExercise (valori salvati subito a schermo, rilettura in sottofondo ritentata dopo 2 e 5 secondi senza errori;
+// dopo un salvataggio più recente le letture di quello prima non scrivono e non avvisano),
 // creazione di una scheda e `plansLoaded`.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -130,6 +131,9 @@ describe('updateExercise: salvataggio riuscito', () => {
   const exerciseOf = (extra = {}) => ({ id: 101, exercise_name: 'Panca', rest: 60, notes: '', planned_sets: oldSets, ...extra });
   const planWith = (exercise) => ({ id: 1, name: 'Scheda', is_active: 1, days: [{ id: dayId, exercises: [exercise, { id: 102, exercise_name: 'Croci', rest: 45, notes: '', planned_sets: oldSets }] }] });
   const saved = exerciseOf({ rest: 90, notes: 'Pausa in basso', planned_sets: newSets });
+  // Un secondo salvataggio dello stesso esercizio e la risposta del server
+  const second = { plannedSets: newSets, rest: '120', notes: 'Secondo' };
+  const secondSaved = { ...saved, rest: 120, notes: 'Secondo' };
   const exerciseNow = (hook, id = 101) => hook.result.current.workoutPlans[0].days[0].exercises.find((e) => e.id === id);
   const lastSnackbar = (hook) => hook.result.current.snackbar;
 
@@ -271,8 +275,6 @@ describe('updateExercise: salvataggio riuscito', () => {
   });
 
   it('due salvataggi di fila: la rilettura del primo, che arriva dopo il secondo, non copre i valori del secondo', async () => {
-    const second = { plannedSets: newSets, rest: '120', notes: 'Secondo' };
-    const secondSaved = { ...saved, rest: 120, notes: 'Secondo' };
     const firstReread = planWith(saved);
     let releaseFirst;
     const held = () => new Promise((resolve) => { releaseFirst = () => resolve(json({ records: [firstReread] })); });
@@ -290,8 +292,6 @@ describe('updateExercise: salvataggio riuscito', () => {
 
   // La nuova lettura a 2 secondi appartiene al primo salvataggio: dopo il secondo, se partisse e cadesse, resterebbe un errore di caricamento
   it('modifica non trovata, poi un secondo salvataggio riuscito: la nuova lettura a 2 secondi del primo non parte', async () => {
-    const second = { plannedSets: newSets, rest: '120', notes: 'Secondo' };
-    const secondSaved = { ...saved, rest: 120, notes: 'Secondo' };
     let updates = 0;
     const hook = await setUp({
       update: () => Promise.resolve(json({ success: true, workout_exercise: updates++ === 0 ? saved : secondSaved })),
@@ -306,6 +306,49 @@ describe('updateExercise: salvataggio riuscito', () => {
     expect(callsTo('read_plans.php')).toHaveLength(before);
     expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
     expect(exerciseNow(hook)).toEqual(secondSaved);
+  });
+
+  // La nuova lettura a 2 secondi del primo salvataggio è già partita quando arriva il secondo: qualunque sia il suo esito, non conta più
+  it.each([
+    ['cade', (settle) => settle.reject(new TypeError('Failed to fetch'))],
+    ['arriva con i dati vecchi', (settle) => settle.resolve(json({ records: [planWith(exerciseOf())] }))],
+  ])('modifica non trovata, nuova lettura in corso, poi un secondo salvataggio riuscito: la lettura che %s non tocca né i valori né l\'avviso', async (_, finish) => {
+    let settle;
+    const held = () => new Promise((resolve, reject) => { settle = { resolve, reject }; });
+    let updates = 0;
+    const hook = await setUp({
+      update: () => Promise.resolve(json({ success: true, workout_exercise: updates++ === 0 ? saved : secondSaved })),
+      reads: [() => Promise.resolve(json({ records: [planWith(exerciseOf())] })), held, () => Promise.resolve(json({ records: [planWith(secondSaved)] }))],
+    });
+    vi.useFakeTimers();
+    await save(hook, vi.fn());
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await save(hook, vi.fn(), second);
+    await act(async () => { finish(settle); });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(exerciseNow(hook)).toEqual(secondSaved);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
+  });
+
+  it('modifica non trovata e nuova lettura a 2 secondi che cade: solo l\'avviso giallo, nessun errore di caricamento', async () => {
+    const hook = await setUp({ reads: [() => Promise.resolve(json({ records: [planWith(exerciseOf())] })), reject] });
+    vi.useFakeTimers();
+    await save(hook, vi.fn());
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Modifiche salvate, ricarica la pagina se non vedi i cambiamenti', severity: 'warning' });
+    expect(console.error.mock.calls.flat().join(' ')).not.toMatch(/Error fetching workout plans/);
+    expect(exerciseNow(hook)).toEqual(saved);
+  });
+
+  it('se onAnswered lancia, il salvataggio riuscito è comunque a schermo e la rilettura è partita', async () => {
+    const hook = await setUp({ reads: [() => Promise.resolve(json({ records: [planWith(saved)] }))] });
+    const before = callsTo('read_plans.php').length;
+    await act(async () => {
+      await hook.result.current.updateExercise(target, values, () => { throw new Error('finestra già chiusa'); }).catch(() => {});
+    });
+    expect(exerciseNow(hook)).toEqual(saved);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
+    expect(callsTo('read_plans.php')).toHaveLength(before + 1);
   });
 
   it('smontato l\'hook con un tentativo in attesa, dopo non parte nessuna lettura', async () => {

@@ -309,42 +309,51 @@ export default function usePlans() {
     }
   };
 
-  // Dopo il salvataggio di un esercizio le schede si rileggono in sottofondo. Se la rilettura cade (rete, risposta
-  // illeggibile o senza `records`) non c'è nessun errore, perché a schermo ci sono già i valori salvati: si ritenta da
-  // sola dopo RETRY_DELAYS[0] e poi RETRY_DELAYS[1] ms, poi basta. Se riesce lo stato è quello riletto (il server è la
-  // fonte), ma se non contiene la modifica si rilegge dopo 2 s e si avvisa di ricaricare la pagina. Non fa nulla se
+  // Le schede lette dal server, senza toccare lo stato né avvisare: lancia se la lettura non riesce (rete, risposta
+  // illeggibile o senza `records`).
+  const readPlanRecords = async () => {
+    const response = await fetch(`${API_BASE_URL}api/workout/read_plans.php`, {
+      method: 'GET',
+      credentials: 'include'
+    });
+    const data = await response.json();
+    if (!Array.isArray(data.records)) throw new Error('read_plans senza records');
+    return data.records;
+  };
+
+  // Dopo il salvataggio di un esercizio le schede si rileggono in sottofondo. Se la rilettura cade non c'è nessun
+  // errore, perché a schermo ci sono già i valori salvati: si ritenta da sola dopo RETRY_DELAYS[0] e poi
+  // RETRY_DELAYS[1] ms, poi basta. Se riesce lo stato è quello riletto (il server è la fonte), ma se non contiene la
+  // modifica si rilegge dopo 2 s e si avvisa di ricaricare la pagina. Nessuna di queste letture scrive o avvisa se
   // nel frattempo l'hook è smontato o c'è stato un salvataggio più recente: la sua rilettura arriverà dopo.
   const rereadAfterUpdate = async (saveId, { dayId, exerciseId, sent }, attempt = 0) => {
-    if (!mounted.current || saveId !== savesRef.current) return;
+    const outdated = () => !mounted.current || saveId !== savesRef.current;
+    if (outdated()) return;
     try {
-      const response = await fetch(`${API_BASE_URL}api/workout/read_plans.php`, {
-        method: 'GET',
-        credentials: 'include'
-      });
-      const data = await response.json();
-      if (!Array.isArray(data.records)) throw new Error('read_plans senza records');
-      if (!mounted.current || saveId !== savesRef.current) return;
+      const records = await readPlanRecords();
+      if (outdated()) return;
 
-      const reread = findExercise(data.records, dayId, exerciseId);
+      const reread = findExercise(records, dayId, exerciseId);
       if (reread
           && samePlannedSets(sent.planned_sets, reread.planned_sets)
           && reread.rest === sent.rest
           && (reread.notes || '') === (sent.notes || '')) {
-        setWorkoutPlans(activeFirst(data.records));
+        setWorkoutPlans(activeFirst(records));
         return;
       }
       console.error('ERRORE: La modifica non è stata trovata nei dati recuperati!');
       // Riprova il recupero dopo un timeout più lungo
       clearTimeout(retryTimer.current);
       retryTimer.current = setTimeout(async () => {
-        // Un salvataggio più recente ha già la sua rilettura: questa, se cadesse, lascerebbe un errore di caricamento
-        if (saveId !== savesRef.current) return;
-        await fetchWorkoutPlans();
-        if (saveId === savesRef.current) notify(t('plans.msg.saved_reload'), 'warning');
+        if (outdated()) return;
+        const later = await readPlanRecords().catch(() => null);
+        if (outdated()) return;
+        if (later) setWorkoutPlans(activeFirst(later));
+        notify(t('plans.msg.saved_reload'), 'warning');
       }, 2000);
     } catch (error) {
       console.error('Rilettura delle schede dopo la modifica non riuscita:', error);
-      if (!mounted.current || saveId !== savesRef.current || attempt >= RETRY_DELAYS.length) return;
+      if (outdated() || attempt >= RETRY_DELAYS.length) return;
       clearTimeout(retryTimer.current);
       retryTimer.current = setTimeout(
         () => rereadAfterUpdate(saveId, { dayId, exerciseId, sent }, attempt + 1),
