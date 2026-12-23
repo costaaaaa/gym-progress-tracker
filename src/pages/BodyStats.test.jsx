@@ -872,6 +872,36 @@ describe('lettura fallita', () => {
     expect(within(history()).getByText(formatDate('2026-10-15'))).toBeTruthy();
   });
 
+  // Il bottone sparisce durante la rilettura: il fuoco passa al contenitore con tabindex="-1" (nell'app il <main> del Layout), non al <body>
+  describe('il fuoco da tastiera dopo «Riprova»', () => {
+    const renderInMain = () => render(<main tabIndex={-1}><BodyStats /></main>);
+
+    it('rilettura riuscita: il fuoco è nel <main>, non sul <body>', async () => {
+      let up = false;
+      fetch.mockImplementation(() => (up ? Promise.resolve({ ok: true, json: async () => ({ records: [row('2026-10-15', '80.0')] }) }) : Promise.reject(new Error('rete'))));
+      renderInMain();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      up = true;
+      fireEvent.click(retry);
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+      await screen.findByRole('group', { name: 'Periodo' });
+      expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+    });
+
+    it('rilettura fallita di nuovo: il fuoco resta nel <main> e «Riprova» è di nuovo a schermo', async () => {
+      fetch.mockImplementation(() => Promise.reject(new Error('rete')));
+      renderInMain();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      fireEvent.click(retry);
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+      expect(await screen.findByRole('button', { name: 'Riprova' })).toBeTruthy();
+      expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+    });
+  });
+
   it('il server che risponde con un errore (500 con JSON) non è la pagina vuota: errore intero e «Riprova»', async () => {
     fetch.mockImplementation(() => Promise.resolve({ ok: false, status: 500, json: async () => ({ success: false, records: [] }) }));
     render(<BodyStats />);

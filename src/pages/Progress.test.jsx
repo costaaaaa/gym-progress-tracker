@@ -437,6 +437,43 @@ describe('stati', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(within(section('Petto')).getByText('Panca piana')).toBeTruthy();
   });
+
+  // Il bottone sparisce durante la rilettura: il fuoco passa al contenitore con tabindex="-1" (nell'app il <main> del Layout), non al <body>
+  describe('il fuoco da tastiera dopo «Riprova»', () => {
+    const renderInMain = () => render(
+      <ThemeModeProvider><MemoryRouter><main tabIndex={-1}><Progress isEmbedded /></main></MemoryRouter></ThemeModeProvider>,
+    );
+    const stubHistory = (reply) => vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(
+      url.includes('read_all.php') ? json({ records: catalog }) : reply(),
+    )));
+
+    it('rilettura riuscita: il fuoco è nel <main>, non sul <body>', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      let up = false;
+      stubHistory(() => (up ? json({ records: history }) : json({}, 500)));
+      renderInMain();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      up = true;
+      fireEvent.click(retry);
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+      await screen.findByText('Ultimi 60 giorni');
+      expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+    });
+
+    it('rilettura fallita di nuovo: il fuoco resta nel <main> e «Riprova» è di nuovo a schermo', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      stubHistory(() => json({}, 500));
+      renderInMain();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      fireEvent.click(retry);
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+      await waitFor(() => expect(fetch.mock.calls.filter(([url]) => !url.includes('read_all.php'))).toHaveLength(2));
+      expect(await screen.findByRole('button', { name: 'Riprova' })).toBeTruthy();
+      expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+    });
+  });
 });
 
 describe('unità di peso dell\'account', () => {

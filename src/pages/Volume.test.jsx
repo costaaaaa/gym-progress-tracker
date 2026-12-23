@@ -367,6 +367,35 @@ describe('caricamento ed errore', () => {
     expect(screen.queryByText('Impossibile caricare i dati della settimana.')).toBeNull();
     expect(stat('Serie').textContent).toBe('53');
   });
+
+  // Il bottone sparisce durante la rilettura: il fuoco passa al contenitore con tabindex="-1" (nell'app il <main> del Layout), non al <body>
+  describe('il fuoco da tastiera dopo «Riprova»', () => {
+    const renderInMain = () => render(<ThemeModeProvider><main tabIndex={-1}><Volume /></main></ThemeModeProvider>);
+
+    it('rilettura riuscita: il fuoco è nel <main>, non sul <body>', async () => {
+      let up = false;
+      vi.stubGlobal('fetch', vi.fn(() => (up ? Promise.resolve(json(dashboardStats)) : Promise.reject(new Error('rete')))));
+      renderInMain();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      up = true;
+      fireEvent.click(retry);
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+      await screen.findByRole('heading', { level: 2, name: 'Questa settimana' });
+      expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+    });
+
+    it('rilettura fallita di nuovo: il fuoco resta nel <main> e «Riprova» è di nuovo a schermo', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('rete'))));
+      renderInMain();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      fireEvent.click(retry);
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+      expect(await screen.findByRole('button', { name: 'Riprova' })).toBeTruthy();
+      expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+    });
+  });
 });
 
 describe('aspetto', () => {

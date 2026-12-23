@@ -115,6 +115,33 @@ describe('Gruppi e visibilità: lettura dell\'elenco fallita', () => {
     expect(reads).toBe(2);
   });
 
+  // Il bottone sparisce durante la rilettura: il fuoco passa al riquadro dell'elenco (tabindex="-1"), non al <body>
+  it('«Riprova» riuscito: il fuoco passa al riquadro dell\'elenco dei gruppi', async () => {
+    stub(networkDown, () => Promise.resolve(json({ success: true, groups: GROUPS })));
+    await mount();
+    const retry = screen.getByRole('button', RETRY);
+    retry.focus();
+    fireEvent.click(retry);
+    const list = screen.getByRole('group', { name: 'I tuoi gruppi' });
+    expect(list.id).toBe('groups-list');
+    expect(document.activeElement).toBe(list);
+    await act(async () => {});
+    expect(screen.getByText('Palestra Rossi')).toBeTruthy();
+    expect(document.activeElement).toBe(list);
+  });
+
+  it('«Riprova» fallito di nuovo: il fuoco è sul riquadro dell\'elenco e «Riprova» è di nuovo a schermo', async () => {
+    stub(networkDown, () => Promise.resolve(notJson()));
+    await mount();
+    const retry = screen.getByRole('button', RETRY);
+    retry.focus();
+    fireEvent.click(retry);
+    expect(document.activeElement).toBe(document.getElementById('groups-list'));
+    await act(async () => {});
+    expect(screen.getByRole('button', RETRY)).toBeTruthy();
+    expect(document.activeElement).toBe(document.getElementById('groups-list'));
+  });
+
   it('lettura riuscita con zero gruppi, senza «Riprova»: lo stato vuoto come oggi', async () => {
     stub(() => Promise.resolve(json({ success: true, groups: [] })));
     await mount();

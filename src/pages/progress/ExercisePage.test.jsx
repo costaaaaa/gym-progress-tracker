@@ -330,6 +330,44 @@ describe('stati', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Squat con bilanciere' })).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  // Il bottone sparisce durante la rilettura: il fuoco passa al contenitore con tabindex="-1" (nell'app il <main> del Layout), non al <body>
+  describe('il fuoco da tastiera dopo «Riprova»', () => {
+    const openInMain = () => render(
+      <ThemeModeProvider>
+        <MemoryRouter initialEntries={['/progressi/esercizi/1']}>
+          <main tabIndex={-1}><Routes><Route path="/progressi/esercizi/:id" element={<ExercisePage />} /></Routes></main>
+        </MemoryRouter>
+      </ThemeModeProvider>,
+    );
+
+    it('rilettura riuscita: il fuoco è nel <main>, non sul <body>', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      let up = false;
+      stubFetch(SEVEN, { history: () => (up ? json({ records: SEVEN }) : json({}, 500)) });
+      openInMain();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      up = true;
+      fireEvent.click(retry);
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+      await screen.findByRole('heading', { level: 1, name: 'Squat con bilanciere' });
+      expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+    });
+
+    it('rilettura fallita di nuovo: il fuoco resta nel <main> e «Riprova» è di nuovo a schermo', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      stubFetch(SEVEN, { history: () => json({}, 500) });
+      openInMain();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      fireEvent.click(retry);
+      expect(document.activeElement).toBe(screen.getByRole('main'));
+      await waitFor(() => expect(fetch.mock.calls.filter(([url]) => !url.includes('read_all.php'))).toHaveLength(2));
+      expect(await screen.findByRole('button', { name: 'Riprova' })).toBeTruthy();
+      expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
+    });
+  });
 });
 
 describe('tabella delle percentuali (#149)', () => {
