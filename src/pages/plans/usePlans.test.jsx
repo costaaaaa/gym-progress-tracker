@@ -528,7 +528,7 @@ describe('addDay', () => {
   // read_plans: `records` (cambia dopo l'aggiunta con `afterAdd`); create_days: `create`
   const world = ({ create = () => json({ message: 'ok', days: [created], weekly_goal: 3 }, 201), afterAdd } = {}) => {
     let added = false;
-    vi.stubGlobal('fetch', vi.fn((url, init) => {
+    vi.stubGlobal('fetch', vi.fn((url) => {
       const target = String(url);
       if (target.includes('create_days.php')) { added = true; return Promise.resolve(create()); }
       if (target.includes('read_plans.php')) return afterAdd && added ? afterAdd() : Promise.resolve(json({ records: [plan] }));
