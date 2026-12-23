@@ -676,7 +676,8 @@ describe('aggiungi giorno', () => {
       await mount([mk(1, { days: [day(101), day(102), day(103), day(104)] })]);
       startEdit();
       const button = addButton();
-      expect(button.disabled).toBe(true);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.disabled).toBe(false);
       const line = document.getElementById(button.getAttribute('aria-describedby'));
       expect(line.textContent).toBe('Una scheda può avere al massimo 4 giorni. Con Plus o Pro il limite è più alto.');
       expect(screen.getByRole('link', { name: 'Confronta i piani' })).toBeTruthy();
@@ -687,7 +688,8 @@ describe('aggiungi giorno', () => {
       await mount([mk(1, { days })], { user: PRO });
       startEdit();
       const button = addButton();
-      expect(button.disabled).toBe(true);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.disabled).toBe(false);
       expect(document.getElementById(button.getAttribute('aria-describedby')).textContent).toBe('Una scheda può avere al massimo 14 giorni.');
       expect(screen.queryByText(/Con Plus o Pro/)).toBeNull();
       expect(screen.queryByRole('link', { name: 'Confronta i piani' })).toBeNull();
@@ -697,6 +699,7 @@ describe('aggiungi giorno', () => {
       await mount([mk(1, { days: [day(101), day(102), day(103)] })]);
       startEdit();
       expect(addButton().disabled).toBe(false);
+      expect(addButton().hasAttribute('aria-disabled')).toBe(false);
       expect(addButton().hasAttribute('aria-describedby')).toBe(false);
       expect(screen.queryByText(/al massimo/)).toBeNull();
     });
@@ -707,12 +710,58 @@ describe('aggiungi giorno', () => {
       expect(addButton().disabled).toBe(false);
     });
 
-    it('al tetto il tocco non manda nessuna richiesta', async () => {
+    it('al tetto il tocco non manda nessuna richiesta, nemmeno la lettura dell\'obiettivo', async () => {
       await mount([mk(1, { days: [day(101), day(102), day(103), day(104)] })]);
       startEdit();
+      const userReads = calls('user/read.php').length;
       fireEvent.click(addButton());
       await act(async () => {});
       expect(postCount()).toBe(0);
+      expect(calls('user/read.php')).toHaveLength(userReads);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('al tetto il bottone resta nel giro della tastiera (non è disabled) e ha l\'aspetto spento', async () => {
+      await mount([mk(1, { days: [day(101), day(102), day(103), day(104)] })]);
+      startEdit();
+      const button = addButton();
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      expect(button.tabIndex).toBe(0);
+      expect(getComputedStyle(button).opacity).toBe('0.5');
+    });
+
+    it('un\'aggiunta che porta la scheda al tetto lascia il fuoco sul bottone, ora con aria-disabled', async () => {
+      const plan = mk(2, { days: [day(201), day(202), day(203)] });
+      await mount([plan], { path: '/schede/2' });
+      handlers['create_days.php'] = created(204, 'Giorno 4', 4);
+      handlers['read_plans.php'] = reread(plan, 204, 'Giorno 4', 4);
+      startEdit();
+      addButton().focus();
+      fireEvent.click(addButton());
+      expect(await screen.findByText('Giorno aggiunto.')).toBeTruthy();
+      await waitFor(() => expect(addButton().getAttribute('aria-disabled')).toBe('true'));
+      expect(addButton().disabled).toBe(false);
+      expect(document.activeElement).toBe(addButton());
+      expect(document.getElementById(addButton().getAttribute('aria-describedby')).textContent).toMatch(/al massimo 4 giorni/);
+    });
+
+    it('durante la richiesta il bottone resta acceso, con la rotellina e aria-busy, e il secondo tocco è ignorato', async () => {
+      const plan = mk(2);
+      await mount([plan], { path: '/schede/2' });
+      let release;
+      handlers['create_days.php'] = () => new Promise((resolve) => { release = () => resolve(created(203, 'Giorno 3', 3)()); });
+      handlers['read_plans.php'] = reread(plan, 203, 'Giorno 3', 3);
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+      expect(addButton().disabled).toBe(false);
+      expect(addButton().hasAttribute('aria-disabled')).toBe(false);
+      fireEvent.click(addButton());
+      await act(async () => {});
+      expect(postCount()).toBe(1);
+      release();
+      expect(await screen.findByText('Giorno aggiunto.')).toBeTruthy();
     });
   });
 

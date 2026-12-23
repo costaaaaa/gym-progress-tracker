@@ -12,6 +12,9 @@ import AddDayGoalDialog from './AddDayGoalDialog';
 // (AddDayGoalDialog). `dayLimit` è il tetto dei giorni dell'account (null se non si conosce: decide il server), `isFree`
 // aggiunge alla riga del tetto il rimando al piano superiore. `readGoalBeforeAddDay(giorni)` e `addDay(scheda, opzioni)`
 // sono quelli di usePlans.
+// Al tetto il bottone non è `disabled` (uscirebbe dal giro della tastiera, e se l'aggiunta porta la scheda al tetto
+// perderebbe il fuoco): ha `aria-disabled`, l'aspetto spento, il tocco non fa niente e `aria-describedby` rimanda alla
+// riga del tetto, come la X delle finestre con la chiusura bloccata. Durante la richiesta resta acceso (tiene il fuoco).
 // La scelta resta in `goalChoice` ancora 200 ms a finestra chiusa, a dissolvenza finita. Il tocco vale una volta finché
 // la lettura o la richiesta sono in corso (`busy` risponde subito, `adding` si vede: la rotellina al posto del «+»).
 const AddDay = ({ plan, dayLimit, isFree, readGoalBeforeAddDay, addDay }) => {
@@ -58,11 +61,11 @@ const AddDay = ({ plan, dayLimit, isFree, readGoalBeforeAddDay, addDay }) => {
           variant="outlined"
           color="inherit"
           startIcon={adding ? <ButtonSpinner /> : <AddIcon />}
-          onClick={handleAddDay}
-          disabled={atDayLimit}
+          onClick={atDayLimit ? undefined : handleAddDay}
+          aria-disabled={atDayLimit || undefined}
           aria-describedby={atDayLimit ? dayLimitId : undefined}
           aria-busy={adding || undefined}
-          sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600 }}
+          sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600, '&[aria-disabled="true"]': { opacity: 0.5 } }}
         >
           {t('plans.add_day')}
         </Button>
