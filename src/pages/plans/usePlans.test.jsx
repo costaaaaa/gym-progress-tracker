@@ -520,3 +520,176 @@ describe('errori di rete e di lettura: il testo tradotto', () => {
     expect(message({ result })).toBe('Errore nel caricamento delle schede: Connessione non riuscita. Riprova.');
   });
 });
+
+describe('addDay', () => {
+  const plan = { id: 7, name: 'Scheda', is_active: 1, days: [{ id: 71, name: 'Giorno 1', exercises: [] }, { id: 72, name: 'Giorno 3', exercises: [] }] };
+  const bodyOf = ([, init]) => JSON.parse(init.body);
+  const created = { id: '73', name: 'Giorno 4', day_order: '3' };
+  // read_plans: `records` (cambia dopo l'aggiunta con `afterAdd`); create_days: `create`
+  const world = ({ create = () => json({ message: 'ok', days: [created], weekly_goal: 3 }, 201), afterAdd } = {}) => {
+    let added = false;
+    vi.stubGlobal('fetch', vi.fn((url, init) => {
+      const target = String(url);
+      if (target.includes('create_days.php')) { added = true; return Promise.resolve(create()); }
+      if (target.includes('read_plans.php')) return afterAdd && added ? afterAdd() : Promise.resolve(json({ records: [plan] }));
+      return Promise.resolve(json({}));
+    }));
+  };
+  const withPlans = async () => {
+    const hook = await mounted();
+    await waitFor(() => expect(hook.result.current.plansLoaded).toBe(true));
+    return hook;
+  };
+
+  it('una sola richiesta a create_days.php con il nome libero e senza keep_weekly_goal', async () => {
+    world();
+    const { result } = await withPlans();
+    await act(async () => { await result.current.addDay(plan); });
+    expect(callsTo('create_days.php')).toHaveLength(1);
+    expect(bodyOf(callsTo('create_days.php')[0])).toEqual({ plan_id: 7, days: [{ name: 'Giorno 4' }] });
+  });
+
+  it('con un buco nei nomi («Giorno 1», «Giorno 3») il nome è «Giorno 4»; se anche quello c\'è sale ancora', async () => {
+    world();
+    const { result } = await withPlans();
+    await act(async () => { await result.current.addDay(plan); });
+    expect(bodyOf(callsTo('create_days.php')[0]).days[0].name).toBe('Giorno 4');
+    const withFour = { ...plan, days: [...plan.days, { id: 73, name: 'Giorno 4', exercises: [] }, { id: 74, name: 'Giorno 5', exercises: [] }] };
+    await act(async () => { await result.current.addDay(withFour); });
+    expect(bodyOf(callsTo('create_days.php')[1]).days[0].name).toBe('Giorno 6');
+  });
+
+  it('keepGoal manda keep_weekly_goal: true', async () => {
+    world();
+    const { result } = await withPlans();
+    await act(async () => { await result.current.addDay(plan, { keepGoal: true }); });
+    expect(bodyOf(callsTo('create_days.php')[0])).toEqual({ plan_id: 7, days: [{ name: 'Giorno 4' }], keep_weekly_goal: true });
+  });
+
+  it('a risposta riuscita il giorno compare subito dalla risposta, con id e ordine numerici e senza esercizi, e l\'avviso è «Giorno aggiunto.»', async () => {
+    world({ afterAdd: () => new Promise(() => {}) });
+    const { result } = await withPlans();
+    let ok;
+    await act(async () => { ok = await result.current.addDay(plan); });
+    expect(ok).toBe(true);
+    expect(result.current.workoutPlans[0].days.at(-1)).toEqual({ id: 73, name: 'Giorno 4', day_order: 3, exercises: [] });
+    expect(result.current.snackbar).toMatchObject({ open: true, severity: 'success', message: 'Giorno aggiunto.' });
+  });
+
+  it('con showGoal l\'avviso dice l\'obiettivo della risposta, con il plurale', async () => {
+    world({ create: () => json({ message: 'ok', days: [created], weekly_goal: 4 }, 201) });
+    const { result } = await withPlans();
+    await act(async () => { await result.current.addDay(plan, { showGoal: true }); });
+    expect(result.current.snackbar.message).toBe('Giorno aggiunto. Obiettivo settimanale: 4 allenamenti.');
+    world({ create: () => json({ message: 'ok', days: [created], weekly_goal: 1 }, 201) });
+    await act(async () => { await result.current.addDay(plan, { showGoal: true }); });
+    expect(result.current.snackbar.message).toBe('Giorno aggiunto. Obiettivo settimanale: 1 allenamento.');
+  });
+
+  it('la rilettura silenziosa parte dopo l\'aggiunta e il suo stato sostituisce quello locale', async () => {
+    const reread = { ...plan, days: [...plan.days, { id: 73, name: 'Giorno 4', exercises: [] }] };
+    world({ afterAdd: () => Promise.resolve(json({ records: [reread] })) });
+    const { result } = await withPlans();
+    const before = callsTo('read_plans.php').length;
+    await act(async () => { await result.current.addDay(plan); });
+    await waitFor(() => expect(callsTo('read_plans.php')).toHaveLength(before + 1));
+    expect(result.current.workoutPlans[0].days.map((d) => d.name)).toEqual(['Giorno 1', 'Giorno 3', 'Giorno 4']);
+  });
+
+  it('se la rilettura cade il giorno resta a schermo, nessun avviso rosso e una riga in console', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ afterAdd: () => Promise.reject(new TypeError('Failed to fetch')) });
+    const { result } = await withPlans();
+    await act(async () => { await result.current.addDay(plan); });
+    await waitFor(() => expect(consoleError).toHaveBeenCalledTimes(1));
+    expect(result.current.workoutPlans[0].days.map((d) => d.name)).toEqual(['Giorno 1', 'Giorno 3', 'Giorno 4']);
+    expect(result.current.snackbar).toMatchObject({ severity: 'success', message: 'Giorno aggiunto.' });
+  });
+
+  it('rete assente: «Connessione non riuscita. Riprova.», false e nessun giorno', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ create: () => Promise.reject(new TypeError('Failed to fetch')) });
+    const { result } = await withPlans();
+    let ok;
+    await act(async () => { ok = await result.current.addDay(plan); });
+    expect(ok).toBe(false);
+    expect(result.current.snackbar).toMatchObject({ severity: 'error', message: 'Connessione non riuscita. Riprova.' });
+    expect(result.current.workoutPlans[0].days).toHaveLength(2);
+  });
+
+  it('409: il testo del server, false e nessun giorno', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ create: () => json({ success: false, code: 'too_many_days', message: 'Una scheda può avere al massimo 4 giorni.' }, 409) });
+    const { result } = await withPlans();
+    let ok;
+    await act(async () => { ok = await result.current.addDay(plan); });
+    expect(ok).toBe(false);
+    expect(result.current.snackbar).toMatchObject({ severity: 'error', message: 'Una scheda può avere al massimo 4 giorni.' });
+    expect(result.current.workoutPlans[0].days).toHaveLength(2);
+    expect(callsTo('read_plans.php')).toHaveLength(1);
+  });
+});
+
+describe('readGoalBeforeAddDay e readGoalBeforeDeleteDay', () => {
+  const user = (over) => ({ weekly_goal: null, weekly_goal_default: 3, weekly_goal_without_plan: 3, ...over });
+  const readWith = (answer) => vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(
+    String(url).includes('user/read.php') ? answer() : json({ records: [] }),
+  )));
+
+  it('obiettivo automatico uguale ai giorni (3): aggiungendo passa da 3 a 4', async () => {
+    readWith(() => json(user()));
+    const { result } = await mounted();
+    await expect(result.current.readGoalBeforeAddDay(3)).resolves.toEqual({ from: 3, to: 4 });
+  });
+
+  it.each([
+    ['obiettivo scelto dall\'utente', user({ weekly_goal: 5 }), 3],
+    ['obiettivo automatico diverso dai giorni (la scheda non è quella dell\'obiettivo)', user({ weekly_goal_default: 5 }), 3],
+  ])('%s: nessuna scelta', async (_name, answer, days) => {
+    readWith(() => json(answer));
+    const { result } = await mounted();
+    await expect(result.current.readGoalBeforeAddDay(days)).resolves.toBeNull();
+  });
+
+  it('con 7 giorni o più non serve nemmeno leggere: nessuna scelta', async () => {
+    readWith(() => json(user({ weekly_goal_default: 7 })));
+    const { result } = await mounted();
+    const reads = callsTo('user/read.php').length;
+    await expect(result.current.readGoalBeforeAddDay(7)).resolves.toBeNull();
+    await expect(result.current.readGoalBeforeAddDay(9)).resolves.toBeNull();
+    expect(callsTo('user/read.php')).toHaveLength(reads);
+  });
+
+  it('lettura che rigetta: avviso di rete, undefined', async () => {
+    const hook = await mounted();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    readWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    let outcome = 'non chiamata';
+    await act(async () => { outcome = await hook.result.current.readGoalBeforeAddDay(3); });
+    expect(outcome).toBeUndefined();
+    expect(hook.result.current.snackbar).toMatchObject({ severity: 'error', message: 'Connessione non riuscita. Riprova.' });
+  });
+
+  it('eliminando un giorno con l\'obiettivo automatico uguale ai giorni (4) passa da 4 a 3', async () => {
+    readWith(() => json(user({ weekly_goal_default: 4 })));
+    const { result } = await mounted();
+    await expect(result.current.readGoalBeforeDeleteDay(4)).resolves.toEqual({ from: 4, to: 3 });
+  });
+
+  it.each([
+    ['obiettivo scelto', user({ weekly_goal: 5, weekly_goal_default: 4 }), 4],
+    ['obiettivo automatico diverso dai giorni', user({ weekly_goal_default: 7 }), 4],
+    ['più di 7 giorni: l\'obiettivo resta 7', user({ weekly_goal_default: 7 }), 8],
+  ])('eliminando: %s: nessuna riga', async (_name, answer, days) => {
+    readWith(() => json(answer));
+    const { result } = await mounted();
+    await expect(result.current.readGoalBeforeDeleteDay(days)).resolves.toBeNull();
+  });
+
+  it('eliminando, lettura che rigetta: nessuna riga e nessun avviso', async () => {
+    const hook = await mounted();
+    readWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    await expect(hook.result.current.readGoalBeforeDeleteDay(4)).resolves.toBeNull();
+    expect(hook.result.current.snackbar.open).toBe(false);
+  });
+});
