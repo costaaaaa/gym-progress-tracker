@@ -27,6 +27,13 @@ const findExercise = (plans, dayId, exerciseId) => {
   return undefined;
 };
 
+// L'utente di user/read.php, o lancia se la lettura non riesce (rete, risposta che non è ok o che non è JSON)
+const readUser = async () => {
+  const response = await fetch(`${API_BASE_URL}api/user/read.php`, { credentials: 'include' });
+  if (!response.ok) throw new Error('');
+  return response.json();
+};
+
 // Le schede con `values` fusi sull'esercizio `exerciseId` del giorno `dayId`; le altre parti restano le stesse
 const withExerciseValues = (plans, dayId, exerciseId, values) => plans.map((plan) => (!plan.days ? plan : {
   ...plan,
@@ -63,7 +70,8 @@ export default function usePlans() {
   // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata (e `mounted` ferma quelle in corso).
   const retryTimer = useRef(null);
   const mounted = useRef(true);
-  // Conta i salvataggi di un esercizio: una rilettura partita prima di un salvataggio più recente non deve coprirlo.
+  // Conta le azioni che poi rileggono le schede in sottofondo (il salvataggio di un esercizio, l'aggiunta di un giorno):
+  // una rilettura partita prima di un'azione più recente non deve coprirla.
   const savesRef = useRef(0);
   useEffect(() => {
     mounted.current = true;
@@ -80,8 +88,7 @@ export default function usePlans() {
 
   const fetchAccount = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}api/user/read.php`, { credentials: 'include' });
-      const user = response.ok ? await response.json() : null;
+      const user = await readUser();
       setAccount({
         loaded: true,
         tier: user?.tier ?? null,
@@ -128,19 +135,11 @@ export default function usePlans() {
   // Senza scheda attiva, e senza un obiettivo scelto dall'utente, l'obiettivo della settimana torna a quello senza scheda
   const readGoalAfterDelete = useCallback(async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}api/user/read.php`, { credentials: 'include' });
-      const user = response.ok ? await response.json() : null;
+      const user = await readUser();
       if (user && user.weekly_goal == null && user.weekly_goal_default !== user.weekly_goal_without_plan) return user.weekly_goal_without_plan;
     } catch { /* il testo sull'obiettivo è solo un avviso in più */ }
     return null;
   }, []);
-
-  // L'utente di user/read.php, o lancia se la lettura non riesce
-  const readUser = async () => {
-    const response = await fetch(`${API_BASE_URL}api/user/read.php`, { credentials: 'include' });
-    if (!response.ok) throw new Error('');
-    return response.json();
-  };
 
   // Chi non ha scelto un obiettivo ha come obiettivo i giorni della scheda attiva (al massimo WEEKLY_GOAL_MAX): vero se
   // questo utente è in quel caso con `days` giorni
@@ -296,8 +295,10 @@ export default function usePlans() {
       notify(showGoal && Number.isInteger(data.weekly_goal)
         ? t('plans.msg.day_added_goal', { count: data.weekly_goal })
         : t('plans.msg.day_added'), 'success');
+      savesRef.current += 1;
+      const addId = savesRef.current;
       readPlanRecords().then((records) => {
-        if (mounted.current) setWorkoutPlans(activeFirst(records));
+        if (mounted.current && addId === savesRef.current) setWorkoutPlans(activeFirst(records));
       }).catch((error) => console.error('Rilettura delle schede dopo l\'aggiunta del giorno non riuscita:', error));
       return true;
     } catch (error) {
