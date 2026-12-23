@@ -253,15 +253,23 @@ const Register = () => {
 
       // Accesso automatico con le stesse credenziali, come fa l'app: chi arriva da un
       // invito torna subito al gruppo senza ridigitare la password.
-      const loginResponse = await fetch(`${API_BASE_URL}api/user/login.php`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-        credentials: 'include'
-      });
-      const loginData = await loginResponse.json().catch(() => ({}));
+      // L'account esiste già: se questa richiesta cade (rete, tempo scaduto) l'esito è lo stesso di un accesso
+      // rifiutato, perché riprovare la registrazione darebbe «nome utente già in uso».
+      let loginResponse = null;
+      let loginData = {};
+      try {
+        loginResponse = await fetch(`${API_BASE_URL}api/user/login.php`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+          credentials: 'include'
+        });
+        loginData = await loginResponse.json().catch(() => ({}));
+      } catch {
+        loginResponse = null;
+      }
 
-      if (loginResponse.ok && loginData.user) {
+      if (loginResponse?.ok && loginData.user) {
         login(loginData.user);
         // Il codice è già partito per email: la finestra si apre subito, con «Più tardi», e non frena la navigazione
         openEmailDialog();
