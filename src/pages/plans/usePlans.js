@@ -337,6 +337,8 @@ export default function usePlans() {
       // Riprova il recupero dopo un timeout più lungo
       clearTimeout(retryTimer.current);
       retryTimer.current = setTimeout(async () => {
+        // Un salvataggio più recente ha già la sua rilettura: questa, se cadesse, lascerebbe un errore di caricamento
+        if (saveId !== savesRef.current) return;
         await fetchWorkoutPlans();
         if (saveId === savesRef.current) notify(t('plans.msg.saved_reload'), 'warning');
       }, 2000);
@@ -356,17 +358,16 @@ export default function usePlans() {
   // ha salvato, l'esercizio a schermo mostra subito i valori salvati e l'avviso di riuscita; la rilettura delle schede
   // parte in sottofondo e non può più far apparire un errore di salvataggio (vedi rereadAfterUpdate).
   const updateExercise = async ({ dayId, exercise }, { plannedSets, rest, notes }, onAnswered) => {
-    let saved;
+    // Prepara i dati da inviare, con controlli di tipo
+    const exerciseData = {
+      day_id: dayId,
+      exercise_id: exercise.id,
+      planned_sets: plannedSets,
+      rest: parseInt(rest) || 0,
+      notes: notes || ''
+    };
+    let answer;
     try {
-      // Prepara i dati da inviare, con controlli di tipo
-      const exerciseData = {
-        day_id: dayId,
-        exercise_id: exercise.id,
-        planned_sets: plannedSets,
-        rest: parseInt(rest) || 0,
-        notes: notes || ''
-      };
-
       // Notifica l'utente che stiamo salvando le modifiche
       notify(t('plans.msg.saving_changes'), 'info');
 
@@ -382,7 +383,7 @@ export default function usePlans() {
       if (!response.ok) {
         throw new Error(data.message || t('plans.msg.edit_exercise_error'));
       }
-      saved = { dayId, exerciseId: exercise.id, sent: exerciseData, answer: data.workout_exercise };
+      answer = data.workout_exercise;
     } catch (error) {
       console.error('Errore nella modifica dell\'esercizio:', error);
       notify(requestErrorText(error, t, t('plans.msg.edit_exercise_error')), 'error');
@@ -390,17 +391,17 @@ export default function usePlans() {
       return;
     }
 
-    onAnswered();
-    const { dayId: savedDay, exerciseId, sent, answer } = saved;
     // La risposta del server ha la forma degli esercizi di read_plans.php: se è proprio questo esercizio la si usa,
     // altrimenti i valori inviati.
-    const fromServer = answer && answer.id === exerciseId && Array.isArray(answer.planned_sets) ? answer : null;
-    const values = fromServer || { planned_sets: sent.planned_sets, rest: sent.rest, notes: sent.notes };
-    setWorkoutPlans((plans) => withExerciseValues(plans, savedDay, exerciseId, values));
+    const fromServer = answer && answer.id === exercise.id && Array.isArray(answer.planned_sets) ? answer : null;
+    const values = fromServer || { planned_sets: exerciseData.planned_sets, rest: exerciseData.rest, notes: exerciseData.notes };
+    setWorkoutPlans((plans) => withExerciseValues(plans, dayId, exercise.id, values));
     notify(t('plans.msg.exercise_updated'), 'success');
 
     savesRef.current += 1;
-    rereadAfterUpdate(savesRef.current, { dayId: savedDay, exerciseId, sent });
+    rereadAfterUpdate(savesRef.current, { dayId, exerciseId: exercise.id, sent: exerciseData });
+    // Per ultima: anche se lanciasse, il salvataggio riuscito è già a schermo e la rilettura è partita
+    onAnswered();
   };
 
   // Sposta un esercizio di un posto nel giorno, `direction` è 'up' o 'down'. Al primo e all'ultimo non fa nulla.

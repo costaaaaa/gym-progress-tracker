@@ -1,5 +1,6 @@
 // Spostamento di un esercizio (un solo comando con la direzione; al primo e all'ultimo posto non parte nessuna richiesta, a spostamento riuscito le schede si rileggono subito),
 // rilettura rimandata di updateExercise (parte una volta sola, 2 secondi dopo l'ultima modifica non trovata, con l'avviso; annullata allo smontaggio),
+// salvataggio riuscito di updateExercise (valori salvati subito a schermo, rilettura in sottofondo ritentata dopo 2 e 5 secondi, mai un errore),
 // creazione di una scheda e `plansLoaded`.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
@@ -284,6 +285,26 @@ describe('updateExercise: salvataggio riuscito', () => {
     await save(hook, vi.fn(), second);
     expect(exerciseNow(hook).notes).toBe('Secondo');
     await act(async () => { releaseFirst(); });
+    expect(exerciseNow(hook)).toEqual(secondSaved);
+  });
+
+  // La nuova lettura a 2 secondi appartiene al primo salvataggio: dopo il secondo, se partisse e cadesse, resterebbe un errore di caricamento
+  it('modifica non trovata, poi un secondo salvataggio riuscito: la nuova lettura a 2 secondi del primo non parte', async () => {
+    const second = { plannedSets: newSets, rest: '120', notes: 'Secondo' };
+    const secondSaved = { ...saved, rest: 120, notes: 'Secondo' };
+    let updates = 0;
+    const hook = await setUp({
+      update: () => Promise.resolve(json({ success: true, workout_exercise: updates++ === 0 ? saved : secondSaved })),
+      reads: [() => Promise.resolve(json({ records: [planWith(exerciseOf())] })), () => Promise.resolve(json({ records: [planWith(secondSaved)] })), reject],
+    });
+    vi.useFakeTimers();
+    await save(hook, vi.fn());
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    await save(hook, vi.fn(), second);
+    const before = callsTo('read_plans.php').length;
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(callsTo('read_plans.php')).toHaveLength(before);
+    expect(lastSnackbar(hook)).toMatchObject({ message: 'Esercizio aggiornato con successo', severity: 'success' });
     expect(exerciseNow(hook)).toEqual(secondSaved);
   });
 

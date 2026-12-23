@@ -30,8 +30,8 @@ const availability = (body) => vi.fn(() => Promise.resolve({ ok: true, status: 2
 
 // Al caricamento il modulo chiede la proposta dell'unità di peso (vedi Register.unit.test.jsx): qui non conta, i test
 // controllano le richieste dei passi, quindi la si toglie dalle chiamate registrate.
-const renderRegister = () => {
-  const view = render(<MemoryRouter><ThemeModeProvider><Register /></ThemeModeProvider></MemoryRouter>);
+const renderRegister = (entry = '/') => {
+  const view = render(<MemoryRouter initialEntries={[entry]}><ThemeModeProvider><Register /></ThemeModeProvider></MemoryRouter>);
   fetch.mockClear();
   return view;
 };
@@ -499,7 +499,7 @@ describe('dopo la registrazione: conferma dell\'email', () => {
   });
   afterEach(() => { timerSpy.mockRestore(); });
   const answer = (url, body, status = 200) => ({ ok: status < 400, status, json: async () => body, url });
-  const registerAs = async ({ loginOk = true, loginFails = null, registerFails = null } = {}) => {
+  const registerAs = async ({ loginOk = true, loginFails = null, registerFails = null, entry } = {}) => {
     fetch.mockImplementation((input) => {
       const url = String(input);
       if (url.includes('register.php')) {
@@ -514,7 +514,7 @@ describe('dopo la registrazione: conferma dell\'email', () => {
       }
       return Promise.resolve(answer(url, { success: true, username_taken: false, email_taken: false }));
     });
-    renderRegister();
+    renderRegister(entry);
     fillStep1();
     fireEvent.click(screen.getByRole('button', { name: 'Avanti' }));
     await screen.findByText('Il tuo profilo');
@@ -555,6 +555,13 @@ describe('dopo la registrazione: conferma dell\'email', () => {
     held[0]();
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it('se l\'accesso automatico cade e c\'era una pagina di arrivo, «Accedi» la riceve', async () => {
+    await registerAs({ loginFails: new TypeError('Failed to fetch'), entry: '/register?next=/schede' });
+    await screen.findByText(/Registrazione completata/i);
+    held[0]();
+    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fschede');
   });
 
   it('se l\'accesso automatico cade, register.php e login.php partono una volta sola', async () => {
