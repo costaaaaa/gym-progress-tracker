@@ -346,7 +346,10 @@ export default function usePlans() {
       clearTimeout(retryTimer.current);
       retryTimer.current = setTimeout(async () => {
         if (outdated()) return;
-        const later = await readPlanRecords().catch(() => null);
+        const later = await readPlanRecords().catch((error) => {
+          console.error('Rilettura delle schede dopo la modifica non riuscita:', error);
+          return null;
+        });
         if (outdated()) return;
         if (later) setWorkoutPlans(activeFirst(later));
         notify(t('plans.msg.saved_reload'), 'warning');
