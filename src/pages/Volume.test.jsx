@@ -371,11 +371,6 @@ describe('caricamento ed errore', () => {
   // Il bottone sparisce durante la rilettura: il fuoco passa al contenitore con tabindex="-1" (nell'app il <main> del Layout), non al <body>
   describe('il fuoco da tastiera dopo «Riprova»', () => {
     const renderInMain = () => render(<ThemeModeProvider><main tabIndex={-1}><Volume /></main></ThemeModeProvider>);
-    const clickRetryWithKeyboardFocus = async () => {
-      const retry = await screen.findByRole('button', { name: 'Riprova' });
-      retry.focus();
-      fireEvent.click(retry);
-    };
 
     it('rilettura riuscita: il fuoco è nel <main>, non sul <body>', async () => {
       let up = false;
@@ -387,17 +382,17 @@ describe('caricamento ed errore', () => {
       fireEvent.click(retry);
       expect(document.activeElement).toBe(screen.getByRole('main'));
       await screen.findByRole('heading', { level: 2, name: 'Questa settimana' });
-      expect(document.activeElement).not.toBe(document.body);
       expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
     });
 
     it('rilettura fallita di nuovo: il fuoco resta nel <main> e «Riprova» è di nuovo a schermo', async () => {
       vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('rete'))));
       renderInMain();
-      await clickRetryWithKeyboardFocus();
+      const retry = await screen.findByRole('button', { name: 'Riprova' });
+      retry.focus();
+      fireEvent.click(retry);
       expect(document.activeElement).toBe(screen.getByRole('main'));
       expect(await screen.findByRole('button', { name: 'Riprova' })).toBeTruthy();
-      expect(document.activeElement).not.toBe(document.body);
       expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
     });
   });

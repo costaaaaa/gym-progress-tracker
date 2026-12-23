@@ -138,7 +138,6 @@ describe('Livelli nel Layout: il fuoco da tastiera dopo «Riprova»', () => {
     expect(main.id).toBe('main-content');
     await act(async () => { answer(); });
     expect(await screen.findByText('Livello 7')).toBeTruthy();
-    expect(document.activeElement).not.toBe(document.body);
     expect(main.contains(document.activeElement)).toBe(true);
   });
 
@@ -146,9 +145,9 @@ describe('Livelli nel Layout: il fuoco da tastiera dopo «Riprova»', () => {
     stub(networkDown, () => Promise.resolve(notJson()));
     renderInLayout();
     await clickRetryWithKeyboardFocus();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
     expect(await screen.findByText(SERVER)).toBeTruthy();
     expect(screen.getByRole('button', RETRY)).toBeTruthy();
-    expect(document.activeElement).not.toBe(document.body);
     expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
   });
 });

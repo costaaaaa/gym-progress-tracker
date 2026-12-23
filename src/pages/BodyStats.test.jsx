@@ -886,7 +886,6 @@ describe('lettura fallita', () => {
       fireEvent.click(retry);
       expect(document.activeElement).toBe(screen.getByRole('main'));
       await screen.findByRole('group', { name: 'Periodo' });
-      expect(document.activeElement).not.toBe(document.body);
       expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
     });
 
@@ -899,7 +898,6 @@ describe('lettura fallita', () => {
       expect(document.activeElement).toBe(screen.getByRole('main'));
       await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
       expect(await screen.findByRole('button', { name: 'Riprova' })).toBeTruthy();
-      expect(document.activeElement).not.toBe(document.body);
       expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
     });
   });

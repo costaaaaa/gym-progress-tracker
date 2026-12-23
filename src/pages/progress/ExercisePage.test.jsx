@@ -352,7 +352,6 @@ describe('stati', () => {
       fireEvent.click(retry);
       expect(document.activeElement).toBe(screen.getByRole('main'));
       await screen.findByRole('heading', { level: 1, name: 'Squat con bilanciere' });
-      expect(document.activeElement).not.toBe(document.body);
       expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
     });
 
@@ -366,7 +365,6 @@ describe('stati', () => {
       expect(document.activeElement).toBe(screen.getByRole('main'));
       await waitFor(() => expect(fetch.mock.calls.filter(([url]) => !url.includes('read_all.php'))).toHaveLength(2));
       expect(await screen.findByRole('button', { name: 'Riprova' })).toBeTruthy();
-      expect(document.activeElement).not.toBe(document.body);
       expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
     });
   });

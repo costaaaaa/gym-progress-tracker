@@ -58,12 +58,15 @@ describe('LoadError', () => {
 
     it('la pagina non salta: il fuoco si sposta con preventScroll', () => {
       const focus = vi.spyOn(HTMLElement.prototype, 'focus');
-      render(<div data-testid="box" tabIndex={-1}><LoadError message="x" onRetry={() => {}} /></div>);
-      retryButton().focus();
-      focus.mockClear();
-      fireEvent.click(retryButton());
-      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
-      focus.mockRestore();
+      try {
+        render(<div data-testid="box" tabIndex={-1}><LoadError message="x" onRetry={() => {}} /></div>);
+        retryButton().focus();
+        focus.mockClear();
+        fireEvent.click(retryButton());
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+      } finally {
+        focus.mockRestore();
+      }
     });
   });
 });

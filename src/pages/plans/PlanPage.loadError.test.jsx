@@ -188,7 +188,6 @@ describe('PlanPage: il fuoco da tastiera dopo «Riprova»', () => {
     expect(document.activeElement).toBe(screen.getByRole('main'));
     await act(async () => { answer(); });
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Scheda 1');
-    expect(document.activeElement).not.toBe(document.body);
     expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
   });
 
@@ -198,8 +197,6 @@ describe('PlanPage: il fuoco da tastiera dopo «Riprova»', () => {
     await clickRetryWithKeyboardFocus();
     expect(await screen.findByText(SERVER)).toBeTruthy();
     expect(screen.getByRole('button', RETRY)).toBeTruthy();
-    expect(document.activeElement).not.toBe(document.body);
     expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
   });
 });
-
