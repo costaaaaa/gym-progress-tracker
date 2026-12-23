@@ -64,7 +64,7 @@ export const AuthProvider = ({ children }) => {
   const loginSession = useRef(0);
   const loginRetry = useRef(null);
 
-  // Rilegge lo stato della conferma. Non fa mai uscire l'utente: se la lettura non riesce, resta lo stato di prima.
+  // Rilegge lo stato della conferma. Non fa mai uscire l'utente: se la lettura non riesce, resta lo stato di prima (o quello che `known` ha scritto).
   // Torna true se la lettura è riuscita (success), false se no.
   // `outcome`: il messaggio del server quando la conferma ha anche deciso il codice di registrazione («Plus attivo
   // fino al…»); resta solo nello stato letto adesso e sparisce alla rilettura successiva.
