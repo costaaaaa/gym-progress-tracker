@@ -30,7 +30,7 @@ const emailStateFrom = (data) => ({
 // Attesa prima del secondo tentativo di leggere lo stato dell'email all'accesso
 const LOGIN_RETRY_MS = 5000;
 
-// Annulla il secondo tentativo di lettura dell'accesso: il timer e la prima lettura ancora in corso
+// Annulla il secondo tentativo di lettura dell'accesso: il timer già partito e quello che la prima lettura, ancora in corso, farebbe partire
 const cancelLoginRetry = (retry) => {
   retry.session += 1;
   clearTimeout(retry.timer);

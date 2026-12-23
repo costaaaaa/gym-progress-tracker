@@ -191,12 +191,11 @@ describe('schermata «Cosa ti interessa?» dopo la conferma', () => {
     observer.observe(document.body, { childList: true, subtree: true, attributes: true });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Conferma' }));
     expect(await screen.findByText('Email confermata.')).toBeTruthy();
-    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    // La finestra del codice si sta chiudendo mentre l'avviso è già aperto: «Chiudi» è quello dell'avviso, non la X della finestra
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Conferma la tua email' })).toBeNull());
     observer.disconnect();
     expect(seenWithNotice).toBe(false);
     expect(choice()).toBeNull();
-    // La finestra del codice si sta chiudendo mentre l'avviso è già aperto: «Chiudi» è quello dell'avviso, non la X della finestra
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Conferma la tua email' })).toBeNull());
     fireEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: /chiudi|close/i }));
     expect(await screen.findByRole('dialog', { name: 'Cosa ti interessa?' })).toBeTruthy();
   });
