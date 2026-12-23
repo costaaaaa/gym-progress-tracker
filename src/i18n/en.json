@@ -837,7 +837,6 @@
   "plans.msg.saving_changes": "Saving changes...",
   "plans.msg.exercise_updated": "Exercise updated successfully",
   "plans.msg.saved_reload": "Changes saved, reload the page if you don't see them",
-  "plans.msg.refetch_error": "Error fetching the updated data",
   "plans.msg.edit_exercise_error": "Error editing the exercise",
   "plans.msg.order_updated": "Exercise order updated",
   "plans.msg.server_error": "Server error",

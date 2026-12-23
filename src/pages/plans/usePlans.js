@@ -13,6 +13,28 @@ const activeFirst = (records) => [...records].sort((a, b) => {
   return 0;
 });
 
+// Tentativi della rilettura dopo il salvataggio di un esercizio, oltre al primo: dopo 2 s, poi dopo altri 5 s
+const RETRY_DELAYS = [2000, 5000];
+
+// L'esercizio `exerciseId` del giorno `dayId` nelle schede, o undefined
+const findExercise = (plans, dayId, exerciseId) => {
+  for (const plan of plans) {
+    const day = (plan.days || []).find((d) => d.id === dayId);
+    const found = (day?.exercises || []).find((ex) => ex.id === exerciseId);
+    if (found) return found;
+  }
+  return undefined;
+};
+
+// Le schede con `values` fusi sull'esercizio `exerciseId` del giorno `dayId`; le altre parti restano le stesse
+const withExerciseValues = (plans, dayId, exerciseId, values) => plans.map((plan) => (!plan.days ? plan : {
+  ...plan,
+  days: plan.days.map((day) => (day.id !== dayId || !day.exercises ? day : {
+    ...day,
+    exercises: day.exercises.map((ex) => (ex.id === exerciseId ? { ...ex, ...values } : ex)),
+  })),
+}));
+
 // Schede, piano e limiti dell'utente, e i comandi che li cambiano. Ogni comando manda la richiesta, mostra
 // l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addExercise e deleteExercise
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
@@ -20,6 +42,8 @@ const activeFirst = (records) => [...records].sort((a, b) => {
 // Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
 // `reloadPlans` la rifà; una rilettura che fallisce dopo dati già letti lascia i dati e, per rete assente, tempo scaduto o
 // risposta illeggibile, avvisa con la notifica; un errore leggibile del server senza `records` resta in silenzio, come prima.
+// updateExercise è diverso: quando il server ha salvato, i valori salvati sono già a schermo e la rilettura parte in
+// sottofondo, ritentata in silenzio se cade (vedi sotto).
 // `notify` mostra un avviso (anche quello portato da un'altra schermata). Non sa nulla di come la pagina mostra i dati.
 export default function usePlans() {
   const { t } = useTranslation();
@@ -35,9 +59,18 @@ export default function usePlans() {
   const notify = useCallback((message, severity) => setSnackbar({ open: true, message, severity }), []);
   const closeSnackbar = () => setSnackbar((prev) => ({ ...prev, open: false }));
 
-  // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata.
+  // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata (e `mounted` ferma quelle in corso).
   const retryTimer = useRef(null);
-  useEffect(() => () => clearTimeout(retryTimer.current), []);
+  const mounted = useRef(true);
+  // Conta i salvataggi di un esercizio: una rilettura partita prima di un salvataggio più recente non deve coprirlo.
+  const savesRef = useRef(0);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(retryTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     fetchWorkoutPlans();
@@ -276,19 +309,77 @@ export default function usePlans() {
     }
   };
 
-  // Modifica di recupero, note e serie dell'esercizio `{ dayId, exercise }`. `onAnswered` parte appena il server ha
-  // risposto, riuscito o no, prima della rilettura delle schede: chi chiama non deve aspettare anche quella.
-  const updateExercise = async ({ dayId, exercise }, { plannedSets, rest, notes }, onAnswered) => {
-    try {
-      // Prepara i dati da inviare, con controlli di tipo
-      const exerciseData = {
-        day_id: dayId,
-        exercise_id: exercise.id,
-        planned_sets: plannedSets,
-        rest: parseInt(rest) || 0,
-        notes: notes || ''
-      };
+  // Le schede lette dal server, senza toccare lo stato né avvisare: lancia se la lettura non riesce (rete, risposta
+  // illeggibile o senza `records`).
+  const readPlanRecords = async () => {
+    const response = await fetch(`${API_BASE_URL}api/workout/read_plans.php`, {
+      method: 'GET',
+      credentials: 'include'
+    });
+    const data = await response.json();
+    if (!Array.isArray(data.records)) throw new Error('read_plans senza records');
+    return data.records;
+  };
 
+  // Dopo il salvataggio di un esercizio le schede si rileggono in sottofondo. Se la rilettura cade non c'è nessun
+  // errore, perché a schermo ci sono già i valori salvati: si ritenta da sola dopo RETRY_DELAYS[0] e poi
+  // RETRY_DELAYS[1] ms, poi basta. Se riesce lo stato è quello riletto (il server è la fonte), ma se non contiene la
+  // modifica si rilegge dopo 2 s e si avvisa di ricaricare la pagina. Nessuna di queste letture scrive o avvisa se
+  // nel frattempo l'hook è smontato o c'è stato un salvataggio più recente: la sua rilettura arriverà dopo.
+  const rereadAfterUpdate = async (saveId, { dayId, exerciseId, sent }, attempt = 0) => {
+    const outdated = () => !mounted.current || saveId !== savesRef.current;
+    if (outdated()) return;
+    try {
+      const records = await readPlanRecords();
+      if (outdated()) return;
+
+      const reread = findExercise(records, dayId, exerciseId);
+      if (reread
+          && samePlannedSets(sent.planned_sets, reread.planned_sets)
+          && reread.rest === sent.rest
+          && (reread.notes || '') === (sent.notes || '')) {
+        setWorkoutPlans(activeFirst(records));
+        return;
+      }
+      console.error('ERRORE: La modifica non è stata trovata nei dati recuperati!');
+      // Riprova il recupero dopo un timeout più lungo
+      clearTimeout(retryTimer.current);
+      retryTimer.current = setTimeout(async () => {
+        if (outdated()) return;
+        const later = await readPlanRecords().catch((error) => {
+          console.error('Rilettura delle schede dopo la modifica non riuscita:', error);
+          return null;
+        });
+        if (outdated()) return;
+        if (later) setWorkoutPlans(activeFirst(later));
+        notify(t('plans.msg.saved_reload'), 'warning');
+      }, 2000);
+    } catch (error) {
+      console.error('Rilettura delle schede dopo la modifica non riuscita:', error);
+      if (outdated() || attempt >= RETRY_DELAYS.length) return;
+      clearTimeout(retryTimer.current);
+      retryTimer.current = setTimeout(
+        () => rereadAfterUpdate(saveId, { dayId, exerciseId, sent }, attempt + 1),
+        RETRY_DELAYS[attempt]
+      );
+    }
+  };
+
+  // Modifica di recupero, note e serie dell'esercizio `{ dayId, exercise }`. `onAnswered` parte una volta sola, appena
+  // il server ha risposto (riuscito, rifiutato o senza risposta): chi chiama non deve aspettare altro. Se il server
+  // ha salvato, l'esercizio a schermo mostra subito i valori salvati e l'avviso di riuscita; la rilettura delle schede
+  // parte in sottofondo e non può più far apparire un errore di salvataggio (vedi rereadAfterUpdate).
+  const updateExercise = async ({ dayId, exercise }, { plannedSets, rest, notes }, onAnswered) => {
+    // Prepara i dati da inviare, con controlli di tipo
+    const exerciseData = {
+      day_id: dayId,
+      exercise_id: exercise.id,
+      planned_sets: plannedSets,
+      rest: parseInt(rest) || 0,
+      notes: notes || ''
+    };
+    let answer;
+    try {
       // Notifica l'utente che stiamo salvando le modifiche
       notify(t('plans.msg.saving_changes'), 'info');
 
@@ -301,67 +392,28 @@ export default function usePlans() {
 
       const data = await response.json();
 
-      if (response.ok) {
-        onAnswered();
-
-        // Recupera i piani aggiornati
-        const updatedPlansResponse = await fetch(`${API_BASE_URL}api/workout/read_plans.php`, {
-          method: 'GET',
-          credentials: 'include'
-        });
-
-        const updatedPlansData = await updatedPlansResponse.json();
-
-        // Verifica che i dati recuperati contengano la modifica effettuata
-        let modificaVerificata = false;
-
-        if (updatedPlansData.records) {
-          // Cerca l'esercizio modificato nei dati aggiornati
-          updatedPlansData.records.forEach(plan => {
-            if (plan.days) {
-              plan.days.forEach(day => {
-                if (day.id === dayId && day.exercises) {
-                  day.exercises.forEach(ex => {
-                    if (ex.id === exercise.id) {
-                      // Verifica se i valori sono stati aggiornati correttamente
-                      if (samePlannedSets(exerciseData.planned_sets, ex.planned_sets) &&
-                          ex.rest === exerciseData.rest &&
-                          (ex.notes || '') === (exerciseData.notes || '')) {
-                        modificaVerificata = true;
-                      }
-                    }
-                  });
-                }
-              });
-            }
-          });
-
-          // Se la verifica è andata a buon fine, aggiorna i dati locali
-          if (modificaVerificata) {
-            setWorkoutPlans(activeFirst(updatedPlansData.records));
-            notify(t('plans.msg.exercise_updated'), 'success');
-          } else {
-            console.error('ERRORE: La modifica non è stata trovata nei dati recuperati!');
-
-            // Riprova il recupero dopo un timeout più lungo
-            clearTimeout(retryTimer.current);
-            retryTimer.current = setTimeout(async () => {
-              await fetchWorkoutPlans();
-              notify(t('plans.msg.saved_reload'), 'warning');
-            }, 2000);
-          }
-        } else {
-          console.error('ERRORE: Nessun dato ricevuto nella risposta di recupero piani!');
-          throw new Error(t('plans.msg.refetch_error'));
-        }
-      } else {
+      if (!response.ok) {
         throw new Error(data.message || t('plans.msg.edit_exercise_error'));
       }
+      answer = data.workout_exercise;
     } catch (error) {
       console.error('Errore nella modifica dell\'esercizio:', error);
       notify(requestErrorText(error, t, t('plans.msg.edit_exercise_error')), 'error');
       onAnswered();
+      return;
     }
+
+    // La risposta del server ha la forma degli esercizi di read_plans.php: se è proprio questo esercizio la si usa,
+    // altrimenti i valori inviati.
+    const fromServer = answer && answer.id === exercise.id && Array.isArray(answer.planned_sets) ? answer : null;
+    const values = fromServer || { planned_sets: exerciseData.planned_sets, rest: exerciseData.rest, notes: exerciseData.notes };
+    setWorkoutPlans((plans) => withExerciseValues(plans, dayId, exercise.id, values));
+    notify(t('plans.msg.exercise_updated'), 'success');
+
+    savesRef.current += 1;
+    rereadAfterUpdate(savesRef.current, { dayId, exerciseId: exercise.id, sent: exerciseData });
+    // Per ultima: anche se lanciasse, il salvataggio riuscito è già a schermo e la rilettura è partita
+    onAnswered();
   };
 
   // Sposta un esercizio di un posto nel giorno, `direction` è 'up' o 'down'. Al primo e all'ultimo non fa nulla.

@@ -30,8 +30,8 @@ const availability = (body) => vi.fn(() => Promise.resolve({ ok: true, status: 2
 
 // Al caricamento il modulo chiede la proposta dell'unità di peso (vedi Register.unit.test.jsx): qui non conta, i test
 // controllano le richieste dei passi, quindi la si toglie dalle chiamate registrate.
-const renderRegister = () => {
-  const view = render(<MemoryRouter><ThemeModeProvider><Register /></ThemeModeProvider></MemoryRouter>);
+const renderRegister = (entry = '/') => {
+  const view = render(<MemoryRouter initialEntries={[entry]}><ThemeModeProvider><Register /></ThemeModeProvider></MemoryRouter>);
   fetch.mockClear();
   return view;
 };
@@ -484,20 +484,37 @@ describe('conferma password: riga riservata', () => {
 
 
 describe('dopo la registrazione: conferma dell\'email', () => {
-  beforeEach(() => mockPointer(true));
+  // Il passaggio a «Accedi» dopo 1500 ms: il timer vero non parte (non deve scattare dentro un altro test),
+  // il test lo fa scattare quando vuole
+  let held;
+  let timerSpy;
+  beforeEach(() => {
+    mockPointer(true);
+    const real = globalThis.setTimeout;
+    held = [];
+    timerSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation((fn, ms, ...args) => {
+      if (ms === 1500) { held.push(fn); return 0; }
+      return real(fn, ms, ...args);
+    });
+  });
+  afterEach(() => { timerSpy.mockRestore(); });
   const answer = (url, body, status = 200) => ({ ok: status < 400, status, json: async () => body, url });
-  const registerAs = async ({ loginOk = true } = {}) => {
+  const registerAs = async ({ loginOk = true, loginFails = null, registerFails = null, entry } = {}) => {
     fetch.mockImplementation((input) => {
       const url = String(input);
-      if (url.includes('register.php')) return Promise.resolve(answer(url, { success: true, message: 'ok' }, 201));
+      if (url.includes('register.php')) {
+        if (registerFails) return Promise.reject(registerFails);
+        return Promise.resolve(answer(url, { success: true, message: 'ok' }, 201));
+      }
       if (url.includes('login.php')) {
+        if (loginFails) return Promise.reject(loginFails);
         return Promise.resolve(loginOk
           ? answer(url, { success: true, user: { id: 7, username: 'mario88', locale: 'it' } })
           : answer(url, { success: false }, 401));
       }
       return Promise.resolve(answer(url, { success: true, username_taken: false, email_taken: false }));
     });
-    renderRegister();
+    renderRegister(entry);
     fillStep1();
     fireEvent.click(screen.getByRole('button', { name: 'Avanti' }));
     await screen.findByText('Il tuo profilo');
@@ -519,6 +536,47 @@ describe('dopo la registrazione: conferma dell\'email', () => {
     await registerAs({ loginOk: false });
     await waitFor(() => expect(screen.getByText(/Registrazione completata/i)).toBeTruthy());
     expect(auth.openEmailDialog).not.toHaveBeenCalled();
+  });
+
+  // L'account esiste già: se cade solo l'accesso automatico non si invita a riprovare (riprovando il server risponde 409)
+  it.each([
+    ['rete assente', () => new TypeError('Failed to fetch')],
+    ['tempo scaduto', () => new DOMException('The operation timed out.', 'TimeoutError')],
+    ['richiesta interrotta', () => new DOMException('The operation was aborted.', 'AbortError')],
+  ])('se l\'accesso automatico cade (%s) l\'esito è lo stesso: «Registrazione completata» e poi «Accedi»', async (_, makeError) => {
+    await registerAs({ loginFails: makeError() });
+    await screen.findByText(/Registrazione completata/i);
+    expect(document.body.querySelector('.MuiAlert-colorError')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Connessione non riuscita|Riprova/);
+    expect(auth.login).not.toHaveBeenCalled();
+    expect(auth.openEmailDialog).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(held).toHaveLength(1);
+    held[0]();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith('/login');
+  });
+
+  it('se l\'accesso automatico cade e c\'era una pagina di arrivo, «Accedi» la riceve', async () => {
+    await registerAs({ loginFails: new TypeError('Failed to fetch'), entry: '/register?next=/schede' });
+    await screen.findByText(/Registrazione completata/i);
+    held[0]();
+    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fschede');
+  });
+
+  it('se l\'accesso automatico cade, register.php e login.php partono una volta sola', async () => {
+    await registerAs({ loginFails: new TypeError('Failed to fetch') });
+    await screen.findByText(/Registrazione completata/i);
+    const calls = (name) => fetch.mock.calls.filter(([url]) => String(url).includes(name)).length;
+    expect(calls('register.php')).toBe(1);
+    expect(calls('login.php')).toBe(1);
+  });
+
+  it('un errore di register.php resta quello di oggi: testo tradotto e nessun passaggio a «Accedi»', async () => {
+    await registerAs({ registerFails: new TypeError('Failed to fetch') });
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Connessione non riuscita/);
+    expect(held).toHaveLength(0);
+    expect(screen.queryByText(/Registrazione completata/i)).toBeNull();
   });
 });
 
