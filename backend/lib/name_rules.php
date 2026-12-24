@@ -11,7 +11,8 @@
 // del testo...) tranne il joiner U+200D delle emoji composte. Serve almeno un carattere visibile (non spazio,
 // controllo, formato né segno combinante). Non si guardano i non assegnati né quelli di uso privato: dipenderebbero
 // dalla versione di PCRE. preg_* dà null/false se il testo non è UTF-8 valido o è troppo grande da analizzare
-// (limite di backtracking): in quel caso non si può dire che il nome sia buono, e vale come vuoto.
+// (limite di backtracking): il nome viene rifiutato comunque, come 'empty' se a fallire è la pulizia o la ricerca di
+// un carattere visibile, come 'chars' se a fallire è il controllo dei caratteri non ammessi.
 function user_name_check($value, int $max): array
 {
     if (!is_string($value)) {
