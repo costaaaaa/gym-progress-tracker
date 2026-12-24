@@ -196,7 +196,7 @@ const PlanPage = () => {
                   onDeleteDay={setDayToDelete}
                   onEditExercise={handleOpenEditExerciseDialog}
                   onDeleteExercise={handleOpenDeleteExerciseDialog}
-                  moveExercise={{
+                  exerciseMove={{
                     onMove: moveExerciseOnce,
                     movingId: moving?.kind === 'exercise' ? moving.id : null,
                     movingDirection: moving?.kind === 'exercise' ? moving.direction : null,

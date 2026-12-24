@@ -20,12 +20,14 @@ const CONTROL_SX = { width: 44, height: 44, minWidth: 44, minHeight: 44, color: 
 // Con gli stessi due requisiti, accanto al titolo ci sono le frecce su e giù del giorno (MoveControls). `move` le descrive:
 // `{ index, count, onMove, movingDirection }` (il posto del giorno, quanti giorni ha la scheda, lo spostamento
 // `onMove(giorno, direzione)` e la direzione della richiesta in corso su questo giorno, null se non ce n'è).
-// Le frecce degli esercizi sono le stesse (MoveControls), nel gruppo dei comandi dell'esercizio. `moveExercise` le descrive:
+// Le frecce degli esercizi sono le stesse (MoveControls), nel gruppo dei comandi dell'esercizio. `exerciseMove` le descrive:
 // `{ onMove, movingId, movingDirection }` (lo spostamento `onMove(giorno, esercizio, direzione)`, e l'id e la direzione
-// dell'esercizio con una richiesta in corso, null se non ce n'è).
+// dell'esercizio con una richiesta in corso, null se non ce n'è). Porta `movingId` perché la lista degli esercizi
+// la scorre PlanDay, non PlanPage: PlanPage non può scegliere la direzione per ogni esercizio. `move` del giorno porta solo
+// `movingDirection` perché PlanPage scorre i giorni e sa già quale è in movimento.
 const PlanDay = ({
   day, editing, readOnly, canStart, canDelete,
-  onStart, onRenameDay, move, moveExercise, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise,
+  onStart, onRenameDay, move, exerciseMove, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise,
 }) => {
   const { t } = useTranslation();
   const exercises = day.exercises || [];
@@ -100,8 +102,8 @@ const PlanDay = ({
                     count={exercises.length}
                     upLabel={t('plans.move_up.aria', { name: exercise.exercise_name })}
                     downLabel={t('plans.move_down.aria', { name: exercise.exercise_name })}
-                    onMove={(direction) => moveExercise.onMove(day, exercise, direction)}
-                    movingDirection={moveExercise.movingId === exercise.id ? moveExercise.movingDirection : null}
+                    onMove={(direction) => exerciseMove.onMove(day, exercise, direction)}
+                    movingDirection={exerciseMove.movingId === exercise.id ? exerciseMove.movingDirection : null}
                   />
                   <IconButton
                     aria-label={t('plans.edit_exercise.aria', { name: exercise.exercise_name })}
