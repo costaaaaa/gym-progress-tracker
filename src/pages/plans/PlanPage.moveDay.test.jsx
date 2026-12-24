@@ -281,6 +281,29 @@ describe('spostare un giorno', () => {
       await waitFor(() => expect(titles()).toEqual(['Giorno 102', 'Giorno 101', 'Giorno 103']));
       expect(calls('reorder_day.php')).toHaveLength(2);
     });
+
+    // Dopo uno spostamento non riuscito la freccia toccata non resta occupata (aria-busy) e un nuovo tocco parte
+    it.each([
+      ['503', (release) => release(json({ success: false, message: 'Impossibile spostare il giorno. Riprova più tardi.' }, 503))],
+      ['rete assente', (release, reject) => reject(new TypeError('Failed to fetch'))],
+    ])('dopo un rifiuto (%s) la freccia toccata non ha più aria-busy e un nuovo tocco parte', async (_name, fail) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([three()]);
+      let settle;
+      handlers['reorder_day.php'] = () => new Promise((resolve, reject) => { settle = { resolve, reject }; });
+      holdReread();
+      startEdit();
+      fireEvent.click(down('Giorno 101'));
+      await waitFor(() => expect(down('Giorno 101').getAttribute('aria-busy')).toBe('true'));
+      await act(async () => { fail(settle.resolve, settle.reject); });
+      await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0));
+      await waitFor(() => expect(down('Giorno 101').hasAttribute('aria-busy')).toBe(false));
+      expect(titles()).toEqual(['Giorno 101', 'Giorno 102', 'Giorno 103']);
+      handlers['reorder_day.php'] = moved(102, 101, 103);
+      fireEvent.click(down('Giorno 101'));
+      await waitFor(() => expect(calls('reorder_day.php')).toHaveLength(2));
+      await waitFor(() => expect(titles()).toEqual(['Giorno 102', 'Giorno 101', 'Giorno 103']));
+    });
   });
 
   describe('il fuoco resta sul giorno spostato', () => {
