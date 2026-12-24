@@ -42,7 +42,10 @@ if ($day_names !== null) {
     $workout_day = new WorkoutDay($db);
     $created_days = array();
 
-    // Tutti i giorni o nessuno: un errore a metà annulla anche quelli già inseriti
+    // Tutti i giorni o nessuno: un errore a metà annulla anche quelli già inseriti.
+    // READ COMMITTED (solo per questa transazione): senza gap lock la lettura dei giorni qui sotto blocca soltanto le
+    // righe che esistono, e su una scheda vuota non blocca niente (in REPEATABLE READ due utenti con una scheda vuota andavano in stallo)
+    $db->exec("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     $db->beginTransaction();
     try {
         // La scheda resta bloccata fino alla fine: conteggio e ultimo ordine si leggono dopo, quindi vedono le aggiunte già confermate

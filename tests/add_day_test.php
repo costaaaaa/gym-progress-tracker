@@ -203,6 +203,37 @@ foreach (['plus' => ['adDelPlus', 3], 'free' => ['adDelFree', 4]] as $tier => [$
     check("$tier: eliminato il secondo e confermato, il giorno nuovo è in fondo e gli ordini sono 1.." . $present, $code === 201 && daysOf($plan) === $expected, "codice $code: " . json_encode(daysOf($plan)) . ' atteso ' . json_encode($expected));
 }
 
+echo "Due utenti con una scheda vuota (stallo)\n";
+// La connessione di prova fa per la scheda dell'altro utente le stesse istruzioni dell'endpoint (stesso livello di
+// isolamento, utente, scheda, lettura dei giorni) e resta aperta: la richiesta per la prima scheda deve finire senza
+// aspettare, e poi l'INSERT della connessione di prova deve riuscire (niente 1213 «Deadlock found»)
+$endpointIsolation = 'READ COMMITTED';
+$a = newUser('adDlA');
+$b = newUser('adDlB');
+$planA = newPlan($a['id'], []);
+$planB = newPlan($b['id'], []);
+$holder->exec("SET TRANSACTION ISOLATION LEVEL $endpointIsolation");
+$holder->beginTransaction();
+$holder->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute([$b['id']]);
+$holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE")->execute([$planB, $b['id']]);
+$holder->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ? FOR UPDATE")->execute([$planB]);
+$pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $planA, 'days' => [['name' => 'Giorno 1']]], $a);
+sleep(2);
+check('la richiesta per la scheda vuota di un utente non aspetta quella dell\'altro: il giorno c\'è già', dayCount($planA) === 1, 'giorni ' . dayCount($planA));
+$errorCode = null;
+try {
+    $holder->prepare("INSERT INTO gym_workout_days (plan_id, name, day_order) VALUES (?, 'Giorno 1', 1)")->execute([$planB]);
+    $holder->commit();
+} catch (PDOException $e) {
+    $errorCode = $e->errorInfo[1] ?? $e->getCode();
+    if ($holder->inTransaction()) {
+        $holder->rollBack();
+    }
+}
+check('l\'INSERT dell\'altra connessione riesce, senza errore 1213 (Deadlock found)', $errorCode === null, 'errore ' . json_encode($errorCode));
+[$code, $res] = waitPost($pending);
+check('la richiesta finisce con 201 e il giorno 1', $code === 201 && daysOf($planA) === [['Giorno 1', 1]], "codice $code: " . json_encode($res));
+
 echo "Tetto del livello\n";
 $f = newUser('adF');
 $plan = newPlan($f['id'], ['A', 'B', 'C', 'D']);
