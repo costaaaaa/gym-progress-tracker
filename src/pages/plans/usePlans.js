@@ -65,9 +65,9 @@ const withDaysInOrder = (plans, planId, ordered) => plans.map((plan) => {
 });
 
 // Schede, piano e limiti dell'utente, e i comandi che li cambiano. Ogni comando manda la richiesta, mostra
-// l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, renameDay, moveDay, addExercise e deleteExercise
+// l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, renameDay, moveDay, moveExercise, addExercise e deleteExercise
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
-// updateExercise e moveExercise non restituiscono nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
+// updateExercise non restituisce nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
 // Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
 // `reloadPlans` la rifà; una rilettura che fallisce dopo dati già letti lascia i dati e, per rete assente, tempo scaduto o
 // risposta illeggibile, avvisa con la notifica; un errore leggibile del server senza `records` resta in silenzio, come prima.
@@ -580,11 +580,13 @@ export default function usePlans() {
     onAnswered();
   };
 
-  // Sposta un esercizio di un posto nel giorno, `direction` è 'up' o 'down'. Al primo e all'ultimo non fa nulla.
+  // Sposta un esercizio di un posto nel giorno, `direction` è 'up' o 'down'. Risolve true se il server ha spostato l'esercizio
+  // (e le schede sono già riscritte dalla rilettura), false se no: primo che va su o ultimo che va giù (nessuna richiesta),
+  // rifiuto del server, rete assente. Come moveDay, la pagina non la lancia due volte insieme (useMoveDay).
   // Riceve il giorno intero e non il suo id perché servono i suoi esercizi per riconoscere il primo e l'ultimo.
   const moveExercise = async (day, exercise, direction) => {
     const index = day.exercises.findIndex((e) => e.id === exercise.id);
-    if (direction === 'up' ? index <= 0 : index >= day.exercises.length - 1) return;
+    if (direction === 'up' ? index <= 0 : index >= day.exercises.length - 1) return false;
 
     try {
       const response = await fetch(`${API_BASE_URL}api/workout/reorder_exercise.php`, {
@@ -603,12 +605,13 @@ export default function usePlans() {
       if (response.ok) {
         notify(t('plans.msg.order_updated'), 'success');
         await fetchWorkoutPlans();
-      } else {
-        throw new Error(data.message || t('plans.msg.server_error'));
+        return true;
       }
+      throw new Error(data.message || t('plans.msg.server_error'));
     } catch (error) {
       console.error(`Errore nel riordinamento (${direction === 'up' ? 'su' : 'giù'}):`, error);
       notify(requestErrorText(error, t, t('plans.msg.move_error')), 'error');
+      return false;
     }
   };
 
