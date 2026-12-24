@@ -72,13 +72,12 @@ if ($day_names !== null) {
         list($present, $last_order) = array_map('intval', $stmt->fetch(PDO::FETCH_NUM));
 
         // Tutta la richiesta o niente: giorni già presenti + nuovi non superano il tetto del livello. Il livello si legge
-        // una volta sola e il rifiuto parte da quel valore (stesso corpo di enforce_tier_limit)
+        // una volta sola e il rifiuto parte da quel valore (tier_limit_error, la risposta di enforce_tier_limit)
         $tier = user_tier($db, $user_id);
         $max_days = tierLimits($tier)['days_per_plan'];
         if ($present + count($day_names) > $max_days) {
             $db->rollBack();
-            $message = tier_limit_message($tier, 'workout.too_many_days', $max_days);
-            api_error(409, 'too_many_days', $message, array('limit' => $max_days));
+            tier_limit_error($tier, 'too_many_days', 'workout.too_many_days', $max_days);
         }
 
         if ($keep_weekly_goal) {

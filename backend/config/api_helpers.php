@@ -740,14 +740,22 @@ function user_limits($db, $user_id)
 // I tetti sono un argine all'abuso, non una regola di prodotto: sotto richieste contemporanee due
 // richieste possono superare il tetto di uno (limite accettato, senza transazioni né lock). Vale anche
 // per il tetto WorkoutExercise::MAX_PER_DAY. Fa eccezione il tetto dei giorni in workout/create_days.php,
-// che lo controlla da sé con la scheda e i suoi giorni bloccati nella transazione (stesso corpo di rifiuto).
+// che lo controlla da sé con la riga dell'utente e quella della scheda bloccate nella transazione (stesso corpo di rifiuto,
+// da tier_limit_error).
 function enforce_tier_limit($db, $user_id, $limit_key, $count, $code, $message_key, $adding = 1)
 {
     $tier = user_tier($db, $user_id);
     $max = tierLimits($tier)[$limit_key];
     if ($count + $adding > $max) {
-        api_error(409, $code, tier_limit_message($tier, $message_key, $max), array('limit' => $max));
+        tier_limit_error($tier, $code, $message_key, $max);
     }
+}
+
+// La risposta di enforce_tier_limit: 409 con $code, il testo (tier_limit_message) e il campo limit. Per chi legge il
+// livello e il tetto da sé (workout/create_days.php, sotto lock) e deve rispondere allo stesso modo.
+function tier_limit_error($tier, $code, $message_key, $max)
+{
+    api_error(409, $code, tier_limit_message($tier, $message_key, $max), array('limit' => $max));
 }
 
 // Testo del rifiuto per tetto o sola lettura nella lingua dell'utente: la chiave base, o "<chiave>_free" per il Gratis.
