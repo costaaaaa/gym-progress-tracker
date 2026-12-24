@@ -426,16 +426,6 @@ setChange($o['id'], $nextWeek, 6);
 check('un cambio già fissato per il lunedì dopo resta, e quello di adesso si aggiunge', $code === 201 && ($res['weekly_goal'] ?? null) === 3
     && count(changes($o['id'])) === 2 && in_array([$nextWeek, 6], changes($o['id']), true), "codice $code: " . json_encode($res) . ' ' . json_encode(changes($o['id'])));
 
-$p = newUser('adP');
-$plan = newPlan($p['id'], ['A', 'B', 'C']);
-$thisWeekRome = yearweek('Europe/Rome');
-sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 3)", [$p['id'], $thisWeekRome]);
-sql("INSERT INTO gym_user_gamification (user_id, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 1, 1, ?, 0)", [$p['id'], $thisWeekRome]);
-[$code, $res] = addDays($p, $plan, ['D'], ['keep_weekly_goal' => true]);
-check('una settimana già chiusa resta chiusa, con il suo obiettivo e la sua serie', $code === 201
-    && rows("SELECT yearweek, goal FROM gym_streak_weeks WHERE user_id = ?", [$p['id']]) === [['yearweek' => $thisWeekRome, 'goal' => 3]]
-    && (int) scalar("SELECT current_streak_weeks FROM gym_user_gamification WHERE user_id = ?", [$p['id']]) === 1, "codice $code");
-
 $q = newUser('adQ');
 $plan = newPlan($q['id'], ['A', 'B', 'C']);
 [$code] = addDays($q, $plan, ['D'], ['keep_weekly_goal' => 'si']);

@@ -721,6 +721,25 @@ describe('aggiungi giorno', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('al tetto Invio e Spazio sul bottone non mandano nessuna richiesta', async () => {
+      await mount([mk(1, { days: [day(101), day(102), day(103), day(104)] })]);
+      startEdit();
+      const userReads = calls('user/read.php').length;
+      const button = addButton();
+      button.focus();
+      // jsdom non trasforma i tasti in clic, come fa il browser su un pulsante nativo (Invio alla pressione, Spazio al rilascio):
+      // si mandano i tasti e poi il clic che ne verrebbe
+      fireEvent.keyDown(button, { key: 'Enter', code: 'Enter' });
+      fireEvent.click(button);
+      fireEvent.keyDown(button, { key: ' ', code: 'Space' });
+      fireEvent.keyUp(button, { key: ' ', code: 'Space' });
+      fireEvent.click(button);
+      await act(async () => {});
+      expect(postCount()).toBe(0);
+      expect(calls('user/read.php')).toHaveLength(userReads);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     it('al tetto il bottone resta nel giro della tastiera (non è disabled) e ha l\'aspetto spento', async () => {
       await mount([mk(1, { days: [day(101), day(102), day(103), day(104)] })]);
       startEdit();
@@ -881,6 +900,26 @@ describe('aggiungi giorno', () => {
       await waitFor(() => expect(postCount()).toBe(1));
       expect(body()).toEqual({ plan_id: 1, days: [{ name: 'Giorno 3' }], keep_weekly_goal: true });
       expect(await screen.findByText('Giorno aggiunto. Obiettivo settimanale: 2 allenamenti.')).toBeTruthy();
+    });
+
+    it('«Fatto» mentre l\'obiettivo si sta leggendo: la finestra non si apre, il giorno non si aggiunge, nessun avviso e nessun errore in console', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([plan]);
+      let release;
+      handlers['user/read.php'] = () => new Promise((resolve) => { release = () => resolve(automatic(2)()); });
+      handlers['create_days.php'] = created(103, 'Giorno 3', 3, 3);
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+      fireEvent.click(toggle());
+      expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+      await act(async () => { release(); });
+      await act(async () => {});
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(postCount()).toBe(0);
+      expect(alerts()).toEqual([]);
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(headings()).toEqual(['Giorno 101', 'Giorno 102']);
     });
 
     it('la X chiude la finestra senza aggiungere niente', async () => {
