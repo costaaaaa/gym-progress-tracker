@@ -118,16 +118,25 @@ class WorkoutDay {
     // rimasti (day_order 1..n, ordine conservato). In una transazione, con cancellazioni esplicite dal
     // basso (serie pianificate, esercizi, giorno): su MySQL 9.7 le cascate lunghe possono lasciare righe
     // orfane (WorkoutPlan::deleteDaysAndExercises fa lo stesso per esercizi e giorni di una scheda).
-    // I giorni della scheda sono bloccati (FOR UPDATE): controllo dell'ultimo giorno e rinumerazione non
-    // si accavallano con un'altra eliminazione. Ritorna 'deleted', 'last_day' (l'ultimo giorno di una scheda
+    // Ordine dei blocchi: prima la riga della scheda (come create_days.php, che aggiunge giorni), poi il giorno e i
+    // giorni della scheda (FOR UPDATE): controllo dell'ultimo giorno e rinumerazione non si accavallano con
+    // un'altra eliminazione né con un'aggiunta, e un giorno aggiunto non lascia un buco nell'ordine. Ritorna 'deleted', 'last_day' (l'ultimo giorno di una scheda
     // non si elimina) o 'not_found' (già eliminato); su errore annulla tutto e rilancia l'eccezione.
     public function delete() {
         $id = (int)$this->id;
         $this->conn->beginTransaction();
         try {
-            $stmt = $this->conn->prepare("SELECT plan_id FROM " . $this->table_name . " WHERE id = ? FOR UPDATE");
+            // Lettura senza blocco per sapere la scheda, poi si blocca la scheda (se è sparita il giorno non c'è più)
+            $stmt = $this->conn->prepare("SELECT plan_id FROM " . $this->table_name . " WHERE id = ?");
             $stmt->execute([$id]);
             $plan_id = $stmt->fetchColumn();
+            if ($plan_id !== false) {
+                $stmt = $this->conn->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE");
+                $stmt->execute([(int)$plan_id]);
+                if ($stmt->fetchColumn() === false) {
+                    $plan_id = false;
+                }
+            }
             if ($plan_id === false) {
                 $this->conn->rollBack();
                 return 'not_found';
@@ -136,6 +145,11 @@ class WorkoutDay {
             $stmt = $this->conn->prepare("SELECT id FROM " . $this->table_name . " WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE");
             $stmt->execute([(int)$plan_id]);
             $day_ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+            if (!in_array($id, $day_ids, true)) {
+                // eliminato da un'altra richiesta mentre aspettavamo la scheda
+                $this->conn->rollBack();
+                return 'not_found';
+            }
             if (count($day_ids) <= 1) {
                 $this->conn->rollBack();
                 return 'last_day';

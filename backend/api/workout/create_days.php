@@ -1,8 +1,8 @@
 <?php
 // Aggiunge giorni a una scheda. Corpo JSON: plan_id e days (array non vuoto di { "name": "..." }, il nome è di
 // testo e non vuoto), più il campo facoltativo keep_weekly_goal. I giorni nuovi vanno dopo l'ultimo presente
-// (day_order da MAX + 1; da 1 se la scheda è vuota), nell'ordine dato. La scheda e i suoi giorni sono bloccati nella
-// transazione (il conteggio e l'ultimo ordine si leggono con una lettura che blocca, quindi dopo le eliminazioni in
+// (day_order da MAX + 1; da 1 se la scheda è vuota), nell'ordine dato. La riga dell'utente e quella della scheda
+// sono bloccate nella transazione (il conteggio e l'ultimo ordine si leggono dopo, quindi dopo le eliminazioni in
 // corso): due richieste insieme non prendono lo stesso ordine né superano il tetto del livello, e un'eliminazione non
 // ancora confermata non lascia un buco nell'ordine. Il livello si legge una volta sola, per il tetto e per il rifiuto.
 // Due modi d'uso: i client che creano la scheda con due richieste la chiamano su una scheda vuota (ordini 1..N,
@@ -42,13 +42,10 @@ if ($day_names !== null) {
     $workout_day = new WorkoutDay($db);
     $created_days = array();
 
-    // Tutti i giorni o nessuno: un errore a metà annulla anche quelli già inseriti.
-    // READ COMMITTED (solo per questa transazione): senza gap lock la lettura dei giorni qui sotto blocca soltanto le
-    // righe che esistono, e su una scheda vuota non blocca niente (in REPEATABLE READ due utenti con una scheda vuota andavano in stallo)
-    $db->exec("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+    // Tutti i giorni o nessuno: un errore a metà annulla anche quelli già inseriti
     $db->beginTransaction();
     try {
-        // Ordine dei blocchi: utente, scheda, giorni (come activate_plan e create_plan, che bloccano l'utente per primo:
+        // Ordine dei blocchi: utente, scheda (come activate_plan e create_plan, che bloccano l'utente per primo:
         // la riga dell'utente serve anche qui, la scrittura in gym_weekly_goal_changes ne prende un blocco condiviso)
         $stmt = $db->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE");
         $stmt->execute([(int)$user_id]);
@@ -64,10 +61,12 @@ if ($day_names !== null) {
             $db->rollBack();
             api_not_found();
         }
-        // Lettura che blocca (FOR UPDATE): aspetta un'eliminazione di giorno non ancora confermata (WorkoutDay::delete
-        // blocca i giorni e rinumera) e vede i valori confermati. L'ordine dei blocchi è scheda, poi giorni, come in
-        // WorkoutPlan::delete; delete() non prende mai la riga della scheda, quindi non si incrociano.
-        $stmt = $db->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ? FOR UPDATE");
+        // Conteggio e ultimo ordine, senza blocco: lo snapshot si apre qui, dopo il blocco della scheda, quindi vede le aggiunte
+        // e le eliminazioni già confermate. Chi cambia i giorni di una scheda (questo file e
+        // WorkoutDay::delete: blocco esclusivo; WorkoutPlan::delete: condiviso, per la JOIN) prende prima la riga della scheda, quindi un'eliminazione non ancora confermata fa aspettare
+        // già il blocco di sopra. Niente FOR UPDATE sui giorni: in REPEATABLE READ prende un gap lock, e su una scheda
+        // vuota due utenti si bloccavano a vicenda (stallo 1213 all'INSERT)
+        $stmt = $db->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ?");
         $stmt->execute([$plan_id]);
         list($present, $last_order) = array_map('intval', $stmt->fetch(PDO::FETCH_NUM));
 
