@@ -94,43 +94,49 @@ class WorkoutDay {
         return $stmt->execute();
     }
 
+    // Ordine dei blocchi di chi scrive i giorni di una scheda (eliminare, spostare): prima la riga della scheda, poi i
+    // giorni della scheda in ordine (day_order, id), tutti FOR UPDATE; create_days.php prende prima la scheda allo stesso modo.
+    // Da chiamare dentro una transazione aperta. Lettura senza blocco per sapere la scheda (leggere i giorni FOR UPDATE senza
+    // il blocco della scheda dava stalli: gap lock), poi si blocca la scheda: se è sparita, o il giorno non c'è più perché un'altra
+    // richiesta l'ha eliminato mentre aspettavamo, ritorna null (il chiamante annulla). Altrimenti i giorni della scheda,
+    // nell'ordine, come righe { id, name, day_order }.
+    private function lockPlanDays($id) {
+        $stmt = $this->conn->prepare("SELECT plan_id FROM " . $this->table_name . " WHERE id = ?");
+        $stmt->execute([(int)$id]);
+        $plan_id = $stmt->fetchColumn();
+        if ($plan_id === false) {
+            return null;
+        }
+        $stmt = $this->conn->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE");
+        $stmt->execute([(int)$plan_id]);
+        if ($stmt->fetchColumn() === false) {
+            return null;
+        }
+
+        $stmt = $this->conn->prepare("SELECT id, name, day_order FROM " . $this->table_name . " WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE");
+        $stmt->execute([(int)$plan_id]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return in_array((int)$id, array_map('intval', array_column($rows, 'id')), true) ? $rows : null;
+    }
+
     // Elimina il giorno ($this->id) con i suoi esercizi e le serie pianificate, e rinumera i giorni
     // rimasti (day_order 1..n, ordine conservato). In una transazione, con cancellazioni esplicite dal
     // basso (serie pianificate, esercizi, giorno): su MySQL 9.7 le cascate lunghe possono lasciare righe
     // orfane (WorkoutPlan::deleteDaysAndExercises fa lo stesso per esercizi e giorni di una scheda).
-    // Ordine dei blocchi: prima la riga della scheda (come create_days.php, che aggiunge giorni), poi il giorno e i
-    // giorni della scheda (FOR UPDATE): controllo dell'ultimo giorno e rinumerazione non si accavallano con un'altra
-    // eliminazione né con un'aggiunta, e un giorno aggiunto non lascia un buco nell'ordine. Ritorna 'deleted',
+    // Blocchi come in lockPlanDays: controllo dell'ultimo giorno e rinumerazione non si accavallano con un'altra
+    // eliminazione, un riordino o un'aggiunta, e un giorno aggiunto non lascia un buco nell'ordine. Ritorna 'deleted',
     // 'last_day' (l'ultimo giorno di una scheda non si elimina) o 'not_found' (già eliminato); su errore annulla tutto
     // e rilancia l'eccezione.
     public function delete() {
         $id = (int)$this->id;
         $this->conn->beginTransaction();
         try {
-            // Lettura senza blocco per sapere la scheda, poi si blocca la scheda (se è sparita il giorno non c'è più)
-            $stmt = $this->conn->prepare("SELECT plan_id FROM " . $this->table_name . " WHERE id = ?");
-            $stmt->execute([$id]);
-            $plan_id = $stmt->fetchColumn();
-            if ($plan_id !== false) {
-                $stmt = $this->conn->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE");
-                $stmt->execute([(int)$plan_id]);
-                if ($stmt->fetchColumn() === false) {
-                    $plan_id = false;
-                }
-            }
-            if ($plan_id === false) {
+            $rows = $this->lockPlanDays($id);
+            if ($rows === null) {
                 $this->conn->rollBack();
                 return 'not_found';
             }
-
-            $stmt = $this->conn->prepare("SELECT id FROM " . $this->table_name . " WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE");
-            $stmt->execute([(int)$plan_id]);
-            $day_ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
-            if (!in_array($id, $day_ids, true)) {
-                // eliminato da un'altra richiesta mentre aspettavamo la scheda
-                $this->conn->rollBack();
-                return 'not_found';
-            }
+            $day_ids = array_map('intval', array_column($rows, 'id'));
             if (count($day_ids) <= 1) {
                 $this->conn->rollBack();
                 return 'last_day';
@@ -158,5 +164,55 @@ class WorkoutDay {
             }
             throw $e;
         }
+    }
+
+    // Sposta il giorno ($this->id) di un posto nella sua scheda, $direction 'up' o 'down' (già controllata da chi chiama):
+    // scambia con il vicino nell'ordine (day_order, id), rinumera i giorni 1..n e scrive solo le righe il cui day_order
+    // cambia (con buchi o pareggi la scheda torna in ordine). Cambia solo day_order: nomi ed esercizi restano con il loro
+    // giorno. Primo «su» o ultimo «giù»: niente da fare e niente scritto. Nessun indice unico su (plan_id, day_order):
+    // lo scambio non può violarlo. Blocchi come in lockPlanDays, in una transazione. Ritorna i giorni della scheda
+    // nell'ordine di adesso, come { id, name, day_order }, o null se il giorno non c'è più (eliminato mentre si aspettava);
+    // su errore annulla tutto e rilancia l'eccezione.
+    public function move($direction) {
+        $id = (int)$this->id;
+        $this->conn->beginTransaction();
+        try {
+            $rows = $this->lockPlanDays($id);
+            if ($rows === null) {
+                $this->conn->rollBack();
+                return null;
+            }
+
+            $index = array_search($id, array_map('intval', array_column($rows, 'id')), true);
+            $neighbour = $direction === 'up' ? $index - 1 : $index + 1;
+            if (!isset($rows[$neighbour])) {
+                $this->conn->rollBack();
+                return self::daysOf($rows);
+            }
+
+            [$rows[$index], $rows[$neighbour]] = [$rows[$neighbour], $rows[$index]];
+            $update = $this->conn->prepare("UPDATE " . $this->table_name . " SET day_order = ? WHERE id = ?");
+            foreach ($rows as $i => $row) {
+                if ((int)$row['day_order'] !== $i + 1) {
+                    $update->execute([$i + 1, (int)$row['id']]);
+                    $rows[$i]['day_order'] = $i + 1;
+                }
+            }
+
+            $this->conn->commit();
+            return self::daysOf($rows);
+        } catch (Exception $e) {
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // Righe { id, name, day_order } dei giorni, con i numeri come interi
+    private static function daysOf(array $rows) {
+        return array_map(function ($row) {
+            return array('id' => (int)$row['id'], 'name' => $row['name'], 'day_order' => (int)$row['day_order']);
+        }, $rows);
     }
 }

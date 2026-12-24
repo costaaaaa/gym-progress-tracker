@@ -241,10 +241,13 @@ check('day_id che non è un numero: 404 e niente cambia', $code === 404 && names
 check('senza sessione: 401 e ordine invariato', $code === 401 && names($plan) === ['A', 'B', 'C'], "codice $code: " . json_encode($res));
 [$code, $res] = api('GET', '/api/workout/reorder_day.php', $d);
 check('con GET: 405 e ordine invariato', $code === 405 && names($plan) === ['A', 'B', 'C'], "codice $code: " . json_encode($res));
-[$code, $res] = api('POST', '/api/workout/reorder_day.php', $d, moveBody($ids[1], 'up'), ['X-Locale: en']);
-check('la lingua della richiesta vale anche per il testo del 200', $code === 200 && ($res['message'] ?? '') === 'Day order updated.', "codice $code: " . json_encode($res));
-[$code, $res] = api('POST', '/api/workout/reorder_day.php', $d, moveBody($ids[1], 'left'), ['X-Locale: en']);
-check('la lingua della richiesta vale anche per il testo del 400', $code === 400 && ($res['message'] ?? '') === 'Invalid direction. Use "up" or "down".', "codice $code: " . json_encode($res));
+$en = newUser('roEn');
+sql("UPDATE gym_users SET locale = 'en' WHERE id = ?", [$en['id']]);
+$planEn = newPlan($en['id'], ['A', 'B']);
+[$code, $res] = moveDay($en, idOf($planEn, 'B'), 'up');
+check('lingua dell\'account inglese: il testo del 200 è in inglese', $code === 200 && ($res['message'] ?? '') === 'Day order updated.', "codice $code: " . json_encode($res));
+[$code, $res] = moveDay($en, idOf($planEn, 'B'), 'left');
+check('lingua dell\'account inglese: il testo del 400 è in inglese', $code === 400 && ($res['message'] ?? '') === 'Invalid direction. Use "up" or "down".', "codice $code: " . json_encode($res));
 
 echo "Il giorno proposto segue il nuovo ordine\n";
 // Ultimo allenamento fatto sul giorno A: il proposto è quello che viene dopo A. Home (dashboard.php next_day) e Focus
