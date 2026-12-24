@@ -157,6 +157,9 @@ foreach ($invisible as $label => $value) {
 $forbidden = [
     'a capo dentro il nome' => "Gambe\nPetto",
     'tabulazione dentro il nome' => "Gambe\tPetto",
+    'a capo in coda' => "Gambe\n",
+    'tabulazione in coda' => "Gambe\t",
+    'tabulazione in testa' => "\tGambe",
     'U+200B dentro il nome' => "Gam\u{200B}be",
     'inversione del testo (U+202E)' => "Gambe\u{202E}",
     'separatore di riga (U+2028)' => "Gambe\u{2028}Petto",
@@ -175,10 +178,12 @@ $family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
 check('un\'emoji composta con U+200D passa (200) e si salva intera', $code === 200 && nameOf($one) === $family, "codice $code: " . json_encode($res));
 [$code, $res] = renameDay($b, $one, "\u{00A0}\u{2003}Gambe\u{3000}\u{00A0}");
 check('spazi indivisibili e larghi in testa e in coda: tolti, 200', $code === 200 && nameOf($one) === 'Gambe', "codice $code: " . json_encode($res));
+// Un nome di partenza che è di questo caso, non lasciato dal controllo prima
+sql("UPDATE gym_workout_days SET name = 'Uno' WHERE id = ?", [$one]);
 $huge = 'a' . str_repeat(' ', 3000000) . 'b';
 [$code, $res] = renameDay($b, $one, $huge);
-check('un nome da 3 milioni di spazi in mezzo (preg_replace dà null): 400 day_name_invalid, mai 200 con nome vuoto, nome invariato',
-    isBadName($code, $res) && nameOf($one) === 'Gambe', 'codice ' . $code . ': ' . substr(json_encode($res), 0, 200) . ' nome nel database: ' . json_encode(nameOf($one)));
+check('un nome da 3 milioni di spazi in mezzo (prima: preg_replace dava null e 200 con nome vuoto): 400 day_name_invalid, nome invariato',
+    isBadName($code, $res) && nameOf($one) === 'Uno', 'codice ' . $code . ': ' . substr(json_encode($res), 0, 200) . ' nome nel database: ' . json_encode(nameOf($one)));
 
 echo "Lunghezza: al massimo 50 caratteri, contati come caratteri\n";
 $lengths = [
