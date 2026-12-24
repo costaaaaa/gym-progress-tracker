@@ -6,6 +6,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { dialogReflows } from '../../test/dialogWrap';
 import NewPlanDialog from './NewPlanDialog';
 import EditPlanDialog from './EditPlanDialog';
+import RenameDayDialog from './RenameDayDialog';
 import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
 import AddDayGoalDialog from './AddDayGoalDialog';
@@ -21,6 +22,7 @@ describe('finestre delle schede: testo al 200%', () => {
   it.each([
     ['nuova scheda', false, <NewPlanDialog open onClose={noop} onCreate={noop} dayLimit={7} isFree={false} />],
     ['modifica scheda', false, <EditPlanDialog open plan={plan} onClose={noop} onSave={noop} />],
+    ['rinomina giorno', false, <RenameDayDialog open day={{ id: 2, name: 'Giorno A' }} onClose={noop} onSave={noop} />],
     ['modifica esercizio', false, <EditExerciseDialog open target={{ dayId: 1, exercise }} onClose={noop} onSave={noop} />],
     ['conferma generica', false, <ConfirmDialog open title="Titolo" text="Testo" cta="Elimina" onConfirm={noop} onClose={noop} />],
     ['obiettivo prima di aggiungere un giorno', true, <AddDayGoalDialog open choice={{ from: 3, to: 4 }} onClose={noop} onAdd={vi.fn()} />],
