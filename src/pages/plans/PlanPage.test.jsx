@@ -1064,6 +1064,186 @@ describe('aggiungi giorno', () => {
   });
 });
 
+describe('rinomina giorno', () => {
+  const RENAME = /^Rinomina /;
+  const renameButton = (name) => screen.getByRole('button', { name: `Rinomina ${name}` });
+  const headings = () => screen.getAllByRole('heading', { level: 2 });
+  const saved = (name, id = 102) => () => json({ success: true, message: 'Giorno rinominato.', day: { id, name, day_order: 2 } });
+  const openRename = async (name = 'Giorno 102') => {
+    startEdit();
+    fireEvent.click(renameButton(name));
+    return screen.findByRole('dialog');
+  };
+  // Le schede rilette dopo la rinomina non arrivano mai: a schermo resta quello che ha detto la risposta del server
+  const holdReread = () => { handlers['read_plans.php'] = () => new Promise(() => {}); };
+  afterEach(() => vi.restoreAllMocks());
+
+  describe('il nome del giorno', () => {
+    it('fuori da «Modifica» è solo il titolo: nessun pulsante, nessuna matita', async () => {
+      await mount([mk(1)]);
+      expect(screen.queryAllByRole('button', { name: RENAME })).toHaveLength(0);
+      for (const h of headings()) {
+        expect(h.querySelector('button')).toBeNull();
+        expect(h.querySelector('[data-testid="EditIcon"]')).toBeNull();
+      }
+      expect(headings().map((h) => h.textContent)).toEqual(['Giorno 101', 'Giorno 102']);
+    });
+
+    it('con «Modifica» acceso ogni giorno ha un pulsante «Rinomina {nome}» dentro il suo titolo h2, con la matita', async () => {
+      await mount([mk(1)]);
+      startEdit();
+      for (const name of ['Giorno 101', 'Giorno 102']) {
+        const button = renameButton(name);
+        const heading = button.closest('h2');
+        expect(heading).toBeTruthy();
+        expect(heading.textContent).toBe(name);
+        expect(button.querySelector('[data-testid="EditIcon"]')).toBeTruthy();
+        expect(button.textContent).toBe(name);
+      }
+      expect(headings()).toHaveLength(2);
+    });
+
+    it('spento «Modifica» il nome torna un titolo semplice', async () => {
+      await mount([mk(1)]);
+      startEdit();
+      fireEvent.click(toggle());
+      expect(screen.queryAllByRole('button', { name: RENAME })).toHaveLength(0);
+    });
+
+    it('il pulsante ha almeno 44 px di altezza e di larghezza, e un nome lungo va a capo senza uscire dal riquadro', async () => {
+      await mount([mk(1, { days: [day(101, 'Un giorno con un nome molto lungo che deve andare a capo e Supercalifragilistichespiralidoso')] })]);
+      startEdit();
+      const button = screen.getByRole('button', { name: /^Rinomina Un giorno con/ });
+      const style = getComputedStyle(button);
+      expect(parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44);
+      expect(parseFloat(style.minWidth)).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(button.querySelector('span')).overflowWrap).toBe('anywhere');
+      expect(getComputedStyle(button.querySelector('span')).minWidth).toBe('0px');
+      expect(style.maxWidth).toMatch(/^calc\(100%/);
+    });
+
+    it('il pulsante prende il fuoco con la tastiera (è un vero <button>)', async () => {
+      await mount([mk(1)]);
+      startEdit();
+      expect(renameButton('Giorno 101').tagName).toBe('BUTTON');
+      expect(renameButton('Giorno 101').getAttribute('type')).toBe('button');
+      expect(renameButton('Giorno 101').tabIndex).toBe(0);
+    });
+
+    it.each(['plans_over_limit', 'days_over_limit'])('con la scheda in sola lettura (%s) il nome non si tocca nemmeno in «Modifica»', async (reason) => {
+      await mount([mk(1, { read_only: true, read_only_reason: reason })]);
+      startEdit();
+      expect(screen.queryAllByRole('button', { name: RENAME })).toHaveLength(0);
+      expect(headings().map((h) => h.textContent)).toEqual(['Giorno 101', 'Giorno 102']);
+    });
+  });
+
+  describe('la finestra', () => {
+    it('il tocco apre «Rinomina giorno» con il nome di quel giorno già scritto', async () => {
+      await mount([mk(1)]);
+      const dialog = await openRename('Giorno 101');
+      expect(within(dialog).getByRole('heading', { name: 'Rinomina giorno' })).toBeTruthy();
+      expect(within(dialog).getByLabelText('Nome del giorno').value).toBe('Giorno 101');
+      expect(calls('update_day.php')).toHaveLength(0);
+    });
+
+    it('«Salva» manda una sola POST con { day_id, name }, il nome cambia subito dalla risposta (anche se la rilettura non arriva), avviso, finestra chiusa', async () => {
+      await mount([mk(1)]);
+      handlers['update_day.php'] = saved('Gambe');
+      const dialog = await openRename();
+      holdReread();
+      fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: '  Gambe ' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+      await waitFor(() => expect(calls('update_day.php')).toHaveLength(1));
+      expect(JSON.parse(calls('update_day.php')[0][1].body)).toEqual({ day_id: 102, name: 'Gambe' });
+      expect((await screen.findByRole('alert')).textContent).toContain('Giorno rinominato.');
+      expect(headings().map((h) => h.textContent)).toEqual(['Giorno 101', 'Gambe']);
+      expect(renameButton('Gambe')).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('a finestra chiusa il fuoco torna sul nome del giorno rinominato', async () => {
+      await mount([mk(1)]);
+      handlers['update_day.php'] = saved('Gambe');
+      const dialog = await openRename();
+      holdReread();
+      fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: 'Gambe' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(renameButton('Gambe')));
+    });
+
+    it('annullando il fuoco torna sul nome del giorno, senza richieste', async () => {
+      await mount([mk(1)]);
+      const dialog = await openRename('Giorno 101');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(renameButton('Giorno 101')));
+      expect(calls('update_day.php')).toHaveLength(0);
+    });
+
+    it('nome uguale: chiude senza nessuna richiesta', async () => {
+      await mount([mk(1)]);
+      const dialog = await openRename();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(calls('update_day.php')).toHaveLength(0);
+    });
+
+    it('un rifiuto del server (409) si vede come errore e la finestra resta aperta con il nome scritto', async () => {
+      await mount([mk(1)]);
+      handlers['update_day.php'] = () => json({ success: false, code: 'plan_read_only', message: 'Questa scheda ha più di 4 giorni: è in sola lettura finché non ne elimini alcuni.' }, 409);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const dialog = await openRename();
+      fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: 'Gambe' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+      // il resto della pagina è nascosto dalla finestra aperta, l'avviso è sopra la finestra
+      expect((await screen.findByRole('alert', { hidden: true })).textContent).toContain('è in sola lettura');
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      expect(within(screen.getByRole('dialog')).getByLabelText('Nome del giorno').value).toBe('Gambe');
+      expect(screen.getByRole('button', { name: 'Rinomina Giorno 102', hidden: true })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Rinomina Gambe', hidden: true })).toBeNull();
+    });
+
+    it('rete assente: «Connessione non riuscita. Riprova.» e la finestra resta aperta', async () => {
+      await mount([mk(1)]);
+      handlers['update_day.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const dialog = await openRename();
+      fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: 'Gambe' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+      expect((await screen.findByRole('alert', { hidden: true })).textContent).toContain('Connessione non riuscita. Riprova.');
+      expect(screen.getByRole('dialog')).toBeTruthy();
+    });
+  });
+
+  it('il nome nuovo vale anche per il comando «Elimina giorno»', async () => {
+    await mount([mk(1)]);
+    handlers['update_day.php'] = saved('Gambe');
+    const dialog = await openRename();
+    holdReread();
+    fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: 'Gambe' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Elimina giorno Gambe' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Elimina giorno Giorno 102' })).toBeNull();
+  });
+
+  it('in inglese il pulsante e la finestra sono tradotti', async () => {
+    await i18n.changeLanguage('en');
+    try {
+      await mount([mk(1)]);
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Rename Giorno 101' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('heading', { name: 'Rename day' })).toBeTruthy();
+      expect(within(dialog).getByLabelText('Day name').value).toBe('Giorno 101');
+    } finally {
+      await i18n.changeLanguage('it');
+    }
+  });
+});
+
 describe('elimina scheda', () => {
   const CRONOLOGIA = 'Gli allenamenti già fatti restano nella cronologia.';
   const obiettivo = (n) => `L'obiettivo della settimana tornerà a quello predefinito (${n} allenamenti).`;
