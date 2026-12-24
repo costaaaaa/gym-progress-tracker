@@ -174,30 +174,40 @@ describe('spostare un esercizio: il fuoco', () => {
     expect(order('Giorno 12')).toEqual(['Panca', 'Croci']);
   });
 
-  it('un rifiuto del server non sposta il fuoco', async () => {
+  // Il fuoco si toglie a mano prima della risposta (come farebbe il browser spostando il nodo): se dopo un rifiuto tornasse
+  // sulla freccia, lo avrebbe rimesso il codice anche senza uno spostamento riuscito.
+  const failed = async (button, fail) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await mount([one()]);
     startEdit();
-    handlers['reorder_exercise.php'] = () => json({ success: false, message: 'Esercizio non trovato.' }, 404);
-    act(() => down('Croci').focus());
-    fireEvent.click(down('Croci'));
-    await screen.findByText('Esercizio non trovato.');
+    let settle;
+    handlers['reorder_exercise.php'] = () => new Promise((resolve, reject) => { settle = { resolve, reject }; });
+    const tapped = button();
+    act(() => tapped.focus());
+    fireEvent.click(tapped);
+    await waitFor(() => expect(calls('reorder_exercise.php')).toHaveLength(1));
+    act(() => tapped.blur());
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => { fail(settle); });
+    await waitFor(() => expect(screen.getAllByRole('alert').length).toBeGreaterThan(0));
     await act(async () => {});
-    expect(document.activeElement).toBe(down('Croci'));
+    return tapped;
+  };
+
+  it('un rifiuto del server non rimette il fuoco sulla freccia', async () => {
+    const tapped = await failed(() => down('Croci'), (settle) => settle.resolve(json({ success: false, message: 'Esercizio non trovato.' }, 404)));
+    expect(screen.getByText('Esercizio non trovato.')).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+    expect(tapped.hasAttribute('aria-busy')).toBe(false);
     expect(order()).toEqual(['Panca', 'Croci', 'Rematore']);
   });
 
-  it('con la rete assente il fuoco non si sposta e un nuovo tocco parte', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    await mount([one()]);
-    startEdit();
-    handlers['reorder_exercise.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
-    act(() => up('Croci').focus());
-    fireEvent.click(up('Croci'));
-    await screen.findByText('Connessione non riuscita. Riprova.');
-    await act(async () => {});
-    expect(document.activeElement).toBe(up('Croci'));
-    expect(up('Croci').hasAttribute('aria-busy')).toBe(false);
+  it('con la rete assente il fuoco non torna sulla freccia e un nuovo tocco parte', async () => {
+    const tapped = await failed(() => up('Croci'), (settle) => settle.reject(new TypeError('Failed to fetch')));
+    expect(screen.getByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+    expect(tapped.hasAttribute('aria-busy')).toBe(false);
+    handlers['reorder_exercise.php'] = () => new Promise(() => {});
     fireEvent.click(up('Croci'));
     await waitFor(() => expect(calls('reorder_exercise.php')).toHaveLength(2));
   });
