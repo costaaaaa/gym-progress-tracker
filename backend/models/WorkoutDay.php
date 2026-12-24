@@ -84,34 +84,14 @@ class WorkoutDay {
         return false;
     }
 
-    // Update workout day
-    public function update() {
-        // Sanitize inputs
-        $this->name = trim((string)$this->name);
-        $this->day_order = htmlspecialchars(strip_tags($this->day_order));
-        $this->id = htmlspecialchars(strip_tags($this->id));
+    // Rinomina il giorno ($this->id): cambia solo il nome ($this->name, già ripulito da chi chiama), né l'ordine
+    // né il resto. Ritorna true se la richiesta è andata a buon fine (anche con lo stesso nome di prima).
+    public function rename() {
+        $stmt = $this->conn->prepare("UPDATE " . $this->table_name . " SET name = :name WHERE id = :id");
+        $stmt->bindValue(":name", (string)$this->name);
+        $stmt->bindValue(":id", (int)$this->id, PDO::PARAM_INT);
 
-        // Query to update record
-        $query = "UPDATE " . $this->table_name . "
-                SET
-                    name = :name,
-                    day_order = :day_order
-                WHERE id = :id";
-
-        // Prepare query
-        $stmt = $this->conn->prepare($query);
-
-        // Bind values
-        $stmt->bindParam(":name", $this->name);
-        $stmt->bindParam(":day_order", $this->day_order);
-        $stmt->bindParam(":id", $this->id);
-
-        // Execute query
-        if ($stmt->execute()) {
-            return true;
-        }
-
-        return false;
+        return $stmt->execute();
     }
 
     // Elimina il giorno ($this->id) con i suoi esercizi e le serie pianificate, e rinumera i giorni

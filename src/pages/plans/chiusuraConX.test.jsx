@@ -6,6 +6,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, DISMISS_GESTURES } from '../../test/closeX';
 import NewPlanDialog from './NewPlanDialog';
 import EditPlanDialog from './EditPlanDialog';
+import RenameDayDialog from './RenameDayDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
@@ -23,6 +24,7 @@ const dialogEl = () => screen.getByRole('dialog');
 const CASES = [
   ['nuova scheda', (onClose) => <NewPlanDialog open onClose={onClose} onCreate={noop} dayLimit={7} isFree={false} />, ['Annulla', 'Crea']],
   ['modifica scheda', (onClose) => <EditPlanDialog open plan={plan} onClose={onClose} onSave={noop} />, ['Annulla', 'Salva']],
+  ['rinomina giorno', (onClose) => <RenameDayDialog open day={day} onClose={onClose} onSave={noop} />, ['Annulla', 'Salva']],
   ['modifica esercizio', (onClose) => <EditExerciseDialog open target={target} onClose={onClose} onSave={noop} />, ['Annulla', 'Salva modifiche']],
   ['elimina scheda', (onClose) => <DeletePlanDialog open plan={plan} onClose={onClose} onDelete={vi.fn()} readGoalAfterDelete={async () => null} />, ['Annulla', 'Elimina']],
   ['elimina giorno', (onClose) => <DeleteDayDialog day={day} features={['focus_session_edit']} onClose={onClose} onDelete={vi.fn()} />, ['Annulla', 'Elimina']],
@@ -42,6 +44,8 @@ describe.each(CASES)('%s', (_name, finestra, footer) => {
   });
 });
 
+// «Rinomina giorno» non è qui: per partire la richiesta vuole un nome cambiato, e il blocco con la richiesta in corso lo prova
+// RenameDayDialog.test.jsx.
 // nome, finestra con `onClose` e la richiesta che non risponde (`request`), pulsante che la avvia. `end()` fa rispondere la richiesta
 // (con `false`: «Salva» non chiude da sé; le eliminazioni chiamano `onClose` da sole, e il test azzera il mock prima di provare Esc).
 const BLOCKED = [

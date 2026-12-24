@@ -54,6 +54,7 @@ describe('requestTimeoutMs', () => {
     ['nuovo gruppo', 'api/groups/create.php'],
     ['registrazione', 'api/user/register.php'],
     ['cancellazione di una misura', 'api/user_stats/delete.php'],
+    ['rinomina di un giorno (come la modifica della scheda, update_plan.php: nessun limite)', 'api/workout/update_day.php'],
     ['una scrittura qualunque', 'api/workout/update_plan.php'],
   ])('%s: nessun limite', (_name, path) => {
     expect(requestTimeoutMs(api(path), api(path).href, { method: 'POST' })).toBeNull();

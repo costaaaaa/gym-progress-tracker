@@ -18,6 +18,7 @@ import EditPlanDialog from './EditPlanDialog';
 import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
 import AddDay from './AddDay';
+import useRenameDay from './useRenameDay';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 
@@ -31,8 +32,9 @@ const PlanPage = () => {
   const {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify, readGoalAfterDelete,
     readGoalBeforeAddDay, readGoalBeforeDeleteDay,
-    updatePlan, activatePlan, deletePlan, addDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
+    updatePlan, activatePlan, deletePlan, addDay, renameDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
+  const { openRename, renameDialog } = useRenameDay(renameDay);
   const plan = workoutPlans.find((p) => String(p.id) === id);
   usePageMeta(plan?.name ?? t('nav.plans'), t('plans.meta.description'));
 
@@ -181,6 +183,7 @@ const PlanPage = () => {
                   canStart={active && (day.exercises?.length ?? 0) > 0}
                   canDelete={plan.days.length > 1}
                   onStart={handleStart}
+                  onRenameDay={openRename}
                   onAddExercise={() => handleOpenExerciseDialog(dayIndex)}
                   onDeleteDay={setDayToDelete}
                   onEditExercise={handleOpenEditExerciseDialog}
@@ -218,6 +221,8 @@ const PlanPage = () => {
             onClose={handleCloseEditPlanDialog}
             onSave={updatePlan}
           />
+
+          {renameDialog}
 
           <DeleteDayDialog
             day={dayToDelete}

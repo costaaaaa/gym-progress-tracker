@@ -698,6 +698,202 @@ describe('addDay', () => {
   });
 });
 
+describe('renameDay e la rilettura silenziosa dopo la rinomina e dopo l\'aggiunta di un giorno', () => {
+  const plan = {
+    id: 7, name: 'Scheda', is_active: 1,
+    days: [{ id: 71, name: 'Giorno 1', day_order: 1, exercises: [] }, { id: 72, name: 'Giorno 2', day_order: 2, exercises: [] }],
+  };
+  const bodyOf = ([, init]) => JSON.parse(init.body);
+  const answer = (name = 'Gambe', id = 72) => json({ success: true, message: 'Giorno rinominato.', day: { id, name, day_order: 2 } });
+  const names = (result) => result.current.workoutPlans[0].days.map((d) => d.name);
+  // read_plans: `records` (dopo la rinomina `afterUpdate`, se c'è); update_day: `update`
+  const world = ({ update = () => answer(), afterUpdate } = {}) => {
+    let updated = false;
+    vi.stubGlobal('fetch', vi.fn((url) => {
+      const target = String(url);
+      if (target.includes('update_day.php')) { updated = true; return Promise.resolve(update()); }
+      if (target.includes('read_plans.php')) return afterUpdate && updated ? afterUpdate() : Promise.resolve(json({ records: [plan] }));
+      return Promise.resolve(json({}));
+    }));
+  };
+  const withPlans = async () => {
+    const hook = await mounted();
+    await waitFor(() => expect(hook.result.current.plansLoaded).toBe(true));
+    return hook;
+  };
+
+  it('una sola richiesta a update_day.php, con l\'id del giorno e il nome', async () => {
+    world();
+    const { result } = await withPlans();
+    await act(async () => { await result.current.renameDay(plan.days[1], 'Gambe'); });
+    expect(callsTo('update_day.php')).toHaveLength(1);
+    expect(callsTo('update_day.php')[0][1].method).toBe('POST');
+    expect(bodyOf(callsTo('update_day.php')[0])).toEqual({ day_id: 72, name: 'Gambe' });
+  });
+
+  it('a risposta riuscita il nome a schermo è quello della risposta, subito, anche se la rilettura non arriva mai; avviso «Giorno rinominato.»', async () => {
+    world({ update: () => answer('Gambe'), afterUpdate: () => new Promise(() => {}) });
+    const { result } = await withPlans();
+    let ok;
+    await act(async () => { ok = await result.current.renameDay(plan.days[1], '  Gambe  '); });
+    expect(ok).toBe(true);
+    expect(names(result)).toEqual(['Giorno 1', 'Gambe']);
+    expect(result.current.workoutPlans[0].days[1]).toMatchObject({ id: 72, day_order: 2, exercises: [] });
+    expect(result.current.snackbar).toMatchObject({ open: true, severity: 'success', message: 'Giorno rinominato.' });
+  });
+
+  it('se la rilettura cade il nome nuovo resta, nessun avviso rosso e una riga in console', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ afterUpdate: () => Promise.reject(new TypeError('Failed to fetch')) });
+    const { result } = await withPlans();
+    await act(async () => { await result.current.renameDay(plan.days[1], 'Gambe'); });
+    await waitFor(() => expect(consoleError).toHaveBeenCalledTimes(1));
+    expect(names(result)).toEqual(['Giorno 1', 'Gambe']);
+    expect(result.current.snackbar).toMatchObject({ severity: 'success', message: 'Giorno rinominato.' });
+  });
+
+  it('la rilettura silenziosa parte dopo la rinomina e il suo stato sostituisce quello locale', async () => {
+    const reread = { ...plan, days: [plan.days[0], { ...plan.days[1], name: 'Gambe' }, { id: 73, name: 'Aggiunto altrove', day_order: 3, exercises: [] }] };
+    world({ afterUpdate: () => Promise.resolve(json({ records: [reread] })) });
+    const { result } = await withPlans();
+    const before = callsTo('read_plans.php').length;
+    await act(async () => { await result.current.renameDay(plan.days[1], 'Gambe'); });
+    await waitFor(() => expect(callsTo('read_plans.php')).toHaveLength(before + 1));
+    await waitFor(() => expect(names(result)).toEqual(['Giorno 1', 'Gambe', 'Aggiunto altrove']));
+  });
+
+  // Le riletture arrivano nell'ordine che si vuole: `reads[n]` si risolve a mano
+  const lateReads = () => {
+    const reads = [];
+    vi.stubGlobal('fetch', vi.fn((url) => {
+      const target = String(url);
+      if (target.includes('update_day.php')) {
+        const sent = JSON.parse(fetch.mock.calls.findLast(([u]) => String(u).includes('update_day.php'))[1].body);
+        return Promise.resolve(answer(sent.name, sent.day_id));
+      }
+      if (target.includes('read_plans.php')) {
+        if (reads.length === 0) { reads.push(null); return Promise.resolve(json({ records: [plan] })); }
+        return new Promise((resolve) => reads.push(resolve));
+      }
+      return Promise.resolve(json({}));
+    }));
+    return reads;
+  };
+  const readAnswer = (days) => ({ ok: true, status: 200, json: async () => ({ records: [{ ...plan, days }] }) });
+  const dayNamed = (id, name) => ({ id, name, day_order: id - 70, exercises: [] });
+
+  it('due rinomine di fila: la rilettura della prima, arrivata dopo quella della seconda, non copre lo stato più nuovo', async () => {
+    const reads = lateReads();
+    const { result } = await withPlans();
+    await act(async () => { await result.current.renameDay(plan.days[1], 'Prima'); });
+    await act(async () => { await result.current.renameDay(plan.days[1], 'Seconda'); });
+    expect(names(result)).toEqual(['Giorno 1', 'Seconda']);
+    // reads[1] = rilettura della prima rinomina (vede «Prima»), reads[2] = quella della seconda (vede «Seconda»)
+    await act(async () => { reads[2](readAnswer([dayNamed(71, 'Giorno 1'), dayNamed(72, 'Seconda')])); });
+    await act(async () => { reads[1](readAnswer([dayNamed(71, 'Giorno 1'), dayNamed(72, 'Prima')])); });
+    expect(names(result)).toEqual(['Giorno 1', 'Seconda']);
+  });
+
+  it('rinomina e poi aggiunta di un giorno: la rilettura della rinomina, arrivata dopo l\'aggiunta, non fa sparire il giorno nuovo', async () => {
+    const reads = lateReads();
+    const { result } = await withPlans();
+    await act(async () => { await result.current.renameDay(plan.days[1], 'Gambe'); });
+    vi.stubGlobal('fetch', vi.fn((url) => {
+      if (String(url).includes('create_days.php')) return Promise.resolve(json({ message: 'ok', days: [{ id: '73', name: 'Giorno 3', day_order: '3' }], weekly_goal: 3 }, 201));
+      return new Promise(() => {});
+    }));
+    await act(async () => { await result.current.addDay(result.current.workoutPlans[0]); });
+    expect(names(result)).toEqual(['Giorno 1', 'Gambe', 'Giorno 3']);
+    await act(async () => { reads[1](readAnswer([dayNamed(71, 'Giorno 1'), dayNamed(72, 'Gambe')])); });
+    expect(names(result)).toEqual(['Giorno 1', 'Gambe', 'Giorno 3']);
+  });
+
+  // Smontato l'hook, la rilettura silenziosa che risolve dopo non scrive più lo stato. React 18 non avvisa e non cambia
+  // nulla a schermo, quindi lo si vede da `activeFirst`, che gira solo se la rilettura viene applicata: ordina le schede
+  // e legge `is_active` di ciascuna (qui con un contatore).
+  const lateRereadOfTwoPlans = () => {
+    let resolveReread;
+    let reads = 0;
+    const countedPlan = (id) => ({ id, name: `Scheda ${id}`, days: [], get is_active() { reads += 1; return 0; } });
+    const fetchMock = vi.fn((url) => {
+      const target = String(url);
+      if (target.includes('update_day.php')) return Promise.resolve(answer('Gambe'));
+      if (target.includes('create_days.php')) return Promise.resolve(json({ message: 'ok', days: [{ id: '73', name: 'Giorno 3', day_order: '3' }], weekly_goal: 3 }, 201));
+      if (target.includes('read_plans.php') && fetchMock.mock.calls.filter(([u]) => String(u).includes('read_plans.php')).length > 1) {
+        return new Promise((resolve) => { resolveReread = () => resolve(json({ records: [countedPlan(1), countedPlan(2)] })); });
+      }
+      return Promise.resolve(json({ records: [plan] }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return { resolveReread: () => resolveReread(), reads: () => reads };
+  };
+
+  it.each([
+    ['la rinomina', (hook) => hook.result.current.renameDay(plan.days[1], 'Gambe')],
+    ['l\'aggiunta di un giorno', (hook) => hook.result.current.addDay(plan)],
+  ])('smontato l\'hook prima che la rilettura silenziosa dopo %s risolva, la risposta si scarta senza toccare lo stato e senza errori', async (_label, act1) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { resolveReread, reads } = lateRereadOfTwoPlans();
+    const hook = await withPlans();
+    await act(async () => { await act1(hook); });
+    expect(callsTo('read_plans.php')).toHaveLength(2);
+    hook.unmount();
+    await act(async () => { resolveReread(); });
+    expect(reads()).toBe(0);
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(consoleWarn).not.toHaveBeenCalled();
+  });
+
+  it('rete assente: «Connessione non riuscita. Riprova.», false, il nome resta e nessuna rilettura', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ update: () => Promise.reject(new TypeError('Failed to fetch')) });
+    const { result } = await withPlans();
+    let ok;
+    await act(async () => { ok = await result.current.renameDay(plan.days[1], 'Gambe'); });
+    expect(ok).toBe(false);
+    expect(result.current.snackbar).toMatchObject({ severity: 'error', message: 'Connessione non riuscita. Riprova.' });
+    expect(names(result)).toEqual(['Giorno 1', 'Giorno 2']);
+    expect(callsTo('read_plans.php')).toHaveLength(1);
+  });
+
+  it.each([
+    [409, { success: false, code: 'plan_read_only', message: 'Questa scheda ha più di 4 giorni: è in sola lettura finché non ne elimini alcuni.' }],
+    [400, { success: false, code: 'day_name_invalid', message: 'Il nome del giorno può avere al massimo 50 caratteri.' }],
+  ])('%i: il testo del server, false, il nome resta e nessuna rilettura', async (status, body) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ update: () => json(body, status) });
+    const { result } = await withPlans();
+    let ok;
+    await act(async () => { ok = await result.current.renameDay(plan.days[1], 'Gambe'); });
+    expect(ok).toBe(false);
+    expect(result.current.snackbar).toMatchObject({ severity: 'error', message: body.message });
+    expect(names(result)).toEqual(['Giorno 1', 'Giorno 2']);
+    expect(callsTo('read_plans.php')).toHaveLength(1);
+  });
+
+  it('risposta senza testo (nemmeno JSON): il testo del server tradotto', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ update: () => notJson(504) });
+    const { result } = await withPlans();
+    let ok;
+    await act(async () => { ok = await result.current.renameDay(plan.days[1], 'Gambe'); });
+    expect(ok).toBe(false);
+    expect(result.current.snackbar).toMatchObject({ severity: 'error', message: 'Il server non risponde. Riprova tra poco.' });
+  });
+
+  it('un 404 senza JSON (l\'endpoint non c\'è: immagine precedente con la pagina già aperta): il testo del server tradotto, false, il nome resta', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ update: () => notJson(404) });
+    const { result } = await withPlans();
+    let ok;
+    await act(async () => { ok = await result.current.renameDay(plan.days[1], 'Gambe'); });
+    expect(ok).toBe(false);
+    expect(result.current.snackbar).toMatchObject({ severity: 'error', message: 'Il server non risponde. Riprova tra poco.' });
+    expect(names(result)).toEqual(['Giorno 1', 'Giorno 2']);
+  });
+});
+
 describe('readGoalBeforeAddDay e readGoalBeforeDeleteDay', () => {
   const user = (over) => ({ weekly_goal: null, weekly_goal_default: 3, weekly_goal_without_plan: 3, ...over });
   const readWith = (answer) => vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(

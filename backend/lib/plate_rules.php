@@ -3,6 +3,7 @@
 // exercise_bars. Il server non calcola i dischi e non conosce i valori predefiniti (dischi attivi all'inizio, pesi
 // dei bilancieri): stanno solo nel client.
 require_once __DIR__ . '/id_rules.php';
+require_once __DIR__ . '/name_rules.php';
 
 // Dischi ammessi per unità
 const PLATES_BY_UNIT = array(
@@ -35,15 +36,9 @@ function plate_custom_valid($value) {
             || !is_string($item['name'])) {
             return false;
         }
-        // Spazi Unicode in testa e in coda tolti (trim() toglie solo quelli ASCII). Rifiutati: caratteri di controllo,
-        // separatori di riga e di paragrafo, caratteri di formato (larghezza zero, inversione del testo...) tranne il
-        // joiner U+200D delle emoji composte. Serve almeno un carattere visibile (non spazio, controllo, formato né segno
-        // combinante). Non si guardano i non assegnati né quelli di uso privato: dipenderebbero dalla versione di PCRE.
-        // preg_* dà null/false se non è UTF-8 valido
-        $name = preg_replace('/^\p{Z}+|\p{Z}+$/u', '', $item['name']);
-        if (!is_string($name) || preg_match('/[\p{Cc}\p{Zl}\p{Zp}]|(?!\x{200D})\p{Cf}/u', $name) !== 0
-            || preg_match('/[^\p{Z}\p{Cc}\p{Cf}\p{M}]/u', $name) !== 1
-            || mb_strlen($name, 'UTF-8') < 1 || mb_strlen($name, 'UTF-8') > PLATE_NAME_MAX) {
+        // Il nome segue la regola comune dei nomi scelti dall'utente (lib/name_rules.php)
+        [$name, $problem] = user_name_check($item['name'], PLATE_NAME_MAX);
+        if ($problem !== null) {
             return false;
         }
         $names[$item['id']] = $name;

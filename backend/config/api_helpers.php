@@ -460,6 +460,10 @@ function workout_day_names($days)
     return $names;
 }
 
+// Lunghezza massima del nome di un giorno quando lo si rinomina (workout/update_day.php), in caratteri.
+// La colonna è varchar(100) e i nomi automatici sono più corti; la creazione dei giorni non ha questa regola.
+const WORKOUT_DAY_NAME_MAX = 50;
+
 function workout_day_belongs_to_user($db, $day_id, $user_id)
 {
     $query = "SELECT wd.id
