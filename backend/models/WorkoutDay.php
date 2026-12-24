@@ -119,9 +119,10 @@ class WorkoutDay {
     // basso (serie pianificate, esercizi, giorno): su MySQL 9.7 le cascate lunghe possono lasciare righe
     // orfane (WorkoutPlan::deleteDaysAndExercises fa lo stesso per esercizi e giorni di una scheda).
     // Ordine dei blocchi: prima la riga della scheda (come create_days.php, che aggiunge giorni), poi il giorno e i
-    // giorni della scheda (FOR UPDATE): controllo dell'ultimo giorno e rinumerazione non si accavallano con
-    // un'altra eliminazione né con un'aggiunta, e un giorno aggiunto non lascia un buco nell'ordine. Ritorna 'deleted', 'last_day' (l'ultimo giorno di una scheda
-    // non si elimina) o 'not_found' (già eliminato); su errore annulla tutto e rilancia l'eccezione.
+    // giorni della scheda (FOR UPDATE): controllo dell'ultimo giorno e rinumerazione non si accavallano con un'altra
+    // eliminazione né con un'aggiunta, e un giorno aggiunto non lascia un buco nell'ordine. Ritorna 'deleted',
+    // 'last_day' (l'ultimo giorno di una scheda non si elimina) o 'not_found' (già eliminato); su errore annulla tutto
+    // e rilancia l'eccezione.
     public function delete() {
         $id = (int)$this->id;
         $this->conn->beginTransaction();
