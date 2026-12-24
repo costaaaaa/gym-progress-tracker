@@ -254,11 +254,30 @@ describe('spostare un esercizio: il fuoco portato altrove durante la richiesta n
     expect(document.activeElement).toBe(other);
   });
 
-  it('con il fuoco sull\'altra freccia dello stesso esercizio resta lì (anche se è quella che il vecchio codice avrebbe scelto)', async () => {
-    // Panca va giù e non diventa l'ultimo: «giù» resterebbe la freccia scelta; il fuoco sta su «su» (a schermo ora è seconda, accesa)
+  it('con il fuoco sull\'altra freccia dello stesso esercizio resta lì', async () => {
+    // Panca va giù e a schermo è seconda: tutte e due le frecce sono accese; il fuoco, portato su «su» durante la richiesta, non torna su «giù»
     const other = await withFocusMovedDuringReread(async () => { act(() => up('Panca').focus()); });
     expect(other.getAttribute('aria-label')).toBe('Sposta su Panca');
     expect(document.activeElement).toBe(other);
+  });
+
+  // Senza togliere il fuoco a mano: resta sulla freccia toccata, che a schermo si spegne; allora va sull'altra
+  it.each([
+    ['«giù» di Croci', () => down('Croci'), [PANCA, REMATORE, CROCI], ['Panca', 'Rematore', 'Croci'], () => up('Croci')],
+    ['«su» di Croci', () => up('Croci'), [CROCI, PANCA, REMATORE], ['Croci', 'Panca', 'Rematore'], () => down('Croci')],
+  ])('con il fuoco ancora sulla freccia toccata (%s) che si spegne, il fuoco passa all\'altra', async (_name, tap, serverOrder, names, expected) => {
+    await mount([one()]);
+    startEdit();
+    handlers['reorder_exercise.php'] = ok;
+    reread([day(11, serverOrder)]);
+    const button = tap();
+    act(() => button.focus());
+    fireEvent.click(button);
+    await screen.findByRole('alert');
+    await waitFor(() => expect(order()).toEqual(names));
+    await act(async () => {});
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(expected());
   });
 });
 
