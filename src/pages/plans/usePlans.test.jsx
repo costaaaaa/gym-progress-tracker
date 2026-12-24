@@ -63,6 +63,43 @@ describe('moveExercise', () => {
   });
 });
 
+// Il valore di ritorno dice alla pagina se spostare il fuoco: true solo se il server ha spostato l'esercizio
+describe('moveExercise: il valore di ritorno', () => {
+  it('true se il server ha spostato l\'esercizio', async () => {
+    const { result } = await mounted();
+    let done;
+    await act(async () => { done = await result.current.moveExercise(day, day.exercises[1], 'up'); });
+    expect(done).toBe(true);
+  });
+
+  it('false al primo che andrebbe su e all\'ultimo che andrebbe giù, senza nessuna richiesta', async () => {
+    const { result } = await mounted();
+    const done = [];
+    await act(async () => { done.push(await result.current.moveExercise(day, day.exercises[0], 'up')); });
+    await act(async () => { done.push(await result.current.moveExercise(day, day.exercises[2], 'down')); });
+    expect(done).toEqual([false, false]);
+    expect(callsTo('reorder_exercise.php')).toHaveLength(0);
+  });
+
+  it('false con un rifiuto del server', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = await mounted();
+    fetch.mockImplementation(() => Promise.resolve(json({ success: false, message: 'Esercizio non trovato.' }, 404)));
+    let done;
+    await act(async () => { done = await result.current.moveExercise(day, day.exercises[1], 'up'); });
+    expect(done).toBe(false);
+  });
+
+  it('false con la rete assente', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = await mounted();
+    fetch.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')));
+    let done;
+    await act(async () => { done = await result.current.moveExercise(day, day.exercises[1], 'down'); });
+    expect(done).toBe(false);
+  });
+});
+
 describe('updateExercise', () => {
   // Argomenti di una modifica che nei dati riletti non si trova mai.
   const notFound = [{ dayId: 11, exercise: { id: 101 } }, { plannedSets: [], rest: 60, notes: '' }, () => {}];

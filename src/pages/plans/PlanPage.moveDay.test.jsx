@@ -371,6 +371,49 @@ describe('spostare un giorno', () => {
       expect(document.activeElement).toBe(down('Giorno 101'));
     });
 
+    // Se durante la richiesta il fuoco è andato altrove (un altro comando, l'altra freccia dello stesso giorno) non si tocca
+    it.each([
+      ['su un altro comando', () => screen.getByRole('button', { name: 'Modifica esercizio Esercizio 103' })],
+      ['sull\'altra freccia dello stesso giorno', () => up('Giorno 101')],
+    ])('il fuoco portato %s durante la richiesta resta lì', async (_where, target) => {
+      await mount([three()]);
+      startEdit();
+      let release;
+      handlers['reorder_day.php'] = () => new Promise((resolve) => { release = () => resolve(moved(102, 101, 103)()); });
+      holdReread();
+      act(() => down('Giorno 101').focus());
+      fireEvent.click(down('Giorno 101'));
+      await waitFor(() => expect(calls('reorder_day.php')).toHaveLength(1));
+      const elsewhere = target();
+      act(() => elsewhere.focus());
+      await act(async () => { release(); });
+      await screen.findByRole('alert');
+      await waitFor(() => expect(titles()).toEqual(['Giorno 102', 'Giorno 101', 'Giorno 103']));
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    // Senza togliere il fuoco a mano: resta sulla freccia toccata, che a schermo si spegne; allora va sull'altra
+    it.each([
+      ['«giù» di Giorno 102', () => down('Giorno 102'), moved(101, 103, 102), ['Giorno 101', 'Giorno 103', 'Giorno 102'], () => up('Giorno 102')],
+      ['«su» di Giorno 102', () => up('Giorno 102'), moved(102, 101, 103), ['Giorno 102', 'Giorno 101', 'Giorno 103'], () => down('Giorno 102')],
+    ])('con il fuoco ancora sulla freccia toccata (%s) che si spegne, il fuoco passa all\'altra', async (_name, tap, answer, order, expected) => {
+      await mount([three()]);
+      startEdit();
+      let release;
+      handlers['reorder_day.php'] = () => new Promise((resolve) => { release = () => resolve(answer()); });
+      holdReread();
+      const button = tap();
+      act(() => button.focus());
+      fireEvent.click(button);
+      await waitFor(() => expect(calls('reorder_day.php')).toHaveLength(1));
+      expect(document.activeElement).toBe(button);
+      await act(async () => { release(); });
+      await screen.findByRole('alert');
+      await waitFor(() => expect(titles()).toEqual(order));
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(document.activeElement).toBe(expected());
+    });
+
     it('un rifiuto del server non sposta il fuoco', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await mount([three()]);
