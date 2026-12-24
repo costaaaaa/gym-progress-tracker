@@ -1,7 +1,7 @@
 // Riordinare i giorni di una scheda dalla pagina (/schede/:id): le frecce su e giù di ogni giorno con «Modifica» acceso,
 // ogni tocco salva (reorder_day.php), i tocchi veloci, il fuoco dopo lo spostamento, gli errori. La fetch è il confine.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import PlanPage from './PlanPage';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
@@ -233,6 +233,41 @@ describe('spostare un giorno', () => {
       await waitFor(() => expect(titles()).toEqual(['Giorno 101', 'Giorno 102', 'Giorno 103']));
     });
 
+    it('un tocco ignorato non toglie aria-busy alla freccia della richiesta in corso: stessa freccia toccata due volte', async () => {
+      await mount([three()]);
+      let release;
+      handlers['reorder_day.php'] = () => new Promise((resolve) => { release = () => resolve(moved(102, 101, 103)()); });
+      holdReread();
+      startEdit();
+      fireEvent.click(down('Giorno 101'));
+      await waitFor(() => expect(down('Giorno 101').getAttribute('aria-busy')).toBe('true'));
+      fireEvent.click(down('Giorno 101'));
+      await act(async () => {});
+      expect(down('Giorno 101').getAttribute('aria-busy')).toBe('true');
+      expect(calls('reorder_day.php')).toHaveLength(1);
+      await act(async () => { release(); });
+      await waitFor(() => expect(down('Giorno 101').hasAttribute('aria-busy')).toBe(false));
+    });
+
+    it('un tocco ignorato su un\'altra freccia dello stesso giorno o di un altro non toglie aria-busy e non lo mette lì', async () => {
+      await mount([three()]);
+      let release;
+      handlers['reorder_day.php'] = () => new Promise((resolve) => { release = () => resolve(moved(101, 103, 102)()); });
+      holdReread();
+      startEdit();
+      fireEvent.click(down('Giorno 102'));
+      await waitFor(() => expect(down('Giorno 102').getAttribute('aria-busy')).toBe('true'));
+      fireEvent.click(up('Giorno 102'));
+      fireEvent.click(down('Giorno 101'));
+      await act(async () => {});
+      expect(down('Giorno 102').getAttribute('aria-busy')).toBe('true');
+      expect(up('Giorno 102').hasAttribute('aria-busy')).toBe(false);
+      expect(down('Giorno 101').hasAttribute('aria-busy')).toBe(false);
+      expect(calls('reorder_day.php')).toHaveLength(1);
+      await act(async () => { release(); });
+      await waitFor(() => expect(down('Giorno 102').hasAttribute('aria-busy')).toBe(false));
+    });
+
     it('dopo un rifiuto si può riprovare', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await mount([three()]);
@@ -250,12 +285,18 @@ describe('spostare un giorno', () => {
 
   describe('il fuoco resta sul giorno spostato', () => {
     // Il fuoco sta sulla freccia toccata; dopo lo spostamento deve stare sulla stessa freccia dello stesso giorno, che ora è altrove
+    // Il browser può perdere il fuoco quando React sposta il nodo: qui lo si toglie a mano prima della risposta, così il
+    // test cade se il codice non lo rimette. Poi la risposta arriva e si controlla dove sta.
     const tapped = async (button, answer) => {
-      handlers['reorder_day.php'] = answer;
+      let release;
+      handlers['reorder_day.php'] = () => new Promise((resolve) => { release = () => resolve(answer()); });
       holdReread();
       act(() => button.focus());
       fireEvent.click(button);
       await waitFor(() => expect(calls('reorder_day.php')).toHaveLength(1));
+      act(() => button.blur());
+      expect(document.activeElement).toBe(document.body);
+      await act(async () => { release(); });
       await screen.findByRole('alert');
     };
 
@@ -370,5 +411,92 @@ describe('spostare un giorno', () => {
       expect((await screen.findByRole('alert')).textContent).toContain('Day order updated.');
       expect(screen.getByRole('button', { name: 'Move day Giorno 102 up' })).toBeTruthy();
     });
+  });
+});
+
+// Un riordino che arriva a finestra aperta: le finestre ricordano il giorno (o l'esercizio) per id, non per posto
+describe('un riordino arrivato a finestra aperta non cambia il giorno su cui si lavora', () => {
+  // «su» di Giorno 102 parte e resta in sospeso; si apre la finestra; poi arriva la risposta (ordine 102, 101, 103)
+  const withPendingMove = async (open) => {
+    await mount([three()]);
+    handlers['exercise/read_all.php'] = () => json({ records: [{ id: 7, name: 'Panca Piana', muscle_group: 'petto', equipment: 'bilanciere' }] });
+    let release;
+    handlers['reorder_day.php'] = () => new Promise((resolve) => { release = () => resolve(moved(102, 101, 103)()); });
+    holdReread();
+    startEdit();
+    fireEvent.click(up('Giorno 102'));
+    await waitFor(() => expect(calls('reorder_day.php')).toHaveLength(1));
+    const dialog = await open();
+    await act(async () => { release(); });
+    // Con la finestra aperta la pagina è nascosta ai ruoli: i titoli dei giorni si leggono dal DOM
+    await waitFor(() => expect([...document.querySelectorAll('.MuiCard-root h2')].map((h) => h.textContent)).toEqual(['Giorno 102', 'Giorno 101', 'Giorno 103']));
+    return dialog;
+  };
+  const body = (part) => JSON.parse(calls(part)[0][1].body);
+
+  it('«Aggiungi esercizio» nel riquadro di Giorno 102: l\'esercizio va a Giorno 102 (id 102), non a quello che ora sta nello stesso posto', async () => {
+    const dialog = await withPendingMove(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Aggiungi esercizio' })[1]);
+      const d = await screen.findByRole('dialog');
+      await act(async () => {});
+      return d;
+    });
+    handlers['add_exercise.php'] = () => json({ success: true });
+    fireEvent.mouseDown(document.getElementById('mui-component-select-muscleGroup'));
+    fireEvent.click(screen.getByRole('option', { name: 'Petto' }));
+    fireEvent.change(within(dialog).getByLabelText('Nome esercizio'), { target: { value: 'Panca' } });
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('option', { name: 'Panca Piana' }));
+    fireEvent.change(within(dialog).getByLabelText('Serie'), { target: { value: '3' } });
+    fireEvent.change(within(dialog).getByLabelText('Ripetizioni'), { target: { value: '8-10' } });
+    fireEvent.change(within(dialog).getByLabelText(/Recupero \(s\)/), { target: { value: '90' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi' }));
+    await waitFor(() => expect(calls('add_exercise.php')).toHaveLength(1));
+    expect(body('add_exercise.php')).toMatchObject({ day_id: 102, exercise_id: 7 });
+  });
+
+  it('«Elimina giorno» di Giorno 102: elimina il 102', async () => {
+    const dialog = await withPendingMove(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina giorno Giorno 102' }));
+      return screen.findByRole('dialog');
+    });
+    handlers['delete_day.php'] = () => json({ success: true, message: 'Giorno eliminato' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina' }));
+    await waitFor(() => expect(calls('delete_day.php')).toHaveLength(1));
+    expect(body('delete_day.php')).toEqual({ day_id: 102 });
+  });
+
+  it('«Elimina esercizio» di un esercizio di Giorno 102: giorno ed esercizio sono quelli del 102', async () => {
+    const dialog = await withPendingMove(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Elimina esercizio Esercizio 102' }));
+      return screen.findByRole('dialog');
+    });
+    handlers['delete_exercise.php'] = () => json({ success: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina' }));
+    await waitFor(() => expect(calls('delete_exercise.php')).toHaveLength(1));
+    expect(body('delete_exercise.php')).toEqual({ day_id: 102, exercise_id: 1020 });
+  });
+
+  it('«Modifica esercizio» di un esercizio di Giorno 102: il salvataggio va al 102', async () => {
+    const dialog = await withPendingMove(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Modifica esercizio Esercizio 102' }));
+      return screen.findByRole('dialog');
+    });
+    handlers['update_exercise.php'] = () => json({ success: true });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salva modifiche' }));
+    await waitFor(() => expect(calls('update_exercise.php')).toHaveLength(1));
+    expect(body('update_exercise.php')).toMatchObject({ day_id: 102, exercise_id: 1020 });
+  });
+
+  it('la rinomina di Giorno 102: rinomina il 102', async () => {
+    const dialog = await withPendingMove(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Rinomina Giorno 102' }));
+      return screen.findByRole('dialog');
+    });
+    handlers['update_day.php'] = () => json({ success: true, day: { id: 102, name: 'Gambe', day_order: 1 } });
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Gambe' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+    await waitFor(() => expect(calls('update_day.php')).toHaveLength(1));
+    expect(body('update_day.php')).toEqual({ day_id: 102, name: 'Gambe' });
   });
 });

@@ -35,7 +35,7 @@ afterEach(() => {
 
 describe('ExerciseDialog: lettura senza risposta', () => {
   it('l\'indicatore fino a 30 secondi, poi il testo del server con «Riprova», che rilegge', async () => {
-    render(<MemoryRouter><AuthProvider><AfterProvider><ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayIndex={0} /></AfterProvider></AuthProvider></MemoryRouter>);
+    render(<MemoryRouter><AuthProvider><AfterProvider><ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayId={0} /></AfterProvider></AuthProvider></MemoryRouter>);
     await advance(0);
     expect(reads).toHaveLength(1);
 

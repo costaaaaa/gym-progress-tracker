@@ -36,7 +36,7 @@ const PlanPage = () => {
     updatePlan, activatePlan, deletePlan, addDay, renameDay, moveDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const { openRename, renameDialog } = useRenameDay(renameDay);
-  const { moveDayOnce } = useMoveDay(moveDay);
+  const { moveDayOnce, busy: movingDay } = useMoveDay(moveDay);
   const plan = workoutPlans.find((p) => String(p.id) === id);
   usePageMeta(plan?.name ?? t('nav.plans'), t('plans.meta.description'));
 
@@ -69,7 +69,7 @@ const PlanPage = () => {
   const [openEditExerciseDialog, setOpenEditExerciseDialog] = useState(false);
   const [exerciseToEdit, setExerciseToEdit] = useState(null); // { dayId, exercise }
   const [openExerciseDialog, setOpenExerciseDialog] = useState(false);
-  const [selectedDayIndex, setSelectedDayIndex] = useState(null);
+  const [selectedDayId, setSelectedDayId] = useState(null); // l'id, non il posto: un riordino a finestra aperta cambia i posti
   const closeEditTimer = useRef();
 
   const handleOpenEditPlanDialog = () => {
@@ -129,8 +129,8 @@ const PlanPage = () => {
     closeEditTimer.current = setTimeout(() => setExerciseToEdit(null), 200);
   };
 
-  const handleOpenExerciseDialog = (dayIndex) => {
-    setSelectedDayIndex(dayIndex);
+  const handleOpenExerciseDialog = (dayId) => {
+    setSelectedDayId(dayId);
     setOpenExerciseDialog(true);
   };
 
@@ -189,7 +189,8 @@ const PlanPage = () => {
                   onStart={handleStart}
                   onRenameDay={openRename}
                   onMoveDay={(d, direction) => moveDayOnce(plan, d, direction)}
-                  onAddExercise={() => handleOpenExerciseDialog(dayIndex)}
+                  movingDirection={movingDay?.dayId === day.id ? movingDay.direction : null}
+                  onAddExercise={() => handleOpenExerciseDialog(day.id)}
                   onDeleteDay={setDayToDelete}
                   onEditExercise={handleOpenEditExerciseDialog}
                   onDeleteExercise={handleOpenDeleteExerciseDialog}
@@ -241,8 +242,8 @@ const PlanPage = () => {
           <ExerciseDialog
             open={openExerciseDialog}
             onClose={() => setOpenExerciseDialog(false)}
-            onAdd={(dayIndex, exercise) => addExercise(plan.days[dayIndex].id, exercise)}
-            dayIndex={selectedDayIndex}
+            onAdd={addExercise}
+            dayId={selectedDayId}
             plansLink={isFree}
           />
 

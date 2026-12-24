@@ -28,7 +28,7 @@ const stub = (...answers) => {
   }));
 };
 const open = async (props = {}) => {
-  render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayIndex={0} {...props} />);
+  render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayId={0} {...props} />);
   await act(async () => {});
 };
 const group = () => screen.queryByRole('combobox', { name: /^Gruppo muscolare/ });
@@ -126,7 +126,7 @@ describe('ExerciseDialog: lettura dell\'elenco fallita', () => {
   it('riaperta la finestra con la lettura fallita dopo aver scelto un esercizio: «Aggiungi» spento anche con serie e ripetizioni compilate, e «onAdd» mai chiamato', async () => {
     stub(list, networkDown);
     const onAdd = vi.fn();
-    const view = render(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayIndex={0} />);
+    const view = render(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayId={0} />);
     await act(async () => {});
     fireEvent.mouseDown(group());
     fireEvent.click(screen.getByRole('option', { name: 'Petto' }));
@@ -135,8 +135,8 @@ describe('ExerciseDialog: lettura dell\'elenco fallita', () => {
     fireEvent.change(screen.getByLabelText('Nome esercizio'), { target: { value: 'Panca' } });
     await act(async () => {});
     fireEvent.click(screen.getByRole('option', { name: 'Panca Piana' }));
-    view.rerender(<ExerciseDialog open={false} onClose={() => {}} onAdd={onAdd} dayIndex={0} />);
-    view.rerender(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayIndex={0} />);
+    view.rerender(<ExerciseDialog open={false} onClose={() => {}} onAdd={onAdd} dayId={0} />);
+    view.rerender(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayId={0} />);
     await act(async () => {});
     expect(screen.getByText(NETWORK)).toBeTruthy();
     expect(group()).toBeNull();
@@ -152,7 +152,7 @@ describe('ExerciseDialog: lettura dell\'elenco fallita', () => {
 
 // Le risposte delle letture superate (finestra chiusa e riaperta mentre una lettura è ancora in corso) non cambiano quello che si vede
 describe('ExerciseDialog: risposte fuori ordine', () => {
-  const props = { onClose: () => {}, onAdd: () => {}, dayIndex: 0 };
+  const props = { onClose: () => {}, onAdd: () => {}, dayId: 0 };
   // La prima lettura resta appesa (la chiudo io a comando), le successive rispondono con `later`
   const staleStub = (later) => {
     let settleFirst;

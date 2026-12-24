@@ -17,7 +17,7 @@ describe('ExerciseDialog: «Crea» senza risposta', () => {
       if (String(url).includes('exercise/similar.php')) return Promise.resolve(json({ success: true, records: [] }));
       return answer();
     }));
-    render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayIndex={0} />);
+    render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayId={0} />);
     await act(async () => {});
     fireEvent.mouseDown(screen.getByRole('combobox', { name: /^Gruppo muscolare/ }));
     fireEvent.click(screen.getByRole('option', { name: 'Petto' }));

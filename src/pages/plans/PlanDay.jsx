@@ -20,10 +20,11 @@ const CONTROL_SX = { width: 44, height: 44, minWidth: 44, minHeight: 44, color: 
 // Con «Modifica» acceso e la scheda modificabile il nome del giorno è un pulsante, con la matita accanto: sta dentro il titolo
 // (resta un h2) e apre la rinomina (`onRenameDay(giorno, pulsante)`). Il nome va a capo senza uscire dal riquadro.
 // Con gli stessi due requisiti, accanto al titolo ci sono le frecce su e giù del giorno (DayMoveControls): `dayIndex` e
-// `dayCount` sono il suo posto e quanti giorni ha la scheda, `onMoveDay(giorno, direzione)` lo sposta.
+// `dayCount` sono il suo posto e quanti giorni ha la scheda, `onMoveDay(giorno, direzione)` lo sposta e `movingDirection` è la
+// direzione della richiesta di spostamento in corso su questo giorno (null se non ce n'è).
 const PlanDay = ({
   day, dayIndex, dayCount, editing, readOnly, canStart, canDelete,
-  onStart, onRenameDay, onMoveDay, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise, onMoveExercise,
+  onStart, onRenameDay, onMoveDay, movingDirection, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise, onMoveExercise,
 }) => {
   const { t } = useTranslation();
   const exercises = day.exercises || [];
@@ -31,23 +32,23 @@ const PlanDay = ({
   const canEditDay = editing && !readOnly;
 
   const heading = (
-      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.25rem', ...(canEditDay && { minWidth: 0 }) }}>
-        {canEditDay ? (
-          // Margini negativi e rientro uguali: il testo resta dov'è nel titolo semplice, il fondo al tocco lo circonda
-          <ButtonBase
-            onClick={(event) => onRenameDay(day, event.currentTarget)}
-            aria-label={t('plans.rename_day.aria', { name: day.name })}
-            sx={{
-              display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 44, minHeight: 44, maxWidth: 'calc(100% + 12px)',
-              mx: -0.75, px: 0.75, borderRadius: radius.sm, textAlign: 'left',
-              font: 'inherit', letterSpacing: 'inherit', color: 'inherit', '&:hover': { bgcolor: 'action.hover' },
-            }}
-          >
-            <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{day.name}</Box>
-            <EditIcon fontSize="small" sx={{ flexShrink: 0, color: 'text.secondary' }} />
-          </ButtonBase>
-        ) : day.name}
-      </Typography>
+    <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.25rem', ...(canEditDay && { minWidth: 0 }) }}>
+      {canEditDay ? (
+        // Margini negativi e rientro uguali: il testo resta dov'è nel titolo semplice, il fondo al tocco lo circonda
+        <ButtonBase
+          onClick={(event) => onRenameDay(day, event.currentTarget)}
+          aria-label={t('plans.rename_day.aria', { name: day.name })}
+          sx={{
+            display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 44, minHeight: 44, maxWidth: 'calc(100% + 12px)',
+            mx: -0.75, px: 0.75, borderRadius: radius.sm, textAlign: 'left',
+            font: 'inherit', letterSpacing: 'inherit', color: 'inherit', '&:hover': { bgcolor: 'action.hover' },
+          }}
+        >
+          <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{day.name}</Box>
+          <EditIcon fontSize="small" sx={{ flexShrink: 0, color: 'text.secondary' }} />
+        </ButtonBase>
+      ) : day.name}
+    </Typography>
   );
 
   return (
@@ -56,7 +57,7 @@ const PlanDay = ({
         // Il nome può andare a capo; le frecce restano di 44 px l'una e non escono dal riquadro
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
           {heading}
-          <DayMoveControls day={day} index={dayIndex} count={dayCount} onMove={onMoveDay} />
+          <DayMoveControls day={day} index={dayIndex} count={dayCount} onMove={onMoveDay} movingDirection={movingDirection} />
         </Box>
       ) : heading}
 

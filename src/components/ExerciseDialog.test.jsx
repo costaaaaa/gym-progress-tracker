@@ -32,7 +32,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 // Apre il dialog e aspetta che i gruppi muscolari (dal fetch) siano in stato
 const apri = async () => {
-  render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayIndex={0} />);
+  render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayId={0} />);
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 };
 
@@ -130,7 +130,7 @@ describe('ExerciseDialog · serie di riscaldamento (#66)', () => {
 
   it('passa a onAdd le serie pianificate: prima il riscaldamento, poi le allenanti', async () => {
     const onAdd = vi.fn();
-    render(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayIndex={0} />);
+    render(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayId={0} />);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     await scegliEsercizioEsistente();
     fireEvent.change(screen.getByLabelText('Riscaldamento'), { target: { value: '2' } });
@@ -156,7 +156,7 @@ describe('ExerciseDialog · recupero (onboarding)', () => {
 
   it('dopo aver aggiunto un esercizio torna a 90', async () => {
     const onAdd = vi.fn();
-    render(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayIndex={0} />);
+    render(<ExerciseDialog open onClose={() => {}} onAdd={onAdd} dayId={0} />);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     await scegliEsercizioEsistente();
     fireEvent.change(screen.getByLabelText(/Recupero \(s\)/), { target: { value: '120' } });
@@ -219,7 +219,7 @@ describe('ExerciseDialog · esercizi personali al limite', () => {
         ? json({ records: RECORDS })
         : json({ success: false, code: 'too_many_exercises', message: MSG, limit: 10 }, 409),
     ));
-    render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayIndex={0} plansLink={plansLink} />);
+    render(<ExerciseDialog open onClose={() => {}} onAdd={() => {}} dayId={0} plansLink={plansLink} />);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     await scegliGruppo('Petto');
     fireEvent.change(screen.getByPlaceholderText(/Nuovo esercizio/), { target: { value: 'Panca Nuova' } });
@@ -300,7 +300,7 @@ describe('ExerciseDialog · chiusura con la X', () => {
 
   it('la X chiude come «Annulla»', async () => {
     const onClose = vi.fn();
-    render(<ExerciseDialog open onClose={onClose} onAdd={() => {}} dayIndex={0} />);
+    render(<ExerciseDialog open onClose={onClose} onAdd={() => {}} dayId={0} />);
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expectXActsLikeCancel(screen.getByRole('dialog'), 'Annulla', onClose);
   });
