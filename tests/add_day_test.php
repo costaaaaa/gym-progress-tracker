@@ -234,6 +234,30 @@ check('l\'INSERT dell\'altra connessione riesce, senza errore 1213 (Deadlock fou
 [$code, $res] = waitPost($pending);
 check('la richiesta finisce con 201 e il giorno 1', $code === 201 && daysOf($planA) === [['Giorno 1', 1]], "codice $code: " . json_encode($res));
 
+echo "Attivare una scheda mentre si aggiunge un giorno con keep_weekly_goal (stallo)\n";
+// activate_plan blocca l'utente e poi la scheda: create_days deve prendere i blocchi nello stesso ordine
+$a = newUser('adActU');
+$planA = newPlan($a['id'], ['A', 'B', 'C']);
+$holder->beginTransaction();
+$holder->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute([$a['id']]);
+$pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $planA, 'days' => [['name' => 'D']], 'keep_weekly_goal' => true], $a);
+sleep(2);
+check('con l\'utente bloccato da un\'attivazione la richiesta aspetta: ancora 3 giorni', dayCount($planA) === 3, 'giorni ' . dayCount($planA));
+$errorCode = null;
+try {
+    $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE")->execute([$planA, $a['id']]);
+    $holder->prepare("UPDATE gym_workout_plans SET is_active = 1 WHERE id = ? AND user_id = ?")->execute([$planA, $a['id']]);
+    $holder->commit();
+} catch (PDOException $e) {
+    $errorCode = $e->errorInfo[1] ?? $e->getCode();
+    if ($holder->inTransaction()) {
+        $holder->rollBack();
+    }
+}
+check('l\'attivazione prende la scheda senza errore 1213', $errorCode === null, 'errore ' . json_encode($errorCode));
+[$code, $res] = waitPost($pending);
+check('finita l\'attivazione la richiesta riesce: 201, 4 giorni, obiettivo fissato a 3', $code === 201 && dayCount($planA) === 4 && count(changes($a['id'])) === 1 && ($res['weekly_goal'] ?? null) === 3, "codice $code: " . json_encode($res) . ' ' . json_encode(changes($a['id'])));
+
 echo "Tetto del livello\n";
 $f = newUser('adF');
 $plan = newPlan($f['id'], ['A', 'B', 'C', 'D']);

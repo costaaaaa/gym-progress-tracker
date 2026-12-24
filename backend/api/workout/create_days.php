@@ -48,6 +48,14 @@ if ($day_names !== null) {
     $db->exec("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     $db->beginTransaction();
     try {
+        // Ordine dei blocchi: utente, scheda, giorni (come activate_plan e create_plan, che bloccano l'utente per primo:
+        // la riga dell'utente serve anche qui, la scrittura in gym_weekly_goal_changes ne prende un blocco condiviso)
+        $stmt = $db->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE");
+        $stmt->execute([(int)$user_id]);
+        if ($stmt->fetchColumn() === false) {
+            $db->rollBack();
+            api_not_found();
+        }
         // La scheda resta bloccata fino alla fine: conteggio e ultimo ordine si leggono dopo, quindi vedono le aggiunte già confermate
         $stmt = $db->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE");
         $stmt->execute([$plan_id, (int)$user_id]);
