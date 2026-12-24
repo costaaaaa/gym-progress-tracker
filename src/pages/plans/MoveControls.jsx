@@ -8,7 +8,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 // `index` e `count` sono il posto nell'elenco e quanti elementi ha: la prima «su» e l'ultima «giù» sono spente, e con un
 // elemento solo lo sono tutte e due. Spente non vuol dire `disabled` (uscirebbero dal giro della tastiera e il fuoco si perderebbe
 // quando l'elemento arriva in cima o in fondo): hanno `aria-disabled`, l'aspetto spento e il tocco non fa niente; la freccia
-// toccata ha `aria-busy` finché la richiesta è in corso (`movingDirection`, che arriva da useMoveDay: un tocco ignorato non lo cambia).
+// toccata ha `aria-busy` finché la richiesta è in corso (`movingDirection`, che arriva da useMoveOnce: un tocco ignorato non lo cambia).
 // `onMove(direzione)` risolve true se l'elemento si è spostato. Allora il fuoco resta sulla freccia toccata dello stesso
 // elemento, che a schermo è altrove (React lo rimette a posto e il browser può perdere il fuoco); se quella ora è spenta (l'elemento
 // è diventato il primo o l'ultimo) va sull'altra freccia dello stesso elemento. Il fuoco si rimette solo se si è perso (sta sul

@@ -19,7 +19,7 @@ import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
 import AddDay from './AddDay';
 import useRenameDay from './useRenameDay';
-import useMoveDay from './useMoveDay';
+import useMoveOnce from './useMoveOnce';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 
@@ -36,7 +36,7 @@ const PlanPage = () => {
     updatePlan, activatePlan, deletePlan, addDay, renameDay, moveDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const { openRename, renameDialog } = useRenameDay(renameDay);
-  const { moveDayOnce, moveExerciseOnce, busy: moving } = useMoveDay(moveDay, moveExercise);
+  const { moveDayOnce, moveExerciseOnce, busy: moving } = useMoveOnce(moveDay, moveExercise);
   const plan = workoutPlans.find((p) => String(p.id) === id);
   usePageMeta(plan?.name ?? t('nav.plans'), t('plans.meta.description'));
 

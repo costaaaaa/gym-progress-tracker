@@ -355,7 +355,7 @@ export default function usePlans() {
   // Sposta il giorno `day` di un posto nella scheda `plan`, `direction` è 'up' o 'down' (chi chiama spegne il primo «su» e
   // l'ultimo «giù»). A risposta riuscita l'ordine della risposta è già a schermo e le schede si rileggono in sottofondo, come in
   // renameDay (nessun avviso rosso se la lettura cade). La richiesta non ha tempo massimo: ripeterla sposta due volte
-  // (utils/requestTimeout.js). Chi chiama non la lancia due volte insieme (useMoveDay). Un rifiuto del server (400, 404 o 409)
+  // (utils/requestTimeout.js). Chi chiama non la lancia due volte insieme (useMoveOnce). Un rifiuto del server (400, 404 o 409)
   // mostra il suo testo, la rete assente quello della rete; l'ordine a schermo resta com'era.
   const moveDay = async (plan, day, direction) => {
     try {
@@ -582,7 +582,7 @@ export default function usePlans() {
 
   // Sposta un esercizio di un posto nel giorno, `direction` è 'up' o 'down'. Risolve true se il server ha spostato l'esercizio
   // (e le schede sono già riscritte dalla rilettura), false se no: primo che va su o ultimo che va giù (nessuna richiesta),
-  // rifiuto del server, rete assente. Come moveDay, la pagina non la lancia due volte insieme (useMoveDay).
+  // rifiuto del server, rete assente. Come moveDay, la pagina non la lancia due volte insieme (useMoveOnce).
   // Riceve il giorno intero e non il suo id perché servono i suoi esercizi per riconoscere il primo e l'ultimo.
   const moveExercise = async (day, exercise, direction) => {
     const index = day.exercises.findIndex((e) => e.id === exercise.id);

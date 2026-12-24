@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 // e `busy`: `{ kind, id, direction }` della richiesta in corso (`kind` è 'day' o 'exercise', perché un giorno e un esercizio
 // possono avere lo stesso id), null se non ce n'è. Lo stato «occupato» sta qui, dove sta la guardia, perché un tocco ignorato
 // non può toccarlo (le frecce lo mostrano con aria-busy).
-export default function useMoveDay(moveDay, moveExercise) {
+export default function useMoveOnce(moveDay, moveExercise) {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(null);
 
