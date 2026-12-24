@@ -178,6 +178,7 @@ return array(
     'workout.day_rename_incomplete' => "Couldn't rename the day. Incomplete data.",
     'workout.day_name_empty' => "The day name can't be empty.",
     'workout.day_name_too_long' => 'The day name can have at most {max} characters.',
+    'workout.day_name_chars' => 'The day name contains characters that are not allowed.',
     'workout.too_many_plan_exercises' => 'A day can have at most {max} exercises.',
     'workout.plan_deleted' => 'Workout plan deleted.',
     'workout.plan_delete_failed' => "Couldn't delete the workout plan.",

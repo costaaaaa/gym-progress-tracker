@@ -178,6 +178,7 @@ return array(
     'workout.day_rename_incomplete' => 'Impossibile rinominare il giorno. Dati incompleti.',
     'workout.day_name_empty' => 'Il nome del giorno non può essere vuoto.',
     'workout.day_name_too_long' => 'Il nome del giorno può avere al massimo {max} caratteri.',
+    'workout.day_name_chars' => 'Il nome del giorno contiene caratteri non ammessi.',
     'workout.too_many_plan_exercises' => 'Un giorno può avere al massimo {max} esercizi.',
     'workout.plan_deleted' => 'Scheda di allenamento eliminata con successo.',
     'workout.plan_delete_failed' => 'Impossibile eliminare la scheda di allenamento.',

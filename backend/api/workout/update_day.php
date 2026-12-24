@@ -1,15 +1,18 @@
 <?php
 // POST {day_id, name} → rinomina un giorno di una scheda dell'utente. Cambia solo il nome: l'ordine e gli altri giorni
-// non si toccano, e due giorni possono avere lo stesso nome. Il nome è di testo, ripulito dagli spazi in testa e in coda,
-// non vuoto e lungo al massimo WORKOUT_DAY_NAME_MAX caratteri (contati come caratteri, non come byte). Lo storico degli
-// allenamenti già fatti legge il nome dal giorno, quindi mostra quello nuovo.
-// Risposte: 200 message e day (id, name, day_order, col nome salvato); 400 day_id mancante, o day_name_invalid se il nome
-// manca, non è di testo, è vuoto o troppo lungo; 404 giorno non di una scheda dell'utente; 409 plan_read_only;
-// 503 se il salvataggio fallisce.
+// non si toccano, e due giorni possono avere lo stesso nome. Il nome segue la regola comune dei nomi scelti dall'utente,
+// la stessa dei bilancieri personalizzati (lib/name_rules.php): ripulito dagli spazi in testa e in coda, con almeno un
+// carattere visibile, senza a capo né caratteri di controllo o di formato, al massimo WORKOUT_DAY_NAME_MAX caratteri
+// (contati come caratteri, non come byte). Lo storico degli allenamenti già fatti legge il nome dal giorno, quindi
+// mostra quello nuovo.
+// Risposte: 200 message e day (id, name, day_order, col nome salvato); 400 day_id mancante, o day_name_invalid se il
+// nome manca, non è di testo, non ha niente di visibile, ha caratteri non ammessi o è troppo lungo; 404 giorno non di
+// una scheda dell'utente; 409 plan_read_only; 503 se il salvataggio fallisce.
 include_once '../../config/cors_headers.php';
 
 include_once '../../config/database.php';
 include_once '../../config/api_helpers.php';
+include_once '../../lib/name_rules.php';
 include_once '../../models/WorkoutDay.php';
 
 header('Content-Type: application/json');
@@ -36,12 +39,14 @@ if (!workout_day_belongs_to_user($db, $day_id, $user_id)) {
 }
 require_day_plan_writable($db, $user_id, $day_id);
 
-// Anche gli spazi che non sono ASCII (spazio unico, spazio largo) non contano: il sito li toglie con trim()
-$name = is_string($data->name ?? null) ? preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $data->name) : '';
-if ($name === '') {
+[$name, $problem] = user_name_check($data->name ?? null, WORKOUT_DAY_NAME_MAX);
+if ($problem === 'empty') {
     api_error(400, 'day_name_invalid', t_server('workout.day_name_empty'));
 }
-if (mb_strlen($name, 'UTF-8') > WORKOUT_DAY_NAME_MAX) {
+if ($problem === 'chars') {
+    api_error(400, 'day_name_invalid', t_server('workout.day_name_chars'));
+}
+if ($problem === 'long') {
     api_error(400, 'day_name_invalid', t_server('workout.day_name_too_long', array('max' => WORKOUT_DAY_NAME_MAX)));
 }
 
