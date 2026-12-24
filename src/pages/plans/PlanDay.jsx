@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { planSummary } from '../../utils/plannedSets';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { radius } from '../../theme/radius';
+import DayMoveControls from './DayMoveControls';
 import { ACTIONS_ROW, DANGER_TEXT, NEUTRAL_OUTLINED, flushTextButton, flushTextButtonInActionsRow } from '../../utils/buttonStyles';
 
 // Comando a icona: area toccabile di 44 px
@@ -18,18 +19,20 @@ const CONTROL_SX = { width: 44, height: 44, minWidth: 44, minHeight: 44, color: 
 // degli esercizi e «Aggiungi esercizio» non ci sono; «Elimina giorno» c'è solo con più di un giorno (`canDelete`).
 // Con «Modifica» acceso e la scheda modificabile il nome del giorno è un pulsante, con la matita accanto: sta dentro il titolo
 // (resta un h2) e apre la rinomina (`onRenameDay(giorno, pulsante)`). Il nome va a capo senza uscire dal riquadro.
+// Con gli stessi due requisiti, accanto al titolo ci sono le frecce su e giù del giorno (DayMoveControls): `dayIndex` e
+// `dayCount` sono il suo posto e quanti giorni ha la scheda, `onMoveDay(giorno, direzione)` lo sposta.
 const PlanDay = ({
-  day, editing, readOnly, canStart, canDelete,
-  onStart, onRenameDay, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise, onMoveExercise,
+  day, dayIndex, dayCount, editing, readOnly, canStart, canDelete,
+  onStart, onRenameDay, onMoveDay, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise, onMoveExercise,
 }) => {
   const { t } = useTranslation();
   const exercises = day.exercises || [];
   const canAddExercise = !readOnly;
+  const canEditDay = editing && !readOnly;
 
-  return (
-    <Card sx={{ height: '100%', p: 2.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.25rem' }}>
-        {editing && !readOnly ? (
+  const heading = (
+      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.25rem', ...(canEditDay && { minWidth: 0 }) }}>
+        {canEditDay ? (
           // Margini negativi e rientro uguali: il testo resta dov'è nel titolo semplice, il fondo al tocco lo circonda
           <ButtonBase
             onClick={(event) => onRenameDay(day, event.currentTarget)}
@@ -45,6 +48,17 @@ const PlanDay = ({
           </ButtonBase>
         ) : day.name}
       </Typography>
+  );
+
+  return (
+    <Card sx={{ height: '100%', p: 2.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      {canEditDay ? (
+        // Il nome può andare a capo; le frecce restano di 44 px l'una e non escono dal riquadro
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+          {heading}
+          <DayMoveControls day={day} index={dayIndex} count={dayCount} onMove={onMoveDay} />
+        </Box>
+      ) : heading}
 
       {exercises.length > 0 ? (
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column' }}>

@@ -19,6 +19,7 @@ import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
 import AddDay from './AddDay';
 import useRenameDay from './useRenameDay';
+import useMoveDay from './useMoveDay';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 
@@ -32,9 +33,10 @@ const PlanPage = () => {
   const {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify, readGoalAfterDelete,
     readGoalBeforeAddDay, readGoalBeforeDeleteDay,
-    updatePlan, activatePlan, deletePlan, addDay, renameDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
+    updatePlan, activatePlan, deletePlan, addDay, renameDay, moveDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const { openRename, renameDialog } = useRenameDay(renameDay);
+  const { moveDayOnce } = useMoveDay(moveDay);
   const plan = workoutPlans.find((p) => String(p.id) === id);
   usePageMeta(plan?.name ?? t('nav.plans'), t('plans.meta.description'));
 
@@ -178,12 +180,15 @@ const PlanPage = () => {
               <Grid item xs={12} md={6} key={day.id}>
                 <PlanDay
                   day={day}
+                  dayIndex={dayIndex}
+                  dayCount={plan.days.length}
                   editing={editing}
                   readOnly={readOnly}
                   canStart={active && (day.exercises?.length ?? 0) > 0}
                   canDelete={plan.days.length > 1}
                   onStart={handleStart}
                   onRenameDay={openRename}
+                  onMoveDay={(d, direction) => moveDayOnce(plan, d, direction)}
                   onAddExercise={() => handleOpenExerciseDialog(dayIndex)}
                   onDeleteDay={setDayToDelete}
                   onEditExercise={handleOpenEditExerciseDialog}
