@@ -102,10 +102,10 @@ check('nel database: solo il secondo giorno cambia nome, ordini e altri nomi inv
 check('gli id dei giorni non cambiano', dayIds($plan) === [$first, $second, $third]);
 
 echo "Spazi in testa e in coda\n";
-[$code, $res] = renameDay($a, $first, "   Spinta \t\n");
+[$code, $res] = renameDay($a, $first, "   Spinta  ");
 check('«   Spinta » diventa «Spinta», nella risposta e nel database', $code === 200 && ($res['day']['name'] ?? null) === 'Spinta' && nameOf($first) === 'Spinta', "codice $code: " . json_encode($res));
 [$code, $res] = renameDay($a, $first, "\u{00A0}\u{3000}Schiena\u{00A0}");
-check('anche gli spazi unici (non ASCII) in testa e in coda si tolgono', $code === 200 && nameOf($first) === 'Schiena', "codice $code: " . json_encode($res));
+check('anche gli spazi indivisibili e larghi (non ASCII) in testa e in coda si tolgono', $code === 200 && nameOf($first) === 'Schiena', "codice $code: " . json_encode($res));
 [$code, $res] = renameDay($a, $first, 'Petto  e   tricipiti');
 check('gli spazi in mezzo restano com\'erano', $code === 200 && nameOf($first) === 'Petto  e   tricipiti', "codice $code: " . json_encode($res));
 
@@ -139,6 +139,46 @@ sql("UPDATE gym_users SET locale = 'en' WHERE id = ?", [$b['id']]);
 [$code, $res] = renameDay($b, $one, '');
 check('per chi ha scelto l\'inglese il testo è inglese', isBadName($code, $res) && str_contains($res['message'], "can't be empty"), json_encode($res));
 sql("UPDATE gym_users SET locale = 'it' WHERE id = ?", [$b['id']]);
+
+echo "Nome senza niente di visibile, o con caratteri non ammessi (la regola dei bilancieri personalizzati)\n";
+sql("UPDATE gym_workout_days SET name = 'Uno' WHERE id = ?", [$one]);
+$invisible = [
+    'solo U+200B (larghezza zero)' => "\u{200B}",
+    'solo U+FEFF' => "\u{FEFF}",
+    'solo caratteri di controllo' => "\x01\x07",
+    'spazi e U+200B' => " \u{200B} \u{00A0}",
+    'solo segni combinanti' => "\u{0301}\u{0301}",
+];
+foreach ($invisible as $label => $value) {
+    [$code, $res] = renameDay($b, $one, $value);
+    check("nome $label: 400 day_name_invalid con il testo «vuoto», nome invariato",
+        isBadName($code, $res) && str_contains($res['message'], 'non può essere vuoto') && nameOf($one) === 'Uno', "codice $code: " . json_encode($res));
+}
+$forbidden = [
+    'a capo dentro il nome' => "Gambe\nPetto",
+    'tabulazione dentro il nome' => "Gambe\tPetto",
+    'U+200B dentro il nome' => "Gam\u{200B}be",
+    'inversione del testo (U+202E)' => "Gambe\u{202E}",
+    'separatore di riga (U+2028)' => "Gambe\u{2028}Petto",
+];
+foreach ($forbidden as $label => $value) {
+    [$code, $res] = renameDay($b, $one, $value);
+    check("nome con $label: 400 day_name_invalid con il testo «caratteri non ammessi», nome invariato",
+        isBadName($code, $res) && str_contains($res['message'], 'non ammessi') && nameOf($one) === 'Uno', "codice $code: " . json_encode($res));
+}
+sql("UPDATE gym_users SET locale = 'en' WHERE id = ?", [$b['id']]);
+[$code, $res] = renameDay($b, $one, "Gambe\nPetto");
+check('il testo sui caratteri non ammessi in inglese', isBadName($code, $res) && str_contains($res['message'], 'characters'), json_encode($res));
+sql("UPDATE gym_users SET locale = 'it' WHERE id = ?", [$b['id']]);
+$family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
+[$code, $res] = renameDay($b, $one, $family);
+check('un\'emoji composta con U+200D passa (200) e si salva intera', $code === 200 && nameOf($one) === $family, "codice $code: " . json_encode($res));
+[$code, $res] = renameDay($b, $one, "\u{00A0}\u{2003}Gambe\u{3000}\u{00A0}");
+check('spazi indivisibili e larghi in testa e in coda: tolti, 200', $code === 200 && nameOf($one) === 'Gambe', "codice $code: " . json_encode($res));
+$huge = 'a' . str_repeat(' ', 3000000) . 'b';
+[$code, $res] = renameDay($b, $one, $huge);
+check('un nome da 3 milioni di spazi in mezzo (preg_replace dà null): 400 day_name_invalid, mai 200 con nome vuoto, nome invariato',
+    isBadName($code, $res) && nameOf($one) === 'Gambe', 'codice ' . $code . ': ' . substr(json_encode($res), 0, 200) . ' nome nel database: ' . json_encode(nameOf($one)));
 
 echo "Lunghezza: al massimo 50 caratteri, contati come caratteri\n";
 $lengths = [
