@@ -205,8 +205,8 @@ foreach (['plus' => ['adDelPlus', 3], 'free' => ['adDelFree', 4]] as $tier => [$
 }
 
 echo "Due utenti con una scheda vuota (stallo)\n";
-// La connessione di prova fa per la scheda dell'altro utente le stesse istruzioni dell'endpoint (utente, scheda,
-// lettura dei giorni) e resta aperta: la richiesta per la prima scheda deve finire senza
+// La connessione di prova fa per la scheda dell'altro utente utente, scheda e una lettura dei giorni che blocca (FOR UPDATE,
+// in REPEATABLE READ con un gap lock sulla scheda vuota: il caso peggiore, l'endpoint di per sé legge senza blocco) e resta aperta: la richiesta per la prima scheda deve finire senza
 // aspettare, e poi l'INSERT della connessione di prova deve riuscire (niente 1213 «Deadlock found»)
 $a = newUser('adDlA');
 $b = newUser('adDlB');
@@ -215,7 +215,7 @@ $planB = newPlan($b['id'], []);
 $holder->beginTransaction();
 $holder->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute([$b['id']]);
 $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE")->execute([$planB, $b['id']]);
-$holder->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ?")->execute([$planB]);
+$holder->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ? FOR UPDATE")->execute([$planB]);
 $pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $planA, 'days' => [['name' => 'Giorno 1']]], $a);
 sleep(2);
 check('la richiesta per la scheda vuota di un utente non aspetta quella dell\'altro: il giorno c\'è già', dayCount($planA) === 1, 'giorni ' . dayCount($planA));

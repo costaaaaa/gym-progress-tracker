@@ -61,7 +61,8 @@ if ($day_names !== null) {
             $db->rollBack();
             api_not_found();
         }
-        // Conteggio e ultimo ordine, senza blocco: lo snapshot si apre qui, dopo il blocco della scheda, quindi vede le aggiunte
+        // Conteggio e ultimo ordine, senza blocco: lo snapshot si apre qui (prima ci sono solo letture che bloccano, che non lo
+        // aprono), dopo il blocco della scheda, quindi vede le aggiunte
         // e le eliminazioni già confermate. Chi cambia i giorni di una scheda (questo file e
         // WorkoutDay::delete: blocco esclusivo; WorkoutPlan::delete: condiviso, per la JOIN) prende prima la riga della scheda, quindi un'eliminazione non ancora confermata fa aspettare
         // già il blocco di sopra. Niente FOR UPDATE sui giorni: in REPEATABLE READ prende un gap lock, e su una scheda
