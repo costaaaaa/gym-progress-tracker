@@ -5,6 +5,7 @@
 // Il limite c'è solo dove riprovare non fa danni:
 // - ogni lettura (GET) tranne l'esportazione dei dati, che può essere lunga;
 // - le scritture che si possono ripetere: ricevono lo stesso stato finale al secondo invio uguale.
+// Lo spostamento di un giorno (reorder_day.php) non si può ripetere: un secondo invio sposterebbe di nuovo.
 // Tutto il resto (le altre scritture, la chat, gli indirizzi di altri siti) resta senza limite: il client direbbe «errore»
 // quando il server può avere già fatto, e il secondo invio darebbe un doppione o un errore.
 import { API_BASE_URL } from '../config';

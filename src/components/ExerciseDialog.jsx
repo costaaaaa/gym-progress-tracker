@@ -43,8 +43,10 @@ const PLACEHOLDER_MAX_WIDTH = 'calc(100cqw - 48px)';
 // Helper per rendere maiuscola la prima lettera
 const capitalize = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '';
 
+// dayId: il giorno a cui si aggiunge, restituito così com'è a onAdd(dayId, esercizio): un id e non un posto, perché un riordino
+// dei giorni arrivato a finestra aperta cambia i posti.
 // plansLink: piano Gratis, il rifiuto per il limite degli esercizi personali porta anche al confronto dei piani
-const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) => {
+const ExerciseDialog = ({ open, onClose, onAdd, dayId, plansLink = false }) => {
   const { t, i18n } = useTranslation();
   const [exercise, setExercise] = useState({
     name: '',
@@ -225,7 +227,7 @@ const ExerciseDialog = ({ open, onClose, onAdd, dayIndex, plansLink = false }) =
   };
 
   const handleSubmit = () => {
-    onAdd(dayIndex, { ...exercise, planned_sets: plannedSets });
+    onAdd(dayId, { ...exercise, planned_sets: plannedSets });
     setExercise({
       name: '',
       rest: '90',

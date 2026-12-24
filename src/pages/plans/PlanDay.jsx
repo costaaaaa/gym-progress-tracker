@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { planSummary } from '../../utils/plannedSets';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
 import { radius } from '../../theme/radius';
+import DayMoveControls from './DayMoveControls';
 import { ACTIONS_ROW, DANGER_TEXT, NEUTRAL_OUTLINED, flushTextButton, flushTextButtonInActionsRow } from '../../utils/buttonStyles';
 
 // Comando a icona: area toccabile di 44 px
@@ -18,33 +19,48 @@ const CONTROL_SX = { width: 44, height: 44, minWidth: 44, minHeight: 44, color: 
 // degli esercizi e «Aggiungi esercizio» non ci sono; «Elimina giorno» c'è solo con più di un giorno (`canDelete`).
 // Con «Modifica» acceso e la scheda modificabile il nome del giorno è un pulsante, con la matita accanto: sta dentro il titolo
 // (resta un h2) e apre la rinomina (`onRenameDay(giorno, pulsante)`). Il nome va a capo senza uscire dal riquadro.
+// Con gli stessi due requisiti, accanto al titolo ci sono le frecce su e giù del giorno (DayMoveControls). `move` le descrive:
+// `{ index, count, onMove, movingDirection }` (il posto del giorno, quanti giorni ha la scheda, lo spostamento
+// `onMove(giorno, direzione)` e la direzione della richiesta in corso su questo giorno, null se non ce n'è); PlanDay lo gira
+// così com'è a DayMoveControls.
 const PlanDay = ({
   day, editing, readOnly, canStart, canDelete,
-  onStart, onRenameDay, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise, onMoveExercise,
+  onStart, onRenameDay, move, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise, onMoveExercise,
 }) => {
   const { t } = useTranslation();
   const exercises = day.exercises || [];
   const canAddExercise = !readOnly;
+  const canEditDay = editing && !readOnly;
+
+  const heading = (
+    <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.25rem', ...(canEditDay && { minWidth: 0 }) }}>
+      {canEditDay ? (
+        // Margini negativi e rientro uguali: il testo resta dov'è nel titolo semplice, il fondo al tocco lo circonda
+        <ButtonBase
+          onClick={(event) => onRenameDay(day, event.currentTarget)}
+          aria-label={t('plans.rename_day.aria', { name: day.name })}
+          sx={{
+            display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 44, minHeight: 44, maxWidth: 'calc(100% + 12px)',
+            mx: -0.75, px: 0.75, borderRadius: radius.sm, textAlign: 'left',
+            font: 'inherit', letterSpacing: 'inherit', color: 'inherit', '&:hover': { bgcolor: 'action.hover' },
+          }}
+        >
+          <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{day.name}</Box>
+          <EditIcon fontSize="small" sx={{ flexShrink: 0, color: 'text.secondary' }} />
+        </ButtonBase>
+      ) : day.name}
+    </Typography>
+  );
 
   return (
     <Card sx={{ height: '100%', p: 2.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      <Typography component="h2" sx={{ fontFamily: TITLE_FONT_FAMILY, fontWeight: 700, fontSize: '1.25rem' }}>
-        {editing && !readOnly ? (
-          // Margini negativi e rientro uguali: il testo resta dov'è nel titolo semplice, il fondo al tocco lo circonda
-          <ButtonBase
-            onClick={(event) => onRenameDay(day, event.currentTarget)}
-            aria-label={t('plans.rename_day.aria', { name: day.name })}
-            sx={{
-              display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 44, minHeight: 44, maxWidth: 'calc(100% + 12px)',
-              mx: -0.75, px: 0.75, borderRadius: radius.sm, textAlign: 'left',
-              font: 'inherit', letterSpacing: 'inherit', color: 'inherit', '&:hover': { bgcolor: 'action.hover' },
-            }}
-          >
-            <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{day.name}</Box>
-            <EditIcon fontSize="small" sx={{ flexShrink: 0, color: 'text.secondary' }} />
-          </ButtonBase>
-        ) : day.name}
-      </Typography>
+      {canEditDay ? (
+        // Il nome può andare a capo; le frecce restano di 44 px l'una e non escono dal riquadro
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
+          {heading}
+          <DayMoveControls day={day} {...move} />
+        </Box>
+      ) : heading}
 
       {exercises.length > 0 ? (
         <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column' }}>

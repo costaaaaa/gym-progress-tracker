@@ -19,6 +19,7 @@ import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
 import AddDay from './AddDay';
 import useRenameDay from './useRenameDay';
+import useMoveDay from './useMoveDay';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 
@@ -32,9 +33,10 @@ const PlanPage = () => {
   const {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify, readGoalAfterDelete,
     readGoalBeforeAddDay, readGoalBeforeDeleteDay,
-    updatePlan, activatePlan, deletePlan, addDay, renameDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
+    updatePlan, activatePlan, deletePlan, addDay, renameDay, moveDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const { openRename, renameDialog } = useRenameDay(renameDay);
+  const { moveDayOnce, busy: movingDay } = useMoveDay(moveDay);
   const plan = workoutPlans.find((p) => String(p.id) === id);
   usePageMeta(plan?.name ?? t('nav.plans'), t('plans.meta.description'));
 
@@ -67,7 +69,7 @@ const PlanPage = () => {
   const [openEditExerciseDialog, setOpenEditExerciseDialog] = useState(false);
   const [exerciseToEdit, setExerciseToEdit] = useState(null); // { dayId, exercise }
   const [openExerciseDialog, setOpenExerciseDialog] = useState(false);
-  const [selectedDayIndex, setSelectedDayIndex] = useState(null);
+  const [selectedDayId, setSelectedDayId] = useState(null); // l'id, non il posto: un riordino a finestra aperta cambia i posti
   const closeEditTimer = useRef();
 
   const handleOpenEditPlanDialog = () => {
@@ -127,8 +129,8 @@ const PlanPage = () => {
     closeEditTimer.current = setTimeout(() => setExerciseToEdit(null), 200);
   };
 
-  const handleOpenExerciseDialog = (dayIndex) => {
-    setSelectedDayIndex(dayIndex);
+  const handleOpenExerciseDialog = (dayId) => {
+    setSelectedDayId(dayId);
     setOpenExerciseDialog(true);
   };
 
@@ -184,7 +186,13 @@ const PlanPage = () => {
                   canDelete={plan.days.length > 1}
                   onStart={handleStart}
                   onRenameDay={openRename}
-                  onAddExercise={() => handleOpenExerciseDialog(dayIndex)}
+                  move={{
+                    index: dayIndex,
+                    count: plan.days.length,
+                    onMove: (d, direction) => moveDayOnce(plan, d, direction),
+                    movingDirection: movingDay?.dayId === day.id ? movingDay.direction : null,
+                  }}
+                  onAddExercise={() => handleOpenExerciseDialog(day.id)}
                   onDeleteDay={setDayToDelete}
                   onEditExercise={handleOpenEditExerciseDialog}
                   onDeleteExercise={handleOpenDeleteExerciseDialog}
@@ -236,8 +244,8 @@ const PlanPage = () => {
           <ExerciseDialog
             open={openExerciseDialog}
             onClose={() => setOpenExerciseDialog(false)}
-            onAdd={(dayIndex, exercise) => addExercise(plan.days[dayIndex].id, exercise)}
-            dayIndex={selectedDayIndex}
+            onAdd={addExercise}
+            dayId={selectedDayId}
             plansLink={isFree}
           />
 
