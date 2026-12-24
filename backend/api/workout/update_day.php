@@ -40,14 +40,14 @@ if (!workout_day_belongs_to_user($db, $day_id, $user_id)) {
 require_day_plan_writable($db, $user_id, $day_id);
 
 [$name, $problem] = user_name_check($data->name ?? null, WORKOUT_DAY_NAME_MAX);
-if ($problem === 'empty') {
-    api_error(400, 'day_name_invalid', t_server('workout.day_name_empty'));
-}
-if ($problem === 'chars') {
-    api_error(400, 'day_name_invalid', t_server('workout.day_name_chars'));
-}
-if ($problem === 'long') {
-    api_error(400, 'day_name_invalid', t_server('workout.day_name_too_long', array('max' => WORKOUT_DAY_NAME_MAX)));
+// Qualunque problema chiude con 400: un codice nuovo senza testo suo cade su «vuoto», mai su un nome null da salvare
+if ($problem !== null) {
+    $message = match ($problem) {
+        'chars' => t_server('workout.day_name_chars'),
+        'long' => t_server('workout.day_name_too_long', array('max' => WORKOUT_DAY_NAME_MAX)),
+        default => t_server('workout.day_name_empty'),
+    };
+    api_error(400, 'day_name_invalid', $message);
 }
 
 $workout_day = new WorkoutDay($db);
