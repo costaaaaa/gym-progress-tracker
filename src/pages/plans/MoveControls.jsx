@@ -11,7 +11,9 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 // toccata ha `aria-busy` finché la richiesta è in corso (`movingDirection`, che arriva da useMoveDay: un tocco ignorato non lo cambia).
 // `onMove(direzione)` risolve true se l'elemento si è spostato. Allora il fuoco resta sulla freccia toccata dello stesso
 // elemento, che a schermo è altrove (React lo rimette a posto e il browser può perdere il fuoco); se quella ora è spenta (l'elemento
-// è diventato il primo o l'ultimo) va sull'altra freccia dello stesso elemento. Un tocco ignorato o rifiutato non sposta il fuoco.
+// è diventato il primo o l'ultimo) va sull'altra freccia dello stesso elemento. Il fuoco si rimette solo se si è perso (sta sul
+// body) o è ancora sulla freccia toccata: se nel frattempo l'utente l'ha portato altrove (un campo di una finestra, un altro
+// comando, anche l'altra freccia dello stesso elemento) non si tocca. Un tocco ignorato o rifiutato non sposta il fuoco.
 // `sx` aggiusta il riquadro delle due frecce (i giorni lo portano al bordo del riquadro con un margine negativo).
 const MoveControls = ({ index, count, onMove, upLabel, downLabel, movingDirection = null, sx }) => {
   const upRef = useRef(null);
@@ -24,7 +26,9 @@ const MoveControls = ({ index, count, onMove, upLabel, downLabel, movingDirectio
     if (!moved) return;
     const [wanted, other] = moved.direction === 'up' ? [upRef, downRef] : [downRef, upRef];
     const wantedIsOff = moved.direction === 'up' ? atTop : atBottom;
-    (wantedIsOff ? other : wanted).current?.focus();
+    const active = document.activeElement;
+    const lost = !active || active === document.body;
+    if (lost || active === wanted.current) (wantedIsOff ? other : wanted).current?.focus();
   }, [moved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handle = async (direction) => {

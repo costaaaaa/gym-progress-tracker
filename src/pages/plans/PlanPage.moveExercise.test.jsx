@@ -2,7 +2,7 @@
 // (reorder_exercise.php), il fuoco dopo lo spostamento, le frecce spente che restano nel giro della tastiera, i tocchi veloci
 // (anche mescolati con quelli dei giorni: uno spostamento alla volta in tutta la pagina), i rifiuti. La fetch è il confine.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import PlanPage from './PlanPage';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
@@ -200,6 +200,55 @@ describe('spostare un esercizio: il fuoco', () => {
     expect(up('Croci').hasAttribute('aria-busy')).toBe(false);
     fireEvent.click(up('Croci'));
     await waitFor(() => expect(calls('reorder_exercise.php')).toHaveLength(2));
+  });
+});
+
+// Il fuoco si rimette solo se si è perso o è ancora sulla freccia toccata: se nel frattempo l'utente l'ha portato altrove
+// (un campo, un altro comando, l'altra freccia dello stesso esercizio) la rilettura che arriva dopo non lo tocca.
+describe('spostare un esercizio: il fuoco portato altrove durante la richiesta non si tocca', () => {
+  // Tocco su «Sposta giù Panca», la POST riesce e la rilettura resta in sospeso; `elsewhere` porta il fuoco altrove; poi la
+  // rilettura arriva con Croci, Panca, Rematore. Ritorna quando l'ordine a schermo è cambiato e gli effetti sono girati.
+  const withFocusMovedDuringReread = async (elsewhere) => {
+    await mount([one()]);
+    handlers['reorder_exercise.php'] = ok;
+    let finish;
+    handlers['read_plans.php'] = () => new Promise((resolve) => { finish = () => resolve(json({ records: [plan([day(11, [CROCI, PANCA, REMATORE])])] })); });
+    startEdit();
+    act(() => down('Panca').focus());
+    fireEvent.click(down('Panca'));
+    await waitFor(() => expect(calls('read_plans.php')).toHaveLength(2));
+    await elsewhere();
+    const after = document.activeElement;
+    await act(async () => { finish(); });
+    // Con una finestra aperta la pagina è nascosta ai ruoli: l'ordine si legge dal DOM
+    await waitFor(() => expect([...document.querySelectorAll('.MuiCard-root li > div > p:first-child')].map((p) => p.textContent)).toEqual(['Croci', 'Panca', 'Rematore']));
+    await act(async () => {});
+    return after;
+  };
+
+  it('con una finestra aperta e il fuoco nel suo campo, il campo lo tiene', async () => {
+    const field = await withFocusMovedDuringReread(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Rinomina Giorno 11' }));
+      const dialog = await screen.findByRole('dialog');
+      await act(async () => {});
+      const input = within(dialog).getByRole('textbox');
+      expect(document.activeElement).toBe(input);
+    });
+    expect(document.activeElement).toBe(field);
+    expect(document.activeElement.tagName).toBe('INPUT');
+  });
+
+  it('con il fuoco su un altro comando («Modifica esercizio Rematore») resta lì', async () => {
+    const other = await withFocusMovedDuringReread(async () => { act(() => screen.getByRole('button', { name: 'Modifica esercizio Rematore' }).focus()); });
+    expect(other.getAttribute('aria-label')).toBe('Modifica esercizio Rematore');
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('con il fuoco sull\'altra freccia dello stesso esercizio resta lì (anche se è quella che il vecchio codice avrebbe scelto)', async () => {
+    // Panca va giù e non diventa l'ultimo: «giù» resterebbe la freccia scelta; il fuoco sta su «su» (a schermo ora è seconda, accesa)
+    const other = await withFocusMovedDuringReread(async () => { act(() => up('Panca').focus()); });
+    expect(other.getAttribute('aria-label')).toBe('Sposta su Panca');
+    expect(document.activeElement).toBe(other);
   });
 });
 
