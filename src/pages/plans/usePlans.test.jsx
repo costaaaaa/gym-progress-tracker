@@ -698,7 +698,7 @@ describe('addDay', () => {
   });
 });
 
-describe('renameDay', () => {
+describe('renameDay e la rilettura silenziosa dopo la rinomina e dopo l\'aggiunta di un giorno', () => {
   const plan = {
     id: 7, name: 'Scheda', is_active: 1,
     days: [{ id: 71, name: 'Giorno 1', day_order: 1, exercises: [] }, { id: 72, name: 'Giorno 2', day_order: 2, exercises: [] }],
@@ -833,6 +833,7 @@ describe('renameDay', () => {
     ['l\'aggiunta di un giorno', (hook) => hook.result.current.addDay(plan)],
   ])('smontato l\'hook prima che la rilettura silenziosa dopo %s risolva, la risposta si scarta senza toccare lo stato e senza errori', async (_label, act1) => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { resolveReread, reads } = lateRereadOfTwoPlans();
     const hook = await withPlans();
     await act(async () => { await act1(hook); });
@@ -841,6 +842,7 @@ describe('renameDay', () => {
     await act(async () => { resolveReread(); });
     expect(reads()).toBe(0);
     expect(consoleError).not.toHaveBeenCalled();
+    expect(consoleWarn).not.toHaveBeenCalled();
   });
 
   it('rete assente: «Connessione non riuscita. Riprova.», false, il nome resta e nessuna rilettura', async () => {
