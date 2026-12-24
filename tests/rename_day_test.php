@@ -104,6 +104,8 @@ check('gli id dei giorni non cambiano', dayIds($plan) === [$first, $second, $thi
 echo "Spazi in testa e in coda\n";
 [$code, $res] = renameDay($a, $first, "   Spinta \t\n");
 check('«   Spinta » diventa «Spinta», nella risposta e nel database', $code === 200 && ($res['day']['name'] ?? null) === 'Spinta' && nameOf($first) === 'Spinta', "codice $code: " . json_encode($res));
+[$code, $res] = renameDay($a, $first, "\u{00A0}\u{3000}Schiena\u{00A0}");
+check('anche gli spazi unici (non ASCII) in testa e in coda si tolgono', $code === 200 && nameOf($first) === 'Schiena', "codice $code: " . json_encode($res));
 [$code, $res] = renameDay($a, $first, 'Petto  e   tricipiti');
 check('gli spazi in mezzo restano com\'erano', $code === 200 && nameOf($first) === 'Petto  e   tricipiti', "codice $code: " . json_encode($res));
 
@@ -120,6 +122,7 @@ $cases = [
     'un array' => ['Gambe'],
     'un oggetto' => ['nome' => 'Gambe'],
     'un booleano' => true,
+    'di soli spazi non ASCII' => "\u{00A0}\u{3000}\u{00A0}",
 ];
 foreach ($cases as $label => $value) {
     [$code, $res] = renameDay($b, $one, $value);
@@ -132,8 +135,10 @@ check('day_id mancante: 400, niente cambiato', $code === 400 && is_string($res['
 [$code, $res] = api('POST', '/api/workout/update_day.php', $b, null);
 check('corpo vuoto: 400, niente cambiato', $code === 400 && daysOf($plan) === [['Uno', 1], ['Due', 2]], "codice $code: " . json_encode($res));
 check('il testo dell\'errore sul vuoto è quello italiano e dice «non può essere vuoto»', str_contains(renameDay($b, $one, '')[1]['message'] ?? '', 'non può essere vuoto'));
-[$code, $res] = renameDay($b, $one, '', ['X-Locale: en']);
-check('con X-Locale: en il testo è inglese', isBadName($code, $res) && str_contains($res['message'], 'empty'), json_encode($res));
+sql("UPDATE gym_users SET locale = 'en' WHERE id = ?", [$b['id']]);
+[$code, $res] = renameDay($b, $one, '');
+check('per chi ha scelto l\'inglese il testo è inglese', isBadName($code, $res) && str_contains($res['message'], "can't be empty"), json_encode($res));
+sql("UPDATE gym_users SET locale = 'it' WHERE id = ?", [$b['id']]);
 
 echo "Lunghezza: al massimo 50 caratteri, contati come caratteri\n";
 $lengths = [
@@ -203,9 +208,9 @@ echo "Solo il nome cambia\n";
 $g = newUser('rdH');
 $plan = newPlan($g['id'], ['Primo', 'Secondo', 'Terzo']);
 $otherPlan = newPlan($g['id'], ['Primo', 'Secondo'], 0);
-sql("UPDATE gym_workout_days SET day_order = 7 WHERE id = ?", [dayIds($plan)[1]]);
-$before = rows("SELECT id, plan_id, name, day_order FROM gym_workout_days WHERE id <> ? ORDER BY id", [dayIds($plan)[1]]);
 $target = dayIds($plan)[1];
+sql("UPDATE gym_workout_days SET day_order = 7 WHERE id = ?", [$target]);
+$before = rows("SELECT id, plan_id, name, day_order FROM gym_workout_days WHERE id <> ? ORDER BY id", [$target]);
 $orderBefore = (int) scalar("SELECT day_order FROM gym_workout_days WHERE id = ?", [$target]);
 [$code, $res] = renameDay($g, $target, 'Secondo bis');
 $after = rows("SELECT id, plan_id, name, day_order FROM gym_workout_days WHERE id <> ? ORDER BY id", [$target]);
