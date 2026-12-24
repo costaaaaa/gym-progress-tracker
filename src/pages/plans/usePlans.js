@@ -43,8 +43,14 @@ const withExerciseValues = (plans, dayId, exerciseId, values) => plans.map((plan
   })),
 }));
 
+// Le schede con il nome del giorno `dayId` cambiato in `name`; le altre parti restano le stesse
+const withDayName = (plans, dayId, name) => plans.map((plan) => (!plan.days ? plan : {
+  ...plan,
+  days: plan.days.map((day) => (String(day.id) === String(dayId) ? { ...day, name } : day)),
+}));
+
 // Schede, piano e limiti dell'utente, e i comandi che li cambiano. Ogni comando manda la richiesta, mostra
-// l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, addExercise e deleteExercise
+// l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, renameDay, addExercise e deleteExercise
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
 // updateExercise e moveExercise non restituiscono nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
 // Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
@@ -70,7 +76,7 @@ export default function usePlans() {
   // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata (e `mounted` ferma quelle in corso).
   const retryTimer = useRef(null);
   const mounted = useRef(true);
-  // Conta le azioni che poi rileggono le schede in sottofondo (il salvataggio di un esercizio, l'aggiunta di un giorno):
+  // Conta le azioni che poi rileggono le schede in sottofondo (il salvataggio di un esercizio, l'aggiunta o la rinomina di un giorno):
   // una rilettura partita prima di un'azione più recente non deve coprirla.
   const rereadSeqRef = useRef(0);
   useEffect(() => {
@@ -295,15 +301,38 @@ export default function usePlans() {
       notify(showGoal && Number.isInteger(data.weekly_goal)
         ? t('plans.msg.day_added_goal', { count: data.weekly_goal })
         : t('plans.msg.day_added'), 'success');
-      rereadSeqRef.current += 1;
-      const addId = rereadSeqRef.current;
-      readPlanRecords().then((records) => {
-        if (mounted.current && addId === rereadSeqRef.current) setWorkoutPlans(activeFirst(records));
-      }).catch((error) => console.error('Rilettura delle schede dopo l\'aggiunta del giorno non riuscita:', error));
+      rereadQuietly('Rilettura delle schede dopo l\'aggiunta del giorno non riuscita:');
       return true;
     } catch (error) {
       console.error('Error adding the day:', error);
       notify(requestErrorText(error, t, t('plans.msg.add_day_error')), 'error');
+      return false;
+    }
+  };
+
+  // Rinomina il giorno `day` (nome già ripulito dagli spazi da chi chiama). A risposta riuscita il nome della risposta è già a
+  // schermo e le schede si rileggono in sottofondo, come in addDay (nessun avviso rosso se la lettura cade). Come la modifica
+  // della scheda (update_plan.php), la richiesta non ha tempo massimo (utils/requestTimeout.js). Un rifiuto del server (400 o
+  // 409) mostra il suo testo; la rete assente quello della rete.
+  const renameDay = async (day, name) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}api/workout/update_day.php`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ day_id: day.id, name })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || t('plans.msg.rename_day_error'));
+      }
+      const savedName = typeof data.day?.name === 'string' ? data.day.name : name;
+      setWorkoutPlans((plans) => withDayName(plans, day.id, savedName));
+      notify(t('plans.msg.day_renamed'), 'success');
+      rereadQuietly('Rilettura delle schede dopo la rinomina del giorno non riuscita:');
+      return true;
+    } catch (error) {
+      console.error('Error renaming the day:', error);
+      notify(requestErrorText(error, t, t('plans.msg.rename_day_error')), 'error');
       return false;
     }
   };
@@ -401,11 +430,22 @@ export default function usePlans() {
     return data.records;
   };
 
+  // Rilettura delle schede in sottofondo dopo un'azione già riuscita e già a schermo (l'aggiunta o la rinomina di un
+  // giorno): sostituisce lo stato solo se non c'è stata un'azione più recente e l'hook è ancora montato; se cade non avvisa
+  // e lascia in console `logMessage`.
+  const rereadQuietly = (logMessage) => {
+    rereadSeqRef.current += 1;
+    const seq = rereadSeqRef.current;
+    readPlanRecords().then((records) => {
+      if (mounted.current && seq === rereadSeqRef.current) setWorkoutPlans(activeFirst(records));
+    }).catch((error) => console.error(logMessage, error));
+  };
+
   // Dopo il salvataggio di un esercizio le schede si rileggono in sottofondo. Se la rilettura cade non c'è nessun
   // errore, perché a schermo ci sono già i valori salvati: si ritenta da sola dopo RETRY_DELAYS[0] e poi
   // RETRY_DELAYS[1] ms, poi basta. Se riesce lo stato è quello riletto (il server è la fonte), ma se non contiene la
   // modifica si rilegge dopo 2 s e si avvisa di ricaricare la pagina. Nessuna di queste letture scrive o avvisa se
-  // nel frattempo l'hook è smontato o c'è stata un'azione più recente, un altro salvataggio o l'aggiunta di un giorno: la
+  // nel frattempo l'hook è smontato o c'è stata un'azione più recente, un altro salvataggio, l'aggiunta o la rinomina di un giorno: la
   // sua rilettura arriverà dopo. Limite accettato: se la modifica non si ritrova e subito dopo parte un'altra azione, l'avviso
   // giallo (saved_reload) non compare più.
   const rereadAfterUpdate = async (saveId, { dayId, exerciseId, sent }, attempt = 0) => {
@@ -533,6 +573,6 @@ export default function usePlans() {
   return {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify,
     readGoalAfterDelete, readGoalBeforeAddDay, readGoalBeforeDeleteDay, createPlan, updatePlan, activatePlan, deletePlan,
-    addDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
+    addDay, renameDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   };
 }
