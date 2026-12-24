@@ -36,7 +36,7 @@ const PlanPage = () => {
     updatePlan, activatePlan, deletePlan, addDay, renameDay, moveDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const { openRename, renameDialog } = useRenameDay(renameDay);
-  const { moveDayOnce, busy: movingDay } = useMoveDay(moveDay);
+  const { moveDayOnce, moveExerciseOnce, busy: moving } = useMoveDay(moveDay, moveExercise);
   const plan = workoutPlans.find((p) => String(p.id) === id);
   usePageMeta(plan?.name ?? t('nav.plans'), t('plans.meta.description'));
 
@@ -190,13 +190,17 @@ const PlanPage = () => {
                     index: dayIndex,
                     count: plan.days.length,
                     onMove: (d, direction) => moveDayOnce(plan, d, direction),
-                    movingDirection: movingDay?.dayId === day.id ? movingDay.direction : null,
+                    movingDirection: moving?.kind === 'day' && moving.id === day.id ? moving.direction : null,
                   }}
                   onAddExercise={() => handleOpenExerciseDialog(day.id)}
                   onDeleteDay={setDayToDelete}
                   onEditExercise={handleOpenEditExerciseDialog}
                   onDeleteExercise={handleOpenDeleteExerciseDialog}
-                  onMoveExercise={moveExercise}
+                  moveExercise={{
+                    onMove: moveExerciseOnce,
+                    movingId: moving?.kind === 'exercise' ? moving.id : null,
+                    movingDirection: moving?.kind === 'exercise' ? moving.direction : null,
+                  }}
                 />
               </Grid>
             ))}

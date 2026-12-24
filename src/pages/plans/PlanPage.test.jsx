@@ -212,7 +212,8 @@ describe('allineamento in modifica', () => {
   it('le icone di un esercizio e i bottoni di solo testo partono dal bordo del testo, con aree da 44 px', async () => {
     await mount([mk(1)]);
     startEdit();
-    const icone = screen.getAllByRole('button', { name: /^Sposta su/ })[0].parentElement;
+    // il gruppo dei quattro comandi: le due frecce stanno in un riquadro proprio (MoveControls) dentro di lui
+    const icone = screen.getAllByRole('button', { name: /^Sposta su/ })[0].parentElement.parentElement;
     expect(getComputedStyle(icone).marginLeft).toBe('-12px');
     for (const nome of [/^Sposta su/, /^Sposta giù/, /^Modifica esercizio/, /^Elimina esercizio/]) {
       const style = getComputedStyle(screen.getAllByRole('button', { name: nome })[0]);
@@ -362,12 +363,17 @@ describe('modifica', () => {
     expect(unnamedControls()).toEqual([]);
   });
 
-  it('le frecce: la prima non va su e l\'ultima non va giù', async () => {
+  it('le frecce: la prima non va su e l\'ultima non va giù (spente con aria-disabled, non disabled)', async () => {
     await mount([forza]);
     startEdit();
-    expect(screen.getByRole('button', { name: 'Sposta su Panca piana' }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'Sposta giù Croci ai cavi' }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'Sposta giù Panca piana' }).disabled).toBe(false);
+    for (const name of ['Sposta su Panca piana', 'Sposta giù Croci ai cavi']) {
+      const off = screen.getByRole('button', { name });
+      expect(off.getAttribute('aria-disabled')).toBe('true');
+      expect(off.disabled).toBe(false);
+    }
+    const on = screen.getByRole('button', { name: 'Sposta giù Panca piana' });
+    expect(on.hasAttribute('aria-disabled')).toBe(false);
+    expect(on.disabled).toBe(false);
   });
 
   it('spostare un esercizio chiama reorder_exercise.php con la direzione e avvisa', async () => {
