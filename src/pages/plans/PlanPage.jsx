@@ -180,16 +180,18 @@ const PlanPage = () => {
               <Grid item xs={12} md={6} key={day.id}>
                 <PlanDay
                   day={day}
-                  dayIndex={dayIndex}
-                  dayCount={plan.days.length}
                   editing={editing}
                   readOnly={readOnly}
                   canStart={active && (day.exercises?.length ?? 0) > 0}
                   canDelete={plan.days.length > 1}
                   onStart={handleStart}
                   onRenameDay={openRename}
-                  onMoveDay={(d, direction) => moveDayOnce(plan, d, direction)}
-                  movingDirection={movingDay?.dayId === day.id ? movingDay.direction : null}
+                  move={{
+                    index: dayIndex,
+                    count: plan.days.length,
+                    onMove: (d, direction) => moveDayOnce(plan, d, direction),
+                    movingDirection: movingDay?.dayId === day.id ? movingDay.direction : null,
+                  }}
                   onAddExercise={() => handleOpenExerciseDialog(day.id)}
                   onDeleteDay={setDayToDelete}
                   onEditExercise={handleOpenEditExerciseDialog}

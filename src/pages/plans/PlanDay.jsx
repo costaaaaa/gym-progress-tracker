@@ -19,12 +19,13 @@ const CONTROL_SX = { width: 44, height: 44, minWidth: 44, minHeight: 44, color: 
 // degli esercizi e «Aggiungi esercizio» non ci sono; «Elimina giorno» c'è solo con più di un giorno (`canDelete`).
 // Con «Modifica» acceso e la scheda modificabile il nome del giorno è un pulsante, con la matita accanto: sta dentro il titolo
 // (resta un h2) e apre la rinomina (`onRenameDay(giorno, pulsante)`). Il nome va a capo senza uscire dal riquadro.
-// Con gli stessi due requisiti, accanto al titolo ci sono le frecce su e giù del giorno (DayMoveControls): `dayIndex` e
-// `dayCount` sono il suo posto e quanti giorni ha la scheda, `onMoveDay(giorno, direzione)` lo sposta e `movingDirection` è la
-// direzione della richiesta di spostamento in corso su questo giorno (null se non ce n'è).
+// Con gli stessi due requisiti, accanto al titolo ci sono le frecce su e giù del giorno (DayMoveControls). `move` le descrive:
+// `{ index, count, onMove, movingDirection }` (il posto del giorno, quanti giorni ha la scheda, lo spostamento
+// `onMove(giorno, direzione)` e la direzione della richiesta in corso su questo giorno, null se non ce n'è); PlanDay lo gira
+// così com'è a DayMoveControls.
 const PlanDay = ({
-  day, dayIndex, dayCount, editing, readOnly, canStart, canDelete,
-  onStart, onRenameDay, onMoveDay, movingDirection, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise, onMoveExercise,
+  day, editing, readOnly, canStart, canDelete,
+  onStart, onRenameDay, move, onAddExercise, onDeleteDay, onEditExercise, onDeleteExercise, onMoveExercise,
 }) => {
   const { t } = useTranslation();
   const exercises = day.exercises || [];
@@ -57,7 +58,7 @@ const PlanDay = ({
         // Il nome può andare a capo; le frecce restano di 44 px l'una e non escono dal riquadro
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
           {heading}
-          <DayMoveControls day={day} index={dayIndex} count={dayCount} onMove={onMoveDay} movingDirection={movingDirection} />
+          <DayMoveControls day={day} {...move} />
         </Box>
       ) : heading}
 
