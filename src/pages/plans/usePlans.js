@@ -72,7 +72,7 @@ export default function usePlans() {
   const mounted = useRef(true);
   // Conta le azioni che poi rileggono le schede in sottofondo (il salvataggio di un esercizio, l'aggiunta di un giorno):
   // una rilettura partita prima di un'azione più recente non deve coprirla.
-  const savesRef = useRef(0);
+  const rereadSeqRef = useRef(0);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -295,10 +295,10 @@ export default function usePlans() {
       notify(showGoal && Number.isInteger(data.weekly_goal)
         ? t('plans.msg.day_added_goal', { count: data.weekly_goal })
         : t('plans.msg.day_added'), 'success');
-      savesRef.current += 1;
-      const addId = savesRef.current;
+      rereadSeqRef.current += 1;
+      const addId = rereadSeqRef.current;
       readPlanRecords().then((records) => {
-        if (mounted.current && addId === savesRef.current) setWorkoutPlans(activeFirst(records));
+        if (mounted.current && addId === rereadSeqRef.current) setWorkoutPlans(activeFirst(records));
       }).catch((error) => console.error('Rilettura delle schede dopo l\'aggiunta del giorno non riuscita:', error));
       return true;
     } catch (error) {
@@ -405,9 +405,11 @@ export default function usePlans() {
   // errore, perché a schermo ci sono già i valori salvati: si ritenta da sola dopo RETRY_DELAYS[0] e poi
   // RETRY_DELAYS[1] ms, poi basta. Se riesce lo stato è quello riletto (il server è la fonte), ma se non contiene la
   // modifica si rilegge dopo 2 s e si avvisa di ricaricare la pagina. Nessuna di queste letture scrive o avvisa se
-  // nel frattempo l'hook è smontato o c'è stato un salvataggio più recente: la sua rilettura arriverà dopo.
+  // nel frattempo l'hook è smontato o c'è stata un'azione più recente, un altro salvataggio o l'aggiunta di un giorno: la
+  // sua rilettura arriverà dopo. Limite accettato: se la modifica non si ritrova e subito dopo parte un'altra azione, l'avviso
+  // giallo (saved_reload) non compare più.
   const rereadAfterUpdate = async (saveId, { dayId, exerciseId, sent }, attempt = 0) => {
-    const outdated = () => !mounted.current || saveId !== savesRef.current;
+    const outdated = () => !mounted.current || saveId !== rereadSeqRef.current;
     if (outdated()) return;
     try {
       const records = await readPlanRecords();
@@ -490,8 +492,8 @@ export default function usePlans() {
     setWorkoutPlans((plans) => withExerciseValues(plans, dayId, exercise.id, values));
     notify(t('plans.msg.exercise_updated'), 'success');
 
-    savesRef.current += 1;
-    rereadAfterUpdate(savesRef.current, { dayId, exerciseId: exercise.id, sent: exerciseData });
+    rereadSeqRef.current += 1;
+    rereadAfterUpdate(rereadSeqRef.current, { dayId, exerciseId: exercise.id, sent: exerciseData });
     // Per ultima: anche se lanciasse, il salvataggio riuscito è già a schermo e la rilettura è partita
     onAnswered();
   };

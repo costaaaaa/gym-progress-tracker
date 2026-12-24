@@ -606,13 +606,14 @@ describe('addDay', () => {
     expect(result.current.snackbar).toMatchObject({ severity: 'success', message: 'Giorno aggiunto.' });
   });
 
-  // Le rilogge arrivano nell'ordine che si vuole: `reads[n]` si risolve a mano
+  // Le riletture arrivano nell'ordine che si vuole: `reads[n]` si risolve a mano
   const lateReads = ({ start, creates }) => {
     const reads = [];
     let createCount = 0;
     vi.stubGlobal('fetch', vi.fn((url) => {
       const target = String(url);
       if (target.includes('create_days.php')) { const next = creates[createCount]; createCount += 1; return Promise.resolve(json(next, 201)); }
+      if (target.includes('update_exercise.php')) return Promise.resolve(json({ success: true }));
       if (target.includes('read_plans.php')) {
         if (reads.length === 0 && !callsTo('create_days.php').length) { reads.push(null); return Promise.resolve(json({ records: [start] })); }
         return new Promise((resolve) => reads.push(resolve));
@@ -623,70 +624,53 @@ describe('addDay', () => {
   };
   const three = { id: 7, name: 'Scheda', is_active: 1, days: [1, 2, 3].map((n) => ({ id: 70 + n, name: `Giorno ${n}`, exercises: [] })) };
   const dayRecord = (n) => ({ id: 70 + n, name: `Giorno ${n}`, exercises: [] });
-  const created5 = (n) => ({ message: 'ok', days: [{ id: String(70 + n), name: `Giorno ${n}`, day_order: String(n) }], weekly_goal: n });
+  const createDaysAnswer = (n) => ({ message: 'ok', days: [{ id: String(70 + n), name: `Giorno ${n}`, day_order: String(n) }], weekly_goal: n });
+  // La risposta di read_plans.php, da dare a mano a una lettura in sospeso
+  const readAnswer = (records) => ({ ok: true, status: 200, json: async () => ({ records }) });
 
   it('due aggiunte di fila: la rilettura della prima, arrivata dopo quella della seconda, non copre lo stato più nuovo', async () => {
-    const reads = lateReads({ start: three, creates: [created5(4), created5(5)] });
+    const reads = lateReads({ start: three, creates: [createDaysAnswer(4), createDaysAnswer(5)] });
     const { result } = await withPlans();
     await act(async () => { await result.current.addDay(three); });
     const afterFirst = result.current.workoutPlans[0];
     await act(async () => { await result.current.addDay(afterFirst); });
     expect(result.current.workoutPlans[0].days.map((d) => d.name)).toEqual(['Giorno 1', 'Giorno 2', 'Giorno 3', 'Giorno 4', 'Giorno 5']);
     // reads[1] = rilettura della prima aggiunta (vede 4 giorni), reads[2] = quella della seconda (vede 5)
-    await act(async () => { reads[2]({ ok: true, status: 200, json: async () => ({ records: [{ ...three, days: [1, 2, 3, 4, 5].map(dayRecord) }] }) }); });
-    await act(async () => { reads[1]({ ok: true, status: 200, json: async () => ({ records: [{ ...three, days: [1, 2, 3, 4].map(dayRecord) }] }) }); });
+    await act(async () => { reads[2](readAnswer([{ ...three, days: [1, 2, 3, 4, 5].map(dayRecord) }])); });
+    await act(async () => { reads[1](readAnswer([{ ...three, days: [1, 2, 3, 4].map(dayRecord) }])); });
     expect(result.current.workoutPlans[0].days.map((d) => d.name)).toEqual(['Giorno 1', 'Giorno 2', 'Giorno 3', 'Giorno 4', 'Giorno 5']);
   });
 
-  it('aggiunta e poi salvataggio di un esercizio: la rilettura dell\'aggiunta, arrivata dopo il salvataggio con i valori vecchi, non li rimette', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  // Una scheda da 3 giorni con un esercizio nel primo, e le riletture in sospeso (`reads`, vedi lateReads)
+  const planWithExercise = () => {
     const sets = [{ set_number: 1, kind: 'working', reps_min: 8, reps_max: 8, to_failure: false, intensity_technique: null }];
     const exercise = { id: 701, exercise_name: 'Panca', rest: 60, notes: '', planned_sets: sets };
     const start = { ...three, days: [{ ...dayRecord(1), exercises: [exercise] }, dayRecord(2), dayRecord(3)] };
-    const reads = [];
-    vi.stubGlobal('fetch', vi.fn((url) => {
-      const target = String(url);
-      if (target.includes('create_days.php')) return Promise.resolve(json(created5(4), 201));
-      if (target.includes('update_exercise.php')) return Promise.resolve(json({ success: true }));
-      if (target.includes('read_plans.php')) {
-        if (reads.length === 0) { reads.push(null); return Promise.resolve(json({ records: [start] })); }
-        return new Promise((resolve) => reads.push(resolve));
-      }
-      return Promise.resolve(json({}));
-    }));
+    return { sets, exercise, start, reads: lateReads({ start, creates: [createDaysAnswer(4)] }) };
+  };
+  it('aggiunta e poi salvataggio di un esercizio: la rilettura dell\'aggiunta, arrivata dopo il salvataggio con i valori vecchi, non li rimette', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { sets, exercise, start, reads } = planWithExercise();
     const { result } = await withPlans();
     await act(async () => { await result.current.addDay(start); });
     await act(async () => { await result.current.updateExercise({ dayId: 71, exercise }, { plannedSets: sets, rest: '120', notes: 'Nuove' }, vi.fn()); });
     const exerciseNow = () => result.current.workoutPlans[0].days[0].exercises[0];
     expect(exerciseNow()).toMatchObject({ rest: 120, notes: 'Nuove' });
     // la rilettura dell'aggiunta (reads[1]) arriva ora, con i valori di prima del salvataggio
-    await act(async () => { reads[1]({ ok: true, status: 200, json: async () => ({ records: [{ ...start, days: [...start.days, dayRecord(4)] }] }) }); });
+    await act(async () => { reads[1](readAnswer([{ ...start, days: [...start.days, dayRecord(4)] }])); });
     expect(exerciseNow()).toMatchObject({ rest: 120, notes: 'Nuove' });
   });
 
   it('salvataggio e poi aggiunta: la rilettura del salvataggio, arrivata dopo l\'aggiunta, non fa sparire il giorno nuovo', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const sets = [{ set_number: 1, kind: 'working', reps_min: 8, reps_max: 8, to_failure: false, intensity_technique: null }];
-    const exercise = { id: 701, exercise_name: 'Panca', rest: 60, notes: '', planned_sets: sets };
-    const start = { ...three, days: [{ ...dayRecord(1), exercises: [exercise] }, dayRecord(2), dayRecord(3)] };
-    const reads = [];
-    vi.stubGlobal('fetch', vi.fn((url) => {
-      const target = String(url);
-      if (target.includes('create_days.php')) return Promise.resolve(json(created5(4), 201));
-      if (target.includes('update_exercise.php')) return Promise.resolve(json({ success: true }));
-      if (target.includes('read_plans.php')) {
-        if (reads.length === 0) { reads.push(null); return Promise.resolve(json({ records: [start] })); }
-        return new Promise((resolve) => reads.push(resolve));
-      }
-      return Promise.resolve(json({}));
-    }));
+    const { sets, exercise, start, reads } = planWithExercise();
     const { result } = await withPlans();
     await act(async () => { await result.current.updateExercise({ dayId: 71, exercise }, { plannedSets: sets, rest: '120', notes: 'Nuove' }, vi.fn()); });
     await act(async () => { await result.current.addDay(result.current.workoutPlans[0]); });
     expect(result.current.workoutPlans[0].days).toHaveLength(4);
     // la rilettura del salvataggio (reads[1]) arriva ora, quando il giorno nuovo non c'era ancora
     const saved = { ...exercise, rest: 120, notes: 'Nuove' };
-    await act(async () => { reads[1]({ ok: true, status: 200, json: async () => ({ records: [{ ...start, days: [{ ...dayRecord(1), exercises: [saved] }, dayRecord(2), dayRecord(3)] }] }) }); });
+    await act(async () => { reads[1](readAnswer([{ ...start, days: [{ ...dayRecord(1), exercises: [saved] }, dayRecord(2), dayRecord(3)] }])); });
     expect(result.current.workoutPlans[0].days.map((d) => d.name)).toEqual(['Giorno 1', 'Giorno 2', 'Giorno 3', 'Giorno 4']);
   });
 
