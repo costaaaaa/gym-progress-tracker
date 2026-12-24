@@ -487,8 +487,8 @@ export default function usePlans() {
   // errore, perché a schermo ci sono già i valori salvati: si ritenta da sola dopo RETRY_DELAYS[0] e poi
   // RETRY_DELAYS[1] ms, poi basta. Se riesce lo stato è quello riletto (il server è la fonte), ma se non contiene la
   // modifica si rilegge dopo 2 s e si avvisa di ricaricare la pagina. Nessuna di queste letture scrive o avvisa se
-  // nel frattempo l'hook è smontato o c'è stata un'azione più recente, un altro salvataggio, l'aggiunta o la rinomina di un giorno: la
-  // sua rilettura arriverà dopo. Limite accettato: se la modifica non si ritrova e subito dopo parte un'altra azione, l'avviso
+  // nel frattempo l'hook è smontato o c'è stata un'azione più recente, un altro salvataggio, l'aggiunta, la rinomina o lo spostamento di un
+  // giorno: la sua rilettura arriverà dopo. Limite accettato: se la modifica non si ritrova e subito dopo parte un'altra azione, l'avviso
   // giallo (saved_reload) non compare più.
   const rereadAfterUpdate = async (saveId, { dayId, exerciseId, sent }, attempt = 0) => {
     const outdated = () => !mounted.current || saveId !== rereadSeqRef.current;
