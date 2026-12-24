@@ -206,9 +206,11 @@ const PlanPage = () => {
             ))}
           </Grid>
 
-          {editing && !readOnly && (
+          {/* Montato anche fuori dalla modifica: tiene la guardia dell'aggiunta, e disegna solo con «Modifica» acceso */}
+          {!readOnly && (
             <AddDay
               plan={plan}
+              editing={editing}
               dayLimit={account.limits?.days_per_plan}
               isFree={isFree}
               readGoalBeforeAddDay={readGoalBeforeAddDay}

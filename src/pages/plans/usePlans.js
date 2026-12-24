@@ -168,12 +168,17 @@ export default function usePlans() {
 
   // Prima di aggiungere un giorno alla scheda attiva con `days` giorni: { from, to } se l'obiettivo automatico cambierebbe
   // (il sito chiede cosa fare), null se no. Con WEEKLY_GOAL_MAX giorni o più non cambia e non si legge niente. Se la lettura
-  // fallisce avvisa e ritorna undefined: la scelta non si può fare e non si aggiunge niente.
+  // fallisce avvisa e ritorna undefined: la scelta non si può fare e non si aggiunge niente. Ritorna undefined, in silenzio,
+  // anche se la pagina è stata lasciata mentre la lettura era in corso: chi l'ha chiesta non è più lì e non deve partire
+  // nessuna aggiunta.
   const readGoalBeforeAddDay = async (days) => {
     if (days >= WEEKLY_GOAL_MAX) return null;
     try {
-      return goalFollowsPlan(await readUser(), days) ? { from: days, to: days + 1 } : null;
+      const user = await readUser();
+      if (!mounted.current) return undefined;
+      return goalFollowsPlan(user, days) ? { from: days, to: days + 1 } : null;
     } catch (error) {
+      if (!mounted.current) return undefined;
       console.error('Error reading the weekly goal:', error);
       notify(requestErrorText(error, t, t('common.error_server')), 'error');
       return undefined;
