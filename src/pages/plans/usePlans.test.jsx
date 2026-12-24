@@ -808,6 +808,41 @@ describe('renameDay', () => {
     expect(names(result)).toEqual(['Giorno 1', 'Gambe', 'Giorno 3']);
   });
 
+  // Smontato l'hook, la rilettura silenziosa che risolve dopo non scrive più lo stato. React 18 non avvisa e non cambia
+  // nulla a schermo, quindi lo si vede da `activeFirst`, che gira solo se la rilettura viene applicata: ordina le schede
+  // e legge `is_active` di ciascuna (qui con un contatore).
+  const lateRereadOfTwoPlans = () => {
+    let resolveReread;
+    let reads = 0;
+    const countedPlan = (id) => ({ id, name: `Scheda ${id}`, days: [], get is_active() { reads += 1; return 0; } });
+    const fetchMock = vi.fn((url) => {
+      const target = String(url);
+      if (target.includes('update_day.php')) return Promise.resolve(answer('Gambe'));
+      if (target.includes('create_days.php')) return Promise.resolve(json({ message: 'ok', days: [{ id: '73', name: 'Giorno 3', day_order: '3' }], weekly_goal: 3 }, 201));
+      if (target.includes('read_plans.php') && fetchMock.mock.calls.filter(([u]) => String(u).includes('read_plans.php')).length > 1) {
+        return new Promise((resolve) => { resolveReread = () => resolve(json({ records: [countedPlan(1), countedPlan(2)] })); });
+      }
+      return Promise.resolve(json({ records: [plan] }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return { resolveReread: () => resolveReread(), reads: () => reads };
+  };
+
+  it.each([
+    ['la rinomina', (hook) => hook.result.current.renameDay(plan.days[1], 'Gambe')],
+    ['l\'aggiunta di un giorno', (hook) => hook.result.current.addDay(plan)],
+  ])('smontato l\'hook prima che la rilettura silenziosa dopo %s risolva, la risposta si scarta senza toccare lo stato e senza errori', async (_label, act1) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { resolveReread, reads } = lateRereadOfTwoPlans();
+    const hook = await withPlans();
+    await act(async () => { await act1(hook); });
+    expect(callsTo('read_plans.php')).toHaveLength(2);
+    hook.unmount();
+    await act(async () => { resolveReread(); });
+    expect(reads()).toBe(0);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
   it('rete assente: «Connessione non riuscita. Riprova.», false, il nome resta e nessuna rilettura', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     world({ update: () => Promise.reject(new TypeError('Failed to fetch')) });
