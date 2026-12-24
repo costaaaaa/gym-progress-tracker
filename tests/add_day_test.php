@@ -77,6 +77,26 @@ function dayCount($planId)
 {
     return (int) scalar("SELECT COUNT(*) FROM gym_workout_days WHERE plan_id = ?", [$planId]);
 }
+// Ids dei giorni di una scheda, nell'ordine
+function dayIds($planId)
+{
+    return array_map('intval', array_column(rows("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id", [$planId]), 'id'));
+}
+// Esegue $work sulla connessione di prova e conferma. Ritorna null se riesce, altrimenti il codice dell'errore MySQL
+// (1213 = Deadlock found) dopo aver annullato la transazione
+function holderCommit($holder, callable $work)
+{
+    try {
+        $work();
+        $holder->commit();
+        return null;
+    } catch (PDOException $e) {
+        if ($holder->inTransaction()) {
+            $holder->rollBack();
+        }
+        return $e->errorInfo[1] ?? $e->getCode();
+    }
+}
 function addDays($user, $planId, array $names, array $extra = [], array $headers = [])
 {
     return api('POST', '/api/workout/create_days.php', $user, ['plan_id' => $planId, 'days' => array_map(fn($n) => ['name' => $n], $names)] + $extra, $headers);
@@ -184,7 +204,7 @@ echo "Un'eliminazione non ancora confermata\n";
 foreach (['plus' => ['adDelPlus', 3], 'free' => ['adDelFree', 4]] as $tier => [$name, $present]) {
     $u = newUser($name, $tier);
     $plan = newPlan($u['id'], array_slice(['A', 'B', 'C', 'D'], 0, $present));
-    $ids = array_map('intval', array_column(rows("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order", [$plan]), 'id'));
+    $ids = dayIds($plan);
     $holder->beginTransaction();
     $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE")->execute([$plan]);
     $holder->prepare("SELECT plan_id FROM gym_workout_days WHERE id = ? FOR UPDATE")->execute([$ids[1]]);
@@ -219,16 +239,9 @@ $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? 
 $holder->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ? FOR UPDATE")->execute([$planB]);
 $pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $planA, 'days' => [['name' => 'Giorno 1']]], $a);
 sleep(2);
-$errorCode = null;
-try {
+$errorCode = holderCommit($holder, function () use ($holder, $planB) {
     $holder->prepare("INSERT INTO gym_workout_days (plan_id, name, day_order) VALUES (?, 'Giorno 1', 1)")->execute([$planB]);
-    $holder->commit();
-} catch (PDOException $e) {
-    $errorCode = $e->errorInfo[1] ?? $e->getCode();
-    if ($holder->inTransaction()) {
-        $holder->rollBack();
-    }
-}
+});
 check('l\'INSERT dell\'altra connessione riesce, senza errore 1213 (Deadlock found)', $errorCode === null, 'errore ' . json_encode($errorCode));
 [$code, $res] = waitPost($pending);
 check('la richiesta finisce con 201 e il giorno 1', $code === 201 && daysOf($planA) === [['Giorno 1', 1]], "codice $code: " . json_encode($res));
@@ -242,17 +255,10 @@ $holder->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute([$
 $pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $planA, 'days' => [['name' => 'D']], 'keep_weekly_goal' => true], $a);
 sleep(2);
 check('con l\'utente bloccato da un\'attivazione la richiesta aspetta: ancora 3 giorni', dayCount($planA) === 3, 'giorni ' . dayCount($planA));
-$errorCode = null;
-try {
+$errorCode = holderCommit($holder, function () use ($holder, $a, $planA) {
     $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE")->execute([$planA, $a['id']]);
     $holder->prepare("UPDATE gym_workout_plans SET is_active = 1 WHERE id = ? AND user_id = ?")->execute([$planA, $a['id']]);
-    $holder->commit();
-} catch (PDOException $e) {
-    $errorCode = $e->errorInfo[1] ?? $e->getCode();
-    if ($holder->inTransaction()) {
-        $holder->rollBack();
-    }
-}
+});
 check('l\'attivazione prende la scheda senza errore 1213', $errorCode === null, 'errore ' . json_encode($errorCode));
 [$code, $res] = waitPost($pending);
 check('finita l\'attivazione la richiesta riesce: 201, 4 giorni, obiettivo fissato a 3', $code === 201 && dayCount($planA) === 4 && count(changes($a['id'])) === 1 && ($res['weekly_goal'] ?? null) === 3, "codice $code: " . json_encode($res) . ' ' . json_encode(changes($a['id'])));
@@ -262,7 +268,7 @@ echo "Eliminare un giorno mentre se ne aggiunge un altro\n";
 // delete_day.php deve aspettare la scheda, poi rinumerare vedendo anche il giorno aggiunto (nessun buco nell'ordine)
 $u = newUser('adDelAdd');
 $plan = newPlan($u['id'], ['A', 'B', 'C']);
-$ids = array_map('intval', array_column(rows("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order", [$plan]), 'id'));
+$ids = dayIds($plan);
 $holder->beginTransaction();
 $holder->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute([$u['id']]);
 $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE")->execute([$plan, $u['id']]);
@@ -270,17 +276,33 @@ $holder->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_
 $pending = startPost(PORT_A, '/api/workout/delete_day.php', ['day_id' => $ids[1]], $u);
 sleep(2);
 check('con la scheda bloccata da un\'aggiunta l\'eliminazione del giorno aspetta: ancora 3 giorni', dayCount($plan) === 3, 'giorni ' . dayCount($plan));
-$errorCode = null;
-try {
+$errorCode = holderCommit($holder, function () use ($holder, $plan) {
     $holder->prepare("INSERT INTO gym_workout_days (plan_id, name, day_order) VALUES (?, 'Nuovo', 4)")->execute([$plan]);
-    $holder->commit();
-} catch (PDOException $e) {
-    $errorCode = $e->errorInfo[1] ?? $e->getCode();
-    if ($holder->inTransaction()) { $holder->rollBack(); }
-}
+});
 check('l\'aggiunta si conferma senza errore 1213', $errorCode === null, 'errore ' . json_encode($errorCode));
 [$code, $res] = waitPost($pending);
 check('finita l\'aggiunta l\'eliminazione riesce e gli ordini sono 1, 2, 3 (nessun buco)', $code === 200 && daysOf($plan) === [['A', 1], ['C', 2], ['Nuovo', 3]], "codice $code: " . json_encode(daysOf($plan)));
+
+echo "Eliminare lo stesso giorno due volte insieme\n";
+// La connessione di prova fa quello che fa WorkoutDay::delete() sul giorno k (blocca la scheda, il giorno e i giorni, cancella,
+// rinumera) e non conferma; delete_day.php vero sullo stesso giorno aspetta la scheda. A conferma avvenuta il giorno non c'è
+// più: 404, e gli ordini dei giorni rimasti sono 1..n
+$u = newUser('adDelTwice');
+$plan = newPlan($u['id'], ['A', 'B', 'C']);
+$ids = dayIds($plan);
+$holder->beginTransaction();
+$holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE")->execute([$plan]);
+$holder->prepare("SELECT plan_id FROM gym_workout_days WHERE id = ? FOR UPDATE")->execute([$ids[1]]);
+$holder->prepare("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE")->execute([$plan]);
+$holder->prepare("DELETE FROM gym_workout_days WHERE id = ?")->execute([$ids[1]]);
+$holder->prepare("UPDATE gym_workout_days SET day_order = 2 WHERE id = ?")->execute([$ids[2]]);
+$pending = startPost(PORT_A, '/api/workout/delete_day.php', ['day_id' => $ids[1]], $u);
+sleep(2);
+check('la seconda eliminazione dello stesso giorno aspetta: dall\'altra connessione i giorni sono ancora 3', dayCount($plan) === 3, 'giorni ' . dayCount($plan));
+$errorCode = holderCommit($holder, function () {});
+check('la prima eliminazione si conferma senza errore 1213', $errorCode === null, 'errore ' . json_encode($errorCode));
+[$code] = waitPost($pending);
+check('la seconda trova il giorno già eliminato: 404, gli ordini restano 1, 2', $code === 404 && daysOf($plan) === [['A', 1], ['C', 2]], "codice $code: " . json_encode(daysOf($plan)));
 
 echo "Aggiungere un giorno mentre si elimina la scheda\n";
 // Come WorkoutPlan::delete: DELETE con JOIN su esercizi e giorni, poi la scheda; la richiesta aspetta e trova la scheda eliminata
@@ -291,14 +313,9 @@ $holder->prepare("DELETE e FROM gym_workout_exercises e JOIN gym_workout_days d 
 $holder->prepare("DELETE d FROM gym_workout_days d JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? AND p.id = ?")->execute([$u['id'], $plan]);
 $pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $plan, 'days' => [['name' => 'Dopo']]], $u);
 sleep(2);
-$errorCode = null;
-try {
+$errorCode = holderCommit($holder, function () use ($holder, $plan, $u) {
     $holder->prepare("DELETE FROM gym_workout_plans WHERE id = ? AND user_id = ?")->execute([$plan, $u['id']]);
-    $holder->commit();
-} catch (PDOException $e) {
-    $errorCode = $e->errorInfo[1] ?? $e->getCode();
-    if ($holder->inTransaction()) { $holder->rollBack(); }
-}
+});
 check('l\'eliminazione della scheda si conferma senza errore 1213', $errorCode === null, 'errore ' . json_encode($errorCode));
 [$code] = waitPost($pending);
 check('la richiesta trova la scheda eliminata: 404, nessun giorno', $code === 404 && dayCount($plan) === 0, "codice $code");
@@ -306,20 +323,15 @@ check('la richiesta trova la scheda eliminata: 404, nessun giorno', $code === 40
 echo "Eliminare un giorno mentre si elimina la scheda\n";
 $u = newUser('adDelDayPlan');
 $plan = newPlan($u['id'], ['A', 'B', 'C']);
-$ids = array_map('intval', array_column(rows("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order", [$plan]), 'id'));
+$ids = dayIds($plan);
 $holder->beginTransaction();
 $holder->prepare("DELETE e FROM gym_workout_exercises e JOIN gym_workout_days d ON d.id = e.day_id JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? AND p.id = ?")->execute([$u['id'], $plan]);
 $holder->prepare("DELETE d FROM gym_workout_days d JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? AND p.id = ?")->execute([$u['id'], $plan]);
 $pending = startPost(PORT_A, '/api/workout/delete_day.php', ['day_id' => $ids[1]], $u);
 sleep(2);
-$errorCode = null;
-try {
+$errorCode = holderCommit($holder, function () use ($holder, $plan, $u) {
     $holder->prepare("DELETE FROM gym_workout_plans WHERE id = ? AND user_id = ?")->execute([$plan, $u['id']]);
-    $holder->commit();
-} catch (PDOException $e) {
-    $errorCode = $e->errorInfo[1] ?? $e->getCode();
-    if ($holder->inTransaction()) { $holder->rollBack(); }
-}
+});
 check('l\'eliminazione della scheda si conferma senza errore 1213 (contro delete_day)', $errorCode === null, 'errore ' . json_encode($errorCode));
 [$code] = waitPost($pending);
 check('delete_day trova il giorno eliminato con la scheda: 404', $code === 404, "codice $code");
