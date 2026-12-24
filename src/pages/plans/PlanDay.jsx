@@ -7,6 +7,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import { useTranslation } from 'react-i18next';
 import { planSummary } from '../../utils/plannedSets';
 import { TITLE_FONT_FAMILY } from '../../utils/fonts';
+import { radius } from '../../theme/radius';
 import { ACTIONS_ROW, DANGER_TEXT, NEUTRAL_OUTLINED, flushTextButton, flushTextButtonInActionsRow } from '../../utils/buttonStyles';
 
 // Comando a icona: area toccabile di 44 px
@@ -35,7 +36,7 @@ const PlanDay = ({
             aria-label={t('plans.rename_day.aria', { name: day.name })}
             sx={{
               display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 44, minHeight: 44, maxWidth: 'calc(100% + 12px)',
-              mx: -0.75, px: 0.75, borderRadius: 1, textAlign: 'left',
+              mx: -0.75, px: 0.75, borderRadius: radius.sm, textAlign: 'left',
               font: 'inherit', letterSpacing: 'inherit', color: 'inherit', '&:hover': { bgcolor: 'action.hover' },
             }}
           >
