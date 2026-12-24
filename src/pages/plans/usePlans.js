@@ -49,8 +49,23 @@ const withDayName = (plans, dayId, name) => plans.map((plan) => (!plan.days ? pl
   days: plan.days.map((day) => (String(day.id) === String(dayId) ? { ...day, name } : day)),
 }));
 
+// Le schede con i giorni della scheda `planId` nell'ordine di `ordered` (i giorni della risposta di reorder_day.php, con il
+// day_order nuovo): ogni giorno a schermo tiene i suoi esercizi; uno che la risposta non nomina resta in fondo, uno che la
+// risposta nomina e a schermo non c'è non si aggiunge (arriva con la rilettura). Le altre parti restano le stesse
+const withDaysInOrder = (plans, planId, ordered) => plans.map((plan) => {
+  if (String(plan.id) !== String(planId) || !plan.days) return plan;
+  const place = new Map(ordered.map((d, i) => [String(d.id), i]));
+  const rank = (day) => place.get(String(day.id)) ?? ordered.length;
+  return {
+    ...plan,
+    days: plan.days
+      .map((day) => (place.has(String(day.id)) ? { ...day, day_order: Number(ordered[place.get(String(day.id))].day_order) } : day))
+      .sort((a, b) => rank(a) - rank(b)),
+  };
+});
+
 // Schede, piano e limiti dell'utente, e i comandi che li cambiano. Ogni comando manda la richiesta, mostra
-// l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, renameDay, addExercise e deleteExercise
+// l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, renameDay, moveDay, addExercise e deleteExercise
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
 // updateExercise e moveExercise non restituiscono nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
 // Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
@@ -76,7 +91,7 @@ export default function usePlans() {
   // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata (e `mounted` ferma quelle in corso).
   const retryTimer = useRef(null);
   const mounted = useRef(true);
-  // Conta le azioni che poi rileggono le schede in sottofondo (il salvataggio di un esercizio, l'aggiunta o la rinomina di un giorno):
+  // Conta le azioni che poi rileggono le schede in sottofondo (il salvataggio di un esercizio, l'aggiunta, la rinomina o lo spostamento di un giorno):
   // una rilettura partita prima di un'azione più recente non deve coprirla.
   const rereadSeqRef = useRef(0);
   useEffect(() => {
@@ -337,6 +352,33 @@ export default function usePlans() {
     }
   };
 
+  // Sposta il giorno `day` di un posto nella scheda `plan`, `direction` è 'up' o 'down' (chi chiama spegne il primo «su» e
+  // l'ultimo «giù»). A risposta riuscita l'ordine della risposta è già a schermo e le schede si rileggono in sottofondo, come in
+  // renameDay (nessun avviso rosso se la lettura cade). La richiesta non ha tempo massimo: ripeterla sposta due volte
+  // (utils/requestTimeout.js). Chi chiama non la lancia due volte insieme (useMoveDay). Un rifiuto del server (400, 404 o 409)
+  // mostra il suo testo, la rete assente quello della rete; l'ordine a schermo resta com'era.
+  const moveDay = async (plan, day, direction) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}api/workout/reorder_day.php`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ day_id: day.id, direction })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || t('plans.msg.move_day_error'));
+      }
+      if (Array.isArray(data.days)) setWorkoutPlans((plans) => withDaysInOrder(plans, plan.id, data.days));
+      notify(t('plans.msg.days_order_updated'), 'success');
+      rereadQuietly('Rilettura delle schede dopo lo spostamento del giorno non riuscita:');
+      return true;
+    } catch (error) {
+      console.error('Error moving the day:', error);
+      notify(requestErrorText(error, t, t('plans.msg.move_day_error')), 'error');
+      return false;
+    }
+  };
+
   const deleteDay = async (day) => {
     try {
       const response = await fetch(`${API_BASE_URL}api/workout/delete_day.php`, {
@@ -430,8 +472,8 @@ export default function usePlans() {
     return data.records;
   };
 
-  // Rilettura delle schede in sottofondo dopo un'azione già riuscita e già a schermo (l'aggiunta o la rinomina di un
-  // giorno): sostituisce lo stato solo se non c'è stata un'azione più recente e l'hook è ancora montato; se cade non avvisa
+  // Rilettura delle schede in sottofondo dopo un'azione già riuscita e già a schermo (l'aggiunta, la rinomina o lo spostamento
+  // di un giorno): sostituisce lo stato solo se non c'è stata un'azione più recente e l'hook è ancora montato; se cade non avvisa
   // e lascia in console `logMessage`.
   const rereadQuietly = (logMessage) => {
     rereadSeqRef.current += 1;
@@ -573,6 +615,6 @@ export default function usePlans() {
   return {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify,
     readGoalAfterDelete, readGoalBeforeAddDay, readGoalBeforeDeleteDay, createPlan, updatePlan, activatePlan, deletePlan,
-    addDay, renameDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
+    addDay, renameDay, moveDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   };
 }
