@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 #
 # rename_day.sh — rinominare un giorno di una scheda (workout/update_day.php): cambia solo il nome (ripulito dagli
-# spazi, non vuoto, al massimo 50 caratteri contati come caratteri), l'ordine e gli altri giorni restano, due giorni
-# possono avere lo stesso nome, il giorno deve essere di una scheda dell'utente (404) e la scheda non in sola
-# lettura (409), e lo storico degli allenamenti già fatti mostra il nome nuovo. Le prove sono in
-# tests/rename_day_test.php.
+# spazi, con almeno un carattere visibile, al massimo 50 caratteri contati come caratteri), l'ordine e gli altri
+# giorni restano, due giorni possono avere lo stesso nome, il giorno deve essere di una scheda dell'utente (404) e la
+# scheda non in sola lettura (409), e lo storico degli allenamenti già fatti mostra il nome nuovo. Un nome senza
+# niente di visibile (soli spazi o caratteri a larghezza zero) dà 400 «vuoto»; con caratteri non ammessi (controllo,
+# a capo, tabulazione, formato; l'emoji composta con U+200D passa) dà 400 con il suo testo; un nome enorme dà 400
+# e non si salva mai un nome vuoto. Le prove sono in tests/rename_day_test.php.
 #
 #   tests/rename_day.sh
 #
