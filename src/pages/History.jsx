@@ -18,6 +18,7 @@ import useUndoableWorkoutDelete from './history/useUndoableWorkoutDelete';
 import WorkoutGroupCard from './history/WorkoutGroupCard';
 import HistoryCalendar from './history/HistoryCalendar';
 import { calendarParams, listParams, readAddress } from './history/historyAddress';
+import { ALERT_ACTION_SX } from '../theme/alertAction';
 
 // Gli allenamenti (già dal più recente) raggruppati per mese; la data illeggibile va in un gruppo a parte.
 // Pura: vive fuori dal componente per avere un'identità stabile nelle dipendenze del useMemo che la usa.
@@ -134,7 +135,7 @@ const History = () => {
     }
     if (loadFailed) {
       return (
-        <Alert severity="error" action={<Button color="inherit" onClick={refresh} sx={{ minHeight: 44, fontWeight: 600 }}>{t('history.retry')}</Button>}>
+        <Alert severity="error" sx={ALERT_ACTION_SX} action={<Button color="inherit" onClick={refresh} sx={{ minHeight: 44, fontWeight: 600 }}>{t('history.retry')}</Button>}>
           {t('history.load_error')}
         </Alert>
       );

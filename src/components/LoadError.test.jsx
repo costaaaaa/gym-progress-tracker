@@ -2,6 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import LoadError from './LoadError';
+import { expectActionWrapsBelowText } from '../test/alertAction';
 
 describe('LoadError', () => {
   it('mostra il testo come avviso d\'errore con «Riprova», che chiama il comando', () => {
@@ -12,6 +13,11 @@ describe('LoadError', () => {
     expect(getComputedStyle(retry).minHeight).toBe('44px');
     fireEvent.click(retry);
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('se lo spazio non basta «Riprova» scende sotto il testo, che prende tutta la larghezza (#279)', () => {
+    render(<LoadError message="Non riesco a leggere i dati" onRetry={() => {}} />);
+    expectActionWrapsBelowText(screen.getByRole('alert'));
   });
 
   // «Riprova» sparisce durante la rilettura: senza uno spostamento il fuoco da tastiera finirebbe sul <body>

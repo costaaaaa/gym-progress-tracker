@@ -13,6 +13,7 @@ import { textBelow } from '../test/minText';
 import { strayListChildren } from '../test/accessibleNames';
 import { exercise, workout, made, plan, serve, deletions, historyReads } from '../test/history';
 import { isKeyboardFocus } from '../utils/focus';
+import { expectActionWrapsBelowText } from '../test/alertAction';
 
 // jsdom dà :focus-visible a ogni focus: la distinzione tastiera/mouse si sostituisce (il resto del modulo resta vero)
 vi.mock('../utils/focus', async (importOriginal) => ({ ...(await importOriginal()), isKeyboardFocus: vi.fn(() => true) }));
@@ -428,6 +429,12 @@ describe('errore di lettura', () => {
     expect(screen.queryByText(NESSUNO)).toBeNull();
     expect(screen.queryByRole('list')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Registra il primo' })).toBeNull();
+  });
+
+  it('se lo spazio non basta «Riprova» scende sotto il testo (#279)', async () => {
+    fallisce(() => json({ message: 'Guasto' }, 500));
+    await mount('/storico', ERRORE);
+    expectActionWrapsBelowText(screen.getByRole('alert'));
   });
 
   it('«Riprova» (da 44 px) rilegge: a lettura riuscita compare l\'elenco', async () => {

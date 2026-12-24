@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useSaveModules } from '../../hooks/useModule';
 import { hasFocusSessionInProgress } from '../../utils/focusDraft';
 import { radius } from '../../theme/radius';
+import { ALERT_ACTION_SX } from '../../theme/alertAction';
 
 // Le chiavi dei moduli proposte nella schermata, nell'ordine in cui compaiono
 const CHOICES = ['body', 'groups', 'levels'];
@@ -104,7 +105,7 @@ const InterestsDialog = ({ waiting }) => {
           })}
         </Box>
         {failed && (
-          <Alert severity="error" sx={{ mt: 2 }} action={<Button type="button" color="inherit" onClick={later} sx={{ minHeight: 44, fontSize: '1rem' }}>{t('interests.later')}</Button>}>
+          <Alert severity="error" sx={{ mt: 2, ...ALERT_ACTION_SX }} action={<Button type="button" color="inherit" onClick={later} sx={{ minHeight: 44, fontSize: '1rem' }}>{t('interests.later')}</Button>}>
             {t('interests.error')}
           </Alert>
         )}

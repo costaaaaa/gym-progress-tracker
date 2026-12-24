@@ -12,6 +12,7 @@ import { mediaStyle } from '../../test/mediaStyle';
 import { textBelow } from '../../test/minText';
 import { unnamedControls } from '../../test/accessibleNames';
 import { exercise, workout, made, serve, deletions, historyReads } from '../../test/history';
+import { expectActionWrapsBelowText } from '../../test/alertAction';
 
 // La card da condividere si disegna su canvas: qui basta sapere con quali dati si apre
 vi.mock('../../components/ShareCardDialog', () => ({
@@ -471,6 +472,12 @@ describe('id che non c\'è, caricamento ed errore di lettura', () => {
       expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Storico']);
       expect(screen.getByRole('link', { name: 'Storico' }).getAttribute('href')).toBe('/storico');
       expect(parseFloat(getComputedStyle(screen.getByRole('button', { name: 'Riprova' })).minHeight)).toBeGreaterThanOrEqual(44);
+    });
+
+    it('se lo spazio non basta «Riprova» scende sotto il testo (#279)', async () => {
+      const { on } = guasta();
+      await mount([workout], { wait: ERRORE, on });
+      expectActionWrapsBelowText(screen.getByRole('alert'));
     });
 
     it('«Riprova» rilegge: a lettura riuscita compare l\'allenamento', async () => {

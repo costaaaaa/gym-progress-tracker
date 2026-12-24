@@ -12,6 +12,7 @@ import { equipmentName, muscleLabel } from '../../i18n/labels';
 import { NEUTRAL_OUTLINED } from '../../utils/buttonStyles';
 import useAllExercises from './useAllExercises';
 import WrapPlaceholderField from '../../components/WrapPlaceholderField';
+import { ALERT_ACTION_SX } from '../../theme/alertAction';
 
 // Come in ExerciseDialog: se qui cambiasse, la pagina e il dialog raggrupperebbero gli esercizi in modo diverso
 const capitalize = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : '');
@@ -53,6 +54,7 @@ const ExercisesPage = () => {
       {status === 'error' && (
         <Alert
           severity="error"
+          sx={ALERT_ACTION_SX}
           action={<Button onClick={retry} sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600 }} variant="outlined">{t('plans.exercises.retry')}</Button>}
         >
           <div>{t('plans.exercises.load_error')}</div>

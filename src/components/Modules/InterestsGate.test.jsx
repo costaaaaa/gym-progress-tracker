@@ -9,6 +9,7 @@ import { useModule } from '../../hooks/useModule';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { json } from '../../test/dom';
 import { DRAFT_STORAGE_KEY } from '../../utils/focusDraft';
+import { expectActionWrapsBelowText } from '../../test/alertAction';
 
 const auth = vi.hoisted(() => ({ value: null, set: null }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth.value }));
@@ -242,6 +243,11 @@ describe('uscita se il salvataggio fallisce', () => {
     expect(screen.queryByRole('button', { name: 'Più tardi' })).toBeNull();
     fireEvent.keyDown(dialog(), { key: 'Escape', code: 'Escape' });
     expect(dialog()).toBeTruthy();
+  });
+
+  it('se lo spazio non basta «Più tardi» scende sotto il testo (#279)', async () => {
+    await fail();
+    expectActionWrapsBelowText(screen.getByRole('alert'));
   });
 
   it('dopo un errore «Più tardi» chiude e non parte nessuna chiamata', async () => {
