@@ -435,6 +435,36 @@ function apply_weekly_goal_change(PDO $db, int $user_id, ?int $goal, DateTime $n
     }
 }
 
+// Aggiungere $adding giorni alla scheda $plan_id cambierebbe l'obiettivo automatico (giorni della scheda attiva,
+// al massimo 7) di chi non ha un obiettivo scelto in vigore: in quel caso fissa come obiettivo scelto, da questa
+// settimana, quello di prima. Da chiamare prima di inserire i giorni, nella stessa transazione.
+// Non passa da apply_weekly_goal_change / goalChangeStartMonday: il valore che vale non cambia (quello scelto è
+// uguale all'automatico di prima), quindi non c'è un obiettivo da abbassare a fine settimana e vale subito, qualunque
+// giorno sia. Per lo stesso motivo non ricostruisce il registro delle settimane (ensure_streak_registry): una
+// ricostruzione fatta più tardi usa l'obiettivo in vigore, che è lo stesso di prima dell'aggiunta; le settimane già
+// chiuse e lo streak non si toccano. Un cambio già fissato per un lunedì futuro resta. Scheda non attiva,
+// obiettivo scelto in vigore o obiettivo che non cambia: non scrive niente.
+function keep_weekly_goal_for_new_days(PDO $db, int $user_id, int $plan_id, int $adding, DateTime $now): void {
+    $stmt = $db->prepare(
+        "SELECT p.is_active, (SELECT COUNT(*) FROM gym_workout_days d WHERE d.plan_id = p.id) AS days_count
+         FROM gym_workout_plans p WHERE p.id = ? AND p.user_id = ?"
+    );
+    $stmt->execute([$plan_id, $user_id]);
+    $plan = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$plan || (int) $plan['is_active'] !== 1) return;
+
+    $this_week = (int) $now->format('oW');
+    if (isset(chosen_weekly_goals($db, [$user_id], $this_week)[$user_id])) return;
+    $before = default_weekly_goals($db, [$user_id])[$user_id];
+    if ($before === goalFromPlanDays((int) $plan['days_count'] + $adding)) return;
+
+    // Una riga di questa settimana con goal NULL («torna al default») non è una scelta: si sostituisce
+    $db->prepare(
+        "INSERT INTO gym_weekly_goal_changes (user_id, from_yearweek, goal) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE goal = VALUES(goal)"
+    )->execute([$user_id, $this_week, $before]);
+}
+
 // Ricava streak corrente e massimo dal registro e li copia in gym_user_gamification.
 // Ritorna ['current', 'longest', 'last_completed_week'].
 function recompute_streak(PDO $db, int $user_id): array {

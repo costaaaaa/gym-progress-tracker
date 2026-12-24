@@ -8,6 +8,7 @@ import NewPlanDialog from './NewPlanDialog';
 import EditPlanDialog from './EditPlanDialog';
 import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
+import AddDayGoalDialog from './AddDayGoalDialog';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 import ConfirmDialog from '../../components/ConfirmDialog';
@@ -22,6 +23,7 @@ describe('finestre delle schede: testo al 200%', () => {
     ['modifica scheda', false, <EditPlanDialog open plan={plan} onClose={noop} onSave={noop} />],
     ['modifica esercizio', false, <EditExerciseDialog open target={{ dayId: 1, exercise }} onClose={noop} onSave={noop} />],
     ['conferma generica', false, <ConfirmDialog open title="Titolo" text="Testo" cta="Elimina" onConfirm={noop} onClose={noop} />],
+    ['obiettivo prima di aggiungere un giorno', true, <AddDayGoalDialog open choice={{ from: 3, to: 4 }} onClose={noop} onAdd={vi.fn()} />],
     ['elimina scheda', true, <DeletePlanDialog open plan={plan} onClose={noop} onDelete={vi.fn()} readGoalAfterDelete={async () => null} />],
     ['elimina giorno', true, <DeleteDayDialog day={{ id: 2, name: 'Giorno A' }} features={['focus_session_edit']} onClose={noop} onDelete={vi.fn()} />],
     ['elimina esercizio', true, <DeleteExerciseDialog open target={{ dayId: 1, exercise }} onClose={noop} onDelete={vi.fn()} />],

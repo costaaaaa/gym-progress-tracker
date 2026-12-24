@@ -283,9 +283,11 @@ function effectiveStreakWeeks(int $current, $last_completed_week, DateTime $now)
     return nextWeekYearweek(intval($last_completed_week)) < $current_week ? 0 : $current;
 }
 
-// Allenamenti a settimana da fare: giorni della scheda attiva, altrimenti 3
+// Allenamenti a settimana da fare: giorni della scheda attiva (al massimo WEEKLY_GOAL_MAX, come
+// l'obiettivo scelto dall'utente), altrimenti 3
 const WEEKLY_GOAL_DEFAULT = 3;
+const WEEKLY_GOAL_MAX = 7;
 
 function goalFromPlanDays(int $days): int {
-    return $days > 0 ? $days : WEEKLY_GOAL_DEFAULT;
+    return $days > 0 ? min($days, WEEKLY_GOAL_MAX) : WEEKLY_GOAL_DEFAULT;
 }

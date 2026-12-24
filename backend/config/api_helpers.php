@@ -442,6 +442,24 @@ function workout_plan_belongs_to_user($db, $plan_id, $user_id)
     return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
 }
 
+// Nomi dei giorni di una richiesta (days di create_plan.php e create_days.php): array non vuoto di oggetti
+// { "name": "..." } con il nome di testo non vuoto. Ritorna l'elenco dei nomi, nell'ordine dato, o null se
+// $days è vuoto, non è un array o ha un elemento senza un nome di testo (la richiesta è da rifiutare con 400).
+function workout_day_names($days)
+{
+    if (!is_array($days) || count($days) === 0) {
+        return null;
+    }
+    $names = [];
+    foreach ($days as $day) {
+        if (!is_object($day) || !isset($day->name) || !is_string($day->name) || trim($day->name) === '') {
+            return null;
+        }
+        $names[] = $day->name;
+    }
+    return $names;
+}
+
 function workout_day_belongs_to_user($db, $day_id, $user_id)
 {
     $query = "SELECT wd.id
@@ -721,14 +739,23 @@ function user_limits($db, $user_id)
 // Gratis si usa la variante "<chiave>_free", che dice anche che con Plus o Pro il limite è più alto.
 // I tetti sono un argine all'abuso, non una regola di prodotto: sotto richieste contemporanee due
 // richieste possono superare il tetto di uno (limite accettato, senza transazioni né lock). Vale anche
-// per il tetto WorkoutExercise::MAX_PER_DAY.
+// per il tetto WorkoutExercise::MAX_PER_DAY. Fa eccezione il tetto dei giorni in workout/create_days.php,
+// che lo controlla da sé con la riga dell'utente e quella della scheda bloccate nella transazione (stesso corpo di rifiuto,
+// da tier_limit_error).
 function enforce_tier_limit($db, $user_id, $limit_key, $count, $code, $message_key, $adding = 1)
 {
     $tier = user_tier($db, $user_id);
     $max = tierLimits($tier)[$limit_key];
     if ($count + $adding > $max) {
-        api_error(409, $code, tier_limit_message($tier, $message_key, $max), array('limit' => $max));
+        tier_limit_error($tier, $code, $message_key, $max);
     }
+}
+
+// La risposta di enforce_tier_limit: 409 con $code, il testo (tier_limit_message) e il campo limit. Per chi legge il
+// livello e il tetto da sé (workout/create_days.php, sotto lock) e deve rispondere allo stesso modo.
+function tier_limit_error($tier, $code, $message_key, $max)
+{
+    api_error(409, $code, tier_limit_message($tier, $message_key, $max), array('limit' => $max));
 }
 
 // Testo del rifiuto per tetto o sola lettura nella lingua dell'utente: la chiave base, o "<chiave>_free" per il Gratis.

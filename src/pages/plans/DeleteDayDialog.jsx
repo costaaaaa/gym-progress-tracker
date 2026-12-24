@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
@@ -7,10 +7,24 @@ import { savedDraftDayId } from '../../utils/focusDraft';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma di eliminazione di un giorno: aperto quando `day` è valorizzato. `onDelete(giorno)` elimina e il dialog
-// si chiude comunque. `features` sono le funzioni dell'account.
-const DeleteDayDialog = ({ day, onClose, onDelete, features }) => {
+// si chiude comunque. `features` sono le funzioni dell'account. Per una scheda attiva `goalDays` è il numero dei suoi
+// giorni (null se non è attiva) e `readGoalBeforeDeleteDay(giorni)` dice se l'obiettivo settimanale automatico scenderebbe
+// ({ from, to }, altrimenti null): la conferma lo scrive, come semplice informazione.
+const DeleteDayDialog = ({ day, onClose, onDelete, features, goalDays = null, readGoalBeforeDeleteDay }) => {
   const { t } = useTranslation();
   const [deleteDayLoading, setDeleteDayLoading] = useState(false);
+  const [goalDrop, setGoalDrop] = useState(null);
+
+  useEffect(() => {
+    setGoalDrop(null);
+    if (!day || goalDays === null || !readGoalBeforeDeleteDay) return undefined;
+    // Chiudendo la finestra la risposta in volo non vale più: non deve comparire in quella aperta dopo
+    let current = true;
+    readGoalBeforeDeleteDay(goalDays).then((goal) => {
+      if (current) setGoalDrop(goal);
+    });
+    return () => { current = false; };
+  }, [day, goalDays, readGoalBeforeDeleteDay]);
 
   // Senza focus_session_edit (piano Gratis) un allenamento Focus salvato su questo browser su un giorno eliminato non
   // si potrebbe più registrare: si elimina il giorno solo dopo averlo salvato o scartato. Plus e Pro lo salvano
@@ -47,6 +61,7 @@ const DeleteDayDialog = ({ day, onClose, onDelete, features }) => {
             <>
               {t('plans.delete_day.text')}
               <Box sx={{ mt: 1.5 }}>{t('plans.delete_plan.history_kept')}</Box>
+              {goalDrop && <Box sx={{ mt: 1.5 }}>{t('plans.delete_day.goal_drop', { from: goalDrop.from, count: goalDrop.to })}</Box>}
             </>
           )}
           {day && (

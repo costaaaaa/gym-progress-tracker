@@ -54,6 +54,14 @@ $r = workoutRewards([1 => [['weight' => 60, 'reps' => 5]], 3 => [['weight' => 0,
 check('volume: somma delle serie con ripetizioni di tutti gli esercizi', $r['volume'] == 300.0);
 check('esercizio mai fatto: XP di sessione, nessun record', $r['exercises'][3] === ['xp' => XP_EXERCISE_SESSION, 'is_pr' => false]);
 
+echo "Obiettivo settimanale automatico\n";
+check('senza giorni: 3', goalFromPlanDays(0) === 3);
+check('1 giorno: 1', goalFromPlanDays(1) === 1);
+check('4 giorni: 4', goalFromPlanDays(4) === 4);
+check('7 giorni: 7', goalFromPlanDays(7) === 7);
+check('8 giorni: si ferma a 7', goalFromPlanDays(8) === 7);
+check('14 giorni (tetto di Plus e Pro): 7', goalFromPlanDays(14) === 7);
+
 echo "Ripetizioni\n";
 check('"8-10" vale 10', parseReps('8-10') === 10);
 check('"12/10/8" vale 12', parseReps('12/10/8') === 12);

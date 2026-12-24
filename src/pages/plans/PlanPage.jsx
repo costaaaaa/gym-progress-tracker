@@ -17,6 +17,7 @@ import ReadOnlyNotice, { readOnlyNoticeReason } from './ReadOnlyNotice';
 import EditPlanDialog from './EditPlanDialog';
 import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
+import AddDay from './AddDay';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 
@@ -29,7 +30,8 @@ const PlanPage = () => {
   const navigate = useNavigate();
   const {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify, readGoalAfterDelete,
-    updatePlan, activatePlan, deletePlan, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
+    readGoalBeforeAddDay, readGoalBeforeDeleteDay,
+    updatePlan, activatePlan, deletePlan, addDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const plan = workoutPlans.find((p) => String(p.id) === id);
   usePageMeta(plan?.name ?? t('nav.plans'), t('plans.meta.description'));
@@ -189,6 +191,16 @@ const PlanPage = () => {
             ))}
           </Grid>
 
+          {editing && !readOnly && (
+            <AddDay
+              plan={plan}
+              dayLimit={account.limits?.days_per_plan}
+              isFree={isFree}
+              readGoalBeforeAddDay={readGoalBeforeAddDay}
+              addDay={addDay}
+            />
+          )}
+
           {editing && (
             <Box sx={{ ...ACTIONS_ROW, mt: 3 }}>
               <Button variant="outlined" onClick={handleOpenEditPlanDialog} sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600 }}>
@@ -212,6 +224,8 @@ const PlanPage = () => {
             onClose={() => setDayToDelete(null)}
             onDelete={deleteDay}
             features={account.features}
+            goalDays={active ? plan.days.length : null}
+            readGoalBeforeDeleteDay={readGoalBeforeDeleteDay}
           />
 
           <ExerciseDialog

@@ -70,7 +70,7 @@ try {
         $days_query = "SELECT id, plan_id, name, day_order
                        FROM gym_workout_days
                        WHERE plan_id IN ($placeholders)
-                       ORDER BY plan_id ASC, day_order ASC";
+                       ORDER BY plan_id ASC, day_order ASC, id ASC";
         $days_stmt = $db->prepare($days_query);
         foreach ($plan_ids as $index => $plan_id) {
             $days_stmt->bindValue($index + 1, $plan_id, PDO::PARAM_INT);

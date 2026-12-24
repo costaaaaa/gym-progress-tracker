@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { API_BASE_URL } from '../../config';
 import { samePlannedSets } from '../../utils/plannedSets';
 import { requestErrorText } from '../../utils/requestError';
+import { WEEKLY_GOAL_MAX } from '../../utils/weeklyGoal';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -26,6 +27,13 @@ const findExercise = (plans, dayId, exerciseId) => {
   return undefined;
 };
 
+// L'utente di user/read.php, o lancia se la lettura non riesce (rete, risposta che non è ok o che non è JSON)
+const readUser = async () => {
+  const response = await fetch(`${API_BASE_URL}api/user/read.php`, { credentials: 'include' });
+  if (!response.ok) throw new Error('');
+  return response.json();
+};
+
 // Le schede con `values` fusi sull'esercizio `exerciseId` del giorno `dayId`; le altre parti restano le stesse
 const withExerciseValues = (plans, dayId, exerciseId, values) => plans.map((plan) => (!plan.days ? plan : {
   ...plan,
@@ -36,7 +44,7 @@ const withExerciseValues = (plans, dayId, exerciseId, values) => plans.map((plan
 }));
 
 // Schede, piano e limiti dell'utente, e i comandi che li cambiano. Ogni comando manda la richiesta, mostra
-// l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addExercise e deleteExercise
+// l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, addExercise e deleteExercise
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
 // updateExercise e moveExercise non restituiscono nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
 // Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
@@ -62,8 +70,9 @@ export default function usePlans() {
   // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata (e `mounted` ferma quelle in corso).
   const retryTimer = useRef(null);
   const mounted = useRef(true);
-  // Conta i salvataggi di un esercizio: una rilettura partita prima di un salvataggio più recente non deve coprirlo.
-  const savesRef = useRef(0);
+  // Conta le azioni che poi rileggono le schede in sottofondo (il salvataggio di un esercizio, l'aggiunta di un giorno):
+  // una rilettura partita prima di un'azione più recente non deve coprirla.
+  const rereadSeqRef = useRef(0);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -79,8 +88,7 @@ export default function usePlans() {
 
   const fetchAccount = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}api/user/read.php`, { credentials: 'include' });
-      const user = response.ok ? await response.json() : null;
+      const user = await readUser();
       setAccount({
         loaded: true,
         tier: user?.tier ?? null,
@@ -127,10 +135,37 @@ export default function usePlans() {
   // Senza scheda attiva, e senza un obiettivo scelto dall'utente, l'obiettivo della settimana torna a quello senza scheda
   const readGoalAfterDelete = useCallback(async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}api/user/read.php`, { credentials: 'include' });
-      const user = response.ok ? await response.json() : null;
+      const user = await readUser();
       if (user && user.weekly_goal == null && user.weekly_goal_default !== user.weekly_goal_without_plan) return user.weekly_goal_without_plan;
     } catch { /* il testo sull'obiettivo è solo un avviso in più */ }
+    return null;
+  }, []);
+
+  // Chi non ha scelto un obiettivo ha come obiettivo i giorni della scheda attiva (al massimo WEEKLY_GOAL_MAX): vero se
+  // questo utente è in quel caso con `days` giorni
+  const goalFollowsPlan = (user, days) => user && user.weekly_goal == null && user.weekly_goal_default === days;
+
+  // Prima di aggiungere un giorno alla scheda attiva con `days` giorni: { from, to } se l'obiettivo automatico cambierebbe
+  // (il sito chiede cosa fare), null se no. Con WEEKLY_GOAL_MAX giorni o più non cambia e non si legge niente. Se la lettura
+  // fallisce avvisa e ritorna undefined: la scelta non si può fare e non si aggiunge niente.
+  const readGoalBeforeAddDay = async (days) => {
+    if (days >= WEEKLY_GOAL_MAX) return null;
+    try {
+      return goalFollowsPlan(await readUser(), days) ? { from: days, to: days + 1 } : null;
+    } catch (error) {
+      console.error('Error reading the weekly goal:', error);
+      notify(requestErrorText(error, t, t('common.error_server')), 'error');
+      return undefined;
+    }
+  };
+
+  // Prima di eliminare un giorno dalla scheda attiva con `days` giorni: { from, to } se l'obiettivo automatico scenderebbe,
+  // null se no o se la lettura fallisce (la riga sull'obiettivo è solo un'informazione in più, come in readGoalAfterDelete)
+  const readGoalBeforeDeleteDay = useCallback(async (days) => {
+    if (days > WEEKLY_GOAL_MAX) return null;
+    try {
+      return goalFollowsPlan(await readUser(), days) ? { from: days, to: days - 1 } : null;
+    } catch { /* solo un'informazione in più */ }
     return null;
   }, []);
 
@@ -224,6 +259,51 @@ export default function usePlans() {
       throw new Error(data.message);
     } catch (error) {
       notify(requestErrorText(error, t, t('plans.msg.delete_plan_error')), 'error');
+      return false;
+    }
+  };
+
+  // Aggiunge un giorno in fondo alla scheda `plan`, con il nome predefinito che non c'è già («Giorno N», con N = giorni + 1,
+  // che sale finché il nome è libero). `keepGoal` chiede al server di lasciare com'è l'obiettivo settimanale automatico;
+  // `showGoal` aggiunge all'avviso l'obiettivo in vigore dopo l'aggiunta. A risposta riuscita il giorno è già a schermo,
+  // con la risposta del server, e le schede si rileggono in sottofondo senza avvisare se la lettura cade. La richiesta non
+  // ha tempo massimo (non è ripetibile: utils/requestTimeout.js) e chi chiama non la lancia due volte insieme.
+  const addDay = async (plan, { keepGoal = false, showGoal = false } = {}) => {
+    const days = plan.days || [];
+    const taken = new Set(days.map((d) => d.name));
+    let n = days.length + 1;
+    while (taken.has(t('plans.day_default', { n }))) n += 1;
+    try {
+      const response = await fetch(`${API_BASE_URL}api/workout/create_days.php`, {
+        method: 'POST',
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+          plan_id: plan.id,
+          days: [{ name: t('plans.day_default', { n }) }],
+          ...(keepGoal && { keep_weekly_goal: true }),
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || t('plans.msg.add_day_error'));
+      }
+      const created = data.days?.[0];
+      if (created) {
+        const newDay = { id: Number(created.id), name: created.name, day_order: Number(created.day_order), exercises: [] };
+        setWorkoutPlans((plans) => plans.map((p) => (p.id === plan.id ? { ...p, days: [...(p.days || []), newDay] } : p)));
+      }
+      notify(showGoal && Number.isInteger(data.weekly_goal)
+        ? t('plans.msg.day_added_goal', { count: data.weekly_goal })
+        : t('plans.msg.day_added'), 'success');
+      rereadSeqRef.current += 1;
+      const addId = rereadSeqRef.current;
+      readPlanRecords().then((records) => {
+        if (mounted.current && addId === rereadSeqRef.current) setWorkoutPlans(activeFirst(records));
+      }).catch((error) => console.error('Rilettura delle schede dopo l\'aggiunta del giorno non riuscita:', error));
+      return true;
+    } catch (error) {
+      console.error('Error adding the day:', error);
+      notify(requestErrorText(error, t, t('plans.msg.add_day_error')), 'error');
       return false;
     }
   };
@@ -325,9 +405,11 @@ export default function usePlans() {
   // errore, perché a schermo ci sono già i valori salvati: si ritenta da sola dopo RETRY_DELAYS[0] e poi
   // RETRY_DELAYS[1] ms, poi basta. Se riesce lo stato è quello riletto (il server è la fonte), ma se non contiene la
   // modifica si rilegge dopo 2 s e si avvisa di ricaricare la pagina. Nessuna di queste letture scrive o avvisa se
-  // nel frattempo l'hook è smontato o c'è stato un salvataggio più recente: la sua rilettura arriverà dopo.
+  // nel frattempo l'hook è smontato o c'è stata un'azione più recente, un altro salvataggio o l'aggiunta di un giorno: la
+  // sua rilettura arriverà dopo. Limite accettato: se la modifica non si ritrova e subito dopo parte un'altra azione, l'avviso
+  // giallo (saved_reload) non compare più.
   const rereadAfterUpdate = async (saveId, { dayId, exerciseId, sent }, attempt = 0) => {
-    const outdated = () => !mounted.current || saveId !== savesRef.current;
+    const outdated = () => !mounted.current || saveId !== rereadSeqRef.current;
     if (outdated()) return;
     try {
       const records = await readPlanRecords();
@@ -410,8 +492,8 @@ export default function usePlans() {
     setWorkoutPlans((plans) => withExerciseValues(plans, dayId, exercise.id, values));
     notify(t('plans.msg.exercise_updated'), 'success');
 
-    savesRef.current += 1;
-    rereadAfterUpdate(savesRef.current, { dayId, exerciseId: exercise.id, sent: exerciseData });
+    rereadSeqRef.current += 1;
+    rereadAfterUpdate(rereadSeqRef.current, { dayId, exerciseId: exercise.id, sent: exerciseData });
     // Per ultima: anche se lanciasse, il salvataggio riuscito è già a schermo e la rilettura è partita
     onAnswered();
   };
@@ -450,7 +532,7 @@ export default function usePlans() {
 
   return {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify,
-    readGoalAfterDelete, createPlan, updatePlan, activatePlan, deletePlan, deleteDay,
-    addExercise, deleteExercise, updateExercise, moveExercise,
+    readGoalAfterDelete, readGoalBeforeAddDay, readGoalBeforeDeleteDay, createPlan, updatePlan, activatePlan, deletePlan,
+    addDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   };
 }
