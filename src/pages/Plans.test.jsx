@@ -11,6 +11,7 @@ import { pseudoRulesOf } from '../test/containerCss';
 import { json, expectErrorInside, expectNoNestedContainer, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../test/dom';
 import { plannedSets, times } from '../test/plannedSets';
 import { unnamedControls } from '../test/accessibleNames';
+import { expectXBlocked, expectDialogStillOpen, DISMISS_GESTURES } from '../test/closeX';
 import i18n from '../i18n';
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ isLoggedIn: true, loading: false }) }));
@@ -341,15 +342,75 @@ describe('nuova scheda', () => {
     expect(screen.queryByTestId('pagina')).toBeNull();
   });
 
+  // Come «Modifica scheda»: con la richiesta in corso la finestra non si chiude e «Crea» non riparte (altrimenti l'errore di una
+  // finestra già chiusa andrebbe perso, o comparirebbe in quella riaperta, e due clic manderebbero due richieste)
+  describe('con la richiesta in corso', () => {
+    afterEach(() => vi.restoreAllMocks());
+    const start = async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([mk(1)]);
+      const answers = [];
+      handlers['create_plan.php'] = () => new Promise((resolve) => { answers.push(resolve); });
+      const dialog = await openNew();
+      fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
+      await waitFor(() => expect(calls('create_plan.php')).toHaveLength(1));
+      return { dialog, answer: (response) => act(async () => { answers[answers.length - 1](response); }) };
+    };
+
+    it('«Annulla» e il pulsante di invio sono spenti (con «Salvataggio...») e la X è bloccata', async () => {
+      const { dialog } = await start();
+      expect(within(dialog).getByRole('button', { name: 'Annulla' }).disabled).toBe(true);
+      expect(within(dialog).getByRole('button', { name: 'Salvataggio...' }).disabled).toBe(true);
+      expectXBlocked(dialog);
+    });
+
+    it.each(DISMISS_GESTURES)('%s non chiude la finestra', async (_route, dismiss) => {
+      const { dialog } = await start();
+      dismiss(dialog);
+      expectDialogStillOpen(dialog);
+    });
+
+    it('un secondo tocco su «Crea» non manda un\'altra richiesta', async () => {
+      const { dialog } = await start();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salvataggio...' }));
+      await act(async () => {});
+      expect(calls('create_plan.php')).toHaveLength(1);
+    });
+
+    it('se la richiesta cade i comandi tornano accesi, l\'errore è dentro la finestra e si può riprovare', async () => {
+      const { dialog, answer } = await start();
+      await answer(json({ message: 'Limite raggiunto' }, 403));
+      await expectErrorInside('Limite raggiunto');
+      expect(within(dialog).getByRole('button', { name: 'Annulla' }).disabled).toBe(false);
+      expect(within(dialog).getByRole('button', { name: 'Crea' }).disabled).toBe(false);
+      expect(within(dialog).getByLabelText('Nome scheda').value).toBe('Nuova');
+      handlers['create_plan.php'] = () => json({ plan: { id: 9 }, days: [] }, 201);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
+      expect((await screen.findByTestId('pagina')).textContent).toContain('/schede/9');
+      expect(calls('create_plan.php')).toHaveLength(2);
+    });
+
+    it('se la richiesta riesce si va alla pagina della scheda, come prima', async () => {
+      const { answer } = await start();
+      await answer(json({ plan: { id: 9 }, days: [] }, 201));
+      expect((await screen.findByTestId('pagina')).textContent).toBe('/schede/9 {"edit":true,"notice":"Scheda creata con successo"}');
+    });
+  });
+
   describe('l\'errore della richiesta dentro la finestra', () => {
     const fill = (dialog) => fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
     const create = (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
     afterEach(() => vi.restoreAllMocks());
 
-    it('senza errore la regione c\'è, dentro la finestra, ed è vuota', async () => {
+    it('senza errore la regione c\'è, dentro la finestra, sotto i campi, ed è vuota', async () => {
       await mount([mk(1)]);
       const dialog = await openNew();
-      expect(within(dialog).getByRole('alert').textContent).toBe('');
+      const region = within(dialog).getByRole('alert');
+      expect(region.textContent).toBe('');
+      for (const field of [within(dialog).getByLabelText('Nome scheda'), within(dialog).getByLabelText('Descrizione (opzionale)'), within(dialog).getByRole('combobox')]) {
+        expect(field.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
     });
 
     it('a ogni invio l\'errore si svuota prima della richiesta; se il secondo riesce si va alla pagina della scheda', async () => {

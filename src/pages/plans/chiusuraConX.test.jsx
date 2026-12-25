@@ -49,6 +49,8 @@ describe.each(CASES)('%s', (_name, finestra, footer) => {
 // nome, finestra con `onClose` e la richiesta che non risponde (`request`), pulsante che la avvia. `end()` fa rispondere la richiesta
 // (con `false`: «Salva» non chiude da sé; le eliminazioni chiamano `onClose` da sole, e il test azzera il mock prima di provare Esc).
 const BLOCKED = [
+  ['nuova scheda', (onClose, request) => <NewPlanDialog open onClose={onClose} onCreate={request} dayLimit={7} isFree={false} />, 'Crea',
+    () => fireEvent.change(screen.getByLabelText('Nome scheda'), { target: { value: 'Nuova' } })],
   ['modifica scheda', (onClose, request) => <EditPlanDialog open plan={plan} onClose={onClose} onSave={request} />, 'Salva'],
   ['elimina scheda', (onClose, request) => <DeletePlanDialog open plan={plan} onClose={onClose} onDelete={request} readGoalAfterDelete={async () => null} />, 'Elimina'],
   ['elimina giorno', (onClose, request) => <DeleteDayDialog day={day} features={['focus_session_edit']} onClose={onClose} onDelete={request} />, 'Elimina'],
@@ -56,24 +58,25 @@ const BLOCKED = [
 ];
 
 // Avvia la richiesta e aspetta che «Annulla» si spenga; `end()` la fa rispondere
-const startRequest = async (finestra, startName) => {
+const startRequest = async (finestra, startName, prepare) => {
   const onClose = vi.fn();
   let end;
   const request = () => new Promise((resolve) => { end = () => resolve(false); });
   show(finestra(onClose, request));
+  prepare?.();
   fireEvent.click(screen.getByRole('button', { name: startName }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true));
   return { onClose, end: () => act(async () => { end(); }) };
 };
 
-describe.each(BLOCKED)('%s, con una richiesta in corso', (_name, finestra, startName) => {
+describe.each(BLOCKED)('%s, con una richiesta in corso', (_name, finestra, startName, prepare) => {
   it('la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
-    const { onClose } = await startRequest(finestra, startName);
+    const { onClose } = await startRequest(finestra, startName, prepare);
     expectXBlocked(dialogEl(), onClose);
   });
 
   it.each(DISMISS_GESTURES)('%s non chiude; a richiesta finita chiude di nuovo', async (_route, dismiss) => {
-    const { onClose, end } = await startRequest(finestra, startName);
+    const { onClose, end } = await startRequest(finestra, startName, prepare);
     dismiss(dialogEl());
     expect(onClose).not.toHaveBeenCalled();
     await end();
