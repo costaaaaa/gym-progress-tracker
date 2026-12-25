@@ -3,7 +3,7 @@
 // Colori del tema chiaro scritti a mano: text.secondary #6b6663, error #d50000.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import PlanPage from './PlanPage';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { json, notJson, colorOf, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../../test/dom';
@@ -37,10 +37,12 @@ const forza = {
 const FocusProbe = () => <div data-testid="focus">{JSON.stringify(useLocation().state)}</div>;
 // Lo stato di navigazione della pagina in corso: dopo l'ingresso deve tornare vuoto
 const StateProbe = () => <div data-testid="stato">{JSON.stringify(useLocation().state)}</div>;
+// Passa a un'altra scheda restando nella stessa PlanPage (come la cronologia del browser)
+const GoToPlan2 = () => { const navigate = useNavigate(); return <button type="button" onClick={() => navigate('/schede/2')}>Vai alla scheda 2</button>; };
 
 let handlers;
 const calls = (part) => fetch.mock.calls.filter(([url]) => String(url).includes(part));
-const mount = async (records, { user = FREE, path = '/schede/1', state } = {}) => {
+const mount = async (records, { user = FREE, path = '/schede/1', state, extra } = {}) => {
   handlers = {};
   vi.stubGlobal('fetch', vi.fn((url) => {
     const key = Object.keys(handlers).find((k) => String(url).includes(k));
@@ -53,7 +55,7 @@ const mount = async (records, { user = FREE, path = '/schede/1', state } = {}) =
       <MemoryRouter initialEntries={[{ pathname: path, state }]}>
         <Routes>
           <Route path="/schede" element={<div>ELENCO<StateProbe /></div>} />
-          <Route path="/schede/:id" element={<><PlanPage /><StateProbe /></>} />
+          <Route path="/schede/:id" element={<><PlanPage /><StateProbe />{extra}</>} />
           <Route path="/focus" element={<FocusProbe />} />
         </Routes>
       </MemoryRouter>
@@ -802,6 +804,8 @@ describe('aggiungi giorno', () => {
       expect(screen.queryByRole('button', { name: ADD })).toBeNull();
       startEdit();
       expect(addButton().getAttribute('aria-busy')).toBe('true');
+      expect(addButton().querySelector('.MuiButton-startIcon .MuiCircularProgress-root')).not.toBeNull();
+      expect(addButton().querySelector('[data-testid="AddIcon"]')).toBeNull();
       expect(addButton().disabled).toBe(false);
       fireEvent.click(addButton());
       await act(async () => {});
@@ -1045,6 +1049,41 @@ describe('aggiungi giorno', () => {
       expect(await screen.findByRole('dialog')).toBeTruthy();
       expect(calls('user/read.php')).toHaveLength(userReads + 1);
       expect(postCount()).toBe(0);
+    });
+
+    describe('passando a un\'altra scheda con la stessa pagina montata', () => {
+      const goToPlan2 = async (goal) => {
+        await mount([plan, mk(2)], { extra: <GoToPlan2 /> });
+        const answer = slowRead(goal);
+        handlers['create_days.php'] = created(103, 'Giorno 3', 3, 3);
+        startEdit();
+        fireEvent.click(addButton());
+        await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+        fireEvent.click(screen.getByRole('button', { name: 'Vai alla scheda 2' }));
+        await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Scheda 2'));
+        return answer;
+      };
+
+      it('la lettura dell\'obiettivo della scheda 1 che arriva non apre la scelta sulla scheda 2 e il bottone della scheda 2 è libero', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const answer = await goToPlan2(automatic(2));
+        expect(addButton().hasAttribute('aria-busy')).toBe(false);
+        await answer();
+        await act(async () => {});
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(postCount()).toBe(0);
+        expect(consoleError).not.toHaveBeenCalled();
+      });
+
+      it('senza nessuna scelta da fare il giorno si aggiunge alla scheda 1, quella toccata, e non alla 2', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const answer = await goToPlan2(() => json({ weekly_goal: 4, weekly_goal_default: 2 }));
+        await answer();
+        await waitFor(() => expect(postCount()).toBe(1));
+        expect(body()).toEqual({ plan_id: 1, days: [{ name: 'Giorno 3' }] });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(consoleError).not.toHaveBeenCalled();
+      });
     });
 
     it('la X chiude la finestra senza aggiungere niente', async () => {
