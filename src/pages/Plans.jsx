@@ -27,6 +27,7 @@ const Plans = () => {
   useArrivalState(notify);
   const [openDialog, setOpenDialog] = useState(false);
   const allExercisesId = useId();
+  const planLimitId = useId();
 
   // Creata la scheda si va alla sua pagina con «Modifica» già acceso, per aggiungere subito gli esercizi; l'avviso
   // di riuscita va con lei, perché questa schermata si smonta
@@ -45,18 +46,31 @@ const Plans = () => {
     <Box sx={{ pb: 3 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
         <Typography variant="pageTitle">{t('nav.plans')}</Typography>
+        {/* Al limite di schede il bottone non è `disabled` (uscirebbe dal giro della tastiera e la riga che spiega il limite
+            non si raggiungerebbe da lui): ha `aria-disabled`, il tocco non fa niente e `aria-describedby` rimanda al testo
+            della riga. L'aspetto è quello del contained spento di MUI, che con `aria-disabled` non scatta da solo.
+            Durante il caricamento resta `disabled`: è uno stato di passaggio, senza riga da leggere. */}
         <Button
           variant="contained"
           startIcon={<AddIcon sx={{ color: 'white' }} fontSize="small" />}
-          onClick={() => setOpenDialog(true)}
-          disabled={!account.loaded || !plansLoaded || atPlanLimit}
-          sx={{ ...TITLE_ROW_BUTTON, fontSize: '1rem', fontWeight: 600 }}
+          onClick={atPlanLimit ? undefined : () => setOpenDialog(true)}
+          disabled={!account.loaded || !plansLoaded}
+          disableRipple={atPlanLimit}
+          aria-disabled={atPlanLimit || undefined}
+          aria-describedby={atPlanLimit ? planLimitId : undefined}
+          sx={{
+            ...TITLE_ROW_BUTTON, fontSize: '1rem', fontWeight: 600,
+            '&[aria-disabled="true"]': {
+              color: 'action.disabled', bgcolor: 'action.disabledBackground', boxShadow: 'none', cursor: 'default',
+              '&:hover, &:active, &.Mui-focusVisible': { bgcolor: 'action.disabledBackground', boxShadow: 'none' },
+            },
+          }}
         >
           {t('plans.new')}
         </Button>
       </Box>
       {atPlanLimit && (
-        <LockedRow>{t('plans.locked_plans', { used: workoutPlans.length, max: account.limits.plans })}</LockedRow>
+        <LockedRow><span id={planLimitId}>{t('plans.locked_plans', { used: workoutPlans.length, max: account.limits.plans })}</span></LockedRow>
       )}
       {readOnlyAbovePlans && <ReadOnlyNotice reason="plans_over_limit" limits={account.limits} isFree={isFree} />}
 
