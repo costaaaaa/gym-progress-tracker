@@ -13,8 +13,10 @@ import AddDayGoalDialog from './AddDayGoalDialog';
 // aggiunge alla riga del tetto il rimando al piano superiore. `readGoalBeforeAddDay(giorni)` e `addDay(scheda, opzioni)`
 // sono quelli di usePlans.
 // Il componente resta montato anche con «Modifica» spento (PlanPage lo monta su ogni scheda non in sola lettura) e fuori
-// dalla modifica non disegna niente: così spegnere e riaccendere «Modifica» non azzera la guardia, la rotellina né la
-// scelta, e una lettura dell'obiettivo ancora in corso apre la scelta anche se nel frattempo «Modifica» è stato spento.
+// dalla modifica non disegna il bottone né la riga del tetto: così spegnere e riaccendere «Modifica» non azzera la guardia,
+// la rotellina né la scelta, e una lettura dell'obiettivo ancora in corso apre la scelta (la finestra, non il bottone)
+// anche se nel frattempo «Modifica» è stato spento. PlanPage lo monta con `key` = id della scheda: cambiando scheda a
+// pagina montata l'istanza è un'altra, e la lettura partita sulla scheda di prima non apre la scelta su quella nuova.
 // Al tetto il bottone non è `disabled` (uscirebbe dal giro della tastiera, e se l'aggiunta porta la scheda al tetto
 // perderebbe il fuoco): ha `aria-disabled`, l'aspetto spento, il tocco non fa niente e `aria-describedby` rimanda alla
 // riga del tetto, come la X delle finestre con la chiusura bloccata. Durante la richiesta resta acceso (tiene il fuoco).

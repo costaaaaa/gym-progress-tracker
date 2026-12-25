@@ -206,9 +206,13 @@ const PlanPage = () => {
             ))}
           </Grid>
 
-          {/* Montato anche fuori dalla modifica: tiene la guardia dell'aggiunta, e disegna solo con «Modifica» acceso */}
+          {/* Montato anche fuori dalla modifica, perché «Fatto» → «Modifica» non azzeri la guardia dell'aggiunta: il bottone si
+              disegna solo con «Modifica» acceso, la finestra della scelta anche senza (se una lettura già partita la apre).
+              `key` = la scheda: la guardia e la scelta sono di una scheda, cambiandola (stessa pagina, cronologia del browser)
+              non devono passare alla nuova. */}
           {!readOnly && (
             <AddDay
+              key={plan.id}
               plan={plan}
               editing={editing}
               dayLimit={account.limits?.days_per_plan}
