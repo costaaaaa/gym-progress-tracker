@@ -98,16 +98,26 @@ describe('DeleteAccountDialog: la X «Chiudi» in testata', () => {
 describe('DeleteAccountDialog: errore della richiesta', () => {
   const deleteWith = (fetchMock) => {
     vi.stubGlobal('fetch', fetchMock);
-    mount();
+    const handlers = mount();
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'Segreta!2026' } });
     fireEvent.click(confirmCheckbox());
     fireEvent.click(deleteButton());
+    return handlers;
   };
 
   it('rete assente: il testo tradotto, non quello del browser', async () => {
     deleteWith(vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
     expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
     expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+
+  it('errore del server (500): mostra il suo messaggio, non «Password non corretta», e la finestra resta aperta', async () => {
+    const { onClose, onDeleted } = deleteWith(reply(500, { success: false, message: 'Errore interno del server.' }));
+    expect(await screen.findByText('Errore interno del server.')).toBeTruthy();
+    expect(screen.queryByText(/Password non corretta/)).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onDeleted).not.toHaveBeenCalled();
   });
 
   it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {

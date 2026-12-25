@@ -38,7 +38,8 @@ try {
 
     password_check_guard($db, $user_id);
 
-    // Try to delete account
+    // deleteAccount(): true = eliminato, false = password sbagliata (conta come tentativo). Ogni altro fallimento
+    // (utente non trovato, errore del database) è un'eccezione: finisce nel catch qui sotto, 500, nessun tentativo contato.
     if ($user->deleteAccount($data->password)) {
         // Pulizia sessione solo se presente (percorso web) — sul percorso
         // mobile (token Bearer) non esiste una sessione da distruggere; il

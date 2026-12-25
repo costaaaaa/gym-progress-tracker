@@ -572,13 +572,14 @@ class User
         }
     }
 
-    // Delete user account
+    // Elimina l'account dopo aver verificato la password. Ritorna true se l'account è stato eliminato e false SOLO se la
+    // password è sbagliata (chi chiama la conta come tentativo). Id mancante, utente non trovato ed eliminazione non
+    // riuscita lanciano un'eccezione: non sono colpa della password.
     public function deleteAccount($password)
     {
         // Controlliamo prima che l'utente esista e l'ID sia valido
         if (!$this->id) {
-            error_log("Delete account failed: No user ID provided");
-            return false;
+            throw new Exception("Delete account failed: No user ID provided");
         }
 
         // Recuperiamo la password corrente dal database
@@ -589,8 +590,7 @@ class User
         $stmt->execute();
 
         if ($stmt->rowCount() == 0) {
-            error_log("Delete account failed: user not found");
-            return false;
+            throw new Exception("Delete account failed: user not found for ID {$this->id}");
         }
 
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -602,7 +602,11 @@ class User
             return false;
         }
 
-        return $this->deleteRecords();
+        // deleteRecords() ha già scritto nel log il perché
+        if ($this->deleteRecords() !== true) {
+            throw new Exception("Delete account failed: records not deleted for ID {$this->id}");
+        }
+        return true;
     }
 
     // Elimina l'account e i suoi dati senza chiedere la password: da chiamare solo dopo aver verificato
