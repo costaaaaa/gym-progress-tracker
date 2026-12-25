@@ -1,8 +1,9 @@
 // Salvare una misura (user_stats/create.php è tra le scritture ripetibili, quindi ha il tempo massimo): un salvataggio che non riceve
-// risposta si interrompe a 30 secondi, l'avviso dice che il server non risponde, la finestra resta aperta con il valore e si può salvare di nuovo
+// risposta si interrompe a 30 secondi, l'errore dentro la finestra dice che il server non risponde (la notifica della pagina non parte),
+// la finestra resta aperta con il valore e si può salvare di nuovo
 // (intercettatore vero di AuthProvider, fetch finto sotto, timer finti).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 import { AuthProvider } from '../../context/AuthContext';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import NewMeasurementDialog from './NewMeasurementDialog';
@@ -60,8 +61,10 @@ describe('salvare una misura senza risposta', () => {
 
     await advance(1);
     expect(saves[0].aborted).toBe(true);
-    expect(onNotify).toHaveBeenCalledTimes(1);
-    expect(onNotify).toHaveBeenCalledWith(SERVER, 'error');
+    // Come expectErrorInside, ma senza waitFor: con i timer finti (di vitest) quello non si sblocca
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(SERVER);
+    expect(screen.getAllByText(SERVER)).toHaveLength(1);
+    expect(onNotify).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/^Peso/).value).toBe('80');
 

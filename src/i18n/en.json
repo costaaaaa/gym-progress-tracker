@@ -350,6 +350,7 @@
   "body.saved": "Stats saved",
   "body.error.save": "Error saving",
   "body.error.connection": "Connection error",
+  "body.saving": "Saving...",
   "body.delete.title": "Delete the measurement?",
   "body.confirm_delete": "Are you sure you want to delete this measurement?",
   "body.deleted": "Measurement deleted",
