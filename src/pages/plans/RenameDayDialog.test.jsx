@@ -212,9 +212,10 @@ describe('RenameDayDialog', () => {
     // La regione dell'errore, cercata dentro la finestra e senza `hidden`: quello che legge un lettore di schermo
     const region = () => within(dialog()).getByRole('alert');
 
-    it('senza errore la regione c\'è, dentro la finestra, ed è vuota', () => {
+    it('senza errore la regione c\'è, dentro la finestra, sotto il campo, ed è vuota', () => {
       show();
       expect(region().textContent).toBe('');
+      expect(field().compareDocumentPosition(region()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('se il server rifiuta il testo si legge dentro la finestra, aperta, con il nome scritto e i comandi accesi', async () => {

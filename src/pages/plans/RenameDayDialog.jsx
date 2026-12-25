@@ -12,7 +12,8 @@ import { DAY_NAME_MAX_LENGTH } from '../../utils/dayName';
 // riceve in più `onError(testo)` e restituisce true se il server ha accettato: allora la finestra si chiude; se no resta
 // aperta, con il nome scritto, e l'errore si legge qui dentro (regione `alert` sotto il campo: con la finestra aperta il resto
 // della pagina è nascosto ai lettori di schermo, la notifica della pagina non verrebbe letta). L'errore si svuota a ogni
-// invio, prima della richiesta (uno uguale al precedente viene riletto), e a ogni apertura. Il nome uguale a quello di prima chiude senza richiesta; vuoto o di soli spazi non parte.
+// invio, prima della richiesta (uno uguale al precedente viene riletto), e a ogni apertura. Il nome uguale a quello di
+// prima chiude senza richiesta; vuoto o di soli spazi non parte.
 // Con la richiesta in corso tutto è bloccato: i pulsanti, la X, Esc, lo sfondo e il campo (di sola lettura, per non
 // perdere il fuoco).
 const RenameDayDialog = ({ open, day, onClose, onSave, onExited }) => {

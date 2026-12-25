@@ -416,10 +416,14 @@ describe('modifica nome e descrizione', () => {
     const saveButton = (dialog) => within(dialog).getByRole('button', { name: /^Salva/ });
     afterEach(() => vi.restoreAllMocks());
 
-    it('senza errore la regione c\'è, dentro la finestra, ed è vuota', async () => {
+    it('senza errore la regione c\'è, dentro la finestra, sotto i campi, ed è vuota', async () => {
       await mount([forza]);
       const dialog = await openEdit();
-      expect(within(dialog).getByRole('alert').textContent).toBe('');
+      const region = within(dialog).getByRole('alert');
+      expect(region.textContent).toBe('');
+      for (const label of ['Nome scheda', 'Descrizione (opzionale)']) {
+        expect(within(dialog).getByLabelText(label).compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
     });
 
     it('un rifiuto del server (409) si legge dentro la finestra, che resta aperta con quello che si è scritto e i comandi accesi', async () => {
