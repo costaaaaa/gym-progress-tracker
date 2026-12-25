@@ -1,7 +1,7 @@
 // Le finestre della pagina Account con una scelta («Cambia password», «Revocare il consenso?»): la X «Chiudi» in testata vale
 // «Annulla», è bloccata mentre una richiesta in corso spegne «Annulla», e i pulsanti in fondo restano.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { expectXInHeader, expectXBlocked, itHoldsDismissWhileBusy, inPageDialogState, closeX } from '../../test/closeX';
 import PasswordCard from './PasswordCard';
@@ -107,4 +107,43 @@ describe('Revocare il consenso?', () => {
   });
 
   itHoldsDismissWhileBusy('con la revoca in corso', startRevoking, ({ end }) => end(), inPageDialogState);
+
+  // «Scarica prima i miei dati» con una richiesta che non risponde; `end()` la fa riuscire (l'esito sta dentro la finestra)
+  describe('con lo scaricamento dei dati in corso', () => {
+    afterEach(() => {
+      delete URL.createObjectURL;
+      delete URL.revokeObjectURL;
+      vi.restoreAllMocks();
+    });
+
+    const startDownloading = async () => {
+      let end;
+      vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => {
+        end = () => resolve({ ok: true, status: 200, json: async () => ({ success: true }) });
+      })));
+      URL.createObjectURL = vi.fn(() => 'blob:x');
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      await open();
+      fireEvent.click(screen.getByRole('button', { name: 'Scarica prima i miei dati' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true));
+      return { end: () => act(async () => { end(); }) };
+    };
+
+    it('la X è aria-disabled e non chiude, «Annulla» e la conferma della revoca sono spenti', async () => {
+      await startDownloading();
+      expectXBlocked(dialogEl());
+      expect(screen.getByRole('button', { name: 'Revoca e cancella le misure' }).disabled).toBe(true);
+    });
+
+    itHoldsDismissWhileBusy('con lo scaricamento in corso', startDownloading, ({ end }) => end(), inPageDialogState);
+
+    it('a scaricamento finito l\'esito è dentro la finestra e i comandi si riaccendono', async () => {
+      const { end } = await startDownloading();
+      await end();
+      expect(within(dialogEl()).getByRole('status').textContent).toBe('Download completato con successo');
+      expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false);
+      expect(screen.getByRole('button', { name: 'Revoca e cancella le misure' }).disabled).toBe(false);
+    });
+  });
 });

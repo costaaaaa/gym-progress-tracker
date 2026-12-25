@@ -6,6 +6,7 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { expectXInHeader, expectXActsLikeCancel, expectXBlocked, itHoldsDismissWhileBusy, onCloseMockState } from '../../test/closeX';
 import { expectErrorInside } from '../../test/dom';
+import { dialogReflows } from '../../test/dialogWrap';
 import NewMeasurementDialog from './NewMeasurementDialog';
 
 const ui = (props = {}) => (
@@ -197,6 +198,16 @@ describe('NewMeasurementDialog: l\'errore dentro la finestra', () => {
     expect(alertEl().textContent).toBe('');
     expect(screen.getByText(/^Il valore deve essere tra 0 e/)).toBeTruthy();
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  // jsdom non fa il layout: si controlla che la regione stia nella finestra che spezza le parole e porta i pulsanti a capo (come i
+  // pulsanti, con «Salvataggio...» più lungo di «Salva»); la misura vera a 320 px e 200% è in browser
+  it('un errore lungo sta dentro la finestra che spezza il testo e porta i pulsanti a capo', async () => {
+    show({ save: vi.fn(() => Promise.resolve({ ok: false, message: 'Errore'.repeat(30) })) });
+    typeWeight();
+    clickSave();
+    await expectErrorInside('Errore'.repeat(30));
+    expect(dialogReflows({ grown: true })).toBe(true);
   });
 
   it('l\'errore di un campo, anche dal server, resta sotto il campo e la regione resta vuota', async () => {

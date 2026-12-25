@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 import i18n from '../../i18n';
-import { json, notJson } from '../../test/dom';
+import { json, notJson, expectErrorInside } from '../../test/dom';
 import { pinLocalClock } from '../../test/timeZone';
 import { renderAccount } from '../../test/accountRoutes';
 
@@ -252,29 +252,93 @@ describe('una rilettura dei dati', () => {
 });
 
 describe('consenso alle misure: errore della richiesta', () => {
-  // Con il consenso dato, l'interruttore apre la revoca; la conferma manda il POST, che qui fallisce
-  const revokeWith = async (failure) => {
+  // Con il consenso dato, l'interruttore apre la revoca; la conferma manda il POST. `answers` sono le risposte ai POST, una per
+  // conferma (la prima fallisce, le altre servono ai test che confermano di nuovo); un `Promise` in sospeso lo comanda il test
+  const mountWithRevokeAnswers = async (...answers) => {
     await mount();
     const original = fetch.getMockImplementation();
-    fetch.mockImplementation((url, init) => (init?.method === 'POST' && String(url).includes('user/consent.php') ? failure() : original(url, init)));
+    fetch.mockImplementation((url, init) => (init?.method === 'POST' && String(url).includes('user/consent.php') ? answers.shift()() : original(url, init)));
     await waitFor(() => expect(screen.getByLabelText('Consenso al trattamento delle misure corporee').checked).toBe(true));
-    fireEvent.click(screen.getByLabelText('Consenso al trattamento delle misure corporee'));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Revoca e cancella le misure' }));
   };
+  const openRevoke = async () => {
+    fireEvent.click(screen.getByLabelText('Consenso al trattamento delle misure corporee'));
+    return within(await screen.findByRole('dialog'));
+  };
+  const confirm = (dialog) => fireEvent.click(dialog.getByRole('button', { name: 'Revoca e cancella le misure' }));
+  const revokeWith = async (failure) => {
+    await mountWithRevokeAnswers(failure);
+    confirm(await openRevoke());
+  };
+  const alertText = () => within(screen.getByRole('dialog')).getByRole('alert').textContent;
 
-  it('rete assente: il testo tradotto, non quello del browser', async () => {
+  // L'errore della revoca si legge dentro la finestra (regione alert), non nella notifica della pagina
+  it('rete assente: il testo tradotto, non quello del browser, dentro la finestra', async () => {
     await revokeWith(() => Promise.reject(new TypeError('Failed to fetch')));
-    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    await expectErrorInside('Connessione non riuscita. Riprova.');
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
   });
 
-  it('risposta che non è JSON (504 in HTML): il server non risponde', async () => {
+  it('risposta che non è JSON (504 in HTML): il server non risponde, dentro la finestra', async () => {
     await revokeWith(() => Promise.resolve(notJson()));
-    expect(await screen.findByText('Il server non risponde. Riprova tra poco.')).toBeTruthy();
+    await expectErrorInside('Il server non risponde. Riprova tra poco.');
   });
 
-  it('il messaggio del server resta quello', async () => {
+  it('il messaggio del server resta quello, dentro la finestra', async () => {
     await revokeWith(() => Promise.resolve(json({ success: false, message: 'Revoca non riuscita' }, 400)));
-    expect(await screen.findByText('Revoca non riuscita')).toBeTruthy();
+    await expectErrorInside('Revoca non riuscita');
+  });
+
+  it('senza errore la regione c\'è ed è vuota', async () => {
+    await mount();
+    await waitFor(() => expect(screen.getByLabelText('Consenso al trattamento delle misure corporee').checked).toBe(true));
+    await openRevoke();
+    expect(alertText()).toBe('');
+  });
+
+  it('dopo l\'errore la finestra è aperta e l\'interruttore ancora acceso', async () => {
+    await revokeWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    await expectErrorInside('Connessione non riuscita. Riprova.');
+    expect(screen.getByLabelText('Consenso al trattamento delle misure corporee').checked).toBe(true);
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoca e cancella le misure' }).disabled).toBe(false);
+  });
+
+  it('seconda conferma: la regione si svuota quando parte e torna piena se cade di nuovo', async () => {
+    let fail;
+    await mountWithRevokeAnswers(
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      () => new Promise((_resolve, reject) => { fail = () => reject(new TypeError('Failed to fetch')); }),
+    );
+    const dialog = await openRevoke();
+    confirm(dialog);
+    await expectErrorInside('Connessione non riuscita. Riprova.');
+
+    confirm(dialog);
+    await waitFor(() => expect(alertText()).toBe(''));
+    await act(async () => { fail(); });
+    await expectErrorInside('Connessione non riuscita. Riprova.');
+  });
+
+  it('seconda conferma riuscita: la finestra si chiude e la riuscita esce nella notifica', async () => {
+    await mountWithRevokeAnswers(
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      () => Promise.resolve(json({ success: true, deleted_stats: 3 })),
+    );
+    const dialog = await openRevoke();
+    confirm(dialog);
+    await expectErrorInside('Connessione non riuscita. Riprova.');
+    confirm(dialog);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('Consenso revocato: le tue misure corporee sono state cancellate')).toBeTruthy();
+    expect(screen.getByLabelText('Consenso al trattamento delle misure corporee').checked).toBe(false);
+  });
+
+  it('chiusa dopo un errore e riaperta: l\'errore vecchio non c\'è più', async () => {
+    await revokeWith(() => Promise.reject(new TypeError('Failed to fetch')));
+    await expectErrorInside('Connessione non riuscita. Riprova.');
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await openRevoke();
+    expect(alertText()).toBe('');
   });
 
   // Senza il consenso, l'interruttore lo concede subito (nessuna finestra): è l'altra riga di ConsentCard che mostra l'errore
@@ -293,5 +357,85 @@ describe('consenso alle misure: errore della richiesta', () => {
     fireEvent.click(toggle);
     expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
     expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+});
+
+describe('«Scarica prima i miei dati» dentro la finestra di revoca', () => {
+  const open = async () => {
+    await mount();
+    await waitFor(() => expect(screen.getByLabelText('Consenso al trattamento delle misure corporee').checked).toBe(true));
+    fireEvent.click(screen.getByLabelText('Consenso al trattamento delle misure corporee'));
+    return within(await screen.findByRole('dialog'));
+  };
+  const download = (dialog) => fireEvent.click(dialog.getByRole('button', { name: 'Scarica prima i miei dati' }));
+  const regions = () => {
+    const dialog = within(screen.getByRole('dialog'));
+    return { status: dialog.getByRole('status').textContent, alert: dialog.getByRole('alert').textContent };
+  };
+  // L'esportazione parte da user/export.php: `failure` la fa fallire, senza la riesce
+  const exportAnswers = (...answers) => {
+    const original = fetch.getMockImplementation();
+    fetch.mockImplementation((url, init) => (String(url).includes('user/export.php') ? answers.shift()() : original(url, init)));
+  };
+  const ok = () => Promise.resolve(json({ success: true, id: 1 }));
+  const down = () => Promise.reject(new TypeError('Failed to fetch'));
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('la riuscita si legge dentro la finestra (regione status), non nella notifica della pagina', async () => {
+    const dialog = await open();
+    download(dialog);
+    await waitFor(() => expect(regions().status).toBe('Download completato con successo'));
+    expect(regions().alert).toBe('');
+    expect(screen.getAllByText('Download completato con successo')).toHaveLength(1);
+  });
+
+  it('l\'errore si legge dentro la finestra (regione alert), non nella notifica della pagina', async () => {
+    exportAnswers(down);
+    const dialog = await open();
+    download(dialog);
+    await expectErrorInside('Errore nell\'esportazione dei dati');
+    expect(regions().status).toBe('');
+  });
+
+  it('un secondo scaricamento svuota l\'esito di prima', async () => {
+    exportAnswers(down, ok);
+    const dialog = await open();
+    download(dialog);
+    await expectErrorInside('Errore nell\'esportazione dei dati');
+    download(dialog);
+    await waitFor(() => expect(regions()).toEqual({ status: 'Download completato con successo', alert: '' }));
+  });
+
+  it('chiusa e riaperta: l\'esito vecchio non c\'è più', async () => {
+    const dialog = await open();
+    download(dialog);
+    await waitFor(() => expect(regions().status).toBe('Download completato con successo'));
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByLabelText('Consenso al trattamento delle misure corporee'));
+    await screen.findByRole('dialog');
+    expect(regions()).toEqual({ status: '', alert: '' });
+  });
+
+  it('lo stesso scaricamento fuori dalla finestra (card «Esporta i tuoi dati») resta nella notifica della pagina', async () => {
+    await mount();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Esporta' })[0]);
+    expect(await screen.findByText('Download completato con successo')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('e il suo errore, fuori dalla finestra, resta nella notifica della pagina', async () => {
+    await mount();
+    exportAnswers(down);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Esporta' })[0]);
+    expect(await screen.findByText('Errore nell\'esportazione dei dati')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
