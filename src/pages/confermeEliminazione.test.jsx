@@ -23,6 +23,20 @@ describe('conferme di eliminazione', () => {
     expectDestructiveConfirm('Gli esercizi di questo giorno verranno eliminati. L\'azione è irreversibile.', 'Elimina', COLORS);
   });
 
+  // React segnala ogni avviso di annidamento una volta sola per file: questo test sta prima di quello che monta lo stesso
+  // dialog, altrimenti l'avviso sarebbe già uscito.
+  it('esercizio: HTML valido, nessun avviso in console e nessun div dentro un p', () => {
+    const errori = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mount(<DeleteExerciseDialog open target={{ dayId: 1, exercise: { id: 2, name: 'Panca' } }} onClose={noop} onDelete={noop} />);
+    expect(errori).not.toHaveBeenCalled();
+    errori.mockRestore();
+    expect(document.querySelectorAll('p div')).toHaveLength(0);
+    // Il lettore di schermo continua a leggere testo e nome dalla descrizione
+    const descrizione = document.getElementById('alert-dialog-description');
+    expect(descrizione.textContent).toContain('Sei sicuro di voler eliminare questo esercizio?');
+    expect(descrizione.textContent).toContain('Panca');
+  });
+
   it('esercizio', () => {
     mount(<DeleteExerciseDialog open target={{ dayId: 1, exercise: { id: 2, name: 'Panca' } }} onClose={noop} onDelete={noop} />);
     expectDestructiveConfirm('Sei sicuro di voler eliminare questo esercizio? L\'azione è irreversibile.', 'Elimina', COLORS);

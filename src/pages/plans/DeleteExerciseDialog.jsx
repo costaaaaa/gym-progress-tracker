@@ -35,7 +35,7 @@ const DeleteExerciseDialog = ({ open, target, onClose, onDelete }) => {
     >
       <DialogTitleWithClose id="alert-dialog-title" onClose={onClose} blocked={deleteExerciseLoading}>{t('plans.delete_exercise.title')}</DialogTitleWithClose>
       <DialogContent>
-        <DialogContentText id="alert-dialog-description" sx={{ color: 'text.primary' }}>
+        <DialogContentText id="alert-dialog-description" sx={{ color: 'text.primary' }} component="div">
           {t('plans.delete_exercise.text')}
           {exercise && (
             <Box sx={{ mt: 2, fontWeight: 'bold' }}>
