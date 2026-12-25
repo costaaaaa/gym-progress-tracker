@@ -86,12 +86,15 @@ check('l\'account e i dati ci sono ancora', userExists($u) && planRows($u) === 5
 
 echo "Password giusta, ma il database rifiuta l'eliminazione\n";
 $u = newUser('daDbError');
+// Un tentativo sbagliato prima: il contatore parte da 1, così «fermo» non può essere un contatore azzerato
+deleteAccount($u, 'Sbagliata!2026');
+check('prima dell\'errore il contatore è a 1', attempts($u) === 1, 'tentativi ' . attempts($u));
 $conn->exec("CREATE TRIGGER " . TRIGGER . " BEFORE DELETE ON gym_users FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'eliminazione bloccata dal test'");
 [$code, $res] = deleteAccount($u, PW);
 check('500 con il testo di errore del server, non «Password non corretta»', $code === 500 && ($res['success'] ?? null) === false
     && ($res['message'] ?? '') === 'Errore interno del server.', "codice $code: " . json_encode($res));
-check('nessun tentativo contato: la password era giusta', attempts($u) === 0, 'tentativi ' . attempts($u));
-check('l\'account e i dati ci sono ancora (nessuna transazione rimasta a metà)', userExists($u) && planRows($u) === 5, 'righe ' . planRows($u));
+check('nessun tentativo contato e contatore non azzerato: la password era giusta', attempts($u) === 1, 'tentativi ' . attempts($u));
+check('l\'account e i dati ci sono ancora (nessuna eliminazione parziale)', userExists($u) && planRows($u) === 5, 'righe ' . planRows($u));
 check('l\'errore è nel log del server', str_contains((string) @file_get_contents(LOG_A), 'eliminazione bloccata dal test'), '');
 
 echo "Tolto l'errore, la stessa richiesta elimina l'account\n";
