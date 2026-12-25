@@ -66,6 +66,29 @@ describe('finestre di Account: il testo si spezza e i pulsanti vanno a capo', ()
     fireEvent.click(toggle);
     expect(dialogReflows({ grown: true })).toBe(true);
   });
+
+  // L'esito dello scaricamento sta nella finestra (regione status) e ne segue le regole: il testo si spezza, i pulsanti vanno a capo
+  it('revoca del consenso con l\'esito dello scaricamento dentro la finestra', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({ success: true }) })));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    try {
+      render(inTheme(<ConsentCard username="mario" notify={noop} />));
+      const toggle = screen.getByRole('checkbox');
+      await waitFor(() => expect(toggle.disabled).toBe(false));
+      fireEvent.click(toggle);
+      fireEvent.click(screen.getByRole('button', { name: 'Scarica prima i miei dati' }));
+      await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Download completato con successo'));
+      expect(screen.getByRole('dialog').contains(screen.getByRole('status'))).toBe(true);
+      expect(dialogReflows({ grown: true })).toBe(true);
+    } finally {
+      delete URL.createObjectURL;
+      delete URL.revokeObjectURL;
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
 });
 
 describe('righe di Account: il testo si spezza', () => {

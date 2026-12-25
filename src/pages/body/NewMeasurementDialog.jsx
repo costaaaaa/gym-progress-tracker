@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Button, Dialog, DialogActions, DialogContent, Grid, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { format, isValid } from 'date-fns';
+import ButtonSpinner from '../../components/ButtonSpinner';
 import DialogTitleWithClose from '../../components/DialogTitleWithClose';
+import SettingOutcome from '../../components/SettingOutcome';
 import LabeledDatePicker from '../../components/LabeledDatePicker';
 import DateLocalization from '../../i18n/DateLocalization';
 import { formatNumber } from '../../i18n/format';
@@ -34,19 +36,31 @@ const emptyForm = () => ({
 });
 
 // Finestra «Nuova misurazione»: i campi, la validazione e gli errori sotto ogni campo. `save` è quello di useBodyStats;
-// `onNotify(message, severity)` porta alla pagina l'esito che non riguarda un campo. Il testo scritto resta se si chiude senza salvare.
+// `onNotify(message, severity)` porta alla pagina la riuscita. Gli errori che non riguardano un campo (rete assente, richiesta
+// fallita, rifiuto senza campo) si leggono qui dentro, in una regione `alert` sotto i campi: con la finestra aperta il resto della
+// pagina è nascosto ai lettori di schermo, la notifica della pagina non verrebbe letta. L'errore si svuota a ogni invio, anche se
+// la validazione lo ferma (uno uguale al precedente viene riletto), e a ogni apertura. Con il salvataggio in corso i comandi sono
+// bloccati, come in «Modifica scheda»: la X (aria-disabled), Esc e lo sfondo non chiudono, «Annulla» e «Salva» sono spenti (con la
+// rotellina e «Salvataggio...»); i campi restano scrivibili. Così l'errore non arriva a finestra chiusa o riaperta e un secondo
+// tocco non manda un'altra richiesta. Il testo scritto resta se si chiude senza salvare.
 const NewMeasurementDialog = ({ open, onClose, save, onNotify, weightUnit }) => {
   const { t } = useTranslation();
   const [formData, setFormData] = useState(emptyForm);
   // Messaggio d'errore sotto ogni campo sbagliato; il focus va sul primo
   const [fieldErrors, setFieldErrors] = useState({});
+  // Errore della richiesta che non riguarda un campo, e salvataggio in corso
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const { fieldRef, focusField } = useFocusField();
 
   // Ogni apertura riparte senza errori (si azzera nello stesso render in cui la finestra si apre)
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setFieldErrors({});
+    if (open) {
+      setFieldErrors({});
+      setError('');
+    }
   }
 
   // Proprietà comuni dei sette campi numerici del modulo; l'errore passa da error + helperText (aria-describedby)
@@ -86,6 +100,7 @@ const NewMeasurementDialog = ({ open, onClose, save, onNotify, weightUnit }) => 
   };
 
   const handleSubmit = async () => {
+    setError('');
     const errors = {};
     // Data cancellata o incompleta (si digita con il puntatore preciso): arriva null o una data non valida
     if (!isValid(formData.date)) errors.date = t('body.error.date');
@@ -99,36 +114,41 @@ const NewMeasurementDialog = ({ open, onClose, save, onNotify, weightUnit }) => 
       showFieldErrors(errors);
       return;
     }
-    const result = await save({
-      ...formData,
-      date: format(formData.date, 'yyyy-MM-dd'),
-      weight: base.weight || null,
-      body_fat_percentage: formData.body_fat_percentage || null,
-      muscle_mass_percentage: formData.muscle_mass_percentage || null,
-      chest_size: base.chest_size || null,
-      arm_size: base.arm_size || null,
-      waist_size: base.waist_size || null,
-      leg_size: base.leg_size || null,
-    });
-    if (result.ok) {
-      onNotify(t('body.saved'), 'success');
-      onClose();
-      setFormData(emptyForm());
-    } else if (result.connection) {
-      onNotify(t('body.error.connection'), 'error');
-    } else if (result.error) {
-      onNotify(requestErrorText(result.error, t, t('body.error.save')), 'error');
-    } else if (BODY_LIMITS[result.field]) {
-      // Con "max" il testo è quello del client (uguale a quello prima dell'invio); il messaggio del server resta il ripiego
-      showFieldErrors({ [result.field]: Number.isFinite(result.max) ? t('body.error.range', { max: rangeMax(result.field, result.max) }) : result.message });
-    } else {
-      onNotify(result.message || t('body.error.save'), 'error');
+    setSaving(true);
+    try {
+      const result = await save({
+        ...formData,
+        date: format(formData.date, 'yyyy-MM-dd'),
+        weight: base.weight || null,
+        body_fat_percentage: formData.body_fat_percentage || null,
+        muscle_mass_percentage: formData.muscle_mass_percentage || null,
+        chest_size: base.chest_size || null,
+        arm_size: base.arm_size || null,
+        waist_size: base.waist_size || null,
+        leg_size: base.leg_size || null,
+      });
+      if (result.ok) {
+        onNotify(t('body.saved'), 'success');
+        onClose();
+        setFormData(emptyForm());
+      } else if (result.connection) {
+        setError(t('body.error.connection'));
+      } else if (result.error) {
+        setError(requestErrorText(result.error, t, t('body.error.save')));
+      } else if (BODY_LIMITS[result.field]) {
+        // Con "max" il testo è quello del client (uguale a quello prima dell'invio); il messaggio del server resta il ripiego
+        showFieldErrors({ [result.field]: Number.isFinite(result.max) ? t('body.error.range', { max: rangeMax(result.field, result.max) }) : result.message });
+      } else {
+        setError(result.message || t('body.error.save'));
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-      <DialogTitleWithClose onClose={onClose} sx={{ fontWeight: 700 }}>{t('body.dialog_title')}</DialogTitleWithClose>
+    <Dialog open={open} onClose={() => !saving && onClose()} maxWidth="sm" fullWidth PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+      <DialogTitleWithClose onClose={onClose} blocked={saving} sx={{ fontWeight: 700 }}>{t('body.dialog_title')}</DialogTitleWithClose>
       <DialogContent dividers>
         <DateLocalization>
           <LabeledDatePicker
@@ -163,11 +183,12 @@ const NewMeasurementDialog = ({ open, onClose, save, onNotify, weightUnit }) => 
             <TextField {...numberField('leg_size', 'body.field.leg')} />
           </Grid>
         </Grid>
+        <SettingOutcome error={error} />
       </DialogContent>
       <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
-        <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" onClick={handleSubmit}>
-          {t('common.save')}
+        <Button onClick={onClose} disabled={saving}>{t('common.cancel')}</Button>
+        <Button variant="contained" onClick={handleSubmit} disabled={saving} startIcon={saving ? <ButtonSpinner /> : null}>
+          {saving ? t('body.saving') : t('common.save')}
         </Button>
       </DialogActions>
     </Dialog>
