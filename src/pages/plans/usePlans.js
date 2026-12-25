@@ -67,8 +67,8 @@ const withDaysInOrder = (plans, planId, ordered) => plans.map((plan) => {
 // Schede, piano e limiti dell'utente, e i comandi che li cambiano. Ogni comando manda la richiesta, mostra
 // l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, renameDay, moveDay, moveExercise, addExercise e deleteExercise
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
-// updateExercise non restituisce nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
-// Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
+// updateExercise non restituisce nulla. `plansLoaded` diventa vero alla prima lettura riuscita e non superata.
+// Se la prima lettura (non superata) fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
 // `reloadPlans` la rifà; una rilettura che fallisce dopo dati già letti lascia i dati e, per rete assente, tempo scaduto o
 // risposta illeggibile, avvisa con la notifica (non se nel frattempo è partita un'altra rilettura: decide quella); un errore
 // leggibile del server senza `records` resta in silenzio, come prima.
@@ -146,7 +146,7 @@ export default function usePlans() {
         setWorkoutPlans(activeFirst(data.records));
         plansLoadedRef.current = true;
         setPlansLoaded(true);
-        // Una lettura riuscita chiude l'errore di una precedente, anche se non parte da «Riprova» (StrictMode, azioni che rileggono)
+        // Una lettura riuscita chiude l'errore di una precedente, anche se non parte da «Riprova» (azioni che rileggono)
         setPlansError(null);
       } else if (!plansLoadedRef.current) {
         // Un errore del server senza `records` è una lettura fallita come le altre: il suo messaggio, se c'è
@@ -600,7 +600,7 @@ export default function usePlans() {
   };
 
   // Sposta un esercizio di un posto nel giorno, `direction` è 'up' o 'down'. Risolve true se il server ha spostato l'esercizio
-  // (e le schede sono già riscritte dalla rilettura), false se no: primo che va su o ultimo che va giù (nessuna richiesta),
+  // (e la sua rilettura è finita: scritta, oppure scartata perché superata o caduta), false se no: primo che va su o ultimo che va giù (nessuna richiesta),
   // rifiuto del server, rete assente. Come moveDay, la pagina non la lancia due volte insieme (useMoveOnce).
   // Riceve il giorno intero e non il suo id perché servono i suoi esercizi per riconoscere il primo e l'ultimo.
   const moveExercise = async (day, exercise, direction) => {

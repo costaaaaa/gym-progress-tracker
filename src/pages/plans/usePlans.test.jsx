@@ -1347,6 +1347,28 @@ describe('riletture superate da un\'azione più recente', () => {
     await older.done;
   });
 
+  it('un tentativo ritardato di rereadAfterUpdate, partito prima di una fetchWorkoutPlans, non la supera: il suo risultato vecchio non va a schermo', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reads = heldReads();
+    const hook = await withPlans();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const exercise = start.days[0].exercises[0];
+    await act(async () => { hook.result.current.updateExercise({ dayId: 71, exercise }, { plannedSets: sets, rest: '90', notes: '' }, () => {}); });
+    // la prima rilettura cade, il tentativo si ripete dopo 2 secondi (reads[2], in sospeso)
+    await act(async () => { reads[1].reject(new TypeError('Failed to fetch')); });
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(reads).toHaveLength(3);
+    // parte una fetchWorkoutPlans (reads[3]) e arriva prima del tentativo, con l'esercizio aggiunto
+    await act(async () => { hook.result.current.addExercise(71, { id: 5, planned_sets: sets, rest: '60', notes: '' }); });
+    expect(reads).toHaveLength(4);
+    const added = { ...start, days: [{ ...start.days[0], exercises: [...start.days[0].exercises, exerciseOf(5, 'Squat')] }, dayOf(2), dayOf(3)] };
+    await act(async () => { reads[3].resolve(json({ records: [added] })); });
+    // il tentativo ritardato arriva dopo, con la modifica ma senza l'esercizio aggiunto
+    const edited = { ...start, days: [{ ...start.days[0], exercises: [{ ...exercise, rest: 90 }, start.days[0].exercises[1]] }, dayOf(2), dayOf(3)] };
+    await act(async () => { reads[2].resolve(json({ records: [edited] })); });
+    expect(hook.result.current.workoutPlans).toEqual([added]);
+  });
+
   it('smontato l\'hook con una rilettura in volo: all\'arrivo non scrive niente e non lascia errori in console', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     const reads = heldReads();
