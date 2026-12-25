@@ -31,8 +31,8 @@ const Plans = () => {
 
   // Creata la scheda si va alla sua pagina con «Modifica» già acceso, per aggiungere subito gli esercizi; l'avviso
   // di riuscita va con lei, perché questa schermata si smonta
-  const handleCreate = async (values, numDays) => {
-    const id = await createPlan(values, numDays);
+  const handleCreate = async (values, numDays, onError) => {
+    const id = await createPlan(values, numDays, onError);
     if (id === null) return false;
     navigate(`/schede/${id}`, { state: { edit: true, notice: t('plans.msg.created') } });
     return true;

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { expect } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import { BottomBarContext } from '../hooks/useBottomBarVisible';
 import { BAR_HEIGHT } from '../components/Layout/barMetrics';
 
@@ -15,6 +15,16 @@ export const notJson = (status = 504) => ({ ok: status < 400, status, json: () =
 export const expectNoNestedContainer = () => expect(document.querySelector('.MuiContainer-root')).toBeNull();
 
 export const colorOf = (el) => getComputedStyle(el).color;
+
+// L'errore di una richiesta partita da una finestra si legge dentro la finestra: la regione `alert` della finestra (cercata senza
+// `hidden`, come fa un lettore di schermo con la finestra aperta) ha il testo, e fuori non ce n'è uno uguale (la notifica
+// della pagina non si è aperta). Ritorna la finestra.
+export const expectErrorInside = async (text) => {
+  const dialog = screen.getByRole('dialog');
+  await waitFor(() => expect(within(dialog).getByRole('alert').textContent).toBe(text));
+  expect(screen.getAllByText(text)).toHaveLength(1);
+  return dialog;
+};
 
 // Una riga di titolo di pagina occupa 44 px (come pulsanti e freccia), con il testo al centro: interlinea più lo stesso
 // spazio sopra e sotto. Così il titolo parte alla stessa altezza in ogni pagina, con o senza pulsante o freccia sulla riga.

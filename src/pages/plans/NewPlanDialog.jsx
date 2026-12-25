@@ -5,13 +5,17 @@ import {
 import { useTranslation } from 'react-i18next';
 import LockedRow from '../../components/LockedRow';
 import DialogTitleWithClose from '../../components/DialogTitleWithClose';
+import SettingOutcome from '../../components/SettingOutcome';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../../theme/dialogActionsWrap';
 import WrapPlaceholderField from '../../components/WrapPlaceholderField';
 
 const MAX_DAY_OPTIONS = 7; // giorni offerti al massimo nella nuova scheda
 
-// «Nuova scheda». `onCreate(valori, giorni)` restituisce true se la scheda è stata creata: allora il dialog si
-// chiude e riparte vuoto. `dayLimit` è il tetto di giorni per scheda dell'account (null se non si conosce).
+// «Nuova scheda». `onCreate(valori, giorni, onError)` restituisce true se la scheda è stata creata: allora il dialog si
+// chiude e riparte vuoto; se no resta aperto, con quello che si è scritto, e l'errore si legge qui dentro (regione `alert`
+// sotto i campi: con la finestra aperta il resto della pagina è nascosto ai lettori di schermo, la notifica della pagina non
+// verrebbe letta). L'errore si svuota a ogni invio, prima della richiesta (uno uguale al precedente viene riletto), e a ogni
+// apertura. `dayLimit` è il tetto di giorni per scheda dell'account (null se non si conosce).
 const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
   const { t } = useTranslation();
   const [newPlan, setNewPlan] = useState({
@@ -19,10 +23,19 @@ const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
     description: ''
   });
   const [numDays, setNumDays] = useState(1);
+  const [error, setError] = useState('');
   const maxDays = Math.min(MAX_DAY_OPTIONS, dayLimit ?? MAX_DAY_OPTIONS);
 
+  // A ogni apertura l'errore di prima non resta, durante il render e non in un effetto
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setError('');
+  }
+
   const handleCreate = async () => {
-    if (await onCreate(newPlan, numDays)) {
+    setError('');
+    if (await onCreate(newPlan, numDays, setError)) {
       onClose();
       setNewPlan({
         name: '',
@@ -74,6 +87,7 @@ const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
             <LockedRow sx={{ mb: 0 }}>{t('plans.locked_days', { max: maxDays })}</LockedRow>
           )}
         </Box>
+        <SettingOutcome error={error} />
       </DialogContent>
       <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>

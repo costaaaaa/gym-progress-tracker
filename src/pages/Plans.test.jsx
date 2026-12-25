@@ -7,7 +7,7 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Plans from './Plans';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { pseudoRulesOf } from '../test/containerCss';
-import { json, expectNoNestedContainer, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../test/dom';
+import { json, expectErrorInside, expectNoNestedContainer, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../test/dom';
 import { plannedSets, times } from '../test/plannedSets';
 import { unnamedControls } from '../test/accessibleNames';
 import i18n from '../i18n';
@@ -298,15 +298,17 @@ describe('nuova scheda', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('con la rete assente la finestra resta aperta, con l\'avviso, e riprovando parte una sola richiesta per volta', async () => {
+  it('con la rete assente la finestra resta aperta, con l\'errore al suo interno, e riprovando parte una sola richiesta per volta', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await mount([mk(1)]);
     handlers['create_plan.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
     const dialog = await openNew();
     fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
-    expect(await screen.findByText('Connessione non riuscita. Riprova.')).toBeTruthy();
+    await expectErrorInside('Connessione non riuscita. Riprova.');
     expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(within(dialog).getByLabelText('Nome scheda').value).toBe('Nuova');
+    expect(within(dialog).getByRole('button', { name: 'Crea' }).disabled).toBe(false);
     expect(screen.queryByTestId('pagina')).toBeNull();
     expect(calls('create_plan.php')).toHaveLength(1);
     handlers['create_plan.php'] = () => json({ plan: { id: 9 }, days: [] }, 201);
@@ -316,24 +318,72 @@ describe('nuova scheda', () => {
     expect(calls('create_days.php')).toHaveLength(0);
   });
 
-  it('se il tetto dei giorni rifiuta la richiesta si resta sull\'elenco, con il testo del server', async () => {
+  it('se il tetto dei giorni rifiuta la richiesta si resta sull\'elenco, con il testo del server dentro la finestra', async () => {
     await mount([mk(1)]);
     handlers['create_plan.php'] = () => json({ success: false, code: 'too_many_days', message: 'Troppi giorni' }, 409);
     const dialog = await openNew();
     fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
-    expect(await screen.findByText('Troppi giorni')).toBeTruthy();
+    await expectErrorInside('Troppi giorni');
+    expect(screen.getByRole('dialog')).toBe(dialog);
     expect(screen.queryByTestId('pagina')).toBeNull();
   });
 
-  it('se la scheda non si crea si resta sull\'elenco, con l\'avviso', async () => {
+  it('se la scheda non si crea si resta sull\'elenco, con l\'errore dentro la finestra', async () => {
     await mount([mk(1)]);
     handlers['create_plan.php'] = () => json({ message: 'Limite raggiunto' }, 403);
     const dialog = await openNew();
     fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
-    expect(await screen.findByText('Limite raggiunto')).toBeTruthy();
+    await expectErrorInside('Limite raggiunto');
+    expect(screen.getByRole('dialog')).toBe(dialog);
     expect(screen.queryByTestId('pagina')).toBeNull();
+  });
+
+  describe('l\'errore della richiesta dentro la finestra', () => {
+    const fill = (dialog) => fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
+    const create = (dialog) => fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
+    afterEach(() => vi.restoreAllMocks());
+
+    it('senza errore la regione c\'è, dentro la finestra, ed è vuota', async () => {
+      await mount([mk(1)]);
+      const dialog = await openNew();
+      expect(within(dialog).getByRole('alert').textContent).toBe('');
+    });
+
+    it('a ogni invio l\'errore si svuota prima della richiesta; se il secondo riesce si va alla pagina della scheda', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([mk(1)]);
+      handlers['create_plan.php'] = () => json({ message: 'Limite raggiunto' }, 403);
+      const dialog = await openNew();
+      fill(dialog);
+      create(dialog);
+      await expectErrorInside('Limite raggiunto');
+      let answer;
+      handlers['create_plan.php'] = () => new Promise((resolve) => { answer = () => resolve(json({ message: 'Limite raggiunto' }, 403)); });
+      create(dialog);
+      await waitFor(() => expect(calls('create_plan.php')).toHaveLength(2));
+      expect(within(dialog).getByRole('alert').textContent).toBe('');
+      await act(async () => { answer(); });
+      await expectErrorInside('Limite raggiunto');
+      handlers['create_plan.php'] = () => json({ plan: { id: 9 }, days: [] }, 201);
+      create(dialog);
+      expect((await screen.findByTestId('pagina')).textContent).toContain('/schede/9');
+    });
+
+    it('chiusa dopo un errore e riaperta la finestra non ha più l\'errore di prima', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([mk(1)]);
+      handlers['create_plan.php'] = () => json({ message: 'Limite raggiunto' }, 403);
+      const dialog = await openNew();
+      fill(dialog);
+      create(dialog);
+      await expectErrorInside('Limite raggiunto');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const reopened = await openNew();
+      expect(within(reopened).getByRole('alert').textContent).toBe('');
+    });
   });
 
   it('il selettore dei giorni si ferma al limite del piano Gratis e mostra la riga con lucchetto', async () => {
