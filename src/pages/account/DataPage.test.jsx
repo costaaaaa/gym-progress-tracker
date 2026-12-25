@@ -404,12 +404,16 @@ describe('«Scarica prima i miei dati» dentro la finestra di revoca', () => {
     expect(regions().status).toBe('');
   });
 
-  it('un secondo scaricamento svuota l\'esito di prima', async () => {
-    exportAnswers(down, ok);
+  // Il secondo scaricamento resta in sospeso: l'esito di prima sparisce quando parte, non quando arriva il nuovo
+  it('un secondo scaricamento svuota l\'esito di prima appena parte', async () => {
+    let finish;
+    exportAnswers(down, () => new Promise((resolve) => { finish = () => resolve(json({ success: true, id: 1 })); }));
     const dialog = await open();
     download(dialog);
     await expectErrorInside('Errore nell\'esportazione dei dati');
     download(dialog);
+    await waitFor(() => expect(regions()).toEqual({ status: '', alert: '' }));
+    await act(async () => { finish(); });
     await waitFor(() => expect(regions()).toEqual({ status: 'Download completato con successo', alert: '' }));
   });
 
