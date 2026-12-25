@@ -469,6 +469,76 @@ describe('createPlan', () => {
     expect(id).toBeNull();
     expect(result.current.snackbar.message).toBe('Una scheda può avere al massimo 4 giorni.');
   });
+
+  // Chi la chiama da una finestra passa `onError`: il testo va alla finestra (che lo legge al proprio interno), non alla notifica della pagina
+  it.each([
+    ['rete assente', () => Promise.reject(new TypeError('Failed to fetch')), 'Connessione non riuscita. Riprova.'],
+    ['tetto (409)', () => json({ success: false, code: 'too_many_days', message: 'Una scheda può avere al massimo 4 giorni.' }, 409), 'Una scheda può avere al massimo 4 giorni.'],
+    ['errore senza testo', () => json({}, 500), 'Errore nella creazione della scheda'],
+  ])('con onError (%s): il testo va a onError, la notifica non si apre, null', async (_name, response, text) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', answer(response));
+    const { result } = await mounted();
+    const onError = vi.fn();
+    let id;
+    await act(async () => { id = await result.current.createPlan({ name: 'A', description: '' }, 2, onError); });
+    expect(id).toBeNull();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(text);
+    expect(result.current.snackbar.open).toBe(false);
+  });
+
+  it('con onError, a creazione riuscita onError non parte', async () => {
+    vi.stubGlobal('fetch', answer(() => json({ plan: { id: 9 }, days: [] }, 201)));
+    const { result } = await mounted();
+    const onError = vi.fn();
+    await act(async () => { await result.current.createPlan({ name: 'A', description: '' }, 2, onError); });
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.snackbar.open).toBe(false);
+  });
+});
+
+describe('updatePlan: l\'errore di una finestra', () => {
+  const answer = (updateResponse) => vi.fn((url) => Promise.resolve(
+    String(url).includes('update_plan.php') ? updateResponse() : json({ records: [] }),
+  ));
+  const plan = { id: 1, is_active: 0 };
+
+  it.each([
+    ['rete assente', () => Promise.reject(new TypeError('Failed to fetch')), 'Connessione non riuscita. Riprova.'],
+    ['rifiuto del server (409)', () => json({ success: false, message: 'Scheda in sola lettura.' }, 409), 'Scheda in sola lettura.'],
+    ['errore senza testo', () => json({}, 500), 'Errore nell\'aggiornamento della scheda'],
+  ])('con onError (%s): il testo va a onError, la notifica non si apre, false', async (_name, response, text) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', answer(response));
+    const { result } = await mounted();
+    const onError = vi.fn();
+    let ok;
+    await act(async () => { ok = await result.current.updatePlan(plan, { name: 'A', description: '' }, onError); });
+    expect(ok).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(text);
+    expect(result.current.snackbar.open).toBe(false);
+  });
+
+  it('con onError, a salvataggio riuscito onError non parte e la riuscita esce nella notifica', async () => {
+    vi.stubGlobal('fetch', answer(() => json({ success: true })));
+    const { result } = await mounted();
+    const onError = vi.fn();
+    let ok;
+    await act(async () => { ok = await result.current.updatePlan(plan, { name: 'A', description: '' }, onError); });
+    expect(ok).toBe(true);
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.snackbar).toMatchObject({ open: true, severity: 'success', message: 'Scheda aggiornata con successo' });
+  });
+
+  it('senza onError l\'errore esce nella notifica, come prima', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', answer(() => json({ success: false, message: 'Scheda in sola lettura.' }, 409)));
+    const { result } = await mounted();
+    await act(async () => { await result.current.updatePlan(plan, { name: 'A', description: '' }); });
+    expect(result.current.snackbar).toMatchObject({ open: true, severity: 'error', message: 'Scheda in sola lettura.' });
+  });
 });
 
 describe('plansLoaded', () => {
@@ -735,6 +805,34 @@ describe('addDay', () => {
     expect(result.current.workoutPlans[0].days).toHaveLength(2);
     expect(callsTo('read_plans.php')).toHaveLength(1);
   });
+
+  // Dalla finestra della scelta sull'obiettivo si passa `onError`: il testo va lì, non alla notifica della pagina
+  it.each([
+    ['rete assente', () => Promise.reject(new TypeError('Failed to fetch')), 'Connessione non riuscita. Riprova.'],
+    ['409', () => json({ success: false, code: 'too_many_days', message: 'Una scheda può avere al massimo 4 giorni.' }, 409), 'Una scheda può avere al massimo 4 giorni.'],
+    ['errore senza testo', () => json({}, 500), 'Errore nell\'aggiunta del giorno'],
+  ])('con onError (%s): il testo va a onError, la notifica non si apre, false e nessun giorno', async (_name, create, text) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ create });
+    const { result } = await withPlans();
+    const onError = vi.fn();
+    let ok;
+    await act(async () => { ok = await result.current.addDay(plan, { keepGoal: true, showGoal: true, onError }); });
+    expect(ok).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(text);
+    expect(result.current.snackbar.open).toBe(false);
+    expect(result.current.workoutPlans[0].days).toHaveLength(2);
+  });
+
+  it('con onError, ad aggiunta riuscita onError non parte e la riuscita esce nella notifica', async () => {
+    world();
+    const { result } = await withPlans();
+    const onError = vi.fn();
+    await act(async () => { await result.current.addDay(plan, { onError }); });
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.snackbar).toMatchObject({ open: true, severity: 'success', message: 'Giorno aggiunto.' });
+  });
 });
 
 describe('renameDay e la rilettura silenziosa dopo la rinomina e dopo l\'aggiunta di un giorno', () => {
@@ -930,6 +1028,35 @@ describe('renameDay e la rilettura silenziosa dopo la rinomina e dopo l\'aggiunt
     expect(ok).toBe(false);
     expect(result.current.snackbar).toMatchObject({ severity: 'error', message: 'Il server non risponde. Riprova tra poco.' });
     expect(names(result)).toEqual(['Giorno 1', 'Giorno 2']);
+  });
+
+  // Dalla finestra «Rinomina giorno» si passa `onError`: il testo va lì, non alla notifica della pagina
+  it.each([
+    ['rete assente', () => Promise.reject(new TypeError('Failed to fetch')), 'Connessione non riuscita. Riprova.'],
+    ['409', () => json({ success: false, code: 'plan_read_only', message: 'Scheda in sola lettura.' }, 409), 'Scheda in sola lettura.'],
+    ['risposta che non è JSON', () => notJson(504), 'Il server non risponde. Riprova tra poco.'],
+    ['errore senza testo', () => json({}, 500), 'Errore nella rinomina del giorno'],
+  ])('con onError (%s): il testo va a onError, la notifica non si apre, false, il nome resta', async (_name, update, text) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    world({ update });
+    const { result } = await withPlans();
+    const onError = vi.fn();
+    let ok;
+    await act(async () => { ok = await result.current.renameDay(plan.days[1], 'Gambe', onError); });
+    expect(ok).toBe(false);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(text);
+    expect(result.current.snackbar.open).toBe(false);
+    expect(names(result)).toEqual(['Giorno 1', 'Giorno 2']);
+  });
+
+  it('con onError, a rinomina riuscita onError non parte e la riuscita esce nella notifica', async () => {
+    world();
+    const { result } = await withPlans();
+    const onError = vi.fn();
+    await act(async () => { await result.current.renameDay(plan.days[1], 'Gambe', onError); });
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.snackbar).toMatchObject({ open: true, severity: 'success', message: 'Giorno rinominato.' });
   });
 });
 
