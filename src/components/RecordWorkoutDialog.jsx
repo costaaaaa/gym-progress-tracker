@@ -305,6 +305,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
                         )}
                       </Box>
                     }
+                    secondaryTypographyProps={{ component: 'div' }}
                   />
                   <Box sx={{ mt: 2 }}>
                     {(workoutData[exercise.id] || []).map((row, setIndex, rows) => (
