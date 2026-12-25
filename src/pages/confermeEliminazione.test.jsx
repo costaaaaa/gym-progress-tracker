@@ -1,7 +1,7 @@
 // Le conferme di un'eliminazione hanno tutte lo stesso aspetto: «Elimina» rosso pieno senza icona e il testo del corpo
 // a 16 px nel colore del testo principale (non grigio). Qui i dialog che si montano da soli; quelli dentro una pagina
 // (gruppo, revoca del consenso) sono provati nei test della loro pagina.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import DeleteDayDialog from './plans/DeleteDayDialog';
@@ -18,28 +18,24 @@ const noop = () => {};
 const mount = (ui) => render(<ThemeModeProvider>{ui}</ThemeModeProvider>);
 
 describe('conferme di eliminazione', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('giorno', () => {
     mount(<DeleteDayDialog day={{ id: 1, name: 'Giorno A' }} features={[]} onClose={noop} onDelete={noop} />);
     expectDestructiveConfirm('Gli esercizi di questo giorno verranno eliminati. L\'azione è irreversibile.', 'Elimina', COLORS);
   });
 
-  // React segnala ogni avviso di annidamento una volta sola per file: questo test sta prima di quello che monta lo stesso
-  // dialog, altrimenti l'avviso sarebbe già uscito.
-  it('esercizio: HTML valido, nessun avviso in console e nessun div dentro un p', () => {
+  it('esercizio', () => {
+    // React avvisa una volta sola per coppia di tag in ogni file di test: la prova che non dipende dall'ordine è il DOM
     const errori = vi.spyOn(console, 'error').mockImplementation(() => {});
     mount(<DeleteExerciseDialog open target={{ dayId: 1, exercise: { id: 2, name: 'Panca' } }} onClose={noop} onDelete={noop} />);
-    expect(errori).not.toHaveBeenCalled();
-    errori.mockRestore();
+    expectDestructiveConfirm('Sei sicuro di voler eliminare questo esercizio? L\'azione è irreversibile.', 'Elimina', COLORS);
     expect(document.querySelectorAll('p div')).toHaveLength(0);
+    expect(errori).not.toHaveBeenCalled();
     // Il lettore di schermo continua a leggere testo e nome dalla descrizione
     const descrizione = document.getElementById('alert-dialog-description');
     expect(descrizione.textContent).toContain('Sei sicuro di voler eliminare questo esercizio?');
     expect(descrizione.textContent).toContain('Panca');
-  });
-
-  it('esercizio', () => {
-    mount(<DeleteExerciseDialog open target={{ dayId: 1, exercise: { id: 2, name: 'Panca' } }} onClose={noop} onDelete={noop} />);
-    expectDestructiveConfirm('Sei sicuro di voler eliminare questo esercizio? L\'azione è irreversibile.', 'Elimina', COLORS);
   });
 
   it('scheda', () => {
