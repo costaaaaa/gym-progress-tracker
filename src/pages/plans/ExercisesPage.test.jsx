@@ -8,6 +8,7 @@ import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { json, expectNoNestedContainer, textsBelow16pxExceptActiveBadge, expectChipOn, expectChipOff } from '../../test/dom';
 import i18n from '../../i18n';
 import { unnamedControls } from '../../test/accessibleNames';
+import { expectActionWrapsBelowText } from '../../test/alertAction';
 
 const rec = (id, name, muscle_group, equipment, over = {}) => ({
   id, name, name_it: name, name_en: null, muscle_group, equipment, is_mine: false, status: 'approved', ...over,
@@ -281,6 +282,11 @@ describe('errore di lettura', () => {
     expect(screen.queryByRole('list')).toBeNull();
     expect(screen.queryByRole('group', { name: 'Gruppo muscolare' })).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('se lo spazio non basta «Riprova» scende sotto il testo (#279)', async () => {
+    await mount(() => Promise.resolve(json({ message: 'Errore nel server' }, 500)));
+    expectActionWrapsBelowText(await screen.findByRole('alert'));
   });
 
   it('connessione caduta: lo stesso avviso, senza messaggio del server', async () => {

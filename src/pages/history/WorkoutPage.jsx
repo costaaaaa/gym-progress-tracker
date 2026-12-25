@@ -21,6 +21,7 @@ import WorkoutDetail from './WorkoutDetail';
 import DeleteWorkoutDialog from './DeleteWorkoutDialog';
 import { durationText, workoutTitle } from './workoutText';
 import { formatVolume } from '../formatVolume';
+import { ALERT_ACTION_SX } from '../../theme/alertAction';
 
 const FULL_DAY = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 const DATE_LOCKED_ID = 'workout-date-locked';
@@ -90,7 +91,7 @@ const WorkoutPage = () => {
             {back}
             <Typography variant="pageTitle" sx={{ flex: 1, minWidth: 0 }}>{t('nav.history')}</Typography>
           </Box>
-          <Alert severity="error" action={<Button color="inherit" onClick={refresh} sx={{ minHeight: 44, fontWeight: 600 }}>{t('history.retry')}</Button>}>
+          <Alert severity="error" sx={ALERT_ACTION_SX} action={<Button color="inherit" onClick={refresh} sx={{ minHeight: 44, fontWeight: 600 }}>{t('history.retry')}</Button>}>
             {t('history.load_error')}
           </Alert>
         </>
