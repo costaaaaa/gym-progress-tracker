@@ -377,7 +377,6 @@ describe('«Scarica prima i miei dati» dentro la finestra di revoca', () => {
     const original = fetch.getMockImplementation();
     fetch.mockImplementation((url, init) => (String(url).includes('user/export.php') ? answers.shift()() : original(url, init)));
   };
-  const ok = () => Promise.resolve(json({ success: true, id: 1 }));
   const down = () => Promise.reject(new TypeError('Failed to fetch'));
 
   beforeEach(() => {
