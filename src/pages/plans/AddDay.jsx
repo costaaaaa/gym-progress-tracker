@@ -7,17 +7,22 @@ import LockedRow from '../../components/LockedRow';
 import { NEUTRAL_OUTLINED } from '../../utils/buttonStyles';
 import AddDayGoalDialog from './AddDayGoalDialog';
 
-// «Aggiungi giorno» in fondo ai giorni di una scheda (con «Modifica» acceso, scheda modificabile): il bottone, la riga
-// del tetto del livello e, sulla scheda attiva con l'obiettivo automatico che cambierebbe, la scelta prima di aggiungere
+// «Aggiungi giorno» in fondo ai giorni di una scheda modificabile: il bottone (solo con «Modifica» acceso, `editing`), la
+// riga del tetto del livello e, sulla scheda attiva con l'obiettivo automatico che cambierebbe, la scelta prima di aggiungere
 // (AddDayGoalDialog). `dayLimit` è il tetto dei giorni dell'account (null se non si conosce: decide il server), `isFree`
 // aggiunge alla riga del tetto il rimando al piano superiore. `readGoalBeforeAddDay(giorni)` e `addDay(scheda, opzioni)`
 // sono quelli di usePlans.
+// Il componente resta montato anche con «Modifica» spento (PlanPage lo monta su ogni scheda non in sola lettura) e fuori
+// dalla modifica non disegna il bottone né la riga del tetto: così spegnere e riaccendere «Modifica» non azzera la guardia,
+// la rotellina né la scelta, e una lettura dell'obiettivo ancora in corso apre la scelta (la finestra, non il bottone)
+// anche se nel frattempo «Modifica» è stato spento. PlanPage lo monta con `key` = id della scheda: cambiando scheda a
+// pagina montata l'istanza è un'altra, e la lettura partita sulla scheda di prima non apre la scelta su quella nuova.
 // Al tetto il bottone non è `disabled` (uscirebbe dal giro della tastiera, e se l'aggiunta porta la scheda al tetto
 // perderebbe il fuoco): ha `aria-disabled`, l'aspetto spento, il tocco non fa niente e `aria-describedby` rimanda alla
 // riga del tetto, come la X delle finestre con la chiusura bloccata. Durante la richiesta resta acceso (tiene il fuoco).
 // La scelta resta in `goalChoice` ancora 200 ms a finestra chiusa, a dissolvenza finita. Il tocco vale una volta finché
 // la lettura o la richiesta sono in corso (`busy` risponde subito, `adding` si vede: la rotellina al posto del «+»).
-const AddDay = ({ plan, dayLimit, isFree, readGoalBeforeAddDay, addDay }) => {
+const AddDay = ({ plan, editing, dayLimit, isFree, readGoalBeforeAddDay, addDay }) => {
   const { t } = useTranslation();
   const [goalChoice, setGoalChoice] = useState(null);
   const [openGoalDialog, setOpenGoalDialog] = useState(false);
@@ -56,29 +61,31 @@ const AddDay = ({ plan, dayLimit, isFree, readGoalBeforeAddDay, addDay }) => {
 
   return (
     <>
-      <Box sx={{ mt: 2.5 }}>
-        <Button
-          variant="outlined"
-          color="inherit"
-          startIcon={adding ? <ButtonSpinner /> : <AddIcon />}
-          onClick={atDayLimit ? undefined : handleAddDay}
-          aria-disabled={atDayLimit || undefined}
-          aria-describedby={atDayLimit ? dayLimitId : undefined}
-          aria-busy={adding || undefined}
-          sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600, '&[aria-disabled="true"]': { opacity: 0.5 } }}
-        >
-          {t('plans.add_day')}
-        </Button>
-        {atDayLimit && (isFree ? (
-          <LockedRow sx={{ mt: 1.5, mb: 0 }}>
-            <span id={dayLimitId}>{t('plans.day_limit', { max: dayLimit })} {t('plans.day_limit_free')}</span>
-          </LockedRow>
-        ) : (
-          <Typography id={dayLimitId} sx={{ mt: 1.5, fontSize: '1rem', color: 'text.secondary', lineHeight: 1.5 }}>
-            {t('plans.day_limit', { max: dayLimit })}
-          </Typography>
-        ))}
-      </Box>
+      {editing && (
+        <Box sx={{ mt: 2.5 }}>
+          <Button
+            variant="outlined"
+            color="inherit"
+            startIcon={adding ? <ButtonSpinner /> : <AddIcon />}
+            onClick={atDayLimit ? undefined : handleAddDay}
+            aria-disabled={atDayLimit || undefined}
+            aria-describedby={atDayLimit ? dayLimitId : undefined}
+            aria-busy={adding || undefined}
+            sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600, '&[aria-disabled="true"]': { opacity: 0.5 } }}
+          >
+            {t('plans.add_day')}
+          </Button>
+          {atDayLimit && (isFree ? (
+            <LockedRow sx={{ mt: 1.5, mb: 0 }}>
+              <span id={dayLimitId}>{t('plans.day_limit', { max: dayLimit })} {t('plans.day_limit_free')}</span>
+            </LockedRow>
+          ) : (
+            <Typography id={dayLimitId} sx={{ mt: 1.5, fontSize: '1rem', color: 'text.secondary', lineHeight: 1.5 }}>
+              {t('plans.day_limit', { max: dayLimit })}
+            </Typography>
+          ))}
+        </Box>
+      )}
 
       <AddDayGoalDialog
         open={openGoalDialog}

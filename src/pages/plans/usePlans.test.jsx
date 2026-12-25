@@ -1147,6 +1147,21 @@ describe('readGoalBeforeAddDay e readGoalBeforeDeleteDay', () => {
     expect(hook.result.current.snackbar).toMatchObject({ severity: 'error', message: 'Connessione non riuscita. Riprova.' });
   });
 
+  it.each([
+    ['la lettura arriva', (settle) => settle.resolve(json(user()))],
+    ['la lettura cade', (settle) => settle.reject(new TypeError('Failed to fetch'))],
+  ])('hook smontato mentre l\'obiettivo si legge, poi %s: undefined (non si aggiunge niente), nessun errore in console', async (_name, finish) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const hook = await mounted();
+    const settle = {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve, reject) => { settle.resolve = resolve; settle.reject = reject; })));
+    const read = hook.result.current.readGoalBeforeAddDay(3);
+    hook.unmount();
+    finish(settle);
+    await expect(read).resolves.toBeUndefined();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
   it('eliminando un giorno con l\'obiettivo automatico uguale ai giorni (4) passa da 4 a 3', async () => {
     readWith(() => json(user({ weekly_goal_default: 4 })));
     const { result } = await mounted();
