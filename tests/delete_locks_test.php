@@ -12,14 +12,12 @@ require $backend . '/config/database.php';
 require $backend . '/config/api_helpers.php';
 require __DIR__ . '/lib/http_test.php';
 require __DIR__ . '/lib/server_test.php';
+require __DIR__ . '/lib/lock_test.php';
 
 const PORT_A = 8096;
 const LOG_A = '/tmp/dl-a.log';
 const PW = 'Prova!DeleteLocks2026';
 
-foreach (['RL_WORKOUT_SAVE_USER_MAX', 'RL_REGISTER_MAX'] as $v) {
-    putenv("$v=1000");
-}
 putenv('MAIL_DRIVER=log');
 
 startServer($backend, PORT_A, LOG_A, ['PHP_CLI_SERVER_WORKERS' => '4']);
@@ -95,37 +93,14 @@ function leftovers($planId)
     return (int) scalar("SELECT COUNT(*) FROM gym_workout_days WHERE plan_id = ?", [$planId])
         + (int) scalar("SELECT COUNT(*) FROM gym_workout_exercises e JOIN gym_workout_days d ON d.id = e.day_id WHERE d.plan_id = ?", [$planId]);
 }
-// Esegue $work sulla connessione di prova e conferma. Ritorna null se riesce, altrimenti il codice dell'errore MySQL
-// (1213 = Deadlock found) dopo aver annullato la transazione
-function holderCommit($holder, callable $work)
-{
-    try {
-        $work();
-        $holder->commit();
-        return null;
-    } catch (PDOException $e) {
-        if ($holder->inTransaction()) {
-            $holder->rollBack();
-        }
-        return $e->errorInfo[1] ?? $e->getCode();
-    }
-}
 function stillWaiting($handle)
 {
     return proc_get_status($handle[0])['running'];
 }
 
-// Le istruzioni del codice corretto, una per riga di questo elenco. $h è la connessione di prova, già in transazione.
+// Le istruzioni del codice corretto, una per riga di questo elenco (i blocchi dell'utente e delle schede sono in
+// tests/lib/lock_test.php). $h è la connessione di prova, già in transazione.
 // User::deleteRecords: utente, poi schede (WorkoutPlan::deleteDaysAndExercises), poi il resto, poi l'utente
-function holdUserLock($h, $userId)
-{
-    $h->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute([$userId]);
-}
-function holdPlansLock($h, $userId, $planId = null)
-{
-    $h->prepare("SELECT p.id FROM gym_workout_plans p WHERE p.user_id = ?" . ($planId === null ? "" : " AND p.id = ?") . " ORDER BY p.id FOR UPDATE")
-        ->execute($planId === null ? [$userId] : [$userId, $planId]);
-}
 function deleteExercisesOf($h, $userId, $planId = null)
 {
     $h->prepare("DELETE e FROM gym_workout_exercises e JOIN gym_workout_days d ON d.id = e.day_id JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ?" . ($planId === null ? "" : " AND p.id = ?"))
@@ -169,10 +144,27 @@ function startDayDelete($h, $planId)
 }
 function finishDayDelete($h, $planId, $dayId)
 {
-    $h->prepare("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE")->execute([$planId]);
+    $locked = $h->prepare("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE");
+    $locked->execute([$planId]);
+    $dayIds = array_map('intval', $locked->fetchAll(PDO::FETCH_COLUMN));
     $h->prepare("DELETE ps FROM gym_workout_plan_sets ps JOIN gym_workout_exercises e ON e.id = ps.workout_exercise_id WHERE e.day_id = ?")->execute([$dayId]);
     $h->prepare("DELETE FROM gym_workout_exercises WHERE day_id = ?")->execute([$dayId]);
     $h->prepare("DELETE FROM gym_workout_days WHERE id = ?")->execute([$dayId]);
+    $update = $h->prepare("UPDATE gym_workout_days SET day_order = ? WHERE id = ?");
+    $order = 0;
+    foreach ($dayIds as $id) {
+        if ($id !== $dayId) {
+            $update->execute([++$order, $id]);
+        }
+    }
+}
+// Come WorkoutPlan::activateExclusively, dopo il blocco dell'utente (che ha già preso chi chiama): la scheda, poi le
+// UPDATE di is_active
+function activatePlan($h, $userId, $planId)
+{
+    $h->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE")->execute([$planId, $userId]);
+    $h->prepare("UPDATE gym_workout_plans SET is_active = 0 WHERE user_id = ?")->execute([$userId]);
+    $h->prepare("UPDATE gym_workout_plans SET is_active = 1 WHERE id = ? AND user_id = ?")->execute([$planId, $userId]);
 }
 
 $holder = (new Database())->getConnection();
@@ -190,7 +182,7 @@ function contend($holder, $start, $path, array $body, array $user, callable $fin
     [$code, $res] = waitPost($pending);
     return [$errorCode, $code, $res, $waiting];
 }
-function noDeadlock($errorCode, $code, $label)
+function noDeadlock($errorCode, $label)
 {
     check("$label: l'altra connessione si conferma senza errore 1213", $errorCode === null, 'errore ' . json_encode($errorCode));
 }
@@ -202,7 +194,7 @@ echo "Eliminare due volte la stessa scheda, una dopo l'altra\n";
 [$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startPlanDelete($h, $u['id'], $plan), '/api/workout/delete_plan.php', ['plan_id' => $plan], $u,
     fn() => finishPlanDelete($holder, $u['id'], $plan));
 check('la seconda eliminazione aspetta (non è finita dopo due secondi)', $waiting, '');
-noDeadlock($errorCode, $code, 'prima eliminazione della scheda');
+noDeadlock($errorCode, 'prima eliminazione della scheda');
 check('la seconda risponde 200 e la scheda non c\'è più, senza giorni né esercizi', $code === 200 && leftovers($plan) === 0
     && (int) scalar("SELECT COUNT(*) FROM gym_workout_plans WHERE id = ?", [$plan]) === 0, "codice $code: " . json_encode($res));
 check('l\'altra scheda e l\'utente restano', planCount($u) === 1 && userExists($u) && leftovers($other) === 2, 'schede ' . planCount($u));
@@ -213,7 +205,7 @@ $days = dayIds($plan);
 [$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startDayDelete($h, $plan), '/api/user/delete.php', ['password' => PW], $u,
     fn() => finishDayDelete($holder, $plan, $days[1]));
 check('l\'eliminazione dell\'account aspetta', $waiting, '');
-noDeadlock($errorCode, $code, 'eliminazione del giorno');
+noDeadlock($errorCode, 'eliminazione del giorno');
 check('l\'account si elimina: 200, né utente né schede né giorni', $code === 200 && !userExists($u) && planCount($u) === 0 && leftovers($plan) === 0 && leftovers($other) === 0,
     "codice $code: " . json_encode($res));
 
@@ -223,7 +215,7 @@ echo "Eliminare l'account mentre si attiva una scheda\n";
 [$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startAccountDelete($h, $u['id']), '/api/workout/activate_plan.php', ['plan_id' => $other], $u,
     fn() => finishAccountDelete($holder, $u['id']));
 check('l\'attivazione aspetta', $waiting, '');
-noDeadlock($errorCode, $code, 'eliminazione dell\'account');
+noDeadlock($errorCode, 'eliminazione dell\'account');
 check('l\'attivazione trova l\'utente eliminato: 503, nessuna scheda', $code === 503 && !userExists($u) && planCount($u) === 0, "codice $code: " . json_encode($res));
 
 echo "Eliminare l'account mentre si aggiungono giorni\n";
@@ -231,7 +223,7 @@ echo "Eliminare l'account mentre si aggiungono giorni\n";
 [$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startAccountDelete($h, $u['id']), '/api/workout/create_days.php', ['plan_id' => $plan, 'days' => [['name' => 'Nuovo']]], $u,
     fn() => finishAccountDelete($holder, $u['id']));
 check('l\'aggiunta aspetta', $waiting, '');
-noDeadlock($errorCode, $code, 'eliminazione dell\'account');
+noDeadlock($errorCode, 'eliminazione dell\'account');
 check('l\'aggiunta trova la scheda eliminata: 404, nessun giorno', $code === 404 && !userExists($u) && leftovers($plan) === 0, "codice $code: " . json_encode($res));
 
 echo "Eliminare l'account mentre si elimina una scheda\n";
@@ -239,7 +231,7 @@ echo "Eliminare l'account mentre si elimina una scheda\n";
 [$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startAccountDelete($h, $u['id']), '/api/workout/delete_plan.php', ['plan_id' => $plan], $u,
     fn() => finishAccountDelete($holder, $u['id']));
 check('l\'eliminazione della scheda aspetta', $waiting, '');
-noDeadlock($errorCode, $code, 'eliminazione dell\'account');
+noDeadlock($errorCode, 'eliminazione dell\'account');
 check('la scheda è già sparita con l\'account: 200, nessuna scheda né giorno', $code === 200 && !userExists($u) && planCount($u) === 0 && leftovers($plan) === 0 && leftovers($other) === 0,
     "codice $code: " . json_encode($res));
 
@@ -249,8 +241,31 @@ $days = dayIds($plan);
 [$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startAccountDelete($h, $u['id']), '/api/workout/delete_day.php', ['day_id' => $days[1]], $u,
     fn() => finishAccountDelete($holder, $u['id']));
 check('l\'eliminazione del giorno aspetta', $waiting, '');
-noDeadlock($errorCode, $code, 'eliminazione dell\'account');
+noDeadlock($errorCode, 'eliminazione dell\'account');
 check('il giorno è sparito con l\'account: 404', $code === 404 && !userExists($u) && leftovers($plan) === 0, "codice $code: " . json_encode($res));
+
+echo "Attivare una scheda mentre si elimina l'account\n";
+// La connessione di prova ha solo la riga dell'utente (come l'inizio di deleteRecords o di activateExclusively): user/delete.php
+// vero aspetta quel blocco prima di toccare le schede. Poi la connessione prende la scheda e fa le UPDATE dell'attivazione:
+// se l'eliminazione avesse già bloccato le schede, ognuna aspetterebbe l'altra (1213)
+[$u, $plan, $other] = newUserWithPlans('dlActAcc');
+[$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => holdUserLock($h, $u['id']), '/api/user/delete.php', ['password' => PW], $u,
+    fn() => activatePlan($holder, $u['id'], $other));
+check('l\'eliminazione dell\'account aspetta il blocco dell\'utente', $waiting, '');
+noDeadlock($errorCode, 'attivazione della scheda');
+check('l\'account si elimina: 200, né utente né schede né giorni', $code === 200 && !userExists($u) && planCount($u) === 0 && leftovers($plan) === 0 && leftovers($other) === 0,
+    "codice $code: " . json_encode($res));
+
+echo "Attivare una scheda mentre se ne elimina una\n";
+// Come sopra, con delete_plan.php: lockUser() aspetta prima di bloccare la scheda, che intanto prende la connessione di prova
+[$u, $plan, $other] = newUserWithPlans('dlActPlan');
+[$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => holdUserLock($h, $u['id']), '/api/workout/delete_plan.php', ['plan_id' => $plan], $u,
+    fn() => activatePlan($holder, $u['id'], $plan));
+check('l\'eliminazione della scheda aspetta il blocco dell\'utente', $waiting, '');
+noDeadlock($errorCode, 'attivazione della scheda');
+check('la scheda attivata nel frattempo si elimina: 200, senza giorni né esercizi; l\'altra scheda e l\'utente restano', $code === 200 && leftovers($plan) === 0
+    && (int) scalar("SELECT COUNT(*) FROM gym_workout_plans WHERE id = ?", [$plan]) === 0 && planCount($u) === 1 && userExists($u) && leftovers($other) === 2,
+    "codice $code: " . json_encode($res));
 
 echo "Più eliminazioni della stessa scheda, davvero contemporanee\n";
 // Quattro richieste insieme su una scheda con esercizi: una la elimina, le altre aspettano e trovano la scheda già sparita

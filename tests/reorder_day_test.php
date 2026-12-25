@@ -14,6 +14,7 @@ require $backend . '/config/database.php';
 require $backend . '/config/api_helpers.php';
 require __DIR__ . '/lib/http_test.php';
 require __DIR__ . '/lib/server_test.php';
+require __DIR__ . '/lib/lock_test.php';
 
 const PORT_A = 8097;
 
@@ -94,21 +95,6 @@ function idOf($planId, $name)
 function otherDays($planId)
 {
     return rows("SELECT id, plan_id, name, day_order FROM gym_workout_days WHERE plan_id <> ? ORDER BY id", [$planId]);
-}
-// Esegue $work sulla connessione di prova e conferma. Ritorna null se riesce, altrimenti il codice dell'errore MySQL
-// (1213 = Deadlock found) dopo aver annullato la transazione
-function holderCommit($holder, callable $work)
-{
-    try {
-        $work();
-        $holder->commit();
-        return null;
-    } catch (PDOException $e) {
-        if ($holder->inTransaction()) {
-            $holder->rollBack();
-        }
-        return $e->errorInfo[1] ?? $e->getCode();
-    }
 }
 function moveDay($user, $dayId, $direction)
 {

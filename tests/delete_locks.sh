@@ -2,10 +2,11 @@
 #
 # delete_locks.sh — eliminare un account o una scheda prende i blocchi nell'ordine degli altri scrittori (utente,
 # poi schede, poi giorni): le richieste contemporanee si mettono in fila invece di fallire con lo stallo 1213
-# (Deadlock found). Sei casi con una connessione di prova che tiene aperta la prima operazione e l'endpoint vero che
+# (Deadlock found). Otto casi con una connessione di prova che tiene aperta la prima operazione e l'endpoint vero che
 # fa la seconda (eliminare due volte la stessa scheda, eliminare un giorno e l'account, l'account contro attivare una
-# scheda, aggiungere giorni, eliminare una scheda e eliminare un giorno), più eliminazioni della stessa scheda davvero
-# contemporanee. Le prove sono in tests/delete_locks_test.php.
+# scheda, aggiungere giorni, eliminare una scheda e eliminare un giorno; attivare una scheda contro l'eliminazione
+# dell'account e contro quella di una scheda), più eliminazioni della stessa scheda davvero contemporanee.
+# Le prove sono in tests/delete_locks_test.php.
 #
 #   tests/delete_locks.sh
 #
