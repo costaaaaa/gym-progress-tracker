@@ -372,7 +372,8 @@ describe('«Scarica prima i miei dati» dentro la finestra di revoca', () => {
     const dialog = within(screen.getByRole('dialog'));
     return { status: dialog.getByRole('status').textContent, alert: dialog.getByRole('alert').textContent };
   };
-  // L'esportazione parte da user/export.php: `failure` la fa fallire, senza la riesce
+  // L'esportazione parte da user/export.php: `answers` sono le sue risposte, una per scaricamento, in ordine (`down` la fa fallire; un
+  // `Promise` in sospeso lo comanda il test); senza `exportAnswers` la richiesta riesce
   const exportAnswers = (...answers) => {
     const original = fetch.getMockImplementation();
     fetch.mockImplementation((url, init) => (String(url).includes('user/export.php') ? answers.shift()() : original(url, init)));
@@ -425,6 +426,82 @@ describe('«Scarica prima i miei dati» dentro la finestra di revoca', () => {
     fireEvent.click(screen.getByLabelText('Consenso al trattamento delle misure corporee'));
     await screen.findByRole('dialog');
     expect(regions()).toEqual({ status: '', alert: '' });
+  });
+
+  // Lo scaricamento in sospeso: `finish()` lo fa riuscire, `fail()` lo fa fallire
+  const hold = () => {
+    const ends = {};
+    exportAnswers(() => new Promise((resolve, reject) => {
+      ends.finish = () => resolve(json({ success: true, id: 1 }));
+      ends.fail = () => reject(new TypeError('Failed to fetch'));
+    }));
+    return { finish: () => act(async () => { ends.finish(); }), fail: () => act(async () => { ends.fail(); }) };
+  };
+  const closeDialog = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  };
+  const reopen = async () => {
+    fireEvent.click(screen.getByLabelText('Consenso al trattamento delle misure corporee'));
+    await screen.findByRole('dialog');
+  };
+
+  describe('con la finestra chiusa mentre scarica', () => {
+    it('la riuscita esce nella notifica della pagina, e alla riapertura la finestra non ha esito', async () => {
+      const { finish } = hold();
+      download(await open());
+      await closeDialog();
+      await finish();
+      expect(await screen.findByText('Download completato con successo')).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await reopen();
+      expect(regions()).toEqual({ status: '', alert: '' });
+    });
+
+    it('l\'errore esce nella notifica della pagina, e alla riapertura la finestra non ha esito', async () => {
+      const { fail } = hold();
+      download(await open());
+      await closeDialog();
+      await fail();
+      expect(await screen.findByText('Errore nell\'esportazione dei dati')).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await reopen();
+      expect(regions()).toEqual({ status: '', alert: '' });
+    });
+
+    // È lo stesso scaricamento: la finestra riaperta parte senza esito e quando lo scaricamento finisce l'esito compare lì dentro
+    it('riaperta con lo scaricamento ancora in corso: l\'esito compare nella finestra riaperta, non nella notifica', async () => {
+      const { finish } = hold();
+      download(await open());
+      await closeDialog();
+      await reopen();
+      expect(regions()).toEqual({ status: '', alert: '' });
+      expect(screen.getByRole('button', { name: 'Scarica prima i miei dati' }).disabled).toBe(true);
+      await finish();
+      await waitFor(() => expect(regions().status).toBe('Download completato con successo'));
+      expect(screen.getAllByText('Download completato con successo')).toHaveLength(1);
+    });
+
+    it('riaperta con lo scaricamento in corso, l\'errore compare nella finestra riaperta', async () => {
+      const { fail } = hold();
+      download(await open());
+      await closeDialog();
+      await reopen();
+      await fail();
+      await expectErrorInside('Errore nell\'esportazione dei dati');
+    });
+  });
+
+  it('revoca confermata mentre scarica: la finestra si chiude e l\'esito dello scaricamento esce nella notifica della pagina', async () => {
+    const { finish } = hold();
+    const dialog = await open();
+    download(dialog);
+    fireEvent.click(dialog.getByRole('button', { name: 'Revoca e cancella le misure' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('Consenso revocato')).toBeTruthy();
+    await finish();
+    expect(await screen.findByText('Download completato con successo')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('lo stesso scaricamento fuori dalla finestra (card «Esporta i tuoi dati») resta nella notifica della pagina', async () => {

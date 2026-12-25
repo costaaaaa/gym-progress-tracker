@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
-import { expectXInHeader, expectXBlocked, itHoldsDismissWhileBusy, inPageDialogState, closeX } from '../../test/closeX';
+import { expectXInHeader, expectXBlocked, itHoldsDismissWhileBusy, inPageDialogState, closeX, DISMISS_GESTURES } from '../../test/closeX';
 import PasswordCard from './PasswordCard';
 import ConsentCard from './ConsentCard';
 
@@ -69,11 +69,12 @@ describe('Cambia password', () => {
 });
 
 describe('Revocare il consenso?', () => {
-  const open = async () => {
-    show(<ConsentCard username="mario" notify={noop} />);
+  const open = async (notify = noop) => {
+    const view = show(<ConsentCard username="mario" notify={notify} />);
     const toggle = screen.getByRole('checkbox');
     await waitFor(() => expect(toggle.disabled).toBe(false));
     fireEvent.click(toggle);
+    return view;
   };
 
   it('la X «Chiudi» è in testata, il titolo resta il nome della finestra e i pulsanti in fondo restano', async () => {
@@ -108,7 +109,8 @@ describe('Revocare il consenso?', () => {
 
   itHoldsDismissWhileBusy('con la revoca in corso', startRevoking, ({ end }) => end(), inPageDialogState);
 
-  // «Scarica prima i miei dati» con una richiesta che non risponde; `end()` la fa riuscire (l'esito sta dentro la finestra)
+  // «Scarica prima i miei dati» con una richiesta che non risponde; `end()` la fa riuscire. La richiesta non ha un tempo massimo, quindi
+  // la finestra non si blocca: si chiude, la conferma resta accesa; lo scaricamento resta spento con la sua rotellina
   describe('con lo scaricamento dei dati in corso', () => {
     afterEach(() => {
       delete URL.createObjectURL;
@@ -116,7 +118,7 @@ describe('Revocare il consenso?', () => {
       vi.restoreAllMocks();
     });
 
-    const startDownloading = async () => {
+    const startDownloading = async (notify = noop) => {
       let end;
       vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => {
         end = () => resolve({ ok: true, status: 200, json: async () => ({ success: true }) });
@@ -124,26 +126,51 @@ describe('Revocare il consenso?', () => {
       URL.createObjectURL = vi.fn(() => 'blob:x');
       URL.revokeObjectURL = vi.fn();
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-      await open();
+      const view = await open(notify);
       fireEvent.click(screen.getByRole('button', { name: 'Scarica prima i miei dati' }));
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true));
-      return { end: () => act(async () => { end(); }) };
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Scarica prima i miei dati' }).disabled).toBe(true));
+      return { end: () => act(async () => { end(); }), unmount: view.unmount };
     };
 
-    it('la X è aria-disabled e non chiude, «Annulla» e la conferma della revoca sono spenti', async () => {
+    it('lo scaricamento è spento con la rotellina; la X, «Annulla» e la conferma della revoca restano accesi', async () => {
       await startDownloading();
-      expectXBlocked(dialogEl());
-      expect(screen.getByRole('button', { name: 'Revoca e cancella le misure' }).disabled).toBe(true);
+      expect(screen.getByRole('button', { name: 'Scarica prima i miei dati' }).querySelector('[role="progressbar"]')).not.toBeNull();
+      expect(screen.getByRole('button', { name: 'Chiudi' }).getAttribute('aria-disabled')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false);
+      expect(screen.getByRole('button', { name: 'Revoca e cancella le misure' }).disabled).toBe(false);
     });
 
-    itHoldsDismissWhileBusy('con lo scaricamento in corso', startDownloading, ({ end }) => end(), inPageDialogState);
+    it.each([['la X', () => closeX(dialogEl())], ['«Annulla»', () => screen.getByRole('button', { name: 'Annulla' })]])(
+      'con %s la finestra si chiude',
+      async (_name, control) => {
+        await startDownloading();
+        fireEvent.click(control());
+        await gone();
+      },
+    );
 
-    it('a scaricamento finito l\'esito è dentro la finestra e i comandi si riaccendono', async () => {
+    it.each(DISMISS_GESTURES)('con %s la finestra si chiude', async (_route, dismiss) => {
+      await startDownloading();
+      dismiss(dialogEl());
+      await gone();
+    });
+
+    it('a scaricamento finito l\'esito è dentro la finestra e lo scaricamento si riaccende', async () => {
       const { end } = await startDownloading();
       await end();
       expect(within(dialogEl()).getByRole('status').textContent).toBe('Download completato con successo');
-      expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(false);
-      expect(screen.getByRole('button', { name: 'Revoca e cancella le misure' }).disabled).toBe(false);
+      expect(screen.getByRole('button', { name: 'Scarica prima i miei dati' }).disabled).toBe(false);
+    });
+
+    it('card smontata a scaricamento in corso: l\'esito esce nella notifica della pagina, senza avvisi in console', async () => {
+      const notify = vi.fn();
+      const error = vi.spyOn(console, 'error');
+      const { end, unmount } = await startDownloading(notify);
+      unmount();
+      await end();
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith('Download completato con successo', 'success');
+      expect(error).not.toHaveBeenCalled();
     });
   });
 });

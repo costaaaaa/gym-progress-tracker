@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Typography,
@@ -29,23 +29,36 @@ const NO_OUTCOME = { status: '', error: '' };
 // Consenso per le misure corporee (dati sulla salute): concessione e revoca. La revoca cancella le misure, quindi chiede
 // conferma in una finestra e propone prima l'export (`username` dà il nome al file).
 // Con la finestra aperta il resto della pagina è nascosto ai lettori di schermo, la notifica della pagina non verrebbe letta: l'errore
-// della revoca e l'esito (riuscita o errore) dello scaricamento partito dalla finestra si leggono quindi dentro la finestra, nelle
-// regioni di SettingOutcome, e non in `notify`. Lo scaricamento usa lo stesso hook della card «Esporta»: qui gli si passa un `notify`
-// locale, quella card e la schermata dell'email non cambiano. La riuscita della revoca (la finestra si chiude) resta in `notify`.
-// L'esito si svuota a ogni conferma, a ogni scaricamento e a ogni apertura. Finché la revoca o lo scaricamento sono in corso la
-// finestra non si può chiudere (X, Esc, sfondo, «Annulla») e la conferma è spenta: così l'esito non arriva a finestra chiusa.
+// della revoca, sempre, e l'esito (riuscita o errore) dello scaricamento partito dalla finestra, se la finestra è aperta quando
+// arriva, si leggono quindi dentro la finestra, nelle regioni di SettingOutcome. Lo scaricamento usa lo stesso hook della card
+// «Esporta»: qui gli si passa un `notify` locale, quella card e la schermata dell'email non cambiano. Se la finestra è chiusa quando
+// l'esito arriva (chiusa nel frattempo, o card smontata) l'esito va in `notify`, la notifica della pagina, come prima: `dialogOpen`
+// dice se la finestra è aperta ed è falso dopo lo smontaggio. La riuscita della revoca (la finestra si chiude) resta in `notify`.
+// L'esito si svuota a ogni conferma, a ogni scaricamento e a ogni apertura. Solo la revoca in corso blocca la finestra (X, Esc, sfondo,
+// «Annulla», conferma): lo scaricamento non ha un tempo massimo, e bloccarla lo lascerebbe senza uscita; durante lo scaricamento si
+// può chiudere e confermare, come prima, e il suo pulsante resta spento con la rotellina. Se si riapre la finestra mentre scarica,
+// l'esito arriva lì; se si conferma la revoca mentre scarica, la finestra si chiude e l'esito va in `notify`.
 const ConsentCard = ({ username, notify }) => {
   const { t, i18n } = useTranslation();
   const [outcome, setOutcome] = useState(NO_OUTCOME);
-  const { exporting: exportLoading, download } = useDataExport(
-    username,
-    (message, severity) => setOutcome(severity === 'error' ? { status: '', error: message } : { status: message, error: '' }),
-  );
+  const dialogOpen = useRef(false);
+  const { exporting: exportLoading, download } = useDataExport(username, (message, severity) => {
+    if (!dialogOpen.current) {
+      notify(message, severity);
+      return;
+    }
+    setOutcome(severity === 'error' ? { status: '', error: message } : { status: message, error: '' });
+  });
   const [healthConsent, setHealthConsent] = useState(null); // null = non ancora caricato
   const [consentBusy, setConsentBusy] = useState(false);
   const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
   // Consenso dato a una versione precedente del testo: va riconfermato
   const [healthConsentOutdated, setHealthConsentOutdated] = useState(false);
+
+  useEffect(() => {
+    dialogOpen.current = revokeDialogOpen;
+    return () => { dialogOpen.current = false; };
+  }, [revokeDialogOpen]);
 
   useEffect(() => {
     getConsents()
@@ -102,9 +115,6 @@ const ConsentCard = ({ username, notify }) => {
     }
   };
 
-  // Revoca o scaricamento in corso: la finestra resta com'è finché non finiscono
-  const busy = consentBusy || exportLoading;
-
   return (
     <>
       <Card sx={{ p: '24px' }}>
@@ -136,8 +146,8 @@ const ConsentCard = ({ username, notify }) => {
         </Typography>
       </Card>
 
-      <Dialog open={revokeDialogOpen} onClose={() => !busy && closeRevoke()} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
-        <DialogTitleWithClose onClose={closeRevoke} blocked={busy}>{t('account.revoke.title')}</DialogTitleWithClose>
+      <Dialog open={revokeDialogOpen} onClose={() => !consentBusy && closeRevoke()} fullWidth maxWidth="sm" PaperProps={{ sx: FULL_WIDTH_DIALOG_WRAP_GROWN.paperSx }}>
+        <DialogTitleWithClose onClose={closeRevoke} blocked={consentBusy}>{t('account.revoke.title')}</DialogTitleWithClose>
         <DialogContent>
           <DialogContentText sx={{ mb: 2, color: 'text.primary' }}>
             <Trans i18nKey="account.revoke.body" components={{ strong: <strong /> }} />
@@ -154,8 +164,8 @@ const ConsentCard = ({ username, notify }) => {
           <SettingOutcome {...outcome} />
         </DialogContent>
         <DialogActions sx={FULL_WIDTH_DIALOG_WRAP_GROWN.actionsSx}>
-          <Button onClick={closeRevoke} disabled={busy} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
-          <Button onClick={handleConfirmRevoke} color="error" variant="contained" disabled={busy} sx={{ fontSize: '1rem' }}>
+          <Button onClick={closeRevoke} disabled={consentBusy} sx={{ fontSize: '1rem' }}>{t('common.cancel')}</Button>
+          <Button onClick={handleConfirmRevoke} color="error" variant="contained" disabled={consentBusy} sx={{ fontSize: '1rem' }}>
             {t('account.revoke.confirm')}
           </Button>
         </DialogActions>
