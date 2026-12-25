@@ -236,6 +236,7 @@ describe('nota lunga', () => {
   it('l\'avviso con la nota ha il pulsante che scende sotto il testo se non c\'è spazio (#287)', () => {
     const notes = 'Mantieni la schiena appoggiata alla panca e controlla la discesa';
     open({ ...basePlan, days: [{ id: 3, name: 'Gambe', exercises: [{ ...squat, notes }] }] });
+    fireEvent.click(screen.getByRole('button', { name: 'mostra note' }));
     expectActionWrapsBelowText(screen.getByText(notes).closest('.MuiAlert-root'));
   });
 });
