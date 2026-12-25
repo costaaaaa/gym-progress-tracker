@@ -2,8 +2,8 @@
 // Raccoglie i test che prima stavano sulla card espandibile della pagina Schede. La fetch è il confine.
 // Colori del tema chiaro scritti a mano: text.secondary #6b6663, error #d50000.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { render, screen, within, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import PlanPage from './PlanPage';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { json, notJson, colorOf, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../../test/dom';
@@ -37,10 +37,12 @@ const forza = {
 const FocusProbe = () => <div data-testid="focus">{JSON.stringify(useLocation().state)}</div>;
 // Lo stato di navigazione della pagina in corso: dopo l'ingresso deve tornare vuoto
 const StateProbe = () => <div data-testid="stato">{JSON.stringify(useLocation().state)}</div>;
+// Passa a un'altra scheda restando nella stessa PlanPage (come la cronologia del browser)
+const GoToPlan2 = () => { const navigate = useNavigate(); return <button type="button" onClick={() => navigate('/schede/2')}>Vai alla scheda 2</button>; };
 
 let handlers;
 const calls = (part) => fetch.mock.calls.filter(([url]) => String(url).includes(part));
-const mount = async (records, { user = FREE, path = '/schede/1', state } = {}) => {
+const mount = async (records, { user = FREE, path = '/schede/1', state, extra } = {}) => {
   handlers = {};
   vi.stubGlobal('fetch', vi.fn((url) => {
     const key = Object.keys(handlers).find((k) => String(url).includes(k));
@@ -53,7 +55,7 @@ const mount = async (records, { user = FREE, path = '/schede/1', state } = {}) =
       <MemoryRouter initialEntries={[{ pathname: path, state }]}>
         <Routes>
           <Route path="/schede" element={<div>ELENCO<StateProbe /></div>} />
-          <Route path="/schede/:id" element={<><PlanPage /><StateProbe /></>} />
+          <Route path="/schede/:id" element={<><PlanPage /><StateProbe />{extra}</>} />
           <Route path="/focus" element={<FocusProbe />} />
         </Routes>
       </MemoryRouter>
@@ -788,6 +790,33 @@ describe('aggiungi giorno', () => {
       release();
       expect(await screen.findByText('Giorno aggiunto.')).toBeTruthy();
     });
+
+    it('«Fatto» e «Modifica» di nuovo con la richiesta in corso: il bottone si rivede occupato, il tocco non manda una seconda richiesta e a richiesta finita è di nuovo libero', async () => {
+      const plan = mk(2);
+      await mount([plan], { path: '/schede/2' });
+      let release;
+      handlers['create_days.php'] = () => new Promise((resolve) => { release = () => resolve(created(203, 'Giorno 3', 3)()); });
+      handlers['read_plans.php'] = reread(plan, 203, 'Giorno 3', 3);
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+      fireEvent.click(toggle());
+      expect(screen.queryByRole('button', { name: ADD })).toBeNull();
+      startEdit();
+      expect(addButton().getAttribute('aria-busy')).toBe('true');
+      expect(addButton().querySelector('.MuiButton-startIcon .MuiCircularProgress-root')).not.toBeNull();
+      expect(addButton().querySelector('[data-testid="AddIcon"]')).toBeNull();
+      expect(addButton().disabled).toBe(false);
+      fireEvent.click(addButton());
+      await act(async () => {});
+      expect(postCount()).toBe(1);
+      release();
+      expect(await screen.findByText('Giorno aggiunto.')).toBeTruthy();
+      await waitFor(() => expect(addButton().hasAttribute('aria-busy')).toBe(false));
+      handlers['create_days.php'] = created(204, 'Giorno 4', 4);
+      fireEvent.click(addButton());
+      await waitFor(() => expect(postCount()).toBe(2));
+    });
   });
 
   describe('su una scheda non attiva', () => {
@@ -908,24 +937,153 @@ describe('aggiungi giorno', () => {
       expect(await screen.findByText('Giorno aggiunto. Obiettivo settimanale: 2 allenamenti.')).toBeTruthy();
     });
 
-    it('«Fatto» mentre l\'obiettivo si sta leggendo: la finestra non si apre, il giorno non si aggiunge, nessun avviso e nessun errore in console', async () => {
+    // Una lettura dell'obiettivo che risponde quando si decide (`release()`)
+    const slowRead = (answer) => {
+      let release;
+      handlers['user/read.php'] = () => new Promise((resolve) => { release = () => resolve(answer()); });
+      return () => act(async () => { release(); });
+    };
+
+    it('«Fatto» e «Modifica» di nuovo mentre l\'obiettivo si legge: il bottone è occupato, il tocco non rilegge e non manda niente; la scelta si apre alla risposta', async () => {
+      await mount([plan]);
+      const answer = slowRead(automatic(2));
+      handlers['create_days.php'] = created(103, 'Giorno 3', 3, 3);
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+      const userReads = calls('user/read.php').length;
+      fireEvent.click(toggle());
+      startEdit();
+      expect(addButton().getAttribute('aria-busy')).toBe('true');
+      fireEvent.click(addButton());
+      await act(async () => {});
+      expect(calls('user/read.php')).toHaveLength(userReads);
+      expect(postCount()).toBe(0);
+      await answer();
+      expect(await screen.findAllByRole('dialog')).toHaveLength(1);
+      expect(postCount()).toBe(0);
+    });
+
+    it.each([
+      ['«Aggiungi e porta a 3»', 'Aggiungi e porta a 3', { plan_id: 1, days: [{ name: 'Giorno 3' }] }],
+      ['«Aggiungi e resta a 2»', 'Aggiungi e resta a 2', { plan_id: 1, days: [{ name: 'Giorno 3' }], keep_weekly_goal: true }],
+    ])('«Fatto» mentre l\'obiettivo si legge: la scelta si apre lo stesso e %s aggiunge il giorno', async (_name, answerName, expectedBody) => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
       await mount([plan]);
-      let release;
-      handlers['user/read.php'] = () => new Promise((resolve) => { release = () => resolve(automatic(2)()); });
+      const answer = slowRead(automatic(2));
       handlers['create_days.php'] = created(103, 'Giorno 3', 3, 3);
+      handlers['read_plans.php'] = reread(plan, 103, 'Giorno 3', 3);
       startEdit();
       fireEvent.click(addButton());
       await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
       fireEvent.click(toggle());
       expect(screen.queryByRole('button', { name: ADD })).toBeNull();
-      await act(async () => { release(); });
-      await act(async () => {});
-      expect(screen.queryByRole('dialog')).toBeNull();
+      await answer();
+      const dialog = await screen.findByRole('dialog', { name: 'Obiettivo settimanale' });
       expect(postCount()).toBe(0);
-      expect(alerts()).toEqual([]);
+      fireEvent.click(within(dialog).getByRole('button', { name: answerName }));
+      await waitFor(() => expect(postCount()).toBe(1));
+      expect(body()).toEqual(expectedBody);
+      expect(await screen.findByText(/^Giorno aggiunto\./)).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(consoleError).not.toHaveBeenCalled();
+    });
+
+    it('«Fatto» mentre l\'obiettivo si legge: la X della scelta non aggiunge niente', async () => {
+      await mount([plan]);
+      const answer = slowRead(automatic(2));
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+      fireEvent.click(toggle());
+      await answer();
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Chiudi' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(postCount()).toBe(0);
       expect(headings()).toEqual(['Giorno 101', 'Giorno 102']);
+    });
+
+    it('«Fatto» mentre l\'obiettivo si legge e non c\'è nessuna scelta da fare: il giorno si aggiunge lo stesso', async () => {
+      await mount([plan]);
+      const answer = slowRead(() => json({ weekly_goal: 4, weekly_goal_default: 2 }));
+      handlers['create_days.php'] = created(103, 'Giorno 3', 3, 4);
+      handlers['read_plans.php'] = reread(plan, 103, 'Giorno 3', 3);
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+      fireEvent.click(toggle());
+      await answer();
+      await waitFor(() => expect(postCount()).toBe(1));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(body()).toEqual({ plan_id: 1, days: [{ name: 'Giorno 3' }] });
+      expect(await screen.findByText('Giorno aggiunto.')).toBeTruthy();
+    });
+
+    it.each([
+      ['con una scelta da fare', automatic(2)],
+      ['senza nessuna scelta', () => json({ weekly_goal: 4, weekly_goal_default: 2 })],
+    ])('pagina lasciata mentre l\'obiettivo si legge, %s: quando la lettura arriva non si aggiunge niente e non c\'è nessun errore', async (_name, goal) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await mount([plan]);
+      const answer = slowRead(goal);
+      handlers['create_days.php'] = created(103, 'Giorno 3', 3, 3);
+      startEdit();
+      fireEvent.click(addButton());
+      await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+      cleanup();
+      await answer();
+      await act(async () => {});
+      expect(postCount()).toBe(0);
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(consoleWarn).not.toHaveBeenCalled();
+    });
+
+    it('la scelta chiusa con la X lascia il bottone libero: un nuovo tocco rilegge e riapre la scelta', async () => {
+      await open([plan], automatic(2));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Chiudi' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(addButton().hasAttribute('aria-busy')).toBe(false);
+      const userReads = calls('user/read.php').length;
+      fireEvent.click(addButton());
+      expect(await screen.findByRole('dialog')).toBeTruthy();
+      expect(calls('user/read.php')).toHaveLength(userReads + 1);
+      expect(postCount()).toBe(0);
+    });
+
+    describe('passando a un\'altra scheda con la stessa pagina montata', () => {
+      const goToPlan2 = async (goal) => {
+        await mount([plan, mk(2)], { extra: <GoToPlan2 /> });
+        const answer = slowRead(goal);
+        handlers['create_days.php'] = created(103, 'Giorno 3', 3, 3);
+        startEdit();
+        fireEvent.click(addButton());
+        await waitFor(() => expect(addButton().getAttribute('aria-busy')).toBe('true'));
+        fireEvent.click(screen.getByRole('button', { name: 'Vai alla scheda 2' }));
+        await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Scheda 2'));
+        return answer;
+      };
+
+      it('la lettura dell\'obiettivo della scheda 1 che arriva non apre la scelta sulla scheda 2 e il bottone della scheda 2 è libero', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const answer = await goToPlan2(automatic(2));
+        expect(addButton().hasAttribute('aria-busy')).toBe(false);
+        await answer();
+        await act(async () => {});
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(postCount()).toBe(0);
+        expect(consoleError).not.toHaveBeenCalled();
+      });
+
+      it('senza nessuna scelta da fare il giorno si aggiunge alla scheda 1, quella toccata, e non alla 2', async () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const answer = await goToPlan2(() => json({ weekly_goal: 4, weekly_goal_default: 2 }));
+        await answer();
+        await waitFor(() => expect(postCount()).toBe(1));
+        expect(body()).toEqual({ plan_id: 1, days: [{ name: 'Giorno 3' }] });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(consoleError).not.toHaveBeenCalled();
+      });
     });
 
     it('la X chiude la finestra senza aggiungere niente', async () => {
