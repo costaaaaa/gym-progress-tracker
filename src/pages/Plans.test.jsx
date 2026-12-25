@@ -1,5 +1,6 @@
 // Pagina Schede (/schede) vista dall'utente: titolo di pagina unico, poi l'elenco compatto (una card-collegamento per scheda
-// con nome, giorni ed «Attiva»), «Nuova scheda» con i tetti del piano, avvisi di sola lettura. La fetch è il confine.
+// con nome, giorni ed «Attiva»), «Nuova scheda» con i tetti del piano (e l'errore della richiesta dentro la finestra), avvisi di sola lettura.
+// La fetch è il confine.
 // Colori del tema chiaro scritti a mano: text.primary #1a1816, text.secondary #6b6663.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';

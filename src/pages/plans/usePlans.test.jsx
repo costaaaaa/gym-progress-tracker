@@ -2,7 +2,7 @@
 // rilettura rimandata di updateExercise (parte una volta sola, 2 secondi dopo l'ultima modifica non trovata, con l'avviso; annullata allo smontaggio),
 // salvataggio riuscito di updateExercise (valori salvati subito a schermo, rilettura in sottofondo ritentata dopo 2 e 5 secondi senza errori;
 // dopo un salvataggio più recente le letture di quello prima non scrivono e non avvisano),
-// creazione di una scheda e `plansLoaded`,
+// creazione di una scheda, l'errore di createPlan, updatePlan, addDay e renameDay dato a `onError` (la finestra) al posto della notifica, e `plansLoaded`,
 // riletture superate da un'azione più recente (ogni rilettura delle schede passa dallo stesso contatore: l'ultima a partire è l'unica che scrive e avvisa).
 import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
