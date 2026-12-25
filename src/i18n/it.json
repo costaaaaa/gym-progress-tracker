@@ -349,6 +349,7 @@
   "body.error.load": "Errore nel caricamento delle statistiche",
   "body.saved": "Statistiche salvate con successo",
   "body.error.save": "Errore nel salvataggio",
+  "body.error.delete": "Non è stato possibile eliminare la misurazione.",
   "body.error.connection": "Errore di connessione",
   "body.saving": "Salvataggio...",
   "body.delete.title": "Eliminare la misurazione?",

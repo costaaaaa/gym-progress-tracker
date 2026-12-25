@@ -13,6 +13,7 @@ import HealthConsentCard from '../components/HealthConsentCard';
 import HealthAppHint from '../components/HealthAppHint';
 import { DEFAULT_PERIOD, filterByPeriod, periodStart, sortByDate, paginate } from '../utils/bodyStatsPeriod';
 import { useOncePerRequest } from '../hooks/useNavigationRequest';
+import { requestErrorText } from '../utils/requestError';
 import { useSnackbarAboveBar } from '../hooks/useSnackbarAboveBar';
 import { TITLE_ROW_BUTTON } from '../utils/buttonStyles';
 import useBodyStats from './body/useBodyStats';
@@ -46,6 +47,7 @@ const BodyStats = ({ isEmbedded = false, openRequest = null }) => {
     setIdToDelete(null);
     const result = await remove(id);
     if (result.ok) notify(t('body.deleted'), 'success');
+    else notify(result.error ? requestErrorText(result.error, t, t('body.error.delete')) : result.message || t('body.error.delete'), 'error');
   };
 
   const periodRows = filterByPeriod(stats, period);

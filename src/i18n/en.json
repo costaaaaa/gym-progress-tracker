@@ -349,6 +349,7 @@
   "body.error.load": "Error loading stats",
   "body.saved": "Stats saved",
   "body.error.save": "Error saving",
+  "body.error.delete": "Could not delete the measurement.",
   "body.error.connection": "Connection error",
   "body.saving": "Saving...",
   "body.delete.title": "Delete the measurement?",
