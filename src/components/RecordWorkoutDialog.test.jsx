@@ -221,6 +221,16 @@ describe('struttura accessibile', () => {
   });
 });
 
+describe('HTML valido', () => {
+  it('con le note lunghe (e l\'avviso con le note) nessun <p> contiene un <div> o un altro <p>', () => {
+    const notes = 'Scendi lento, pausa di un secondo in basso e spingi forte fino in cima senza bloccare le ginocchia';
+    open({ ...basePlan, days: [{ id: 3, name: 'Gambe', exercises: [{ ...squat, notes }] }] });
+    // L'avviso con le note è nel DOM anche da chiuso
+    expect(screen.getByText(notes)).toBeTruthy();
+    expect(document.querySelectorAll('p div, p p')).toHaveLength(0);
+  });
+});
+
 describe('peso in libbre: dati sempre in kg', () => {
   beforeEach(() => { account.weightUnit = 'lb'; });
   const lbField = (row) => screen.getAllByLabelText('Peso (lb)')[row];
