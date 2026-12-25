@@ -75,6 +75,10 @@ const withDaysInOrder = (plans, planId, ordered) => plans.map((plan) => {
 // updateExercise è diverso: quando il server ha salvato, i valori salvati sono già a schermo e la rilettura parte in
 // sottofondo, ritentata in silenzio se cade (vedi sotto).
 // `notify` mostra un avviso (anche quello portato da un'altra schermata). Non sa nulla di come la pagina mostra i dati.
+// createPlan, updatePlan, renameDay e addDay (le richieste che partono da una finestra che resta aperta se il server rifiuta)
+// prendono un `onError(testo)` facoltativo: se c'è, l'errore va a lui, che lo scrive dentro la finestra, e la notifica della
+// pagina non si apre (con la finestra aperta il resto della pagina è nascosto ai lettori di schermo e la notifica non
+// verrebbe letta). Senza `onError` l'errore esce nella notifica, come per ogni altro comando. La riuscita esce sempre nella notifica.
 export default function usePlans() {
   const { t } = useTranslation();
   const [workoutPlans, setWorkoutPlans] = useState([]);
@@ -88,6 +92,8 @@ export default function usePlans() {
 
   const notify = useCallback((message, severity) => setSnackbar({ open: true, message, severity }), []);
   const closeSnackbar = () => setSnackbar((prev) => ({ ...prev, open: false }));
+  // L'errore di un comando: a `onError` (la finestra da cui è partito) se c'è, se no alla notifica della pagina
+  const fail = (text, onError) => (onError ? onError(text) : notify(text, 'error'));
 
   // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata (e `mounted` ferma quelle in corso).
   const retryTimer = useRef(null);
@@ -211,7 +217,7 @@ export default function usePlans() {
 
   // La scheda e i suoi giorni partono in una sola richiesta: il server crea tutto o niente, così un errore non lascia una scheda
   // senza giorni e riprovare non ne crea una seconda. Nessun tempo massimo: la richiesta non è ripetibile (utils/requestTimeout.js).
-  const createPlan = async ({ name, description }, numDays) => {
+  const createPlan = async ({ name, description }, numDays, onError) => {
     try {
       const days = Array.from({ length: numDays }, (_, i) => ({ name: t('plans.day_default', { n: i + 1 }) }));
       const response = await fetch(`${API_BASE_URL}api/workout/create_plan.php`, {
@@ -229,12 +235,12 @@ export default function usePlans() {
       return data.plan.id;
     } catch (error) {
       console.error('Error creating workout plan:', error);
-      notify(requestErrorText(error, t, t('plans.msg.create_error')), 'error');
+      fail(requestErrorText(error, t, t('plans.msg.create_error')), onError);
       return null;
     }
   };
 
-  const updatePlan = async (plan, { name, description }) => {
+  const updatePlan = async (plan, { name, description }, onError) => {
     try {
       const response = await fetch(`${API_BASE_URL}api/workout/update_plan.php`, {
         method: 'POST',
@@ -257,7 +263,7 @@ export default function usePlans() {
       return true;
     } catch (error) {
       console.error('Error updating workout plan:', error);
-      notify(requestErrorText(error, t, t('plans.msg.update_error')), 'error');
+      fail(requestErrorText(error, t, t('plans.msg.update_error')), onError);
       return false;
     }
   };
@@ -305,10 +311,11 @@ export default function usePlans() {
 
   // Aggiunge un giorno in fondo alla scheda `plan`, con il nome predefinito che non c'è già («Giorno N», con N = giorni + 1,
   // che sale finché il nome è libero). `keepGoal` chiede al server di lasciare com'è l'obiettivo settimanale automatico;
-  // `showGoal` aggiunge all'avviso l'obiettivo in vigore dopo l'aggiunta. A risposta riuscita il giorno è già a schermo,
+  // `showGoal` aggiunge all'avviso l'obiettivo in vigore dopo l'aggiunta; `onError` riceve l'errore al posto della notifica
+  // (la finestra della scelta, che resta aperta). A risposta riuscita il giorno è già a schermo,
   // con la risposta del server, e le schede si rileggono in sottofondo senza avvisare se la lettura cade. La richiesta non
   // ha tempo massimo (non è ripetibile: utils/requestTimeout.js) e chi chiama non la lancia due volte insieme.
-  const addDay = async (plan, { keepGoal = false, showGoal = false } = {}) => {
+  const addDay = async (plan, { keepGoal = false, showGoal = false, onError } = {}) => {
     const days = plan.days || [];
     const taken = new Set(days.map((d) => d.name));
     let n = days.length + 1;
@@ -339,7 +346,7 @@ export default function usePlans() {
       return true;
     } catch (error) {
       console.error('Error adding the day:', error);
-      notify(requestErrorText(error, t, t('plans.msg.add_day_error')), 'error');
+      fail(requestErrorText(error, t, t('plans.msg.add_day_error')), onError);
       return false;
     }
   };
@@ -348,7 +355,7 @@ export default function usePlans() {
   // schermo e le schede si rileggono in sottofondo, come in addDay (nessun avviso rosso se la lettura cade). Come la modifica
   // della scheda (update_plan.php), la richiesta non ha tempo massimo (utils/requestTimeout.js). Un rifiuto del server (400 o
   // 409) mostra il suo testo; la rete assente quello della rete.
-  const renameDay = async (day, name) => {
+  const renameDay = async (day, name, onError) => {
     try {
       const response = await fetch(`${API_BASE_URL}api/workout/update_day.php`, {
         method: 'POST',
@@ -366,7 +373,7 @@ export default function usePlans() {
       return true;
     } catch (error) {
       console.error('Error renaming the day:', error);
-      notify(requestErrorText(error, t, t('plans.msg.rename_day_error')), 'error');
+      fail(requestErrorText(error, t, t('plans.msg.rename_day_error')), onError);
       return false;
     }
   };

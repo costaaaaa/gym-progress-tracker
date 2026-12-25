@@ -6,7 +6,7 @@ import { render, screen, within, fireEvent, waitFor, act, cleanup } from '@testi
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import PlanPage from './PlanPage';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
-import { json, notJson, colorOf, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../../test/dom';
+import { json, notJson, colorOf, expectErrorInside, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../../test/dom';
 import { plannedSets, times } from '../../test/plannedSets';
 import { unnamedControls } from '../../test/accessibleNames';
 import { mediaStyle } from '../../test/mediaStyle';
@@ -402,7 +402,98 @@ describe('modifica nome e descrizione', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /^Salva/ }));
     await waitFor(() => expect(calls('update_plan.php')).toHaveLength(1));
     expect(JSON.parse(calls('update_plan.php')[0][1].body)).toMatchObject({ plan_id: 1, name: 'Forza B', is_active: 1 });
-    expect((await screen.findByRole('alert')).textContent).toContain('Scheda aggiornata con successo');
+    // la finestra, ancora a dissolvenza in corso, ha la sua regione `alert` vuota: l'avviso è l'altra
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent)).toContain('Scheda aggiornata con successo'));
+  });
+
+  describe('l\'errore della richiesta', () => {
+    const MSG = 'Questa scheda è in sola lettura.';
+    const openEdit = async () => {
+      startEdit();
+      fireEvent.click(screen.getByRole('button', { name: 'Modifica nome e descrizione' }));
+      return screen.findByRole('dialog');
+    };
+    const saveButton = (dialog) => within(dialog).getByRole('button', { name: /^Salva/ });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('senza errore la regione c\'è, dentro la finestra, sotto i campi, ed è vuota', async () => {
+      await mount([forza]);
+      const dialog = await openEdit();
+      const region = within(dialog).getByRole('alert');
+      expect(region.textContent).toBe('');
+      for (const label of ['Nome scheda', 'Descrizione (opzionale)']) {
+        expect(within(dialog).getByLabelText(label).compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+    });
+
+    it('un rifiuto del server (409) si legge dentro la finestra, che resta aperta con quello che si è scritto e i comandi accesi', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([forza]);
+      handlers['update_plan.php'] = () => json({ success: false, message: MSG }, 409);
+      const dialog = await openEdit();
+      fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Forza B' } });
+      fireEvent.click(saveButton(dialog));
+      await expectErrorInside(MSG);
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(within(dialog).getByLabelText('Nome scheda').value).toBe('Forza B');
+      expect(saveButton(dialog).disabled).toBe(false);
+      expect(within(dialog).getByRole('button', { name: 'Annulla' }).disabled).toBe(false);
+    });
+
+    it('rete assente: «Connessione non riuscita. Riprova.» dentro la finestra, che resta aperta', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([forza]);
+      handlers['update_plan.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
+      const dialog = await openEdit();
+      fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Forza B' } });
+      fireEvent.click(saveButton(dialog));
+      await expectErrorInside('Connessione non riuscita. Riprova.');
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(within(dialog).getByLabelText('Nome scheda').value).toBe('Forza B');
+    });
+
+    it('a ogni invio l\'errore si svuota prima della richiesta, e se cade di nuovo il testo torna', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([forza]);
+      handlers['update_plan.php'] = () => json({ success: false, message: MSG }, 409);
+      const dialog = await openEdit();
+      fireEvent.click(saveButton(dialog));
+      await expectErrorInside(MSG);
+      let answer;
+      handlers['update_plan.php'] = () => new Promise((resolve) => { answer = () => resolve(json({ success: false, message: MSG }, 409)); });
+      fireEvent.click(saveButton(dialog));
+      await waitFor(() => expect(calls('update_plan.php')).toHaveLength(2));
+      expect(within(dialog).getByRole('alert').textContent).toBe('');
+      await act(async () => { answer(); });
+      await expectErrorInside(MSG);
+    });
+
+    it('se il secondo invio riesce la finestra si chiude e la riuscita esce nella notifica della pagina', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([forza]);
+      handlers['update_plan.php'] = () => json({ success: false, message: MSG }, 409);
+      const dialog = await openEdit();
+      fireEvent.click(saveButton(dialog));
+      await expectErrorInside(MSG);
+      handlers['update_plan.php'] = () => json({ success: true });
+      fireEvent.click(saveButton(dialog));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect((await screen.findByRole('alert')).textContent).toContain('Scheda aggiornata con successo');
+    });
+
+    it('chiusa dopo un errore e riaperta la finestra non ha più l\'errore di prima', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await mount([forza]);
+      handlers['update_plan.php'] = () => json({ success: false, message: MSG }, 409);
+      const dialog = await openEdit();
+      fireEvent.click(saveButton(dialog));
+      await expectErrorInside(MSG);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(screen.getByRole('button', { name: 'Modifica nome e descrizione' }));
+      const reopened = await screen.findByRole('dialog');
+      expect(within(reopened).getByRole('alert').textContent).toBe('');
+    });
   });
 
   it('annullare e riaprire subito riparte dai valori della scheda', async () => {
@@ -1094,15 +1185,62 @@ describe('aggiungi giorno', () => {
       expect(headings()).toEqual(['Giorno 101', 'Giorno 102']);
     });
 
-    it('se il server rifiuta la finestra resta aperta e l\'errore si vede', async () => {
+    it('se il server rifiuta la finestra resta aperta e l\'errore si legge dentro la finestra', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       await open([plan], automatic(2));
       handlers['create_days.php'] = () => json({ success: false, code: 'plan_read_only', message: 'Scheda in sola lettura.' }, 409);
       const dialog = await screen.findByRole('dialog');
       fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi e resta a 2' }));
-      // la finestra è modale: l'avviso sta fuori dall'albero accessibile finché è aperta
-      expect(await screen.findByText('Scheda in sola lettura.')).toBeTruthy();
-      expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Aggiungi e resta a 2' }).disabled).toBe(false);
+      await expectErrorInside('Scheda in sola lettura.');
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(within(dialog).getByRole('button', { name: 'Aggiungi e resta a 2' }).disabled).toBe(false);
+    });
+
+    it('rete assente: «Connessione non riuscita. Riprova.» dentro la finestra, che resta aperta', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open([plan], automatic(2));
+      handlers['create_days.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi e porta a 3' }));
+      await expectErrorInside('Connessione non riuscita. Riprova.');
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(within(dialog).getByRole('button', { name: 'Aggiungi e porta a 3' }).disabled).toBe(false);
+    });
+
+    it('senza errore la regione c\'è, dentro la finestra, ed è vuota', async () => {
+      await open([plan], automatic(2));
+      expect(within(await screen.findByRole('dialog')).getByRole('alert').textContent).toBe('');
+    });
+
+    it('a ogni invio l\'errore si svuota prima della richiesta; se il secondo riesce la finestra si chiude e la riuscita esce nella notifica', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open([plan], automatic(2));
+      handlers['create_days.php'] = () => json({ success: false, code: 'plan_read_only', message: 'Scheda in sola lettura.' }, 409);
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi e resta a 2' }));
+      await expectErrorInside('Scheda in sola lettura.');
+      let answer;
+      handlers['create_days.php'] = () => new Promise((resolve) => { answer = () => resolve(created(103, 'Giorno 3', 3, 2)()); });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi e resta a 2' }));
+      await waitFor(() => expect(postCount()).toBe(2));
+      expect(within(dialog).getByRole('alert').textContent).toBe('');
+      await act(async () => { answer(); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(await screen.findByText(/^Giorno aggiunto/)).toBeTruthy();
+    });
+
+    it('chiusa dopo un errore e riaperta la finestra non ha più l\'errore di prima', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open([plan], automatic(2));
+      handlers['create_days.php'] = () => json({ success: false, code: 'plan_read_only', message: 'Scheda in sola lettura.' }, 409);
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi e resta a 2' }));
+      await expectErrorInside('Scheda in sola lettura.');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Chiudi' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(addButton());
+      const reopened = await screen.findByRole('dialog');
+      expect(within(reopened).getByRole('alert').textContent).toBe('');
     });
 
     it('con un obiettivo scelto non chiede niente e aggiunge subito', async () => {
@@ -1320,7 +1458,8 @@ describe('rinomina giorno', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
       await waitFor(() => expect(calls('update_day.php')).toHaveLength(1));
       expect(JSON.parse(calls('update_day.php')[0][1].body)).toEqual({ day_id: 102, name: 'Gambe' });
-      expect((await screen.findByRole('alert')).textContent).toContain('Giorno rinominato.');
+      // la finestra, ancora a dissolvenza in corso, ha la sua regione `alert` vuota: l'avviso è l'altra
+      await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent)).toContain('Giorno rinominato.'));
       expect(headings().map((h) => h.textContent)).toEqual(['Giorno 101', 'Gambe']);
       expect(renameButton('Gambe')).toBeTruthy();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -1354,30 +1493,72 @@ describe('rinomina giorno', () => {
       expect(calls('update_day.php')).toHaveLength(0);
     });
 
-    it('un rifiuto del server (409) si vede come errore e la finestra resta aperta con il nome scritto', async () => {
+    it('un rifiuto del server (409) si legge dentro la finestra, che resta aperta con il nome scritto e i comandi accesi', async () => {
       await mount([mk(1)]);
       handlers['update_day.php'] = () => json({ success: false, code: 'plan_read_only', message: 'Questa scheda ha più di 4 giorni: è in sola lettura finché non ne elimini alcuni.' }, 409);
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const dialog = await openRename();
       fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: 'Gambe' } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
-      // il resto della pagina è nascosto dalla finestra aperta, l'avviso è sopra la finestra
-      expect((await screen.findByRole('alert', { hidden: true })).textContent).toContain('è in sola lettura');
-      expect(screen.getByRole('dialog')).toBeTruthy();
-      expect(within(screen.getByRole('dialog')).getByLabelText('Nome del giorno').value).toBe('Gambe');
+      await expectErrorInside('Questa scheda ha più di 4 giorni: è in sola lettura finché non ne elimini alcuni.');
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(within(dialog).getByLabelText('Nome del giorno').value).toBe('Gambe');
+      expect(within(dialog).getByRole('button', { name: 'Salva' }).disabled).toBe(false);
+      expect(within(dialog).getByRole('button', { name: 'Annulla' }).disabled).toBe(false);
       expect(screen.getByRole('button', { name: 'Rinomina Giorno 102', hidden: true })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Rinomina Gambe', hidden: true })).toBeNull();
     });
 
-    it('rete assente: «Connessione non riuscita. Riprova.» e la finestra resta aperta', async () => {
+    it('rete assente: «Connessione non riuscita. Riprova.» dentro la finestra, che resta aperta', async () => {
       await mount([mk(1)]);
       handlers['update_day.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const dialog = await openRename();
       fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: 'Gambe' } });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
-      expect((await screen.findByRole('alert', { hidden: true })).textContent).toContain('Connessione non riuscita. Riprova.');
-      expect(screen.getByRole('dialog')).toBeTruthy();
+      await expectErrorInside('Connessione non riuscita. Riprova.');
+      expect(screen.getByRole('dialog')).toBe(dialog);
+    });
+
+    it('senza errore la regione c\'è, dentro la finestra, ed è vuota', async () => {
+      await mount([mk(1)]);
+      const dialog = await openRename();
+      expect(within(dialog).getByRole('alert').textContent).toBe('');
+    });
+
+    it('a ogni invio l\'errore si svuota prima della richiesta; se il secondo riesce la finestra si chiude e la riuscita esce nella notifica', async () => {
+      await mount([mk(1)]);
+      handlers['update_day.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const dialog = await openRename();
+      fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: 'Gambe' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+      await expectErrorInside('Connessione non riuscita. Riprova.');
+      let answer;
+      handlers['update_day.php'] = () => new Promise((resolve) => { answer = () => resolve(saved('Gambe')()); });
+      holdReread();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+      await waitFor(() => expect(calls('update_day.php')).toHaveLength(2));
+      expect(within(dialog).getByRole('alert').textContent).toBe('');
+      await act(async () => { answer(); });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect((await screen.findByRole('alert')).textContent).toContain('Giorno rinominato.');
+    });
+
+    it('chiusa dopo un errore e riaperta la finestra non ha più l\'errore di prima, anche su un altro giorno', async () => {
+      await mount([mk(1)]);
+      handlers['update_day.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const dialog = await openRename();
+      fireEvent.change(within(dialog).getByLabelText('Nome del giorno'), { target: { value: 'Gambe' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salva' }));
+      await expectErrorInside('Connessione non riuscita. Riprova.');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(renameButton('Giorno 101'));
+      const other = await screen.findByRole('dialog');
+      expect(within(other).getByLabelText('Nome del giorno').value).toBe('Giorno 101');
+      expect(within(other).getByRole('alert').textContent).toBe('');
     });
   });
 

@@ -786,6 +786,7 @@
   "plans.new_dialog.days_option_other": "{{count}} giorni",
   "plans.edit_dialog.title": "Modifica scheda",
   "plans.saving": "Salvataggio...",
+  "plans.creating": "Creazione...",
   "plans.delete_plan.title": "Conferma eliminazione scheda",
   "plans.delete_plan.text": "Sei sicuro di voler eliminare questa scheda? L'azione è irreversibile.",
   "plans.delete_plan.name": "Scheda: {{name}}",

@@ -30,9 +30,10 @@ const Plans = () => {
   const planLimitId = useId();
 
   // Creata la scheda si va alla sua pagina con «Modifica» già acceso, per aggiungere subito gli esercizi; l'avviso
-  // di riuscita va con lei, perché questa schermata si smonta
-  const handleCreate = async (values, numDays) => {
-    const id = await createPlan(values, numDays);
+  // di riuscita va con lei, perché questa schermata si smonta. Se la scheda non si crea l'errore va alla finestra
+  // (`onError`), che lo scrive al suo interno: la notifica di questa pagina non si apre
+  const handleCreate = async (values, numDays, onError) => {
+    const id = await createPlan(values, numDays, onError);
     if (id === null) return false;
     navigate(`/schede/${id}`, { state: { edit: true, notice: t('plans.msg.created') } });
     return true;

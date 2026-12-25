@@ -1,7 +1,8 @@
 // «Rinomina giorno»: il campo già compilato e selezionato, la lunghezza massima, nome vuoto o uguale, Invio, le chiusure senza
-// salvare (X, Esc, sfondo, «Annulla»), tutto bloccato con la richiesta in corso e finestra aperta se il server rifiuta.
+// salvare (X, Esc, sfondo, «Annulla»), tutto bloccato con la richiesta in corso e finestra aperta se il server rifiuta,
+// con l'errore scritto dentro la finestra (regione `alert` letta anche a finestra aperta).
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { expectXInHeader, expectXBlocked, closeX, DISMISS_GESTURES } from '../../test/closeX';
 import RenameDayDialog from './RenameDayDialog';
@@ -45,7 +46,7 @@ describe('RenameDayDialog', () => {
     fireEvent.click(save());
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith(day, 'Gambe');
+    expect(onSave).toHaveBeenCalledWith(day, 'Gambe', expect.any(Function));
   });
 
   it('gli spazi in testa e in coda non si mandano', async () => {
@@ -53,7 +54,7 @@ describe('RenameDayDialog', () => {
     type('   Gambe  ');
     fireEvent.click(save());
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
-    expect(onSave).toHaveBeenCalledWith(day, 'Gambe');
+    expect(onSave).toHaveBeenCalledWith(day, 'Gambe', expect.any(Function));
   });
 
   it('Invio nel campo salva', async () => {
@@ -61,7 +62,7 @@ describe('RenameDayDialog', () => {
     type('Schiena');
     fireEvent.keyDown(field(), { key: 'Enter' });
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(onSave).toHaveBeenCalledWith(day, 'Schiena');
+    expect(onSave).toHaveBeenCalledWith(day, 'Schiena', expect.any(Function));
   });
 
   it('Invio durante la composizione di un tasto (IME) non salva', () => {
@@ -201,6 +202,79 @@ describe('RenameDayDialog', () => {
     expect(field().value).toBe('Gambe');
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog()).toBeTruthy();
+  });
+
+  // L'errore della richiesta sta dentro la finestra: con la finestra aperta il resto della pagina è nascosto ai lettori di schermo
+  describe('l\'errore della richiesta', () => {
+    const TEXT = 'Questa scheda ha più di 4 giorni: è in sola lettura finché non ne elimini alcuni.';
+    // Una richiesta che scrive `text` con `onError` e dà false
+    const refusing = (text = TEXT) => vi.fn(async (_day, _name, onError) => { onError(text); return false; });
+    // La regione dell'errore, cercata dentro la finestra e senza `hidden`: quello che legge un lettore di schermo
+    const region = () => within(dialog()).getByRole('alert');
+
+    it('senza errore la regione c\'è, dentro la finestra, sotto il campo, ed è vuota', () => {
+      show();
+      expect(region().textContent).toBe('');
+      expect(field().compareDocumentPosition(region()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('se il server rifiuta il testo si legge dentro la finestra, aperta, con il nome scritto e i comandi accesi', async () => {
+      const { onClose } = show({ onSave: refusing() });
+      type('Gambe');
+      fireEvent.click(save());
+      await waitFor(() => expect(region().textContent).toBe(TEXT));
+      expect(save().disabled).toBe(false);
+      expect(cancel().disabled).toBe(false);
+      expect(field().readOnly).toBe(false);
+      expect(field().value).toBe('Gambe');
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('a ogni invio l\'errore si svuota prima della richiesta, e se cade di nuovo il testo torna', async () => {
+      let end;
+      const onSave = vi.fn()
+        .mockImplementationOnce(async (_day, _name, onError) => { onError(TEXT); return false; })
+        .mockImplementationOnce((_day, _name, onError) => new Promise((resolve) => { end = () => { onError(TEXT); resolve(false); }; }));
+      show({ onSave });
+      type('Gambe');
+      fireEvent.click(save());
+      await waitFor(() => expect(region().textContent).toBe(TEXT));
+      fireEvent.click(save());
+      await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+      expect(region().textContent).toBe('');
+      await act(async () => { end(); });
+      expect(region().textContent).toBe(TEXT);
+    });
+
+    it('se il secondo invio riesce la regione resta vuota e la finestra si chiude', async () => {
+      const onSave = vi.fn()
+        .mockImplementationOnce(async (_day, _name, onError) => { onError(TEXT); return false; })
+        .mockResolvedValueOnce(true);
+      const { onClose } = show({ onSave });
+      type('Gambe');
+      fireEvent.click(save());
+      await waitFor(() => expect(region().textContent).toBe(TEXT));
+      fireEvent.click(save());
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      expect(region().textContent).toBe('');
+    });
+
+    it('chiusa e riaperta la finestra non resta l\'errore di prima, nemmeno su un altro giorno', async () => {
+      const { view, onClose, onSave } = show({ onSave: refusing() });
+      type('Gambe');
+      fireEvent.click(save());
+      await waitFor(() => expect(region().textContent).toBe(TEXT));
+      const rerender = (open, target) => view.rerender(<ThemeModeProvider><RenameDayDialog open={open} day={target} onClose={onClose} onSave={onSave} /></ThemeModeProvider>);
+      rerender(false, day);
+      rerender(true, day);
+      expect(region().textContent).toBe('');
+      type('Altro');
+      fireEvent.click(save());
+      await waitFor(() => expect(region().textContent).toBe(TEXT));
+      rerender(false, day);
+      rerender(true, { ...day, id: 71, name: 'Giorno 1' });
+      expect(region().textContent).toBe('');
+    });
   });
 
   it('chiusa la finestra, `onExited` parte a dissolvenza finita', async () => {
