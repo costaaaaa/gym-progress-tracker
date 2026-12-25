@@ -101,12 +101,14 @@ describe('Schede: lettura dell\'elenco fallita', () => {
     expect(screen.queryByRole('button', RETRY)).toBeNull();
   });
 
-  it('al tetto del piano «Nuova scheda» resta spenta anche a elenco letto', async () => {
+  it('al tetto del piano «Nuova scheda» resta spenta (aria-disabled) anche a elenco letto', async () => {
     stub(ok([mk(1), mk(2)]));
     renderPlans();
     await screen.findByRole('link', { name: /Scheda 2/ });
     await settled();
-    expect(screen.getByRole('button', NEW_PLAN).disabled).toBe(true);
+    const button = screen.getByRole('button', NEW_PLAN);
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('«Riprova»: indicatore e nessun «Riprova» durante la rilettura, «Nuova scheda» spenta, una sola lettura in più, poi l\'elenco', async () => {

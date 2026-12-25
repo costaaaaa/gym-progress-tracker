@@ -6,6 +6,7 @@ import { render, screen, within, fireEvent, waitFor, act } from '@testing-librar
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Plans from './Plans';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
+import { pseudoRulesOf } from '../test/containerCss';
 import { json, expectNoNestedContainer, textsBelow16pxExceptActiveBadge, expectPageTitleBlock, expectTitleRowButton } from '../test/dom';
 import { plannedSets, times } from '../test/plannedSets';
 import { unnamedControls } from '../test/accessibleNames';
@@ -350,11 +351,112 @@ describe('nuova scheda', () => {
     expect(within(dialog).queryByText(/Più di/)).toBeNull();
   });
 
-  it('con il piano Gratis al limite delle schede il comando è disattivato e c\'è la riga con lucchetto', async () => {
+  it('con il piano Gratis al limite delle schede il comando è spento e c\'è la riga con lucchetto', async () => {
     await mount([mk(1), mk(2)]);
-    expect(screen.getByRole('button', { name: 'Nuova scheda' }).disabled).toBe(true);
+    const button = screen.getByRole('button', { name: 'Nuova scheda' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText('Hai 2 schede su 2')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Confronta i piani' }).getAttribute('href')).toBe('/piani');
+  });
+
+  describe('al limite delle schede (piano Gratis) il comando resta nel giro della tastiera', () => {
+    const atLimit = async () => {
+      await mount([mk(1), mk(2)]);
+      return screen.getByRole('button', { name: 'Nuova scheda' });
+    };
+
+    it('non è disabled ma ha aria-disabled, e aria-describedby porta al testo della riga del limite', async () => {
+      const button = await atLimit();
+      expect(button.disabled).toBe(false);
+      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      const line = document.getElementById(button.getAttribute('aria-describedby'));
+      expect(line).not.toBeNull();
+      expect(line.textContent).toBe('Hai 2 schede su 2');
+      expect(line.closest('p').textContent).toContain('Hai 2 schede su 2');
+    });
+
+    it('riceve il fuoco', async () => {
+      const button = await atLimit();
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      expect(button.tabIndex).toBe(0);
+    });
+
+    it('il tocco non apre la finestra e non manda nessuna richiesta', async () => {
+      const button = await atLimit();
+      const before = fetch.mock.calls.length;
+      fireEvent.click(button);
+      await act(async () => {});
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(fetch.mock.calls).toHaveLength(before);
+    });
+
+    it('Invio e Spazio non aprono la finestra', async () => {
+      const button = await atLimit();
+      button.focus();
+      // jsdom non trasforma i tasti in clic, come fa il browser su un pulsante nativo (Invio alla pressione, Spazio al rilascio):
+      // si mandano i tasti e poi il clic che ne verrebbe
+      fireEvent.keyDown(button, { key: 'Enter', code: 'Enter' });
+      fireEvent.click(button);
+      fireEvent.keyDown(button, { key: ' ', code: 'Space' });
+      fireEvent.keyUp(button, { key: ' ', code: 'Space' });
+      fireEvent.click(button);
+      await act(async () => {});
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(calls('create_plan.php')).toHaveLength(0);
+    });
+
+    it('la riga del limite resta con la sua etichetta «Plus» e il suo collegamento', async () => {
+      const button = await atLimit();
+      const row = document.getElementById(button.getAttribute('aria-describedby')).closest('p').parentElement;
+      expect(within(row).getByRole('link', { name: 'Confronta i piani' }).getAttribute('href')).toBe('/piani');
+      expect(within(row).getByText('Plus')).toBeTruthy();
+    });
+
+    // Lo stesso aspetto del contained spento di MUI (colori `action.disabled` e `action.disabledBackground` del tema), che
+    // con aria-disabled non scatta da solo. Valori letterali di MUI 5 per il tema chiaro e per lo scuro
+    describe.each([
+      ['light', 'rgba(0, 0, 0, 0.26)', 'rgba(0, 0, 0, 0.12)', '#1a1816'],
+      ['dark', 'rgba(255, 255, 255, 0.3)', 'rgba(255, 255, 255, 0.12)', '#ffffff'],
+    ])('aspetto spento, tema %s', (mode, disabledText, disabledBg, ring) => {
+      const css = () => [...document.querySelectorAll('style')].map((el) => el.textContent).join('');
+      // Le dichiarazioni delle regole che hanno `[aria-disabled="true"]` + `suffix` tra i selettori del bottone
+      const rulesFor = (button, suffix) => [...button.classList].flatMap((c) => [...css().matchAll(/([^{}]+)\{([^}]*)\}/g)]
+        .filter(([, selector]) => selector.split(',').some((s) => s.trim() === `.${c}[aria-disabled="true"]${suffix}`))
+        .map(([, , body]) => body)).join(';');
+
+      it('colori, ombra e cursore del contained spento; l\'icona «+» resta bianca', async () => {
+        localStorage.setItem('themeMode', mode);
+        const button = await atLimit();
+        const style = getComputedStyle(button);
+        expect(style.color).toBe(disabledText);
+        expect(style.backgroundColor).toBe(disabledBg);
+        expect(['', 'none']).toContain(style.boxShadow);
+        expect(style.cursor).toBe('default');
+        expect(getComputedStyle(button.querySelector('svg')).color).toBe('rgb(255, 255, 255)');
+      });
+
+      it('al passaggio del mouse, al clic e al fuoco da tastiera niente ombra né cambio di sfondo; il contorno del fuoco c\'è', async () => {
+        localStorage.setItem('themeMode', mode);
+        const button = await atLimit();
+        for (const state of [':hover', ':active', '.Mui-focusVisible']) {
+          const rules = rulesFor(button, state);
+          expect(rules).toContain('box-shadow:none');
+          expect(rules).toMatch(new RegExp(`background-color:${disabledBg.replace(/[()]/g, '\\$&')}`));
+        }
+        // Il contorno del fuoco è la regola `.Mui-focusVisible` del tema: la regola dello spento non la tocca
+        expect(pseudoRulesOf(button, '.Mui-focusVisible')).toContain(`outline:2px solid ${ring}`);
+        expect(rulesFor(button, '')).not.toContain('outline');
+        expect(rulesFor(button, '.Mui-focusVisible')).not.toContain('outline');
+      });
+
+      it('niente onda al clic (i bottoni spenti di MUI non l\'hanno)', async () => {
+        localStorage.setItem('themeMode', mode);
+        const button = await atLimit();
+        expect(button.querySelector('.MuiTouchRipple-root')).toBeNull();
+      });
+    });
   });
 
   it('finché user/read.php non ha risposto il comando è disattivato; se la lettura fallisce si attiva', async () => {
@@ -364,7 +466,10 @@ describe('nuova scheda', () => {
       : Promise.resolve(json({ records: [mk(1)] })))));
     renderPlans();
     await screen.findByRole('link', { name: 'Scheda 1 Attiva' });
-    expect(screen.getByRole('button', { name: 'Nuova scheda' }).disabled).toBe(true);
+    const loading = screen.getByRole('button', { name: 'Nuova scheda' });
+    expect(loading.disabled).toBe(true);
+    expect(loading.hasAttribute('aria-disabled')).toBe(false);
+    expect(loading.hasAttribute('aria-describedby')).toBe(false);
     await act(async () => { rispondi(); });
     expect(screen.getByRole('button', { name: 'Nuova scheda' }).disabled).toBe(false);
   });
@@ -380,13 +485,22 @@ describe('nuova scheda', () => {
 
   it('sotto il limite il comando è attivo e senza riga', async () => {
     await mount([mk(1)]);
-    expect(screen.getByRole('button', { name: 'Nuova scheda' }).disabled).toBe(false);
+    const button = screen.getByRole('button', { name: 'Nuova scheda' });
+    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    expect(button.hasAttribute('aria-describedby')).toBe(false);
+    expect(button.querySelector('.MuiTouchRipple-root')).not.toBeNull();
     expect(screen.queryByText(/Hai \d+ schede su/)).toBeNull();
+    fireEvent.click(button);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('per Plus e Pro al limite il comando resta attivo (risponde il server)', async () => {
     await mount([mk(1), mk(2)], { ...PRO, limits: { plans: 2, days_per_plan: 14, personal_exercises: 30 } });
-    expect(screen.getByRole('button', { name: 'Nuova scheda' }).disabled).toBe(false);
+    const button = screen.getByRole('button', { name: 'Nuova scheda' });
+    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    expect(button.hasAttribute('aria-describedby')).toBe(false);
     expect(screen.queryByText(/Hai \d+ schede su/)).toBeNull();
   });
 });
