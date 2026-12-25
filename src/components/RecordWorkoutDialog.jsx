@@ -38,6 +38,7 @@ import { initialSetRows, toggleWarmupRow, rowTarget, rowPlannedSet } from '../ut
 import { planSummary } from '../utils/plannedSets';
 import { fieldToKg, maxWeightInUnit, weightStepInUnit, weightUnitLabel } from '../utils/weightUnit';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN, SHRINK_DIALOG_WRAP } from '../theme/dialogActionsWrap';
+import { ALERT_ACTION_SX } from '../theme/alertAction';
 
 const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
   const { t } = useTranslation();
@@ -280,7 +281,7 @@ const RecordWorkoutDialog = ({ open, onClose, activePlan }) => {
                                 <Collapse in={openNotes[exercise.id] || false}>
                                   <Alert 
                                     severity="info" 
-                                    sx={{ mt: 1 }}
+                                    sx={{ ...ALERT_ACTION_SX, mt: 1 }}
                                     action={
                                       <IconButton
                                         aria-label={t('record.close')}

@@ -6,6 +6,7 @@ import { json, notJson } from '../test/dom';
 import { plannedSets } from '../test/plannedSets';
 import { strayListChildren } from '../test/accessibleNames';
 import { closeX, expectXInHeader, expectXActsLikeCancel } from '../test/closeX';
+import { expectActionWrapsBelowText } from '../test/alertAction';
 
 vi.mock('../utils/analytics', () => ({ track: vi.fn() }));
 // Unità di peso dell'utente: kg salvo i test che la cambiano
@@ -228,6 +229,15 @@ describe('HTML valido', () => {
     // L'avviso con le note è nel DOM anche da chiuso
     expect(screen.getByText(notes)).toBeTruthy();
     expect(document.querySelectorAll('p div, p p')).toHaveLength(0);
+  });
+});
+
+describe('nota lunga', () => {
+  it('l\'avviso con la nota ha il pulsante che scende sotto il testo se non c\'è spazio (#287)', () => {
+    const notes = 'Mantieni la schiena appoggiata alla panca e controlla la discesa';
+    open({ ...basePlan, days: [{ id: 3, name: 'Gambe', exercises: [{ ...squat, notes }] }] });
+    fireEvent.click(screen.getByRole('button', { name: 'mostra note' }));
+    expectActionWrapsBelowText(screen.getByText(notes).closest('.MuiAlert-root'));
   });
 });
 
