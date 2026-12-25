@@ -6,6 +6,6 @@ import { ownRulesOf, descendantRulesOf } from './containerCss';
 
 export const expectActionWrapsBelowText = (alert) => {
   expect(ownRulesOf(alert)).toContain('flex-wrap:wrap');
-  expect(descendantRulesOf(alert, '.MuiAlert-message')).toContain('flex:1 1 min(6.5rem, calc(100% - 34px))');
+  expect(descendantRulesOf(alert, '.MuiAlert-message')).toContain('flex:1 1 min(6.25rem, calc(100% - 34px))');
   expect(getComputedStyle(alert.querySelector('.MuiAlert-action')).marginLeft).toBe('auto');
 };
