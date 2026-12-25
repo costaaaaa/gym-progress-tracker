@@ -91,7 +91,7 @@ const AddDay = ({ plan, editing, dayLimit, isFree, readGoalBeforeAddDay, addDay 
         open={openGoalDialog}
         choice={goalChoice}
         onClose={handleCloseGoalDialog}
-        onAdd={(keepGoal) => addDay(plan, { keepGoal, showGoal: true })}
+        onAdd={(keepGoal, onError) => addDay(plan, { keepGoal, showGoal: true, onError })}
       />
     </>
   );
