@@ -7,11 +7,15 @@ import { expectXInHeader, expectXBlocked, itHoldsDismissWhileBusy, inPageDialogS
 import PasswordCard from './PasswordCard';
 import ConsentCard from './ConsentCard';
 
-// La richiesta di revoca la comanda il test: resta in sospeso finché `endRevoke` non la fa fallire
+// La richiesta di revoca la comanda il test: resta in sospeso finché `endRevoke` non la fa fallire o `succeedRevoke` riuscire
 let endRevoke;
+let succeedRevoke;
 vi.mock('../../utils/consent', () => ({
   getConsents: () => Promise.resolve({ health_data: { granted: true, version: '2026-11' } }),
-  setConsent: () => new Promise((_resolve, reject) => { endRevoke = () => reject(new Error('Revoca non riuscita')); }),
+  setConsent: () => new Promise((resolve, reject) => {
+    endRevoke = () => reject(new Error('Revoca non riuscita'));
+    succeedRevoke = () => resolve({ deleted_stats: 0 });
+  }),
 }));
 
 const noop = () => {};
@@ -102,9 +106,11 @@ describe('Revocare il consenso?', () => {
     return { end: () => act(async () => { endRevoke(); }) };
   };
 
-  it('con la revoca in corso la X è aria-disabled e non chiude, come «Annulla» che è spento', async () => {
+  it('con la revoca in corso la X è aria-disabled e non chiude, come «Annulla» e la conferma che sono spenti', async () => {
     await startRevoking();
     expectXBlocked(dialogEl());
+    expect(screen.getByRole('button', { name: 'Annulla' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Revoca e cancella le misure' }).disabled).toBe(true);
   });
 
   itHoldsDismissWhileBusy('con la revoca in corso', startRevoking, ({ end }) => end(), inPageDialogState);
@@ -129,7 +135,7 @@ describe('Revocare il consenso?', () => {
       const view = await open(notify);
       fireEvent.click(screen.getByRole('button', { name: 'Scarica prima i miei dati' }));
       await waitFor(() => expect(screen.getByRole('button', { name: 'Scarica prima i miei dati' }).disabled).toBe(true));
-      return { end: () => act(async () => { end(); }), unmount: view.unmount };
+      return { end: () => act(async () => { end(); }), finish: () => end(), unmount: view.unmount };
     };
 
     it('lo scaricamento è spento con la rotellina; la X, «Annulla» e la conferma della revoca restano accesi', async () => {
@@ -160,6 +166,36 @@ describe('Revocare il consenso?', () => {
       await end();
       expect(within(dialogEl()).getByRole('status').textContent).toBe('Download completato con successo');
       expect(screen.getByRole('button', { name: 'Scarica prima i miei dati' }).disabled).toBe(false);
+    });
+
+    const confirmRevoke = () => fireEvent.click(screen.getByRole('button', { name: 'Revoca e cancella le misure' }));
+    const regions = () => ({
+      status: within(dialogEl()).getByRole('status').textContent,
+      alert: within(dialogEl()).getByRole('alert').textContent,
+    });
+
+    // Revoca riuscita e fine dello scaricamento nello stesso giro di React: la finestra ha già chiesto di chiudersi, l'esito va alla pagina
+    it('revoca riuscita e scaricamento finito nello stesso giro: la pagina riceve la revoca e l\'esito', async () => {
+      const notify = vi.fn();
+      const { finish } = await startDownloading(notify);
+      confirmRevoke();
+      await act(async () => {
+        finish();
+        succeedRevoke();
+        for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      });
+      await gone();
+      expect(notify).toHaveBeenCalledWith('Consenso revocato', 'success');
+      expect(notify).toHaveBeenCalledWith('Download completato con successo', 'success');
+    });
+
+    it('revoca fallita e poi scaricamento riuscito: nella finestra restano l\'errore della revoca e la riuscita', async () => {
+      const { end } = await startDownloading();
+      confirmRevoke();
+      await act(async () => { endRevoke(); });
+      expect(regions()).toEqual({ status: '', alert: 'Revoca non riuscita' });
+      await end();
+      expect(regions()).toEqual({ status: 'Download completato con successo', alert: 'Revoca non riuscita' });
     });
 
     it('card smontata a scaricamento in corso: l\'esito esce nella notifica della pagina, senza avvisi in console', async () => {

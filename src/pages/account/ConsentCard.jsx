@@ -37,7 +37,10 @@ const NO_OUTCOME = { status: '', error: '' };
 // L'esito si svuota a ogni conferma, a ogni scaricamento e a ogni apertura. Solo la revoca in corso blocca la finestra (X, Esc, sfondo,
 // «Annulla», conferma): lo scaricamento non ha un tempo massimo, e bloccarla lo lascerebbe senza uscita; durante lo scaricamento si
 // può chiudere e confermare, come prima, e il suo pulsante resta spento con la rotellina. Se si riapre la finestra mentre scarica,
-// l'esito arriva lì; se si conferma la revoca mentre scarica, la finestra si chiude e l'esito va in `notify`.
+// l'esito arriva lì. Se si conferma la revoca mentre scarica: se la revoca riesce prima della fine dello scaricamento la finestra si
+// chiude e l'esito va in `notify`; se lo scaricamento finisce prima, o la revoca fallisce, l'esito va dentro la finestra. Una riuscita
+// dello scaricamento non toglie l'errore della revoca; un errore dello scaricamento lo sostituisce, come l'errore della revoca
+// sostituisce l'esito dello scaricamento.
 const ConsentCard = ({ username, notify }) => {
   const { t, i18n } = useTranslation();
   const [outcome, setOutcome] = useState(NO_OUTCOME);
@@ -47,7 +50,8 @@ const ConsentCard = ({ username, notify }) => {
       notify(message, severity);
       return;
     }
-    setOutcome(severity === 'error' ? { status: '', error: message } : { status: message, error: '' });
+    // Una riuscita tiene l'errore che c'è: a ogni scaricamento l'esito parte vuoto, quindi può essere solo quello della revoca
+    setOutcome((prev) => (severity === 'error' ? { status: '', error: message } : { status: message, error: prev.error }));
   });
   const [healthConsent, setHealthConsent] = useState(null); // null = non ancora caricato
   const [consentBusy, setConsentBusy] = useState(false);
@@ -101,6 +105,8 @@ const ConsentCard = ({ username, notify }) => {
       const result = await setConsent('health_data', 'revoke');
       setHealthConsent(false);
       setHealthConsentOutdated(false);
+      // La finestra si chiude al prossimo render: da ora un esito dello scaricamento che arriva va alla pagina, non a una finestra che sparisce
+      dialogOpen.current = false;
       setRevokeDialogOpen(false);
       notify(
         result.deleted_stats > 0
