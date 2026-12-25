@@ -2,8 +2,7 @@ import { useRef, useState } from 'react';
 
 // Un solo spostamento alla volta nella pagina di una scheda, di giorno o di esercizio: finché la richiesta di `moveDay` o di
 // `moveExercise` (quelle di usePlans) è in corso, ogni altro tocco sulle frecce dei giorni e degli esercizi si ignora (nessuna
-// seconda POST: ripetuta sposterebbe due volte; e la rilettura di un esercizio potrebbe rimettere a schermo l'ordine vecchio dei
-// giorni) e risponde false, senza cambiare niente. Ritorna `moveDayOnce(scheda, giorno, direzione)` e
+// seconda POST: ripetuta sposterebbe due volte) e risponde false, senza cambiare niente. Ritorna `moveDayOnce(scheda, giorno, direzione)` e
 // `moveExerciseOnce(giorno, esercizio, direzione)`, che risolvono come moveDay e moveExercise: true se il server ha spostato,
 // e `busy`: `{ kind, id, direction }` della richiesta in corso (`kind` è 'day' o 'exercise', perché un giorno e un esercizio
 // possono avere lo stesso id), null se non ce n'è. Lo stato «occupato» sta qui, dove sta la guardia, perché un tocco ignorato

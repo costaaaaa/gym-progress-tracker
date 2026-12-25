@@ -67,10 +67,11 @@ const withDaysInOrder = (plans, planId, ordered) => plans.map((plan) => {
 // Schede, piano e limiti dell'utente, e i comandi che li cambiano. Ogni comando manda la richiesta, mostra
 // l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, renameDay, moveDay, moveExercise, addExercise e deleteExercise
 // restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
-// updateExercise non restituisce nulla. `plansLoaded` diventa vero alla prima lettura riuscita.
-// Se la prima lettura fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
+// updateExercise non restituisce nulla. `plansLoaded` diventa vero alla prima lettura riuscita e non superata.
+// Se la prima lettura (non superata) fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
 // `reloadPlans` la rifà; una rilettura che fallisce dopo dati già letti lascia i dati e, per rete assente, tempo scaduto o
-// risposta illeggibile, avvisa con la notifica; un errore leggibile del server senza `records` resta in silenzio, come prima.
+// risposta illeggibile, avvisa con la notifica (non se nel frattempo è partita un'altra rilettura: decide quella); un errore
+// leggibile del server senza `records` resta in silenzio, come prima.
 // updateExercise è diverso: quando il server ha salvato, i valori salvati sono già a schermo e la rilettura parte in
 // sottofondo, ritentata in silenzio se cade (vedi sotto).
 // `notify` mostra un avviso (anche quello portato da un'altra schermata). Non sa nulla di come la pagina mostra i dati.
@@ -91,8 +92,10 @@ export default function usePlans() {
   // Rilettura rimandata di updateExercise: allo smontaggio dell'hook va annullata (e `mounted` ferma quelle in corso).
   const retryTimer = useRef(null);
   const mounted = useRef(true);
-  // Conta le azioni che poi rileggono le schede in sottofondo (il salvataggio di un esercizio, l'aggiunta, la rinomina o lo spostamento di un giorno):
-  // una rilettura partita prima di un'azione più recente non deve coprirla.
+  // Conta le riletture delle schede: la prima lettura, «Riprova», le riletture che seguono ogni azione (fetchWorkoutPlans) e quelle
+  // in sottofondo dopo il salvataggio di un esercizio, l'aggiunta, la rinomina o lo spostamento di un giorno. Ogni rilettura prende
+  // un numero quando parte e scrive o avvisa solo se è ancora l'ultima (e l'hook è montato): una partita prima di un'azione più
+  // recente, o di un'altra rilettura, non deve coprirla. Chi alza il contatore rilegge sempre a sua volta.
   const rereadSeqRef = useRef(0);
   useEffect(() => {
     mounted.current = true;
@@ -121,19 +124,29 @@ export default function usePlans() {
     }
   };
 
+  // Legge le schede e le mette a schermo: è la prima lettura, quella di «Riprova» e quella che segue le azioni che non hanno già il
+  // risultato a schermo. Prende un numero dal contatore: se nel frattempo è partita un'altra rilettura (di un'azione più recente
+  // o no) o l'hook è stato smontato, la sua risposta si scarta in silenzio: né le schede, né `plansLoaded`, né `plansError`, né
+  // l'avviso rosso (decide la rilettura più recente); se cade resta solo la riga in console. L'avviso verde dell'azione resta.
+  // Limite accettato: se cade la rilettura più recente (quelle in sottofondo non avvisano; rereadAfterUpdate ritenta, rereadQuietly
+  // no), il risultato dell'azione superata arriva a schermo alla rilettura successiva o ricaricando la pagina; sul server è già giusto.
   const fetchWorkoutPlans = async () => {
+    rereadSeqRef.current += 1;
+    const seq = rereadSeqRef.current;
+    const outdated = () => !mounted.current || seq !== rereadSeqRef.current;
     try {
       const response = await fetch(`${API_BASE_URL}api/workout/read_plans.php`, {
         method: 'GET',
         credentials: 'include'
       });
       const data = await response.json();
+      if (outdated()) return;
 
       if (data.records) {
         setWorkoutPlans(activeFirst(data.records));
         plansLoadedRef.current = true;
         setPlansLoaded(true);
-        // Una lettura riuscita chiude l'errore di una precedente, anche se non parte da «Riprova» (StrictMode, azioni che rileggono)
+        // Una lettura riuscita chiude l'errore di una precedente, anche se non parte da «Riprova» (azioni che rileggono)
         setPlansError(null);
       } else if (!plansLoadedRef.current) {
         // Un errore del server senza `records` è una lettura fallita come le altre: il suo messaggio, se c'è
@@ -141,6 +154,7 @@ export default function usePlans() {
       }
     } catch (error) {
       console.error('Error fetching workout plans:', error);
+      if (outdated()) return;
       if (plansLoadedRef.current) notify(t('plans.msg.load_error', { message: requestErrorText(error, t) }), 'error');
       else setPlansError(error);
     }
@@ -478,8 +492,8 @@ export default function usePlans() {
   };
 
   // Rilettura delle schede in sottofondo dopo un'azione già riuscita e già a schermo (l'aggiunta, la rinomina o lo spostamento
-  // di un giorno): sostituisce lo stato solo se non c'è stata un'azione più recente e l'hook è ancora montato; se cade non avvisa
-  // e lascia in console `logMessage`.
+  // di un giorno): sostituisce lo stato solo se non è partita un'altra rilettura (di un'azione più recente, anche di quelle di
+  // fetchWorkoutPlans) e l'hook è ancora montato; se cade non avvisa e lascia in console `logMessage`.
   const rereadQuietly = (logMessage) => {
     rereadSeqRef.current += 1;
     const seq = rereadSeqRef.current;
@@ -492,9 +506,9 @@ export default function usePlans() {
   // errore, perché a schermo ci sono già i valori salvati: si ritenta da sola dopo RETRY_DELAYS[0] e poi
   // RETRY_DELAYS[1] ms, poi basta. Se riesce lo stato è quello riletto (il server è la fonte), ma se non contiene la
   // modifica si rilegge dopo 2 s e si avvisa di ricaricare la pagina. Nessuna di queste letture scrive o avvisa se
-  // nel frattempo l'hook è smontato o c'è stata un'azione più recente, un altro salvataggio, l'aggiunta, la rinomina o lo spostamento di un
-  // giorno: la sua rilettura arriverà dopo. Limite accettato: se la modifica non si ritrova e subito dopo parte un'altra azione, l'avviso
-  // giallo (saved_reload) non compare più.
+  // nel frattempo l'hook è smontato o è partita un'altra rilettura (un altro salvataggio, un'azione sui giorni o sugli esercizi, la
+  // scheda, «Riprova»): la rilettura più recente arriverà dopo. Limite accettato: se la modifica non si ritrova e subito dopo parte
+  // un'altra rilettura, l'avviso giallo (saved_reload) non compare più.
   const rereadAfterUpdate = async (saveId, { dayId, exerciseId, sent }, attempt = 0) => {
     const outdated = () => !mounted.current || saveId !== rereadSeqRef.current;
     if (outdated()) return;
@@ -586,7 +600,7 @@ export default function usePlans() {
   };
 
   // Sposta un esercizio di un posto nel giorno, `direction` è 'up' o 'down'. Risolve true se il server ha spostato l'esercizio
-  // (e le schede sono già riscritte dalla rilettura), false se no: primo che va su o ultimo che va giù (nessuna richiesta),
+  // (e la sua rilettura è finita: scritta, oppure scartata perché superata o caduta), false se no: primo che va su o ultimo che va giù (nessuna richiesta),
   // rifiuto del server, rete assente. Come moveDay, la pagina non la lancia due volte insieme (useMoveOnce).
   // Riceve il giorno intero e non il suo id perché servono i suoi esercizi per riconoscere il primo e l'ultimo.
   const moveExercise = async (day, exercise, direction) => {
