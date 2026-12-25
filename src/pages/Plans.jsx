@@ -48,8 +48,10 @@ const Plans = () => {
         <Typography variant="pageTitle">{t('nav.plans')}</Typography>
         {/* Al limite di schede il bottone non è `disabled` (uscirebbe dal giro della tastiera e la riga che spiega il limite
             non si raggiungerebbe da lui): ha `aria-disabled`, il tocco non fa niente e `aria-describedby` rimanda al testo
-            della riga. L'aspetto è quello del contained spento di MUI, che con `aria-disabled` non scatta da solo.
-            Durante il caricamento resta `disabled`: è uno stato di passaggio, senza riga da leggere. */}
+            della riga. L'aspetto è quello del contained spento di MUI, che con `aria-disabled` non scatta da solo; la
+            regola per hover, clic e fuoco ripete sfondo e ombra perché vincano per specificità e non per l'ordine in
+            cui le regole vengono scritte. Durante il caricamento resta `disabled`: è uno stato di passaggio, senza riga
+            da leggere. */}
         <Button
           variant="contained"
           startIcon={<AddIcon sx={{ color: 'white' }} fontSize="small" />}
