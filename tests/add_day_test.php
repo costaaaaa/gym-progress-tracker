@@ -14,6 +14,7 @@ require $backend . '/config/api_helpers.php';
 require $backend . '/lib/workout_gamification.php';
 require __DIR__ . '/lib/http_test.php';
 require __DIR__ . '/lib/server_test.php';
+require __DIR__ . '/lib/lock_test.php';
 
 const PORT_A = 8095;
 const ZONES = ['UTC', 'Europe/Rome', 'America/Los_Angeles', 'Asia/Tokyo'];
@@ -81,21 +82,6 @@ function dayCount($planId)
 function dayIds($planId)
 {
     return array_map('intval', array_column(rows("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id", [$planId]), 'id'));
-}
-// Esegue $work sulla connessione di prova e conferma. Ritorna null se riesce, altrimenti il codice dell'errore MySQL
-// (1213 = Deadlock found) dopo aver annullato la transazione
-function holderCommit($holder, callable $work)
-{
-    try {
-        $work();
-        $holder->commit();
-        return null;
-    } catch (PDOException $e) {
-        if ($holder->inTransaction()) {
-            $holder->rollBack();
-        }
-        return $e->errorInfo[1] ?? $e->getCode();
-    }
 }
 function addDays($user, $planId, array $names, array $extra = [], array $headers = [])
 {
@@ -305,10 +291,12 @@ check('la prima eliminazione si conferma senza errore 1213', $errorCode === null
 check('la seconda trova il giorno già eliminato: 404, gli ordini restano 1, 2', $code === 404 && daysOf($plan) === [['A', 1], ['C', 2]], "codice $code: " . json_encode(daysOf($plan)));
 
 echo "Aggiungere un giorno mentre si elimina la scheda\n";
-// Come WorkoutPlan::delete: DELETE con JOIN su esercizi e giorni, poi la scheda; la richiesta aspetta e trova la scheda eliminata
+// Come WorkoutPlan::delete: la riga dell'utente, le schede, DELETE con JOIN su esercizi e giorni, poi la scheda; la richiesta aspetta e trova la scheda eliminata
 $u = newUser('adDelPlan');
 $plan = newPlan($u['id'], ['A', 'B', 'C']);
 $holder->beginTransaction();
+holdUserLock($holder, $u['id']);
+holdPlansLock($holder, $u['id'], $plan);
 $holder->prepare("DELETE e FROM gym_workout_exercises e JOIN gym_workout_days d ON d.id = e.day_id JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? AND p.id = ?")->execute([$u['id'], $plan]);
 $holder->prepare("DELETE d FROM gym_workout_days d JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? AND p.id = ?")->execute([$u['id'], $plan]);
 $pending = startPost(PORT_A, '/api/workout/create_days.php', ['plan_id' => $plan, 'days' => [['name' => 'Dopo']]], $u);
@@ -325,6 +313,8 @@ $u = newUser('adDelDayPlan');
 $plan = newPlan($u['id'], ['A', 'B', 'C']);
 $ids = dayIds($plan);
 $holder->beginTransaction();
+holdUserLock($holder, $u['id']);
+holdPlansLock($holder, $u['id'], $plan);
 $holder->prepare("DELETE e FROM gym_workout_exercises e JOIN gym_workout_days d ON d.id = e.day_id JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? AND p.id = ?")->execute([$u['id'], $plan]);
 $holder->prepare("DELETE d FROM gym_workout_days d JOIN gym_workout_plans p ON p.id = d.plan_id WHERE p.user_id = ? AND p.id = ?")->execute([$u['id'], $plan]);
 $pending = startPost(PORT_A, '/api/workout/delete_day.php', ['day_id' => $ids[1]], $u);
