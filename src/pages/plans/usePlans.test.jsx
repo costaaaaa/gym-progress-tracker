@@ -2,7 +2,9 @@
 // rilettura rimandata di updateExercise (parte una volta sola, 2 secondi dopo l'ultima modifica non trovata, con l'avviso; annullata allo smontaggio),
 // salvataggio riuscito di updateExercise (valori salvati subito a schermo, rilettura in sottofondo ritentata dopo 2 e 5 secondi senza errori;
 // dopo un salvataggio più recente le letture di quello prima non scrivono e non avvisano),
-// creazione di una scheda e `plansLoaded`.
+// creazione di una scheda e `plansLoaded`,
+// riletture superate da un'azione più recente (ogni rilettura delle schede passa dallo stesso contatore: l'ultima a partire è l'unica che scrive e avvisa).
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import usePlans from './usePlans';
@@ -1183,5 +1185,215 @@ describe('readGoalBeforeAddDay e readGoalBeforeDeleteDay', () => {
     readWith(() => Promise.reject(new TypeError('Failed to fetch')));
     await expect(hook.result.current.readGoalBeforeDeleteDay(4)).resolves.toBeNull();
     expect(hook.result.current.snackbar.open).toBe(false);
+  });
+});
+
+// Ogni rilettura delle schede, quella delle azioni sugli esercizi, sui giorni, sulla scheda e la prima lettura, prende un numero
+// quando parte e scrive o avvisa solo se è ancora l'ultima. Le riletture arrivano nell'ordine che si vuole: `reads[n]` si
+// risolve o rigetta a mano (reads[0] è la prima lettura, già arrivata).
+describe('riletture superate da un\'azione più recente', () => {
+  const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+  const sets = [{ set_number: 1, kind: 'working', reps_min: 8, reps_max: 8, to_failure: false, intensity_technique: null }];
+  const exerciseOf = (id, name) => ({ id, exercise_name: name, rest: 60, notes: '', planned_sets: sets });
+  const dayOf = (n, exercises = []) => ({ id: 70 + n, name: `Giorno ${n}`, day_order: n, exercises });
+  const start = { id: 7, name: 'Scheda', is_active: 1, days: [dayOf(1, [exerciseOf(701, 'Panca'), exerciseOf(702, 'Croci')]), dayOf(2), dayOf(3)] };
+  const names = (result) => result.current.workoutPlans[0].days.map((d) => d.name);
+  // La scheda com'è per il server dopo le azioni di `onScreen`: quello che dice la rilettura più recente
+  const serverAfter = (onScreen) => ({ ...onScreen[0], days: [...onScreen[0].days, { ...dayOf(9), name: 'Dal server' }] });
+
+  const heldReads = () => {
+    const reads = [];
+    vi.stubGlobal('fetch', vi.fn((url, init) => {
+      const target = String(url);
+      if (target.includes('read_plans.php')) {
+        if (reads.length === 0) { reads.push(null); return Promise.resolve(json({ records: [start] })); }
+        return new Promise((resolve, reject) => { reads.push({ resolve, reject }); });
+      }
+      if (target.includes('reorder_day.php')) {
+        const order = JSON.parse(init.body).direction === 'down' ? [2, 1, 3] : [1, 2, 3];
+        return Promise.resolve(json({ success: true, days: order.map((n, i) => ({ id: 70 + n, name: `Giorno ${n}`, day_order: i + 1 })) }));
+      }
+      if (target.includes('create_days.php')) return Promise.resolve(json({ message: 'ok', days: [{ id: '74', name: 'Giorno 4', day_order: '4' }], weekly_goal: 4 }, 201));
+      if (target.includes('update_day.php')) return Promise.resolve(json({ success: true, day: { id: 72, name: 'Gambe', day_order: 2 } }));
+      return Promise.resolve(json({ success: true }));
+    }));
+    return reads;
+  };
+  const withPlans = async () => {
+    const hook = await mounted();
+    await waitFor(() => expect(hook.result.current.plansLoaded).toBe(true));
+    return hook;
+  };
+  // Lancia il comando senza aspettare la fine (moveExercise aspetta la sua rilettura) e lascia passare le risposte pronte;
+  // ritorna `{ done }` perché una promessa ritornata da una funzione async verrebbe aspettata
+  const launch = async (hook, command) => {
+    let done;
+    await act(async () => { done = command(hook.result.current); await settle(); });
+    return { done };
+  };
+  const arrive = async (read, records) => { await act(async () => { read.resolve(json({ records })); await settle(); }); };
+  const fail = async (read) => { await act(async () => { read.reject(new TypeError('Failed to fetch')); await settle(); }); };
+
+  // Azioni che rileggono con fetchWorkoutPlans (dalla pagina di una scheda)
+  const rereadingActions = {
+    'aggiungere un esercizio': (r) => r.addExercise(71, { id: 5, planned_sets: sets, rest: '60', notes: '' }),
+    'eliminare un esercizio': (r) => r.deleteExercise({ dayId: 71, exercise: start.days[0].exercises[0] }),
+    'spostare un esercizio': (r) => r.moveExercise(start.days[0], start.days[0].exercises[1], 'up'),
+    'eliminare un giorno': (r) => r.deleteDay(start.days[2]),
+    'modificare la scheda': (r) => r.updatePlan(start, { name: 'Nuova', description: '' }),
+    'attivare la scheda': (r) => r.activatePlan(7),
+  };
+  // Azioni che rileggono in sottofondo, dopo aver messo a schermo il loro risultato
+  const quietActions = {
+    'aggiungere un giorno': (r) => r.addDay(start),
+    'rinominare un giorno': (r) => r.renameDay(start.days[1], 'Gambe'),
+    'spostare un giorno': (r) => r.moveDay(start, start.days[0], 'down'),
+    'salvare un esercizio': (r) => r.updateExercise({ dayId: 71, exercise: start.days[0].exercises[0] }, { plannedSets: sets, rest: '120', notes: 'Nuove' }, () => {}),
+  };
+  const cross = (first, second) => Object.keys(first).flatMap((a) => Object.keys(second).map((b) => [a, b]));
+
+  it.each(cross(rereadingActions, quietActions))('%s, poi %s: la rilettura del primo comando, arrivata dopo, non riporta lo stato vecchio', async (olderName, newerName) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reads = heldReads();
+    const hook = await withPlans();
+    const older = await launch(hook, rereadingActions[olderName]);
+    await launch(hook, quietActions[newerName]);
+    const onScreen = hook.result.current.workoutPlans;
+    expect(onScreen).not.toEqual([start]);
+    // reads[1] = rilettura del primo comando (vede la scheda di prima), reads[2] = quella dell'azione più recente
+    await arrive(reads[1], [start]);
+    expect(hook.result.current.workoutPlans).toEqual(onScreen);
+    await arrive(reads[2], [serverAfter(onScreen)]);
+    expect(hook.result.current.workoutPlans).toEqual([serverAfter(onScreen)]);
+    await older.done;
+  });
+
+  it.each(cross(quietActions, rereadingActions))('%s, poi %s: la rilettura in sottofondo del primo, arrivata dopo quella del secondo, non copre lo stato più nuovo', async (olderName, newerName) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reads = heldReads();
+    const hook = await withPlans();
+    await launch(hook, quietActions[olderName]);
+    const onScreen = hook.result.current.workoutPlans;
+    const newer = await launch(hook, rereadingActions[newerName]);
+    await arrive(reads[2], [serverAfter(onScreen)]);
+    expect(hook.result.current.workoutPlans).toEqual([serverAfter(onScreen)]);
+    // la rilettura del primo vede il suo risultato ma non quello che il server ha dopo
+    await arrive(reads[1], onScreen);
+    expect(hook.result.current.workoutPlans).toEqual([serverAfter(onScreen)]);
+    await newer.done;
+  });
+
+  it('due azioni che rileggono con fetchWorkoutPlans: la rilettura della prima, arrivata dopo quella della seconda, non copre lo stato più nuovo', async () => {
+    const reads = heldReads();
+    const hook = await withPlans();
+    const first = await launch(hook, rereadingActions['eliminare un esercizio']);
+    const second = await launch(hook, rereadingActions['aggiungere un esercizio']);
+    const newest = { ...start, days: [dayOf(1), dayOf(2)] };
+    await arrive(reads[2], [newest]);
+    await arrive(reads[1], [start]);
+    expect(hook.result.current.workoutPlans).toEqual([newest]);
+    await Promise.all([first.done, second.done]);
+  });
+
+  it.each(Object.keys(rereadingActions))('%s, poi lo spostamento di un giorno: la rilettura del primo, superata, che cade non avvisa e non cambia niente', async (olderName) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reads = heldReads();
+    const hook = await withPlans();
+    const older = await launch(hook, rereadingActions[olderName]);
+    await launch(hook, quietActions['spostare un giorno']);
+    const onScreen = hook.result.current.workoutPlans;
+    const snackbar = hook.result.current.snackbar;
+    expect(snackbar).toMatchObject({ severity: 'success', message: 'Ordine dei giorni aggiornato.' });
+    await fail(reads[1]);
+    expect(hook.result.current.snackbar).toBe(snackbar);
+    expect(hook.result.current.workoutPlans).toBe(onScreen);
+    expect(hook.result.current.plansError).toBeNull();
+    expect(hook.result.current.plansLoaded).toBe(true);
+    expect(consoleError).toHaveBeenCalledWith('Error fetching workout plans:', expect.any(TypeError));
+    // lo schermo riceve il risultato dalla rilettura più recente
+    await arrive(reads[2], [serverAfter(onScreen)]);
+    expect(hook.result.current.workoutPlans).toEqual([serverAfter(onScreen)]);
+    await older.done;
+  });
+
+  it('una rilettura non superata che cade dopo il primo caricamento avvisa in rosso e tiene le schede', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reads = heldReads();
+    const hook = await withPlans();
+    const onScreen = hook.result.current.workoutPlans;
+    const older = await launch(hook, rereadingActions['eliminare un esercizio']);
+    await fail(reads[1]);
+    expect(hook.result.current.snackbar).toMatchObject({ severity: 'error', message: 'Errore nel caricamento delle schede: Connessione non riuscita. Riprova.' });
+    expect(hook.result.current.workoutPlans).toBe(onScreen);
+    expect(hook.result.current.plansError).toBeNull();
+    await older.done;
+  });
+
+  // Limite accettato: la rilettura più recente cade e quella superata, riuscita, è già stata scartata
+  it('limite accettato: se cade la rilettura più recente, resta a schermo il risultato dell\'azione e la rilettura superata, anche riuscita, non torna', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reads = heldReads();
+    const hook = await withPlans();
+    const older = await launch(hook, rereadingActions['eliminare un esercizio']);
+    await launch(hook, quietActions['spostare un giorno']);
+    const onScreen = hook.result.current.workoutPlans;
+    expect(names(hook.result)).toEqual(['Giorno 2', 'Giorno 1', 'Giorno 3']);
+    await arrive(reads[1], [start]);
+    await fail(reads[2]);
+    expect(hook.result.current.workoutPlans).toEqual(onScreen);
+    expect(names(hook.result)).toEqual(['Giorno 2', 'Giorno 1', 'Giorno 3']);
+    expect(hook.result.current.snackbar).toMatchObject({ severity: 'success', message: 'Ordine dei giorni aggiornato.' });
+    expect(hook.result.current.plansError).toBeNull();
+    await older.done;
+  });
+
+  it('smontato l\'hook con una rilettura in volo: all\'arrivo non scrive niente e non lascia errori in console', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reads = heldReads();
+    const hook = await withPlans();
+    let touched = 0;
+    const counted = (id) => ({ id, name: `Scheda ${id}`, days: [], get is_active() { touched += 1; return 0; } });
+    const older = await launch(hook, rereadingActions['eliminare un esercizio']);
+    hook.unmount();
+    await act(async () => { reads[1].resolve(json({ records: [counted(1), counted(2)] })); await settle(); });
+    await older.done;
+    expect(touched).toBe(0);
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  describe('la prima lettura in StrictMode (sviluppo: l\'effetto parte due volte)', () => {
+    // Nessuna lettura risponde da sola: reads[0] è la prima delle due, reads[1] la seconda
+    const strictReads = () => {
+      const reads = [];
+      vi.stubGlobal('fetch', vi.fn((url) => {
+        if (String(url).includes('read_plans.php')) return new Promise((resolve, reject) => { reads.push({ resolve, reject }); });
+        return Promise.resolve(json({}));
+      }));
+      return reads;
+    };
+
+    it('la prima lettura, superata dalla seconda, non copre le schede della seconda', async () => {
+      const reads = strictReads();
+      const hook = renderHook(() => usePlans(), { wrapper: StrictMode });
+      await waitFor(() => expect(reads).toHaveLength(2));
+      await arrive(reads[1], [start]);
+      await waitFor(() => expect(hook.result.current.plansLoaded).toBe(true));
+      await arrive(reads[0], [{ ...start, name: 'Vecchia' }]);
+      expect(hook.result.current.workoutPlans[0].name).toBe('Scheda');
+    });
+
+    it('la prima lettura che cade, superata dalla seconda, non lascia nessun errore: se cade anche la seconda l\'errore c\'è', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const reads = strictReads();
+      const hook = renderHook(() => usePlans(), { wrapper: StrictMode });
+      await waitFor(() => expect(reads).toHaveLength(2));
+      await fail(reads[0]);
+      expect(hook.result.current.plansError).toBeNull();
+      expect(hook.result.current.snackbar.open).toBe(false);
+      await fail(reads[1]);
+      expect(hook.result.current.plansError).toBeInstanceOf(TypeError);
+      expect(hook.result.current.plansLoaded).toBe(false);
+      expect(hook.result.current.snackbar.open).toBe(false);
+    });
   });
 });
