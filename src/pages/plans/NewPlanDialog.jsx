@@ -16,10 +16,10 @@ const MAX_DAY_OPTIONS = 7; // giorni offerti al massimo nella nuova scheda
 // chiude e riparte vuoto; se no resta aperto, con quello che si è scritto, e l'errore si legge qui dentro (regione `alert`
 // sotto i campi: con la finestra aperta il resto della pagina è nascosto ai lettori di schermo, la notifica della pagina non
 // verrebbe letta). L'errore si svuota a ogni invio, prima della richiesta (uno uguale al precedente viene riletto), e a ogni
-// apertura. Con la richiesta in corso tutto è bloccato, come in «Modifica scheda»: la X (aria-disabled), Esc e lo sfondo non
-// chiudono, «Annulla» e il pulsante di invio sono spenti (con «Salvataggio...» e la rotellina); così l'errore non arriva a
-// finestra chiusa o riaperta e un secondo tocco non manda un'altra richiesta. `dayLimit` è il tetto di giorni per scheda
-// dell'account (null se non si conosce).
+// apertura. Con la richiesta in corso i comandi sono bloccati, come in «Modifica scheda»: la X (aria-disabled), Esc e lo
+// sfondo non chiudono, «Annulla» e il pulsante di invio sono spenti (con «Creazione...» e la rotellina); i campi restano
+// scrivibili. Così l'errore non arriva a finestra chiusa o riaperta e un secondo tocco non manda un'altra richiesta.
+// `dayLimit` è il tetto di giorni per scheda dell'account (null se non si conosce).
 const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
   const { t } = useTranslation();
   const [newPlan, setNewPlan] = useState({
@@ -107,7 +107,7 @@ const NewPlanDialog = ({ open, onClose, onCreate, dayLimit, isFree }) => {
           disabled={!newPlan.name || creating}
           startIcon={creating ? <ButtonSpinner /> : null}
         >
-          {creating ? t('plans.saving') : t('common.create')}
+          {creating ? t('plans.creating') : t('common.create')}
         </Button>
       </DialogActions>
     </Dialog>

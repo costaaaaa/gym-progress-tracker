@@ -358,10 +358,10 @@ describe('nuova scheda', () => {
       return { dialog, answer: (response) => act(async () => { answers[answers.length - 1](response); }) };
     };
 
-    it('«Annulla» e il pulsante di invio sono spenti (con «Salvataggio...») e la X è bloccata', async () => {
+    it('«Annulla» e il pulsante di invio sono spenti (con «Creazione...») e la X è bloccata', async () => {
       const { dialog } = await start();
       expect(within(dialog).getByRole('button', { name: 'Annulla' }).disabled).toBe(true);
-      expect(within(dialog).getByRole('button', { name: 'Salvataggio...' }).disabled).toBe(true);
+      expect(within(dialog).getByRole('button', { name: 'Creazione...' }).disabled).toBe(true);
       expectXBlocked(dialog);
     });
 
@@ -373,7 +373,7 @@ describe('nuova scheda', () => {
 
     it('un secondo tocco su «Crea» non manda un\'altra richiesta', async () => {
       const { dialog } = await start();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Salvataggio...' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Creazione...' }));
       await act(async () => {});
       expect(calls('create_plan.php')).toHaveLength(1);
     });
