@@ -253,6 +253,10 @@ class WorkoutPlan
     // transazioni: le apre il chiamante. Serve perché con MySQL 9.7 la cascata a quattro livelli
     // (schede > giorni > esercizi > serie pianificate) si ferma a metà e lascia righe orfane; le
     // serie pianificate seguono gli esercizi con la cascata a un livello.
+    // Ordine dei blocchi, come per chi scrive le schede e i giorni: la riga dell'utente (la prende il chiamante, prima
+    // di chiamare), poi le schede toccate in ordine di id (qui, FOR UPDATE), poi esercizi e giorni con i DELETE. Senza il
+    // blocco delle schede la JOIN dei DELETE le prende in condiviso e due eliminazioni, o un'eliminazione e chi cambia i
+    // giorni della scheda, finivano in stallo (1213).
     public function deleteDaysAndExercises($user_id, $plan_id = null)
     {
         if (!$this->conn->inTransaction()) {
@@ -261,6 +265,8 @@ class WorkoutPlan
 
         $where = "WHERE p.user_id = ?" . ($plan_id === null ? "" : " AND p.id = ?");
         $params = $plan_id === null ? [$user_id] : [$user_id, $plan_id];
+
+        $this->conn->prepare("SELECT p.id FROM " . $this->table_name . " p $where ORDER BY p.id FOR UPDATE")->execute($params);
 
         $stmt = $this->conn->prepare("DELETE e FROM gym_workout_exercises e
             JOIN gym_workout_days d ON d.id = e.day_id
@@ -287,6 +293,10 @@ class WorkoutPlan
         // Giorni ed esercizi si cancellano a mano (vedi deleteDaysAndExercises), nella stessa transazione della scheda
         $this->conn->beginTransaction();
         try {
+            // Prima la riga dell'utente, come chi crea e attiva le schede e come l'eliminazione dell'account (poi le schede
+            // e i giorni, in deleteDaysAndExercises). Se l'utente non c'è più (account eliminato nel frattempo) non c'è altro
+            // da fare: giorni ed esercizi non ci sono, il DELETE della scheda non trova righe e la risposta resta com'era
+            $this->lockUser();
             $this->deleteDaysAndExercises($this->user_id, $this->id);
 
             // Prepare query

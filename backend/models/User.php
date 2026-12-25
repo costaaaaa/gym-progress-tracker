@@ -622,6 +622,8 @@ class User
             // I dati correlati sono rimossi dai vincoli ON DELETE CASCADE, tranne giorni ed esercizi delle schede.
             $this->conn->beginTransaction();
 
+            // Prima la riga dell'utente, poi le schede e i giorni (WorkoutPlan::deleteDaysAndExercises): è l'ordine di chi
+            // crea e attiva le schede e di chi elimina una scheda, così le richieste contemporanee si mettono in fila.
             if ($only_unconfirmed) {
                 $lock = $this->conn->prepare("SELECT id FROM " . $this->table_name . "
                     WHERE id = ? AND email_verified_at IS NULL AND unverified_notice_stage = 2 AND is_admin = 0 FOR UPDATE");
@@ -629,6 +631,14 @@ class User
                 if ($lock->fetchColumn() === false) {
                     $this->conn->rollBack();
                     return null;
+                }
+            } else {
+                $lock = $this->conn->prepare("SELECT id FROM " . $this->table_name . " WHERE id = ? FOR UPDATE");
+                $lock->execute([$this->id]);
+                if ($lock->fetchColumn() === false) {
+                    $this->conn->rollBack();
+                    error_log("Delete account failed: user not found for ID {$this->id}");
+                    return false;
                 }
             }
 

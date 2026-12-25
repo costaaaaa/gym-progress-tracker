@@ -63,10 +63,11 @@ if ($day_names !== null) {
         }
         // Conteggio e ultimo ordine, senza blocco: lo snapshot si apre qui (prima ci sono solo letture che bloccano,
         // che non lo aprono), dopo il blocco della scheda, quindi vede le aggiunte e le eliminazioni già confermate.
-        // Chi cambia i giorni di una scheda (questo file e WorkoutDay::delete: blocco esclusivo; WorkoutPlan::delete:
-        // condiviso, per la JOIN) prende prima la riga della scheda, quindi un'eliminazione non ancora confermata fa
-        // aspettare già il blocco di sopra. Niente FOR UPDATE sui giorni: in REPEATABLE READ prende un gap lock, e su
-        // una scheda vuota due utenti si bloccavano a vicenda (stallo 1213 all'INSERT)
+        // Chi cambia i giorni di una scheda (questo file, WorkoutDay::delete e move, e l'eliminazione di una scheda o
+        // dell'account, WorkoutPlan::deleteDaysAndExercises) prende prima la riga della scheda in modo esclusivo, quindi
+        // un'eliminazione non ancora confermata fa aspettare già il blocco di sopra. Niente FOR UPDATE sui giorni: in
+        // REPEATABLE READ prende un gap lock, e su una scheda vuota due utenti si bloccavano a vicenda (stallo 1213
+        // all'INSERT)
         $stmt = $db->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ?");
         $stmt->execute([$plan_id]);
         list($present, $last_order) = array_map('intval', $stmt->fetch(PDO::FETCH_NUM));
