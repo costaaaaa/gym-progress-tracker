@@ -120,10 +120,16 @@ try {
                 api_error(409, 'user_gone', 'L\'account segnalato non esiste più.');
             }
             $username = is_string($data['username'] ?? null) ? trim($data['username']) : null;
-            $old = $db->prepare("SELECT username FROM gym_users WHERE id = ? LIMIT 1");
+            $db->beginTransaction();
+            // Prima la riga dell'utente, come chi elimina l'account (User::deleteRecords): poi la chiusura della segnalazione,
+            // che l'eliminazione azzera con ON DELETE SET NULL. L'ordine opposto va in stallo (1213)
+            $old = $db->prepare("SELECT username FROM gym_users WHERE id = ? FOR UPDATE");
             $old->execute([(int)$row['target_user_id']]);
             $old_username = $old->fetchColumn();
-            $db->beginTransaction();
+            if ($old_username === false) {
+                $db->rollBack();
+                api_error(409, 'user_gone', 'L\'account segnalato non esiste più.');
+            }
             admin_close_report($report, $id, 'resolved', $note);
             $result = (new User($db))->changeUsername($row['target_user_id'], $username);
             if ($result !== 'ok') {
