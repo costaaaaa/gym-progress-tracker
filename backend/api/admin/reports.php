@@ -116,13 +116,11 @@ try {
                 api_error(400, 'wrong_target', 'Questa segnalazione riguarda il nome del gruppo, non un membro.');
             }
             $note = admin_report_note($data);
-            if ($row['target_user_id'] === null) {
-                api_error(409, 'user_gone', 'L\'account segnalato non esiste più.');
-            }
             $username = is_string($data['username'] ?? null) ? trim($data['username']) : null;
             $db->beginTransaction();
             // Prima la riga dell'utente, come chi elimina l'account (User::deleteRecords): poi la chiusura della segnalazione,
-            // che l'eliminazione azzera con ON DELETE SET NULL. L'ordine opposto va in stallo (1213)
+            // che l'eliminazione azzera con ON DELETE SET NULL. L'ordine opposto va in stallo (1213). Senza utente
+            // (target_user_id vuoto: l'account è già stato eliminato) l'id è 0, che non c'è: stessa risposta
             $old = $db->prepare("SELECT username FROM gym_users WHERE id = ? FOR UPDATE");
             $old->execute([(int)$row['target_user_id']]);
             $old_username = $old->fetchColumn();
