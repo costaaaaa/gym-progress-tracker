@@ -94,12 +94,18 @@ try {
             }
             $note = admin_report_note($data);
             $group = new Group($db);
-            $found = $row['group_id'] === null ? null : $group->find($row['group_id']);
+            // Chiusura e rinomina insieme: se la segnalazione è stata chiusa nel frattempo, il nome non cambia.
+            // Prima la riga del gruppo, come l'eliminazione dell'account del proprietario (cancella il gruppo a cascata e solo
+            // dopo azzera group_id nella segnalazione, ON DELETE SET NULL): l'ordine opposto va in stallo (1213). I dati per le
+            // email si leggono da qui. Senza gruppo (group_id vuoto: è già stato eliminato) l'id è 0, che non c'è: stessa risposta
+            $db->beginTransaction();
+            $lock = $db->prepare("SELECT name, owner_user_id, admin_renames FROM gym_groups WHERE id = ? FOR UPDATE");
+            $lock->execute([(int)$row['group_id']]);
+            $found = $lock->fetch(PDO::FETCH_ASSOC);
             if (!$found) {
+                $db->rollBack();
                 api_error(409, 'group_gone', 'Il gruppo non esiste più.');
             }
-            // Chiusura e rinomina insieme: se la segnalazione è stata chiusa nel frattempo, il nome non cambia
-            $db->beginTransaction();
             admin_close_report($report, $id, 'resolved', $note);
             $group->adminRename($row['group_id'], $name);
             $db->commit();
@@ -116,14 +122,18 @@ try {
                 api_error(400, 'wrong_target', 'Questa segnalazione riguarda il nome del gruppo, non un membro.');
             }
             $note = admin_report_note($data);
-            if ($row['target_user_id'] === null) {
-                api_error(409, 'user_gone', 'L\'account segnalato non esiste più.');
-            }
             $username = is_string($data['username'] ?? null) ? trim($data['username']) : null;
-            $old = $db->prepare("SELECT username FROM gym_users WHERE id = ? LIMIT 1");
+            $db->beginTransaction();
+            // Prima la riga dell'utente, come chi elimina l'account (User::deleteRecords): poi la chiusura della segnalazione,
+            // che l'eliminazione azzera con ON DELETE SET NULL. L'ordine opposto va in stallo (1213). Senza utente
+            // (target_user_id vuoto: l'account è già stato eliminato) l'id è 0, che non c'è: stessa risposta
+            $old = $db->prepare("SELECT username FROM gym_users WHERE id = ? FOR UPDATE");
             $old->execute([(int)$row['target_user_id']]);
             $old_username = $old->fetchColumn();
-            $db->beginTransaction();
+            if ($old_username === false) {
+                $db->rollBack();
+                api_error(409, 'user_gone', 'L\'account segnalato non esiste più.');
+            }
             admin_close_report($report, $id, 'resolved', $note);
             $result = (new User($db))->changeUsername($row['target_user_id'], $username);
             if ($result !== 'ok') {

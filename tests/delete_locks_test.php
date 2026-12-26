@@ -7,6 +7,10 @@
 // in fila invece di finire in stallo (1213, risposta 500 o 503). Avvia il server integrato di PHP sul backend (4
 // processi) e chiama gli endpoint veri; per ogni caso una connessione di prova fa la prima operazione con le stesse
 // istruzioni, nello stesso ordine, del codice corretto, e la lascia a metà mentre l'endpoint vero fa la seconda.
+// Lo stesso vale per la rinomina d'ufficio di un utente segnalato (admin/reports.php, rename_user): prima la riga dell'utente,
+// poi la segnalazione, che l'eliminazione dell'account azzera con ON DELETE SET NULL.
+// E per la rinomina d'ufficio di un gruppo segnalato (rename_group): prima la riga del gruppo, che l'eliminazione dell'account del
+// proprietario cancella a cascata, poi la segnalazione, di cui azzera group_id (ON DELETE SET NULL).
 $backend = $argv[1];
 require $backend . '/config/database.php';
 require $backend . '/config/api_helpers.php';
@@ -97,6 +101,44 @@ function stillWaiting($handle)
 {
     return proc_get_status($handle[0])['running'];
 }
+// Un admin: account di prova con is_admin (admin/reports.php, rename_user e rename_group). Ritorna ['id' =>, 'bearer' =>] come newUser
+function newAdmin($name)
+{
+    $a = newUser($name);
+    sql("UPDATE gym_users SET is_admin = 1 WHERE id = ?", [$a['id']]);
+    return $a;
+}
+// Una segnalazione aperta su un membro. Ritorna l'id della segnalazione
+function newMemberReport($u)
+{
+    global $conn;
+    sql("INSERT INTO gym_reports (target, target_user_id, target_label, reason) VALUES ('member', ?, 'Membro', 'Nome non adatto')", [$u['id']]);
+    return (int) $conn->lastInsertId();
+}
+function reportRow($id)
+{
+    return rows("SELECT status, target_user_id, group_id, decision_note FROM gym_reports WHERE id = ?", [$id])[0];
+}
+function usernameOf($u)
+{
+    return scalar("SELECT username FROM gym_users WHERE id = ?", [$u['id']]);
+}
+// Un gruppo di $owner, con $owner come membro owner, e una segnalazione aperta sul suo nome (admin/reports.php, rename_group).
+// Ritorna [id del gruppo, id della segnalazione]
+function newGroupWithReport($owner, $name)
+{
+    global $conn;
+    sql("INSERT INTO gym_groups (name, type, owner_user_id, invite_code) VALUES (?, 'friends', ?, ?)", [$name, $owner['id'], substr(bin2hex(random_bytes(5)), 0, 10)]);
+    $group = (int) $conn->lastInsertId();
+    sql("INSERT INTO gym_group_members (group_id, user_id, role, share_consent_at) VALUES (?, ?, 'owner', NOW())", [$group, $owner['id']]);
+    sql("INSERT INTO gym_reports (target, group_id, target_label, reason) VALUES ('group_name', ?, ?, 'Nome non adatto')", [$group, $name]);
+    return [$group, (int) $conn->lastInsertId()];
+}
+function groupRow($id)
+{
+    $r = rows("SELECT name, admin_renames FROM gym_groups WHERE id = ?", [$id]);
+    return $r ? $r[0] : null;
+}
 
 // Le istruzioni del codice corretto, una per riga di questo elenco (i blocchi dell'utente e delle schede sono in
 // tests/lib/lock_test.php). $h è la connessione di prova, già in transazione.
@@ -136,6 +178,12 @@ function startAccountDelete($h, $userId)
 function finishAccountDelete($h, $userId)
 {
     $h->prepare("DELETE FROM gym_users WHERE id = ?")->execute([$userId]);
+}
+// La riga del gruppo, come la prende l'eliminazione dell'account quando la cascata (fk_groups_owner) cancella il gruppo: subito dopo
+// la cascata azzera group_id nelle segnalazioni (fk_reports_group, SET NULL), che finishAccountDelete fa con la DELETE dell'utente
+function holdGroupLock($h, $groupId)
+{
+    $h->prepare("SELECT id FROM gym_groups WHERE id = ? FOR UPDATE")->execute([$groupId]);
 }
 // Come WorkoutDay::delete, a metà: solo la scheda (la lettura del giorno non blocca). Il resto in finishDayDelete
 function startDayDelete($h, $planId)
@@ -279,6 +327,102 @@ foreach ([1, 2, 3] as $round) {
     check("giro $round: la scheda non c'è più, senza giorni né esercizi; l'altra e l'utente restano", leftovers($plan) === 0
         && (int) scalar("SELECT COUNT(*) FROM gym_workout_plans WHERE id = ?", [$plan]) === 0 && planCount($u) === 1 && userExists($u) && leftovers($other) === 2, '');
 }
+
+echo "Rinominare un utente segnalato mentre elimina l'account\n";
+// La connessione di prova fa quello che fa User::deleteRecords, a metà (utente, schede, giorni) e non conferma; admin/reports.php
+// vero (rename_user) aspetta la riga dell'utente prima di toccare la segnalazione. Alla conferma l'eliminazione azzera
+// target_user_id della segnalazione (ON DELETE SET NULL): se la rinomina l'avesse già chiusa, ognuna aspetterebbe l'altra (1213)
+$admin = newAdmin('dlRenAdm');
+$u = newUser('dlRenAcc');
+newPlan($u['id'], ['A', 'B']);
+$report = newMemberReport($u);
+[$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startAccountDelete($h, $u['id']), '/api/admin/reports.php',
+    ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => 'dlRenAccNew'], $admin, fn() => finishAccountDelete($holder, $u['id']));
+check('la rinomina aspetta (non è finita dopo due secondi)', $waiting, '');
+noDeadlock($errorCode, 'eliminazione dell\'account');
+check('la rinomina trova l\'account eliminato: 409 user_gone', $code === 409 && ($res['code'] ?? null) === 'user_gone', "codice $code: " . json_encode($res));
+$r = reportRow($report);
+check('l\'account non c\'è più; la segnalazione resta aperta, senza utente e senza motivazione', !userExists($u) && $r['status'] === 'open' && $r['target_user_id'] === null
+    && $r['decision_note'] === null, json_encode($r));
+
+echo "Rinominare un utente segnalato, senza concorrenza\n";
+$u = newUser('dlRenOk');
+$report = newMemberReport($u);
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => 'dlRenOkNew']);
+$r = reportRow($report);
+check('la rinomina riesce: 200, nuovo nome, segnalazione accolta con la motivazione', $code === 200 && ($res['username'] ?? null) === 'dlRenOkNew' && usernameOf($u) === 'dlRenOkNew'
+    && $r['status'] === 'resolved' && $r['decision_note'] === 'Nome non adatto' && (int) $r['target_user_id'] === $u['id'], "codice $code: " . json_encode($res) . ' ' . json_encode($r));
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_user', 'id' => $report, 'note' => 'Ancora', 'username' => 'dlRenOkTwo']);
+check('una seconda rinomina sulla stessa segnalazione: 409 already_closed, il nome non cambia', $code === 409 && ($res['code'] ?? null) === 'already_closed' && usernameOf($u) === 'dlRenOkNew', "codice $code: " . json_encode($res));
+$u2 = newUser('dlRenTaken');
+$report = newMemberReport($u2);
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => 'dlRenOkNew']);
+$r = reportRow($report);
+check('un nome già preso: 409 username_taken, la segnalazione resta aperta', $code === 409 && ($res['code'] ?? null) === 'username_taken' && $r['status'] === 'open' && usernameOf($u2) === 'dlRenTaken',
+    "codice $code: " . json_encode($res));
+$gone = newUser('dlRenGone');
+$report = newMemberReport($gone);
+sql("DELETE FROM gym_users WHERE id = ?", [$gone['id']]);
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => 'dlRenGoneNew']);
+$r = reportRow($report);
+check('con l\'utente già eliminato: 409 user_gone, la segnalazione resta aperta', $code === 409 && ($res['code'] ?? null) === 'user_gone' && $r['status'] === 'open' && $r['target_user_id'] === null,
+    "codice $code: " . json_encode($res) . ' ' . json_encode($r));
+
+echo "Rinomina ed eliminazione dell'account insieme, in due richieste vere\n";
+// Due richieste vere partite allo stesso istante, in processi a sé: l'utente elimina l'account, l'admin lo rinomina. Di solito la
+// rinomina finisce prima (200 e 200), a volte trova l'account già eliminato (409 user_gone): il caso non prova in modo affidabile
+// la concorrenza (la provano i casi con la connessione di prova). Controlla solo che, insieme, le due richieste finiscano in uno
+// stato coerente: l'eliminazione riesce sempre e la rinomina ha uno di quei due esiti. Nessuna 500, nessuno stallo
+foreach ([1, 2, 3, 4, 5, 6] as $round) {
+    $u = newUser("dlRenPar$round");
+    newPlan($u['id'], ['A', 'B', 'C']);
+    $report = newMemberReport($u);
+    $start = microtime(true) + 1.0;
+    $rename = startPost(PORT_A, '/api/admin/reports.php', ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => "dlRenParNew$round"], $admin, $start);
+    $delete = startPost(PORT_A, '/api/user/delete.php', ['password' => PW], $u, $start);
+    [$renameCode, $renameRes] = waitPost($rename);
+    [$deleteCode, $deleteRes] = waitPost($delete);
+    $r = reportRow($report);
+    $renamed = $renameCode === 200 && ($renameRes['username'] ?? null) === "dlRenParNew$round" && $r['status'] === 'resolved';
+    $userGone = $renameCode === 409 && ($renameRes['code'] ?? null) === 'user_gone' && $r['status'] === 'open';
+    check("giro $round: l'eliminazione risponde 200 e la rinomina 200 o 409 user_gone (risposte $deleteCode e $renameCode)", $deleteCode === 200 && ($renamed || $userGone),
+        json_encode([$deleteRes, $renameRes, $r]));
+    check("giro $round: l'account non c'è più e la segnalazione non ha più l'utente", !userExists($u) && $r['target_user_id'] === null, json_encode($r));
+}
+
+echo "Rinominare un gruppo segnalato mentre il proprietario elimina l'account\n";
+// La connessione di prova fa quello che fa user/delete.php fino alla cascata: la riga dell'utente e quella del gruppo (che la
+// cascata cancella); poi la DELETE dell'utente azzera group_id nella segnalazione. admin/reports.php vero (rename_group) aspetta
+// la riga del gruppo prima di toccare la segnalazione: se l'avesse già chiusa, ognuna aspetterebbe l'altra (1213)
+$owner = newUser('dlGrpOwn');
+[$group, $report] = newGroupWithReport($owner, 'Gruppo da rinominare');
+[$errorCode, $code, $res, $waiting] = contend($holder, function ($h) use ($owner, $group) {
+    holdUserLock($h, $owner['id']);
+    holdGroupLock($h, $group);
+}, '/api/admin/reports.php', ['action' => 'rename_group', 'id' => $report, 'note' => 'Nome non adatto', 'name' => 'Gruppo rinominato'], $admin, fn() => finishAccountDelete($holder, $owner['id']));
+check('la rinomina del gruppo aspetta (non è finita dopo due secondi)', $waiting, '');
+noDeadlock($errorCode, 'eliminazione dell\'account del proprietario');
+check('la rinomina trova il gruppo eliminato: 409 group_gone', $code === 409 && ($res['code'] ?? null) === 'group_gone', "codice $code: " . json_encode($res));
+$r = reportRow($report);
+check('l\'account e il gruppo non ci sono più; la segnalazione resta aperta, senza gruppo e senza motivazione', !userExists($owner) && groupRow($group) === null
+    && $r['status'] === 'open' && $r['decision_note'] === null && $r['group_id'] === null, json_encode($r));
+
+echo "Rinominare un gruppo segnalato, senza concorrenza\n";
+$owner = newUser('dlGrpOk');
+[$group, $report] = newGroupWithReport($owner, 'Gruppo ok');
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_group', 'id' => $report, 'note' => 'Nome non adatto', 'name' => 'Gruppo ok nuovo']);
+$r = reportRow($report);
+$g = groupRow($group);
+check('la rinomina riesce: 200, nuovo nome (una rinomina d\'ufficio), segnalazione accolta con la motivazione e ancora sul gruppo', $code === 200 && ($res['name'] ?? null) === 'Gruppo ok nuovo'
+    && $g['name'] === 'Gruppo ok nuovo' && (int) $g['admin_renames'] === 1 && $r['status'] === 'resolved' && $r['decision_note'] === 'Nome non adatto'
+    && (int) $r['group_id'] === $group, "codice $code: " . json_encode($res) . ' ' . json_encode($g) . ' ' . json_encode($r));
+$owner = newUser('dlGrpGone');
+[$group, $report] = newGroupWithReport($owner, 'Gruppo sparito');
+sql("DELETE FROM gym_groups WHERE id = ?", [$group]);
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_group', 'id' => $report, 'note' => 'Nome non adatto', 'name' => 'Gruppo sparito nuovo']);
+$r = reportRow($report);
+check('con il gruppo già eliminato: 409 group_gone, la segnalazione resta aperta', $code === 409 && ($res['code'] ?? null) === 'group_gone' && $r['status'] === 'open',
+    "codice $code: " . json_encode($res) . ' ' . json_encode($r));
 
 echo "Eliminazione di un account che non c'è più\n";
 // deleteRecords() senza «solo non confermati» su un utente sparito: false come prima, senza lasciare transazioni aperte

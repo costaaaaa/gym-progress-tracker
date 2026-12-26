@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 #
-# delete_locks.sh — eliminare un account o una scheda prende i blocchi nell'ordine degli altri scrittori (utente,
-# poi schede, poi giorni): le richieste contemporanee si mettono in fila invece di fallire con lo stallo 1213
-# (Deadlock found). Otto casi con una connessione di prova che tiene aperta la prima operazione e l'endpoint vero che
-# fa la seconda (eliminare due volte la stessa scheda, eliminare un giorno e l'account, l'account contro attivare una
-# scheda, aggiungere giorni, eliminare una scheda e eliminare un giorno; attivare una scheda contro l'eliminazione
-# dell'account e contro quella di una scheda), più eliminazioni della stessa scheda davvero contemporanee.
+# delete_locks.sh — eliminare un account o una scheda, e rinominare d'ufficio un utente o un gruppo segnalato, prendono i
+# blocchi nell'ordine degli altri scrittori (utente, poi schede, poi giorni; l'utente o il gruppo prima della segnalazione):
+# le richieste contemporanee si mettono in fila invece di fallire con lo stallo 1213 (Deadlock found). Dieci casi con una
+# connessione di prova che tiene aperta la prima operazione e l'endpoint vero che fa la seconda (eliminare due volte la stessa
+# scheda, eliminare un giorno e l'account, l'account contro attivare una scheda, aggiungere giorni, eliminare una scheda e
+# eliminare un giorno; attivare una scheda contro l'eliminazione dell'account e contro quella di una scheda; rinominare un
+# utente segnalato contro l'eliminazione del suo account; rinominare un gruppo segnalato contro l'eliminazione dell'account
+# del suo proprietario), più le due rinomine senza concorrenza (utente: riuscita, già chiusa, nome preso, utente già eliminato;
+# gruppo: riuscita, gruppo già eliminato), eliminazioni della stessa scheda davvero contemporanee e, in due richieste vere
+# partite insieme, rinomina ed eliminazione dell'account (di solito la rinomina finisce prima, a volte trova l'account già
+# eliminato: questo caso non prova in modo affidabile la concorrenza, controlla solo che finiscano in uno stato coerente).
 # Le prove sono in tests/delete_locks_test.php.
 #
 #   tests/delete_locks.sh
