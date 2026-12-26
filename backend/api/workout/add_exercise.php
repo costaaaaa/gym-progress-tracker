@@ -49,18 +49,21 @@ if (
             // Day belongs to user's plan, proceed with adding the exercise
             $workout_exercise = new WorkoutExercise($db);
 
-            if ($workout_exercise->countByDay($data->day_id) >= WorkoutExercise::MAX_PER_DAY) {
-                api_error(409, 'too_many_plan_exercises', t_server('workout.too_many_plan_exercises', array('max' => WorkoutExercise::MAX_PER_DAY)));
-            }
-
             $workout_exercise->day_id = $data->day_id;
             $workout_exercise->exercise_id = $exercise_id;
             $workout_exercise->rest = $data->rest;
             $workout_exercise->notes = isset($data->notes) ? $data->notes : null; // Aggiungiamo il campo notes
             $workout_exercise->planned_sets = planned_sets_normalize($data->planned_sets);
 
-            // Create the workout exercise
-            if ($workout_exercise->create()) {
+            // Il tetto per giorno e il giorno eliminato nel frattempo li decide create(), con il giorno bloccato
+            $outcome = $workout_exercise->create();
+            if ($outcome === 'day_full') {
+                api_error(409, 'too_many_plan_exercises', t_server('workout.too_many_plan_exercises', array('max' => WorkoutExercise::MAX_PER_DAY)));
+            }
+            if ($outcome === 'not_found') {
+                api_not_found();
+            }
+            if ($outcome === 'created') {
                 $workout_exercise->readOne();
 
                 http_response_code(201);
