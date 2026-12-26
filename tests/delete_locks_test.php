@@ -7,6 +7,8 @@
 // in fila invece di finire in stallo (1213, risposta 500 o 503). Avvia il server integrato di PHP sul backend (4
 // processi) e chiama gli endpoint veri; per ogni caso una connessione di prova fa la prima operazione con le stesse
 // istruzioni, nello stesso ordine, del codice corretto, e la lascia a metà mentre l'endpoint vero fa la seconda.
+// Lo stesso vale per la rinomina d'ufficio di un utente segnalato (admin/reports.php, rename_user): prima la riga dell'utente,
+// poi la segnalazione, che l'eliminazione dell'account azzera con ON DELETE SET NULL.
 $backend = $argv[1];
 require $backend . '/config/database.php';
 require $backend . '/config/api_helpers.php';
