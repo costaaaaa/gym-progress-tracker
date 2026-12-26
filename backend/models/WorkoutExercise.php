@@ -45,9 +45,9 @@ class WorkoutExercise
     // giorno ha già MAX_PER_DAY esercizi), 'not_found' (il giorno è stato eliminato nel frattempo) o 'failed' (errore: scritto
     // nel log, niente creato).
     // Blocchi: prima la riga del giorno (FOR UPDATE), poi il conteggio e l'inserimento; le aggiunte allo stesso giorno si mettono
-    // in fila, quindi il tetto e la posizione (massimo + 1) sono esatti. READ COMMITTED perché in REPEATABLE READ il blocco di una
-    // riga mancante e la lettura del massimo prendono gap lock sull'indice di day_id, e aggiunte a giorni vicini si bloccavano
-    // a vicenda (stallo 1213). Le serie sono nuove: niente DELETE (anche quello prendeva gap lock).
+    // in fila, quindi il tetto e la posizione (massimo + 1) sono esatti. READ COMMITTED perché in REPEATABLE READ l'INSERT ... SELECT
+    // che legge il massimo prende un gap lock sull'indice di day_id, e aggiunte a giorni vuoti diversi andavano in stallo (1213).
+    // Le serie sono nuove: niente DELETE (in REPEATABLE READ anche il DELETE di serie che non ci sono prende un gap lock).
     public function create()
     {
         // Sanitize inputs
@@ -159,8 +159,8 @@ class WorkoutExercise
                 WHERE id = :id";
 
         try {
-            // READ COMMITTED: in REPEATABLE READ il DELETE delle serie prende gap lock sull'indice di workout_exercise_id e
-            // modifiche a esercizi vicini si bloccavano a vicenda (stallo 1213)
+            // READ COMMITTED: in REPEATABLE READ il DELETE delle serie di un esercizio che non ne ha prende un gap lock sull'indice
+            // di workout_exercise_id, e modifiche a esercizi vicini si bloccavano a vicenda (stallo 1213)
             $this->conn->exec("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
             $this->conn->beginTransaction();
 

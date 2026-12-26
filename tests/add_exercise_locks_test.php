@@ -7,13 +7,14 @@
 // le posizioni del giorno restano 1..n senza doppi e ogni esercizio ha il numero di serie giusto. Il tetto di 30 esercizi
 // per giorno è esatto (con 29 esercizi e sei aggiunte insieme: una 201 e cinque 409), e un giorno eliminato mentre
 // l'aggiunta aspetta il suo blocco dà 404. Avvia il server integrato di PHP sul backend (8 processi) e chiama gli
-// endpoint veri; due casi usano una connessione di prova che tiene aperto il blocco del giorno.
+// endpoint veri; tre casi usano una connessione di prova che tiene aperto un blocco.
 
 $backend = $argv[1];
 require $backend . '/config/database.php';
 require $backend . '/config/api_helpers.php';
 require __DIR__ . '/lib/http_test.php';
 require __DIR__ . '/lib/server_test.php';
+require __DIR__ . '/lib/lock_test.php';
 
 const PORT_A = 8096;
 const LOG_A = '/tmp/ae-a.log';
@@ -348,5 +349,23 @@ $holder->commit();
 [$code, $res] = waitPost($pending);
 check('eliminato il giorno, la richiesta risponde 404 (non 503)', $code === 404 && ($res['success'] ?? null) === false, "codice $code: " . json_encode($res));
 check('...e non scrive esercizi né serie', exerciseCount($days[0]) === 0 && (int) scalar("SELECT COUNT(*) FROM gym_workout_plan_sets ps LEFT JOIN gym_workout_exercises e ON e.id = ps.workout_exercise_id WHERE e.id IS NULL") === 0, 'esercizi ' . exerciseCount($days[0]));
+
+echo "Nessun gap lock\n";
+// Una connessione di prova in REPEATABLE READ fa quello che faceva l'aggiunta di prima, in due passi con una pausa in mezzo:
+// legge il massimo della posizione con un blocco condiviso (l'INSERT ... SELECT lo prende da sé, con un gap lock sull'indice di
+// day_id) e poi inserisce. La richiesta vera aggiunge a un altro giorno vuoto: non deve prendere nessun gap lock, altrimenti le due
+// si aspettano a vicenda (1213, Deadlock found)
+$u = newUser();
+$days = newPlan($u, 2)['days'];
+$holder->beginTransaction();
+$holder->prepare("SELECT COALESCE(MAX(position), 0) FROM gym_workout_exercises WHERE day_id = ? FOR SHARE")->execute([$days[0]]);
+$pending = startPost(PORT_A, '/api/workout/add_exercise.php', addBody($days[1]), $u);
+sleep(2);
+$errorCode = holderCommit($holder, function () use ($holder, $days, $catalogExercise) {
+    $holder->prepare("INSERT INTO gym_workout_exercises (day_id, exercise_id, position, rest) VALUES (?, ?, 1, 60)")->execute([$days[0], $catalogExercise]);
+});
+check('l\'inserimento dell\'altra connessione riesce, senza errore 1213 (Deadlock found)', $errorCode === null, 'errore ' . json_encode($errorCode));
+[$code, $res] = waitPost($pending);
+check('la richiesta finisce con 201 e un esercizio in ognuno dei due giorni', $code === 201 && exerciseCount($days[0]) === 1 && exerciseCount($days[1]) === 1, "codice $code: " . json_encode($res));
 
 finishTest();

@@ -5,8 +5,9 @@
 # 10 giri) tra giorni diversi, stesso giorno, utenti diversi, esercizi vicini e aggiunte e modifiche insieme; in ognuno tutte le
 # richieste finiscono con 201 o 200, il log del server non ha stalli, le posizioni del giorno sono 1..n e ogni esercizio ha il
 # numero di serie giusto. Poi il tetto di 30 esercizi per giorno, esatto (29 esercizi e sei aggiunte insieme: una 201 e cinque
-# 409, per cinque giri), e due casi con una connessione di prova che tiene aperto il blocco del giorno (aggiunta non confermata:
-# la richiesta aspetta e vede il trentesimo esercizio; giorno in eliminazione: la richiesta risponde 404). Le prove sono in
+# 409, per cinque giri), e tre casi con una connessione di prova che tiene aperto un blocco (aggiunta non confermata: la richiesta
+# aspetta il blocco del giorno e vede il trentesimo esercizio; giorno in eliminazione: la richiesta risponde 404; lettura del massimo
+# con gap lock in REPEATABLE READ: l'aggiunta a un altro giorno non va in stallo con l'inserimento che segue). Le prove sono in
 # tests/add_exercise_locks_test.php.
 #
 #   tests/add_exercise_locks.sh
