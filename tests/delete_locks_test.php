@@ -99,14 +99,14 @@ function stillWaiting($handle)
 {
     return proc_get_status($handle[0])['running'];
 }
-// Un admin (account di prova con is_admin) e una segnalazione aperta su un membro (admin/reports.php, rename_user).
-// Ritorna l'id della segnalazione
+// Un admin: account di prova con is_admin (admin/reports.php, rename_user). Ritorna ['id' =>, 'bearer' =>] come newUser
 function newAdmin($name)
 {
     $a = newUser($name);
     sql("UPDATE gym_users SET is_admin = 1 WHERE id = ?", [$a['id']]);
     return $a;
 }
+// Una segnalazione aperta su un membro. Ritorna l'id della segnalazione
 function newMemberReport($u)
 {
     global $conn;
@@ -358,8 +358,8 @@ foreach ([1, 2, 3, 4, 5, 6] as $round) {
     [$deleteCode, $deleteRes] = waitPost($delete);
     $r = reportRow($report);
     $renamed = $renameCode === 200 && ($renameRes['username'] ?? null) === "dlRenParNew$round" && $r['status'] === 'resolved';
-    $gone = $renameCode === 409 && ($renameRes['code'] ?? null) === 'user_gone' && $r['status'] === 'open';
-    check("giro $round: l'eliminazione risponde 200 e la rinomina 200 o 409 user_gone (risposte $deleteCode e $renameCode)", $deleteCode === 200 && ($renamed || $gone),
+    $userGone = $renameCode === 409 && ($renameRes['code'] ?? null) === 'user_gone' && $r['status'] === 'open';
+    check("giro $round: l'eliminazione risponde 200 e la rinomina 200 o 409 user_gone (risposte $deleteCode e $renameCode)", $deleteCode === 200 && ($renamed || $userGone),
         json_encode([$deleteRes, $renameRes, $r]));
     check("giro $round: l'account non c'è più e la segnalazione non ha più l'utente", !userExists($u) && $r['target_user_id'] === null, json_encode($r));
 }
