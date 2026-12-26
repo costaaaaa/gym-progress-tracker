@@ -5,9 +5,9 @@
 // Aggiungere (workout/add_exercise.php) e modificare (workout/update_exercise.php) esercizi in scheda con richieste
 // contemporanee: nessuno stallo 1213 (Deadlock found) nel log del server, tutte le richieste finiscono con 201 o 200,
 // le posizioni del giorno restano 1..n senza doppi e ogni esercizio ha il numero di serie giusto. Il tetto di 30 esercizi
-// per giorno è esatto (con 29 esercizi e sei aggiunte insieme: una 201 e cinque 409), e un giorno eliminato mentre
-// l'aggiunta aspetta il suo blocco, o una scheda o un account in eliminazione, dà 404. Avvia il server integrato di PHP
-// sul backend (8 processi) e chiama gli endpoint veri; cinque casi usano una connessione di prova che tiene aperto un blocco.
+// per giorno è esatto (con 29 esercizi e sei aggiunte insieme: una 201 e cinque 409), e un giorno, una scheda o un account
+// eliminati mentre l'aggiunta aspetta (la riga della scheda, o in un caso quella del giorno) danno 404. Avvia il server integrato
+// di PHP sul backend (8 processi) e chiama gli endpoint veri; cinque casi usano una connessione di prova che tiene aperto un blocco.
 
 $backend = $argv[1];
 require $backend . '/config/database.php';
@@ -311,8 +311,9 @@ check('ogni giorno finisce con 30 esercizi, posizioni 1..30', $problems === [], 
 check('nessuno stallo 1213 nel log', deadlocks() === $before, (deadlocks() - $before) . ' stalli');
 
 echo "Il blocco del giorno\n";
-// Una connessione di prova fa quello che fa un'aggiunta che non ha ancora confermato (blocca la riga del giorno e inserisce
-// l'esercizio): la richiesta vera aspetta il blocco e, a conferma avvenuta, conta anche quell'esercizio
+// Una connessione di prova inserisce il trentesimo esercizio tenendo solo la riga del giorno, senza quella della scheda (un'aggiunta
+// vera prende prima la scheda): serve a provare il blocco del giorno. La richiesta vera aspetta quel blocco e, a conferma
+// avvenuta, conta anche quell'esercizio
 $holder = (new Database())->getConnection();
 $u = newUser();
 $day = newPlan($u, 1)['days'][0];
@@ -331,8 +332,8 @@ $holder->commit();
 check('confermato il trentesimo, la richiesta vede il giorno pieno: 409 too_many_plan_exercises e 30 esercizi', $code === 409 && ($res['code'] ?? '') === 'too_many_plan_exercises' && exerciseCount($day) === MAX_PER_DAY, "codice $code: " . json_encode($res) . ', esercizi ' . exerciseCount($day));
 
 // Una connessione di prova elimina il giorno come WorkoutDay::delete() (blocca la scheda e i giorni, poi cancella serie,
-// esercizi e giorno) e non conferma: l'aggiunta ha già controllato che il giorno esista, aspetta il suo blocco e, quando
-// il giorno non c'è più, risponde 404 e non scrive niente
+// esercizi e giorno) e non conferma: l'aggiunta ha già letto il giorno e aspetta la riga della scheda, tenuta dalla connessione;
+// a conferma avvenuta la scheda c'è ancora ma il giorno no, e risponde 404 senza scrivere niente
 $u = newUser();
 ['plan' => $plan, 'days' => $days] = newPlan($u, 2);
 seedExercise($days[0], 2, 1);
@@ -378,7 +379,7 @@ function holdDeletionUntilDays($h, $userId, $planId = null)
     $where = "WHERE p.user_id = ?" . ($planId === null ? "" : " AND p.id = ?");
     $params = $planId === null ? [$userId] : [$userId, $planId];
     holdUserLock($h, $userId);
-    $h->prepare("SELECT p.id FROM gym_workout_plans p $where ORDER BY p.id FOR UPDATE")->execute($params);
+    holdPlansLock($h, $userId, $planId);
     $h->prepare("DELETE e FROM gym_workout_exercises e JOIN gym_workout_days d ON d.id = e.day_id JOIN gym_workout_plans p ON p.id = d.plan_id $where")->execute($params);
     return [$where, $params];
 }

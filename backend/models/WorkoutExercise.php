@@ -42,13 +42,15 @@ class WorkoutExercise
     }
 
     // Crea l'esercizio in fondo al giorno, con le serie pianificate, in una transazione. Ritorna 'created', 'day_full' (il
-    // giorno ha già MAX_PER_DAY esercizi), 'not_found' (il giorno o la sua scheda sono stati eliminati nel frattempo) o 'failed' (errore: scritto
-    // nel log, niente creato).
+    // giorno ha già MAX_PER_DAY esercizi), 'not_found' (il giorno o la sua scheda sono stati eliminati nel frattempo) o
+    // 'failed' (errore: scritto nel log, niente creato).
     // Blocchi: prima la riga della scheda del giorno, poi quella del giorno (FOR UPDATE), poi il conteggio e l'inserimento. È
-    // l'ordine di WorkoutDay::lockPlanDays: l'eliminazione di una scheda o dell'account (WorkoutPlan::deleteDaysAndExercises) blocca
-    // la scheda e poi cancella gli esercizi prima dei giorni, e un'aggiunta che bloccasse solo il giorno andava in stallo con lei.
-    // Le aggiunte alla stessa scheda si mettono in fila, quindi il tetto e la posizione (massimo + 1) sono esatti. READ COMMITTED perché in REPEATABLE READ l'INSERT ... SELECT
-    // che legge il massimo prende un gap lock sull'indice di day_id, e aggiunte a giorni vuoti diversi andavano in stallo (1213).
+    // l'ordine di WorkoutDay::lockPlanDays: l'eliminazione di una scheda o dell'account (WorkoutPlan::deleteDaysAndExercises)
+    // blocca la scheda e poi cancella gli esercizi prima dei giorni, e un'aggiunta che bloccasse solo il giorno andava in
+    // stallo con lei. Le aggiunte alla stessa scheda si mettono in fila, quindi il tetto e la posizione (massimo + 1) sono
+    // esatti.
+    // READ COMMITTED perché in REPEATABLE READ l'INSERT ... SELECT che legge il massimo prende un gap lock sull'indice di
+    // day_id, e aggiunte a giorni vuoti diversi andavano in stallo (1213).
     // Le serie sono nuove: niente DELETE (in REPEATABLE READ anche il DELETE di serie che non ci sono prende un gap lock).
     public function create()
     {
