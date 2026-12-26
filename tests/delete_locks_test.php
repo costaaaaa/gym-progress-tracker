@@ -370,10 +370,9 @@ check('con l\'utente già eliminato: 409 user_gone, la segnalazione resta aperta
 
 echo "Rinomina ed eliminazione dell'account insieme, in due richieste vere\n";
 // Due richieste vere partite allo stesso istante, in processi a sé: l'utente elimina l'account, l'admin lo rinomina. Di solito la
-// rinomina finisce prima (200 e 200), a volte trova l'account già eliminato (409 user_gone), forse perché user/delete.php verifica la
-// password prima di aprire la transazione: il caso non prova in modo affidabile la concorrenza (la provano i casi con la connessione
-// di prova). Controlla solo che, insieme, le due richieste finiscano in uno stato coerente: l'eliminazione riesce sempre, la rinomina
-// riesce (poi l'account sparisce) o trova l'account già eliminato (409 user_gone). Nessuna 500, nessuno stallo
+// rinomina finisce prima (200 e 200), a volte trova l'account già eliminato (409 user_gone): il caso non prova in modo affidabile
+// la concorrenza (la provano i casi con la connessione di prova). Controlla solo che, insieme, le due richieste finiscano in uno
+// stato coerente: l'eliminazione riesce sempre e la rinomina ha uno di quei due esiti. Nessuna 500, nessuno stallo
 foreach ([1, 2, 3, 4, 5, 6] as $round) {
     $u = newUser("dlRenPar$round");
     newPlan($u['id'], ['A', 'B', 'C']);
