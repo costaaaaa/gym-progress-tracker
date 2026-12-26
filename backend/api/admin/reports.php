@@ -94,12 +94,18 @@ try {
             }
             $note = admin_report_note($data);
             $group = new Group($db);
-            $found = $row['group_id'] === null ? null : $group->find($row['group_id']);
+            // Chiusura e rinomina insieme: se la segnalazione è stata chiusa nel frattempo, il nome non cambia.
+            // Prima la riga del gruppo, come l'eliminazione dell'account del proprietario (cancella il gruppo a cascata e solo
+            // dopo azzera group_id nella segnalazione, ON DELETE SET NULL): l'ordine opposto va in stallo (1213). I dati per le
+            // email si leggono da qui. Senza gruppo (group_id vuoto: è già stato eliminato) l'id è 0, che non c'è: stessa risposta
+            $db->beginTransaction();
+            $lock = $db->prepare("SELECT name, owner_user_id, admin_renames FROM gym_groups WHERE id = ? FOR UPDATE");
+            $lock->execute([(int)$row['group_id']]);
+            $found = $lock->fetch(PDO::FETCH_ASSOC);
             if (!$found) {
+                $db->rollBack();
                 api_error(409, 'group_gone', 'Il gruppo non esiste più.');
             }
-            // Chiusura e rinomina insieme: se la segnalazione è stata chiusa nel frattempo, il nome non cambia
-            $db->beginTransaction();
             admin_close_report($report, $id, 'resolved', $note);
             $group->adminRename($row['group_id'], $name);
             $db->commit();
