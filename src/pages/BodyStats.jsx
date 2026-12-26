@@ -47,7 +47,7 @@ const BodyStats = ({ isEmbedded = false, openRequest = null }) => {
     setIdToDelete(null);
     const result = await remove(id);
     if (result.ok) notify(t('body.deleted'), 'success');
-    else notify(result.error ? requestErrorText(result.error, t, t('body.error.delete')) : result.message || t('body.error.delete'), 'error');
+    else notify(requestErrorText(result.error, t, result.message || t('body.error.delete')), 'error');
   };
 
   const periodRows = filterByPeriod(stats, period);
