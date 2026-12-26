@@ -9,6 +9,8 @@
 // istruzioni, nello stesso ordine, del codice corretto, e la lascia a metà mentre l'endpoint vero fa la seconda.
 // Lo stesso vale per la rinomina d'ufficio di un utente segnalato (admin/reports.php, rename_user): prima la riga dell'utente,
 // poi la segnalazione, che l'eliminazione dell'account azzera con ON DELETE SET NULL.
+// E per la rinomina d'ufficio di un gruppo segnalato (rename_group): prima la riga del gruppo, che l'eliminazione dell'account del
+// proprietario cancella a cascata, poi la segnalazione, di cui azzera group_id (ON DELETE SET NULL).
 $backend = $argv[1];
 require $backend . '/config/database.php';
 require $backend . '/config/api_helpers.php';
