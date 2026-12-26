@@ -6,8 +6,9 @@
 // contemporanee: nessuno stallo 1213 (Deadlock found) nel log del server, tutte le richieste finiscono con 201 o 200,
 // le posizioni del giorno restano 1..n senza doppi e ogni esercizio ha il numero di serie giusto. Il tetto di 30 esercizi
 // per giorno è esatto (con 29 esercizi e sei aggiunte insieme: una 201 e cinque 409), e un giorno, una scheda o un account
-// eliminati mentre l'aggiunta aspetta (la riga della scheda, o in un caso quella del giorno) danno 404. Avvia il server integrato
-// di PHP sul backend (8 processi) e chiama gli endpoint veri; cinque casi usano una connessione di prova che tiene aperto un blocco.
+// eliminati mentre l'aggiunta aspetta la riga della scheda danno 404; nel caso del trentesimo esercizio inserito da un'altra
+// connessione l'aggiunta aspetta la riga del giorno e risponde 409. Avvia il server integrato di PHP sul backend (8 processi)
+// e chiama gli endpoint veri; cinque casi usano una connessione di prova che tiene aperto un blocco.
 
 $backend = $argv[1];
 require $backend . '/config/database.php';
