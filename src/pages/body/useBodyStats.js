@@ -6,7 +6,9 @@ import { API_BASE_URL } from '../../config';
 // stato dato a una versione precedente del testo) e `refresh` (rilegge). `save(payload)` crea una misurazione e, se riesce, rilegge:
 // dà `{ ok: true }`, `{ ok: false, field, max, message }` se il server rifiuta il valore, `{ ok: false, connection: true }` se la
 // rete non risponde, o `{ ok: false, error }` se la richiesta è partita ma non ha avuto una risposta leggibile (tempo scaduto,
-// pagina HTML). `remove(id)` elimina una riga e, se riesce, rilegge: dà `{ ok }`. Non sa nulla di come la pagina mostra i dati.
+// pagina HTML). `remove(id)` elimina una riga e, se riesce, rilegge: dà `{ ok: true }`, `{ ok: false, message }` se il server rifiuta
+// (con il suo messaggio, se c'è), o `{ ok: false, error }` se la richiesta è caduta o la risposta non è leggibile. Non sa nulla di
+// come la pagina mostra i dati.
 export default function useBodyStats() {
   const [stats, setStats] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -72,10 +74,11 @@ export default function useBodyStats() {
         refresh();
         return { ok: true };
       }
-      return { ok: false };
+      const result = await response.json();
+      return { ok: false, message: result.message };
     } catch (error) {
       console.error('Error deleting stat:', error);
-      return { ok: false };
+      return { ok: false, error };
     }
   };
 

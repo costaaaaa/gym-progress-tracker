@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, waitFor, act } from '@testing-library/react';
 import useBodyStats from './useBodyStats';
-import { json } from '../../test/dom';
+import { json, notJson } from '../../test/dom';
 
 const rows = [{ id: '1', date: '2026-10-15', weight: '80.0' }];
 
@@ -131,16 +131,22 @@ describe('useBodyStats', () => {
     expect(calls('read')).toHaveLength(2);
   });
 
-  it('remove rifiutato o con la rete caduta dà ok false, senza rileggere', async () => {
+  it('remove: il server rifiuta con un messaggio, la rete cade o la risposta non è JSON: dice perché e non rilegge', async () => {
     replies.delete = () => json({ message: 'no' }, 500);
     const { result } = await mount();
     let outcome;
     await act(async () => { outcome = await result.current.remove('1'); });
-    expect(outcome).toEqual({ ok: false });
+    expect(outcome).toEqual({ ok: false, message: 'no' });
 
-    replies.delete = () => { throw new Error('rete'); };
+    const down = new TypeError('Failed to fetch');
+    replies.delete = () => { throw down; };
     await act(async () => { outcome = await result.current.remove('1'); });
-    expect(outcome).toEqual({ ok: false });
+    expect(outcome).toEqual({ ok: false, error: down });
+
+    replies.delete = () => notJson();
+    await act(async () => { outcome = await result.current.remove('1'); });
+    expect(outcome.ok).toBe(false);
+    expect(outcome.error).toBeInstanceOf(SyntaxError);
     expect(calls('read')).toHaveLength(1);
   });
 });

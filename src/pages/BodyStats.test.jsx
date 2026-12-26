@@ -3,6 +3,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import BodyStats from './BodyStats';
+import i18n from '../i18n';
 import { ThemeModeProvider } from '../context/ThemeModeContext';
 import { formatDate } from '../i18n/format';
 import { polylineX } from '../test/polyline';
@@ -1010,6 +1011,58 @@ describe('eliminare una misurazione', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annulla' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(deleteCalls()).toHaveLength(0);
+  });
+
+  describe('eliminazione fallita', () => {
+    beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { vi.restoreAllMocks(); });
+
+    // La fetch finta risponde uguale a ogni indirizzo: solo l'eliminazione fallisce, la lettura delle misure resta com'è
+    const deleteFails = (failure) => {
+      fetch.mockImplementation((url) => (String(url).includes('user_stats/delete.php')
+        ? failure()
+        : Promise.resolve({ ok: true, json: async () => ({ records }) })));
+    };
+    const deleteFirstRow = async ({ period = 'Periodo', del = 'Elimina' } = {}) => {
+      render(themed(<BodyStats />));
+      await screen.findByRole('group', { name: period });
+      fireEvent.click(screen.getAllByRole('button', { name: del })[0]);
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: del }));
+      return screen.findByRole('alert');
+    };
+    const expectFailedDelete = async (alert, text) => {
+      expect(alert.textContent).toBe(text);
+      expect(alert.className).toMatch(/MuiAlert-(filled|standard|outlined)Error/);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(tableRows()).toHaveLength(records.length);
+      expect(screen.queryByText('Misurazione eliminata')).toBeNull();
+    };
+
+    it('rete assente: l\'avviso dice «Connessione non riuscita. Riprova.» e la riga resta', async () => {
+      deleteFails(() => Promise.reject(new TypeError('Failed to fetch')));
+      await expectFailedDelete(await deleteFirstRow(), 'Connessione non riuscita. Riprova.');
+    });
+
+    it('il server rifiuta con un messaggio: l\'avviso è quel messaggio e la riga resta', async () => {
+      deleteFails(() => Promise.resolve({ ok: false, status: 400, json: async () => ({ success: false, message: 'Misurazione non trovata' }) }));
+      await expectFailedDelete(await deleteFirstRow(), 'Misurazione non trovata');
+    });
+
+    it('il server rifiuta senza messaggio: l\'avviso è il testo generico e la riga resta', async () => {
+      deleteFails(() => Promise.resolve({ ok: false, status: 500, json: async () => ({}) }));
+      await expectFailedDelete(await deleteFirstRow(), 'Non è stato possibile eliminare la misurazione.');
+    });
+
+    it('risposta che non è JSON (504 in HTML): il server non risponde e la riga resta', async () => {
+      deleteFails(() => Promise.resolve(notJson()));
+      await expectFailedDelete(await deleteFirstRow(), 'Il server non risponde. Riprova tra poco.');
+    });
+
+    it('in inglese il testo generico è «Could not delete the measurement.»', async () => {
+      await i18n.changeLanguage('en');
+      deleteFails(() => Promise.resolve({ ok: false, status: 500, json: async () => ({}) }));
+      expect((await deleteFirstRow({ period: 'Period', del: 'Delete' })).textContent).toBe('Could not delete the measurement.');
+    });
   });
 });
 
