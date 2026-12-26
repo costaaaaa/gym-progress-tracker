@@ -101,7 +101,7 @@ function stillWaiting($handle)
 {
     return proc_get_status($handle[0])['running'];
 }
-// Un admin: account di prova con is_admin (admin/reports.php, rename_user). Ritorna ['id' =>, 'bearer' =>] come newUser
+// Un admin: account di prova con is_admin (admin/reports.php, rename_user e rename_group). Ritorna ['id' =>, 'bearer' =>] come newUser
 function newAdmin($name)
 {
     $a = newUser($name);
@@ -117,7 +117,7 @@ function newMemberReport($u)
 }
 function reportRow($id)
 {
-    return rows("SELECT status, target_user_id, decision_note FROM gym_reports WHERE id = ?", [$id])[0];
+    return rows("SELECT status, target_user_id, group_id, decision_note FROM gym_reports WHERE id = ?", [$id])[0];
 }
 function usernameOf($u)
 {
@@ -369,11 +369,11 @@ check('con l\'utente già eliminato: 409 user_gone, la segnalazione resta aperta
     "codice $code: " . json_encode($res) . ' ' . json_encode($r));
 
 echo "Rinomina ed eliminazione dell'account insieme, in due richieste vere\n";
-// Due richieste vere partite allo stesso istante, in processi a sé: l'utente elimina l'account, l'admin lo rinomina. Nelle prove la
-// rinomina finisce sempre prima (200 e 200, anche con il codice senza la correzione), forse perché user/delete.php verifica la
-// password prima di aprire la transazione: il caso non prova la concorrenza (la provano i casi con la connessione di prova). Controlla
-// solo che, insieme, le due richieste finiscano in uno stato coerente: l'eliminazione riesce sempre, la rinomina riesce (poi l'account
-// sparisce) o trova l'account già eliminato (409 user_gone). Nessuna 500, nessuno stallo
+// Due richieste vere partite allo stesso istante, in processi a sé: l'utente elimina l'account, l'admin lo rinomina. Di solito la
+// rinomina finisce prima (200 e 200), a volte trova l'account già eliminato (409 user_gone), forse perché user/delete.php verifica la
+// password prima di aprire la transazione: il caso non prova in modo affidabile la concorrenza (la provano i casi con la connessione
+// di prova). Controlla solo che, insieme, le due richieste finiscano in uno stato coerente: l'eliminazione riesce sempre, la rinomina
+// riesce (poi l'account sparisce) o trova l'account già eliminato (409 user_gone). Nessuna 500, nessuno stallo
 foreach ([1, 2, 3, 4, 5, 6] as $round) {
     $u = newUser("dlRenPar$round");
     newPlan($u['id'], ['A', 'B', 'C']);
@@ -406,16 +406,17 @@ noDeadlock($errorCode, 'eliminazione dell\'account del proprietario');
 check('la rinomina trova il gruppo eliminato: 409 group_gone', $code === 409 && ($res['code'] ?? null) === 'group_gone', "codice $code: " . json_encode($res));
 $r = reportRow($report);
 check('l\'account e il gruppo non ci sono più; la segnalazione resta aperta, senza gruppo e senza motivazione', !userExists($owner) && groupRow($group) === null
-    && $r['status'] === 'open' && $r['decision_note'] === null && scalar("SELECT group_id FROM gym_reports WHERE id = ?", [$report]) === null, json_encode($r));
+    && $r['status'] === 'open' && $r['decision_note'] === null && $r['group_id'] === null, json_encode($r));
 
 echo "Rinominare un gruppo segnalato, senza concorrenza\n";
 $owner = newUser('dlGrpOk');
 [$group, $report] = newGroupWithReport($owner, 'Gruppo ok');
 [$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_group', 'id' => $report, 'note' => 'Nome non adatto', 'name' => 'Gruppo ok nuovo']);
 $r = reportRow($report);
+$g = groupRow($group);
 check('la rinomina riesce: 200, nuovo nome (una rinomina d\'ufficio), segnalazione accolta con la motivazione e ancora sul gruppo', $code === 200 && ($res['name'] ?? null) === 'Gruppo ok nuovo'
-    && groupRow($group)['name'] === 'Gruppo ok nuovo' && (int) groupRow($group)['admin_renames'] === 1 && $r['status'] === 'resolved' && $r['decision_note'] === 'Nome non adatto'
-    && (int) scalar("SELECT group_id FROM gym_reports WHERE id = ?", [$report]) === $group, "codice $code: " . json_encode($res) . ' ' . json_encode($r));
+    && $g['name'] === 'Gruppo ok nuovo' && (int) $g['admin_renames'] === 1 && $r['status'] === 'resolved' && $r['decision_note'] === 'Nome non adatto'
+    && (int) $r['group_id'] === $group, "codice $code: " . json_encode($res) . ' ' . json_encode($g) . ' ' . json_encode($r));
 $owner = newUser('dlGrpGone');
 [$group, $report] = newGroupWithReport($owner, 'Gruppo sparito');
 sql("DELETE FROM gym_groups WHERE id = ?", [$group]);

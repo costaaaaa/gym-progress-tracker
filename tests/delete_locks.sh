@@ -9,8 +9,8 @@
 # utente segnalato contro l'eliminazione del suo account; rinominare un gruppo segnalato contro l'eliminazione dell'account
 # del suo proprietario), più le due rinomine senza concorrenza (utente: riuscita, già chiusa, nome preso, utente già eliminato;
 # gruppo: riuscita, gruppo già eliminato), eliminazioni della stessa scheda davvero contemporanee e, in due richieste vere
-# partite insieme, rinomina ed eliminazione dell'account (nelle prove la rinomina finisce sempre prima: questo caso non prova
-# la concorrenza, controlla solo che finiscano in uno stato coerente).
+# partite insieme, rinomina ed eliminazione dell'account (di solito la rinomina finisce prima, a volte trova l'account già
+# eliminato: questo caso non prova in modo affidabile la concorrenza, controlla solo che finiscano in uno stato coerente).
 # Le prove sono in tests/delete_locks_test.php.
 #
 #   tests/delete_locks.sh
