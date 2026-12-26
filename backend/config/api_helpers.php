@@ -745,7 +745,7 @@ function user_limits($db, $user_id)
 // richieste possono superare il tetto di uno (limite accettato, senza transazioni né lock). Fanno eccezione il tetto
 // dei giorni in workout/create_days.php, che lo controlla da sé con la riga dell'utente e quella della scheda bloccate
 // nella transazione (stesso corpo di rifiuto, da tier_limit_error), e il tetto degli esercizi per giorno
-// (WorkoutExercise::MAX_PER_DAY), che WorkoutExercise::create() controlla con la riga del giorno bloccata.
+// (WorkoutExercise::MAX_PER_DAY), che WorkoutExercise::create() controlla con la riga della scheda e quella del giorno bloccate.
 function enforce_tier_limit($db, $user_id, $limit_key, $count, $code, $message_key, $adding = 1)
 {
     $tier = user_tier($db, $user_id);

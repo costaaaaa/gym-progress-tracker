@@ -96,8 +96,9 @@ class WorkoutDay {
 
     // Ordine dei blocchi di chi scrive i giorni di una scheda (eliminare, spostare): prima la riga della scheda, poi i
     // giorni della scheda in ordine (day_order, id), tutti FOR UPDATE; create_days.php blocca l'utente e poi la scheda, e
-    // i giorni li legge senza blocco. L'eliminazione di una scheda o dell'account blocca l'utente, poi le schede (in
-    // ordine di id) e poi cancella i giorni (WorkoutPlan::deleteDaysAndExercises): la scheda viene sempre prima dei giorni.
+    // i giorni li legge senza blocco; WorkoutExercise::create() blocca la scheda e poi il giorno. L'eliminazione di una scheda o
+    // dell'account blocca l'utente, poi le schede (in ordine di id) e poi cancella i giorni (WorkoutPlan::deleteDaysAndExercises):
+    // la scheda viene sempre prima dei giorni.
     // Da chiamare dentro una transazione aperta. Lettura senza blocco per sapere la scheda (leggere i giorni FOR UPDATE senza
     // il blocco della scheda dava stalli: gap lock), poi si blocca la scheda: se è sparita, o il giorno non c'è più perché un'altra
     // richiesta l'ha eliminato mentre aspettavamo, ritorna null (il chiamante annulla). Altrimenti i giorni della scheda,

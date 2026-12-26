@@ -6,8 +6,8 @@
 // contemporanee: nessuno stallo 1213 (Deadlock found) nel log del server, tutte le richieste finiscono con 201 o 200,
 // le posizioni del giorno restano 1..n senza doppi e ogni esercizio ha il numero di serie giusto. Il tetto di 30 esercizi
 // per giorno è esatto (con 29 esercizi e sei aggiunte insieme: una 201 e cinque 409), e un giorno eliminato mentre
-// l'aggiunta aspetta il suo blocco dà 404. Avvia il server integrato di PHP sul backend (8 processi) e chiama gli
-// endpoint veri; tre casi usano una connessione di prova che tiene aperto un blocco.
+// l'aggiunta aspetta il suo blocco, o una scheda o un account in eliminazione, dà 404. Avvia il server integrato di PHP
+// sul backend (8 processi) e chiama gli endpoint veri; cinque casi usano una connessione di prova che tiene aperto un blocco.
 
 $backend = $argv[1];
 require $backend . '/config/database.php';
@@ -367,5 +367,40 @@ $errorCode = holderCommit($holder, function () use ($holder, $days, $catalogExer
 check('l\'inserimento dell\'altra connessione riesce, senza errore 1213 (Deadlock found)', $errorCode === null, 'errore ' . json_encode($errorCode));
 [$code, $res] = waitPost($pending);
 check('la richiesta finisce con 201 e un esercizio in ognuno dei due giorni', $code === 201 && exerciseCount($days[0]) === 1 && exerciseCount($days[1]) === 1, "codice $code: " . json_encode($res));
+
+echo "Eliminazione della scheda o dell'account in corso\n";
+// La connessione di prova fa quello che fa WorkoutPlan::delete() (blocca l'utente e le schede, poi cancella gli esercizi) o
+// User::deleteRecords() (lo stesso per tutte le schede dell'utente) e si ferma prima dei giorni; intanto parte la vera add_exercise.php.
+// L'aggiunta deve aspettare (blocca prima la scheda, come l'eliminazione), l'eliminazione deve confermarsi senza 1213 (Deadlock found)
+// e l'aggiunta rispondere 404 senza scrivere niente
+function holdDeletionUntilDays($h, $userId, $planId = null)
+{
+    $where = "WHERE p.user_id = ?" . ($planId === null ? "" : " AND p.id = ?");
+    $params = $planId === null ? [$userId] : [$userId, $planId];
+    holdUserLock($h, $userId);
+    $h->prepare("SELECT p.id FROM gym_workout_plans p $where ORDER BY p.id FOR UPDATE")->execute($params);
+    $h->prepare("DELETE e FROM gym_workout_exercises e JOIN gym_workout_days d ON d.id = e.day_id JOIN gym_workout_plans p ON p.id = d.plan_id $where")->execute($params);
+    return [$where, $params];
+}
+foreach (['della scheda' => false, "dell'account" => true] as $what => $account) {
+    $u = newUser();
+    ['plan' => $plan, 'days' => $days] = newPlan($u, 2);
+    seedExercise($days[0], 2, 1);
+    seedExercise($days[0], 2, 2);
+    $holder->beginTransaction();
+    [$where, $params] = holdDeletionUntilDays($holder, $u['id'], $account ? null : $plan);
+    $pending = startPost(PORT_A, '/api/workout/add_exercise.php', addBody($days[0]), $u);
+    sleep(2);
+    check("eliminazione $what a metà: la richiesta di aggiunta aspetta", proc_get_status($pending[0])['running'], 'la richiesta è già finita');
+    $errorCode = holderCommit($holder, function () use ($holder, $where, $params, $u, $plan, $account) {
+        $holder->prepare("DELETE d FROM gym_workout_days d JOIN gym_workout_plans p ON p.id = d.plan_id $where")->execute($params);
+        $holder->prepare($account ? "DELETE FROM gym_users WHERE id = ?" : "DELETE FROM gym_workout_plans WHERE id = ?")->execute([$account ? $u['id'] : $plan]);
+    });
+    check("eliminazione $what a metà: si conferma senza errore 1213 (Deadlock found)", $errorCode === null, 'errore ' . json_encode($errorCode));
+    [$code, $res] = waitPost($pending);
+    check("eliminazione $what: l'aggiunta risponde 404 e non scrive niente", $code === 404 && ($res['success'] ?? null) === false
+        && exerciseCount($days[0]) === 0 && (int) scalar("SELECT COUNT(*) FROM gym_workout_plan_sets ps LEFT JOIN gym_workout_exercises e ON e.id = ps.workout_exercise_id WHERE e.id IS NULL") === 0,
+        "codice $code: " . json_encode($res) . ', esercizi ' . exerciseCount($days[0]));
+}
 
 finishTest();

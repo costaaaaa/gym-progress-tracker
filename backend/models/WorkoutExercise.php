@@ -7,7 +7,7 @@ class WorkoutExercise
     private $conn;
     private $table_name = "gym_workout_exercises";
 
-    // Esercizi che un giorno di scheda può avere: create() lo controlla con la riga del giorno bloccata, quindi è esatto
+    // Esercizi che un giorno di scheda può avere: create() lo controlla con la scheda e il giorno bloccati, quindi è esatto
     // anche con aggiunte contemporanee
     const MAX_PER_DAY = 30;
 
@@ -42,10 +42,12 @@ class WorkoutExercise
     }
 
     // Crea l'esercizio in fondo al giorno, con le serie pianificate, in una transazione. Ritorna 'created', 'day_full' (il
-    // giorno ha già MAX_PER_DAY esercizi), 'not_found' (il giorno è stato eliminato nel frattempo) o 'failed' (errore: scritto
+    // giorno ha già MAX_PER_DAY esercizi), 'not_found' (il giorno o la sua scheda sono stati eliminati nel frattempo) o 'failed' (errore: scritto
     // nel log, niente creato).
-    // Blocchi: prima la riga del giorno (FOR UPDATE), poi il conteggio e l'inserimento; le aggiunte allo stesso giorno si mettono
-    // in fila, quindi il tetto e la posizione (massimo + 1) sono esatti. READ COMMITTED perché in REPEATABLE READ l'INSERT ... SELECT
+    // Blocchi: prima la riga della scheda del giorno, poi quella del giorno (FOR UPDATE), poi il conteggio e l'inserimento. È
+    // l'ordine di WorkoutDay::lockPlanDays: l'eliminazione di una scheda o dell'account (WorkoutPlan::deleteDaysAndExercises) blocca
+    // la scheda e poi cancella gli esercizi prima dei giorni, e un'aggiunta che bloccasse solo il giorno andava in stallo con lei.
+    // Le aggiunte alla stessa scheda si mettono in fila, quindi il tetto e la posizione (massimo + 1) sono esatti. READ COMMITTED perché in REPEATABLE READ l'INSERT ... SELECT
     // che legge il massimo prende un gap lock sull'indice di day_id, e aggiunte a giorni vuoti diversi andavano in stallo (1213).
     // Le serie sono nuove: niente DELETE (in REPEATABLE READ anche il DELETE di serie che non ci sono prende un gap lock).
     public function create()
@@ -69,6 +71,20 @@ class WorkoutExercise
             $this->conn->exec("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
             $this->conn->beginTransaction();
 
+            // La scheda del giorno (lettura senza blocco), poi la riga della scheda e quella del giorno, in questo ordine
+            $lock = $this->conn->prepare("SELECT plan_id FROM gym_workout_days WHERE id = ?");
+            $lock->execute(array($this->day_id));
+            $plan_id = $lock->fetchColumn();
+            if ($plan_id === false) {
+                $this->conn->rollback();
+                return 'not_found';
+            }
+            $lock = $this->conn->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE");
+            $lock->execute(array((int)$plan_id));
+            if ($lock->fetchColumn() === false) {
+                $this->conn->rollback();
+                return 'not_found';
+            }
             $lock = $this->conn->prepare("SELECT id FROM gym_workout_days WHERE id = ? FOR UPDATE");
             $lock->execute(array($this->day_id));
             if ($lock->fetchColumn() === false) {
