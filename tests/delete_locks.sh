@@ -7,8 +7,9 @@
 # scheda, eliminare un giorno e l'account, l'account contro attivare una scheda, aggiungere giorni, eliminare una
 # scheda e eliminare un giorno; attivare una scheda contro l'eliminazione dell'account e contro quella di una scheda;
 # rinominare un utente segnalato contro l'eliminazione del suo account), più la rinomina senza concorrenza (riuscita,
-# già chiusa, nome preso, utente già eliminato), eliminazioni della stessa scheda davvero contemporanee e rinomina ed
-# eliminazione dell'account davvero contemporanee.
+# già chiusa, nome preso, utente già eliminato), eliminazioni della stessa scheda davvero contemporanee e, in due
+# richieste vere partite insieme, rinomina ed eliminazione dell'account (nelle prove la rinomina finisce sempre prima:
+# questo caso non prova la concorrenza, controlla solo che finiscano in uno stato coerente).
 # Le prove sono in tests/delete_locks_test.php.
 #
 #   tests/delete_locks.sh
