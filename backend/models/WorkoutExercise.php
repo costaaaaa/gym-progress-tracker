@@ -7,7 +7,8 @@ class WorkoutExercise
     private $conn;
     private $table_name = "gym_workout_exercises";
 
-    // Esercizi che un giorno di scheda può avere (stesso discorso sulla concorrenza di enforce_tier_limit in config/api_helpers.php)
+    // Esercizi che un giorno di scheda può avere: create() lo controlla con la riga del giorno bloccata, quindi è esatto
+    // anche con aggiunte contemporanee
     const MAX_PER_DAY = 30;
 
     // Object properties
@@ -32,15 +33,21 @@ class WorkoutExercise
         $this->conn = $db;
     }
 
-    // Numero di esercizi del giorno (per il tetto MAX_PER_DAY)
-    public function countByDay($day_id)
+    // Numero di esercizi del giorno (per il tetto MAX_PER_DAY). Da chiamare solo da create(), dopo il blocco del giorno
+    private function countByDay($day_id)
     {
         $stmt = $this->conn->prepare("SELECT COUNT(*) FROM " . $this->table_name . " WHERE day_id = ?");
         $stmt->execute([(int)$day_id]);
         return (int)$stmt->fetchColumn();
     }
 
-    // Create new workout exercise
+    // Crea l'esercizio in fondo al giorno, con le serie pianificate, in una transazione. Ritorna 'created', 'day_full' (il
+    // giorno ha già MAX_PER_DAY esercizi), 'not_found' (il giorno è stato eliminato nel frattempo) o 'failed' (errore: scritto
+    // nel log, niente creato).
+    // Blocchi: prima la riga del giorno (FOR UPDATE), poi il conteggio e l'inserimento; le aggiunte allo stesso giorno si mettono
+    // in fila, quindi il tetto e la posizione (massimo + 1) sono esatti. READ COMMITTED perché in REPEATABLE READ il blocco di una
+    // riga mancante e la lettura del massimo prendono gap lock sull'indice di day_id, e aggiunte a giorni vicini si bloccavano
+    // a vicenda (stallo 1213). Le serie sono nuove: niente DELETE (anche quello prendeva gap lock).
     public function create()
     {
         // Sanitize inputs
@@ -59,7 +66,19 @@ class WorkoutExercise
                 WHERE day_id = :position_day_id";
 
         try {
+            $this->conn->exec("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
             $this->conn->beginTransaction();
+
+            $lock = $this->conn->prepare("SELECT id FROM gym_workout_days WHERE id = ? FOR UPDATE");
+            $lock->execute(array($this->day_id));
+            if ($lock->fetchColumn() === false) {
+                $this->conn->rollback();
+                return 'not_found';
+            }
+            if ($this->countByDay($this->day_id) >= self::MAX_PER_DAY) {
+                $this->conn->rollback();
+                return 'day_full';
+            }
 
             $stmt = $this->conn->prepare($query);
             $stmt->bindParam(":day_id", $this->day_id);
@@ -70,15 +89,15 @@ class WorkoutExercise
             $stmt->execute();
             $this->id = $this->conn->lastInsertId();
 
-            $this->replacePlannedSets();
+            $this->insertPlannedSets();
             $this->conn->commit();
-            return true;
+            return 'created';
         } catch (Exception $e) {
             if ($this->conn->inTransaction()) {
                 $this->conn->rollback();
             }
             error_log("Errore nella creazione dell'esercizio in scheda: " . $e->getMessage());
-            return false;
+            return 'failed';
         }
     }
 
@@ -140,6 +159,9 @@ class WorkoutExercise
                 WHERE id = :id";
 
         try {
+            // READ COMMITTED: in REPEATABLE READ il DELETE delle serie prende gap lock sull'indice di workout_exercise_id e
+            // modifiche a esercizi vicini si bloccavano a vicenda (stallo 1213)
+            $this->conn->exec("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
             $this->conn->beginTransaction();
 
             $stmt = $this->conn->prepare($query);
@@ -166,7 +188,13 @@ class WorkoutExercise
     {
         $delete = $this->conn->prepare("DELETE FROM gym_workout_plan_sets WHERE workout_exercise_id = ?");
         $delete->execute(array($this->id));
+        $this->insertPlannedSets();
+    }
 
+    // Scrive le serie di $this->planned_sets (già validate e normalizzate) di un esercizio che non ne ha.
+    // Da chiamare dentro una transazione.
+    private function insertPlannedSets()
+    {
         $placeholders = implode(',', array_fill(0, count($this->planned_sets), '(?, ?, ?, ?, ?, ?, ?)'));
         $values = array();
         foreach ($this->planned_sets as $set) {
