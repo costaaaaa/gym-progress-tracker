@@ -97,6 +97,28 @@ function stillWaiting($handle)
 {
     return proc_get_status($handle[0])['running'];
 }
+// Un admin (account di prova con is_admin) e una segnalazione aperta su un membro (admin/reports.php, rename_user).
+// Ritorna l'id della segnalazione
+function newAdmin($name)
+{
+    $a = newUser($name);
+    sql("UPDATE gym_users SET is_admin = 1 WHERE id = ?", [$a['id']]);
+    return $a;
+}
+function newMemberReport($u)
+{
+    global $conn;
+    sql("INSERT INTO gym_reports (target, target_user_id, target_label, reason) VALUES ('member', ?, 'Membro', 'Nome non adatto')", [$u['id']]);
+    return (int) $conn->lastInsertId();
+}
+function reportRow($id)
+{
+    return rows("SELECT status, target_user_id, decision_note FROM gym_reports WHERE id = ?", [$id])[0];
+}
+function usernameOf($u)
+{
+    return scalar("SELECT username FROM gym_users WHERE id = ?", [$u['id']]);
+}
 
 // Le istruzioni del codice corretto, una per riga di questo elenco (i blocchi dell'utente e delle schede sono in
 // tests/lib/lock_test.php). $h è la connessione di prova, già in transazione.
@@ -278,6 +300,66 @@ foreach ([1, 2, 3] as $round) {
         count(array_diff($codes, [200, 404])) === 0 && in_array(200, $codes, true), json_encode($results));
     check("giro $round: la scheda non c'è più, senza giorni né esercizi; l'altra e l'utente restano", leftovers($plan) === 0
         && (int) scalar("SELECT COUNT(*) FROM gym_workout_plans WHERE id = ?", [$plan]) === 0 && planCount($u) === 1 && userExists($u) && leftovers($other) === 2, '');
+}
+
+echo "Rinominare un utente segnalato mentre elimina l'account\n";
+// La connessione di prova fa quello che fa User::deleteRecords, a metà (utente, schede, giorni) e non conferma; admin/reports.php
+// vero (rename_user) aspetta la riga dell'utente prima di toccare la segnalazione. Alla conferma l'eliminazione azzera
+// target_user_id della segnalazione (ON DELETE SET NULL): se la rinomina l'avesse già chiusa, ognuna aspetterebbe l'altra (1213)
+$admin = newAdmin('dlRenAdm');
+$u = newUser('dlRenAcc');
+newPlan($u['id'], ['A', 'B']);
+$report = newMemberReport($u);
+[$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startAccountDelete($h, $u['id']), '/api/admin/reports.php',
+    ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => 'dlRenAccNew'], $admin, fn() => finishAccountDelete($holder, $u['id']));
+check('la rinomina aspetta (non è finita dopo due secondi)', $waiting, '');
+noDeadlock($errorCode, 'eliminazione dell\'account');
+check('la rinomina trova l\'account eliminato: 409 user_gone', $code === 409 && ($res['code'] ?? null) === 'user_gone', "codice $code: " . json_encode($res));
+$r = reportRow($report);
+check('l\'account non c\'è più; la segnalazione resta aperta, senza utente e senza motivazione', !userExists($u) && $r['status'] === 'open' && $r['target_user_id'] === null
+    && $r['decision_note'] === null, json_encode($r));
+
+echo "Rinominare un utente segnalato, senza concorrenza\n";
+$u = newUser('dlRenOk');
+$report = newMemberReport($u);
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => 'dlRenOkNew']);
+$r = reportRow($report);
+check('la rinomina riesce: 200, nuovo nome, segnalazione accolta con la motivazione', $code === 200 && ($res['username'] ?? null) === 'dlRenOkNew' && usernameOf($u) === 'dlRenOkNew'
+    && $r['status'] === 'resolved' && $r['decision_note'] === 'Nome non adatto' && (int) $r['target_user_id'] === $u['id'], "codice $code: " . json_encode($res) . ' ' . json_encode($r));
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_user', 'id' => $report, 'note' => 'Ancora', 'username' => 'dlRenOkTwo']);
+check('una seconda rinomina sulla stessa segnalazione: 409 already_closed, il nome non cambia', $code === 409 && ($res['code'] ?? null) === 'already_closed' && usernameOf($u) === 'dlRenOkNew', "codice $code: " . json_encode($res));
+$u2 = newUser('dlRenTaken');
+$report = newMemberReport($u2);
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => 'dlRenOkNew']);
+$r = reportRow($report);
+check('un nome già preso: 409 username_taken, la segnalazione resta aperta', $code === 409 && ($res['code'] ?? null) === 'username_taken' && $r['status'] === 'open' && usernameOf($u2) === 'dlRenTaken',
+    "codice $code: " . json_encode($res));
+$gone = newUser('dlRenGone');
+$report = newMemberReport($gone);
+sql("DELETE FROM gym_users WHERE id = ?", [$gone['id']]);
+[$code, $res] = api('POST', '/api/admin/reports.php', $admin, ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => 'dlRenGoneNew']);
+$r = reportRow($report);
+check('con l\'utente già eliminato: 409 user_gone, la segnalazione resta aperta', $code === 409 && ($res['code'] ?? null) === 'user_gone' && $r['status'] === 'open' && $r['target_user_id'] === null,
+    "codice $code: " . json_encode($res) . ' ' . json_encode($r));
+
+echo "Rinomina ed eliminazione dell'account davvero contemporanee\n";
+// Due richieste vere allo stesso istante, in processi a sé: l'utente elimina l'account, l'admin lo rinomina. La rinomina riesce
+// (poi l'account sparisce) oppure trova l'account già eliminato (409 user_gone); l'eliminazione riesce sempre. Nessuna 500, nessuno stallo
+foreach ([1, 2, 3, 4, 5, 6] as $round) {
+    $u = newUser("dlRenPar$round");
+    newPlan($u['id'], ['A', 'B', 'C']);
+    $report = newMemberReport($u);
+    $start = microtime(true) + 1.0;
+    $rename = startPost(PORT_A, '/api/admin/reports.php', ['action' => 'rename_user', 'id' => $report, 'note' => 'Nome non adatto', 'username' => "dlRenParNew$round"], $admin, $start);
+    $delete = startPost(PORT_A, '/api/user/delete.php', ['password' => PW], $u, $start);
+    [$renameCode, $renameRes] = waitPost($rename);
+    [$deleteCode, $deleteRes] = waitPost($delete);
+    $r = reportRow($report);
+    $renamed = $renameCode === 200 && ($renameRes['username'] ?? null) === "dlRenParNew$round" && $r['status'] === 'resolved';
+    $gone = $renameCode === 409 && ($renameRes['code'] ?? null) === 'user_gone' && $r['status'] === 'open';
+    check("giro $round: l'eliminazione risponde 200 e la rinomina 200 o 409 user_gone (risposte $deleteCode e $renameCode)", $deleteCode === 200 && ($renamed || $gone),
+        json_encode([$deleteRes, $renameRes, $r]));
+    check("giro $round: l'account non c'è più e la segnalazione non ha più l'utente", !userExists($u) && $r['target_user_id'] === null, json_encode($r));
 }
 
 echo "Eliminazione di un account che non c'è più\n";
