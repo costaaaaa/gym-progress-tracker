@@ -87,10 +87,6 @@ function addDays($user, $planId, array $names, array $extra = [], array $headers
 {
     return api('POST', '/api/workout/create_days.php', $user, ['plan_id' => $planId, 'days' => array_map(fn($n) => ['name' => $n], $names)] + $extra, $headers);
 }
-function yearweek($zone, $modify = 'now')
-{
-    return (int) (new DateTime($modify, new DateTimeZone($zone)))->format('oW');
-}
 function changes($userId)
 {
     return array_map(fn($r) => [(int) $r['from_yearweek'], $r['goal'] === null ? null : (int) $r['goal']],
@@ -101,21 +97,6 @@ function autoHistory($userId)
 {
     return array_map(fn($r) => [(int) $r['from_yearweek'], (int) $r['goal']],
         rows("SELECT from_yearweek, goal FROM gym_auto_goal_changes WHERE user_id = ? ORDER BY from_yearweek", [$userId]));
-}
-// Una salita vale da questa settimana se fatta di lunedì o martedì, altrimenti dal lunedì dopo
-function isEarlyWeek($zone)
-{
-    return (int) (new DateTime('now', new DateTimeZone($zone)))->format('N') <= 2;
-}
-// I casi che leggono «adesso» dal server (settimana, lunedì o martedì) e lo confrontano con quello letto dal test non
-// possono stare a cavallo della mezzanotte del fuso $zone: se mancano meno di $margin secondi, si aspetta che passi
-function settleClock($zone, $margin = 90)
-{
-    $now = new DateTime('now', new DateTimeZone($zone));
-    $left = (clone $now)->modify('tomorrow')->getTimestamp() - $now->getTimestamp();
-    if ($left <= $margin) {
-        sleep($left + 2);
-    }
 }
 // $n allenamenti nella settimana di $weeksAgo settimane fa (da lunedì), nel fuso di Roma
 function workoutsInWeek($userId, $weeksAgo, $n = 3)
@@ -452,6 +433,7 @@ check('scheda non attiva: keep_weekly_goal non scrive niente, l\'obiettivo è qu
 
 $o = newUser('adO');
 $plan = newPlan($o['id'], ['A', 'B', 'C']);
+settleClock('Europe/Rome');
 $nextWeek = yearweek('Europe/Rome', '+1 week');
 setChange($o['id'], $nextWeek, 6);
 [$code, $res] = addDays($o, $plan, ['D'], ['keep_weekly_goal' => true]);

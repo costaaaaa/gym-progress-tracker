@@ -5,9 +5,12 @@
 # questa settimana se è lunedì o martedì, altrimenti dal lunedì dopo; scende: subito, e una settimana già
 # raggiunta si chiude), tutti i punti che cambiano i giorni della scheda attiva o la scheda attiva, e le
 # settimane passate giudicate con il loro obiettivo (salvataggio in ritardo, cambio data, allenamento tolto,
-# registro ricostruito), l'export e l'eliminazione dell'account. I casi che dipendono dalla data o dal fuso girano
-# nei fusi UTC, Europe/Rome, America/Los_Angeles e Asia/Tokyo; la migrazione, l'export, l'eliminazione
-# dell'account e le richieste contemporanee una volta sola. Le prove sono in tests/auto_goal_test.php.
+# registro ricostruito), l'export e l'eliminazione dell'account. I casi con «adesso» fissato girano nei fusi UTC,
+# Europe/Rome, America/Los_Angeles e Asia/Tokyo in istanti dove il giorno o la settimana locale non sono quelli UTC
+# (zoneMoments): un server che leggesse «adesso» in UTC li farebbe fallire. I casi che chiamano gli endpoint e le
+# settimane passate girano anch'essi nei quattro fusi, ma leggono l'orologio vero: il fuso ne cambia l'esito solo se
+# partono vicino a una mezzanotte. La migrazione, l'export, l'eliminazione dell'account e le richieste contemporanee
+# girano una volta sola. Le prove sono in tests/auto_goal_test.php.
 #
 #   tests/auto_goal.sh
 #
