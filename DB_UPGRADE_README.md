@@ -105,7 +105,8 @@ streak si riattacca). Il cambio data è ammesso solo entro 30 giorni, sia da dov
 
 - Per la ricostruzione non c'è uno script da lanciare: il primo salvataggio, cancellazione o cambio data
   di ogni utente dopo il rilascio ricostruisce il suo registro (`streak_floor_weeks` NULL → valorizzato):
-  tutta la serie in corso, le settimane degli ultimi 30 giorni che raggiungono l'obiettivo attuale e,
+  tutta la serie in corso, le settimane degli ultimi 30 giorni che raggiungono il loro obiettivo (quello che la
+  settimana aveva, sezione 47) e,
   come minimo dello streak massimo, quello salvato se viene da una serie vecchia. Nessun XP cambia.
 - Con il rollback del codice a una versione precedente, il codice vecchio aggiorna lo streak senza il registro,
   che resta indietro. Tornando alla versione nuova il registro **va riallineato**, così si ricostruisce da solo:
@@ -121,6 +122,20 @@ mercoledì a domenica vale dal lunedì successivo, così non si abbassa l'obiett
 - Nessuna riga = default: gli utenti esistenti non cambiano. Alzare l'obiettivo non riapre settimane già
   chiuse (vale il minore fra obiettivo alla chiusura e attuale, come nella sezione 22).
 - Con il rollback del codice a una versione precedente la tabella resta, inutilizzata, e l'obiettivo torna il default.
+
+## Sezione 47: storia dell'obiettivo settimanale automatico
+
+Aggiunge `gym_auto_goal_changes`: una riga per ogni cambio dell'obiettivo automatico (giorni della scheda attiva, 3 senza
+scheda), valida dalla settimana ISO `from_yearweek`; la riga con `from_yearweek` 0 è il valore di prima del primo cambio.
+Ogni settimana si giudica con il proprio obiettivo, non con quello di oggi.
+
+- Nessuna riga = vale quello di oggi: gli utenti esistenti non cambiano finché non cambiano la scheda attiva.
+- Con il rollback del codice a una versione precedente la tabella resta, inutilizzata. Se in quel periodo l'utente cambia
+  scheda (giorni, scheda attiva, scheda eliminata) la storia resta indietro: tornando alla versione nuova l'obiettivo
+  automatico è quello vecchio, della storia, finché un nuovo cambio non lo aggiorna. Per riallineare, tornando alla versione
+  nuova: `DELETE FROM gym_auto_goal_changes;` (oppure `WHERE user_id = ...` solo per chi ha cambiato scheda durante il
+  rollback). Senza righe l'obiettivo automatico è quello di oggi (`auto_weekly_goals`, `backend/lib/weekly_stats.php`) e le
+  settimane passate tornano giudicate con quello; `gym_streak_weeks` (le settimane già chiuse) non cambia.
 
 ## Risoluzione dei problemi
 
