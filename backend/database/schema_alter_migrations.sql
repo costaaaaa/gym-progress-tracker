@@ -1219,10 +1219,11 @@ PREPARE q FROM @q; EXECUTE q; DEALLOCATE PREPARE q;
 --     come gym_weekly_goal_changes); per una settimana vale la riga con from_yearweek più alto fra quelle
 --     ≤ alla settimana. Al primo cambio registrato si salva anche il valore di prima, con from_yearweek 0
 --     (vale per tutte le settimane precedenti). Nessuna riga = ogni settimana si giudica con l'obiettivo
---     che dà la scheda oggi: per chi ha cambiato scheda prima del rilascio una settimana chiusa prima del
---     primo cambio registrato può riaprirsi se si toglie o si sposta un allenamento e la scheda di oggi
---     chiede di più (vedi DB_UPGRADE_README.md, sezione 47). Dal primo cambio ogni settimana si giudica
---     con l'obiettivo che aveva, anche se la scheda cambia dopo. Solo aggiunte: il rollback del codice
+--     che dà la scheda oggi, anche per chiuderla (salvataggio in ritardo, cambio data, ricostruzione del
+--     registro); una settimana già chiusa si riapre, togliendo o spostando un allenamento, solo se ne restano
+--     meno del minore fra l'obiettivo alla chiusura e l'obiettivo di quella settimana (vedi
+--     DB_UPGRADE_README.md, sezione 47). Dal primo cambio ogni settimana si giudica con l'obiettivo che
+--     aveva, anche se la scheda cambia dopo. Solo aggiunte: il rollback del codice
 --     resta possibile (il codice vecchio ignora la tabella). La sezione si rilancia senza cambiare nulla.
 -- ------------------------------------------------------------------------------
 

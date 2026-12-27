@@ -99,7 +99,8 @@ achievement di sessioni, tonnellaggio e forza; il cooldown delle sessioni con XP
 
 Aggiunge `gym_streak_weeks` (una riga per settimana chiusa, con l'obiettivo di quel momento) e la colonna
 `gym_user_gamification.streak_floor_weeks`. Lo streak si ricava dalle settimane chiuse: cancellare o
-spostare un allenamento può riaprire una settimana (−30 XP, streak ricalcolato, achievement di streak
+spostare un allenamento può riaprire una settimana, se gli allenamenti rimasti sono meno del minore fra
+l'obiettivo alla chiusura e l'obiettivo di quella settimana (−30 XP, streak ricalcolato, achievement di streak
 tolti se non più raggiunti). Salvarlo in ritardo o spostarlo può chiuderne una passata (+30 XP, lo
 streak si riattacca). Il cambio data è ammesso solo entro 30 giorni, sia da dove parte sia dove arriva.
 
@@ -120,7 +121,8 @@ martedì vale dalla settimana in corso (e chiude subito la settimana se la raggi
 mercoledì a domenica vale dal lunedì successivo, così non si abbassa l'obiettivo solo per salvare lo streak.
 
 - Nessuna riga = default: gli utenti esistenti non cambiano. Alzare l'obiettivo non riapre settimane già
-  chiuse (vale il minore fra obiettivo alla chiusura e attuale, come nella sezione 22).
+  chiuse: una settimana chiusa si riapre solo se ne restano meno del minore fra l'obiettivo alla chiusura e
+  l'obiettivo di quella settimana (sezioni 22 e 47).
 - Con il rollback del codice a una versione precedente la tabella resta, inutilizzata, e l'obiettivo torna il default.
 
 ## Sezione 47: storia dell'obiettivo settimanale automatico
@@ -130,12 +132,11 @@ scheda), valida dalla settimana ISO `from_yearweek`; la riga con `from_yearweek`
 Dal primo cambio di ogni utente in poi, ogni settimana si giudica con il proprio obiettivo, non con quello di oggi.
 
 - Senza righe ogni settimana, passata o in corso, si giudica con l'obiettivo che dà la scheda attiva oggi
-  (`auto_weekly_goals`, `backend/lib/weekly_stats.php`, senza storia dà `plan_weekly_goals`). Il primo cambio scrive il valore
-  di prima come riga 0. Limite: una settimana chiusa prima del primo cambio registrato (per chi non ha ancora storia, tutte
-  quelle chiuse prima del rilascio) non si giudica con l'obiettivo che aveva alla chiusura. Se la scheda di oggi chiede di più
-  (per esempio passata da 3 a 5 giorni prima del rilascio, con una settimana chiusa a 3), togliendo o spostando un
-  allenamento da quella settimana la si può riaprire: prima del rilascio valeva il minore fra obiettivo alla chiusura e
-  attuale (3).
+  (`auto_weekly_goals`, `backend/lib/weekly_stats.php`, senza storia dà `plan_weekly_goals`): è l'obiettivo con cui si
+  chiude una settimana (salvataggio in ritardo, cambio data, ricostruzione del registro). Il primo cambio scrive il
+  valore di prima come riga 0. Una settimana già chiusa, invece, si riapre (togliendo o spostando un allenamento) solo se
+  ne restano meno del minore fra l'obiettivo alla chiusura e l'obiettivo di quella settimana: finché gli allenamenti
+  rimasti raggiungono l'obiettivo con cui era stata chiusa, resta chiusa, anche se la scheda di oggi chiede di più.
 - Con il rollback del codice a una versione precedente la tabella resta, inutilizzata. Se in quel periodo l'utente cambia
   scheda (giorni, scheda attiva, scheda eliminata) la storia resta indietro: tornando alla versione nuova l'obiettivo
   automatico è quello vecchio, della storia, finché un nuovo cambio non lo aggiorna. Per riallineare, tornando alla versione
