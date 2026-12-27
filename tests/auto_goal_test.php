@@ -118,7 +118,7 @@ function autoGoalOf($userId, $yearweek)
 function planGoal($userId)
 {
     global $conn;
-    return default_weekly_goals($conn, [$userId])[$userId];
+    return plan_weekly_goals($conn, [$userId])[$userId];
 }
 function yearweek($zone, $modify = 'now')
 {

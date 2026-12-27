@@ -45,68 +45,68 @@ if ($day_names !== null) {
     // Tutti i giorni o nessuno: un errore a metà annulla anche quelli già inseriti
     $db->beginTransaction();
     try {
-        // Ordine dei blocchi: utente, riga di gym_user_gamification, scheda (come activate_plan e create_plan, che bloccano
-        // l'utente per primo: la riga dell'utente serve anche qui, la scrittura in gym_weekly_goal_changes e in
-        // gym_auto_goal_changes ne prende un blocco condiviso). La riga di gamification si prende subito dopo l'utente,
-        // prima di aprire lo snapshot: la registrazione del cambio dell'obiettivo ne ha bisogno (come record_workout.php)
-        $stmt = $db->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE");
-        $stmt->execute([(int)$user_id]);
-        if ($stmt->fetchColumn() === false) {
-            $db->rollBack();
-            api_not_found();
-        }
-        lock_gamification_row($db, (int)$user_id);
-        // La scheda resta bloccata fino alla fine: conteggio e ultimo ordine si leggono dopo, quindi vedono le aggiunte già confermate
-        $stmt = $db->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE");
-        $stmt->execute([$plan_id, (int)$user_id]);
-        if ($stmt->fetchColumn() === false) {
-            // Eliminata dopo il controllo di sopra
-            $db->rollBack();
-            api_not_found();
-        }
-        // Conteggio e ultimo ordine, senza blocco: lo snapshot si apre qui (prima ci sono solo letture che bloccano,
-        // che non lo aprono), dopo il blocco della scheda, quindi vede le aggiunte e le eliminazioni già confermate.
-        // Chi cambia i giorni di una scheda (questo file, WorkoutDay::delete e move, e l'eliminazione di una scheda o
-        // dell'account, WorkoutPlan::deleteDaysAndExercises) prende prima la riga della scheda in modo esclusivo, quindi
-        // un'eliminazione non ancora confermata fa aspettare già il blocco di sopra. Niente FOR UPDATE sui giorni: in
-        // REPEATABLE READ prende un gap lock, e su una scheda vuota due utenti si bloccavano a vicenda (stallo 1213
-        // all'INSERT)
-        $stmt = $db->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ?");
-        $stmt->execute([$plan_id]);
-        list($present, $last_order) = array_map('intval', $stmt->fetch(PDO::FETCH_NUM));
-        // Obiettivo automatico di prima dell'aggiunta, per la storia (record_auto_goal_change)
-        $goal_before = default_weekly_goals($db, [(int)$user_id])[(int)$user_id];
-
-        // Tutta la richiesta o niente: giorni già presenti + nuovi non superano il tetto del livello. Il livello si legge
-        // una volta sola e il rifiuto parte da quel valore (tier_limit_error, la risposta di enforce_tier_limit)
-        $tier = user_tier($db, $user_id);
-        $max_days = tierLimits($tier)['days_per_plan'];
-        if ($present + count($day_names) > $max_days) {
-            $db->rollBack();
-            tier_limit_error($tier, 'too_many_days', 'workout.too_many_days', $max_days);
-        }
-
-        if ($keep_weekly_goal) {
-            keep_weekly_goal_for_new_days($db, (int)$user_id, $plan_id, count($day_names), user_now());
-        }
-
-        foreach ($day_names as $index => $name) {
-            $workout_day->plan_id = $plan_id;
-            $workout_day->name = $name;
-            $workout_day->day_order = $last_order + $index + 1;
-
-            if (!$workout_day->create()) {
-                throw new RuntimeException('giorno non creato');
+        // I blocchi dell'utente e della riga di gym_user_gamification e la registrazione del cambio dell'obiettivo automatico
+        // sono di with_auto_goal_change (ordine: utente, gamification, scheda, giorni; come activate_plan e create_plan, che
+        // bloccano l'utente per primi). Qui si aggiungono la scheda e il conteggio, in $lock_own: vengono prima della prima
+        // lettura senza blocco, che apre lo snapshot e deve vedere le aggiunte e le eliminazioni già confermate
+        $present = 0;
+        $last_order = 0;
+        $lock_own = function () use ($db, $plan_id, $user_id, &$present, &$last_order) {
+            // La scheda resta bloccata fino alla fine: conteggio e ultimo ordine si leggono dopo, quindi vedono le aggiunte già confermate
+            $stmt = $db->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE");
+            $stmt->execute([$plan_id, (int)$user_id]);
+            if ($stmt->fetchColumn() === false) {
+                // Eliminata dopo il controllo di sopra
+                $db->rollBack();
+                api_not_found();
             }
-            $created_days[] = array(
-                "id" => $workout_day->id,
-                "name" => $workout_day->name,
-                "day_order" => $workout_day->day_order
-            );
-        }
+            // Conteggio e ultimo ordine, senza blocco: lo snapshot si apre qui (prima ci sono solo letture che bloccano,
+            // che non lo aprono), dopo il blocco della scheda. Chi cambia i giorni di una scheda (questo file,
+            // WorkoutDay::delete e move, e l'eliminazione di una scheda o dell'account, WorkoutPlan::deleteDaysAndExercises)
+            // prende prima la riga della scheda in modo esclusivo, quindi un'eliminazione non ancora confermata fa aspettare
+            // già il blocco di sopra. Niente FOR UPDATE sui giorni: in REPEATABLE READ prende un gap lock, e su una scheda
+            // vuota due utenti si bloccavano a vicenda (stallo 1213 all'INSERT)
+            $stmt = $db->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ?");
+            $stmt->execute([$plan_id]);
+            list($present, $last_order) = array_map('intval', $stmt->fetch(PDO::FETCH_NUM));
+        };
 
-        // Se la scheda è quella attiva i giorni nuovi cambiano l'obiettivo automatico: si registra da quando vale
-        record_auto_goal_change($db, (int)$user_id, $goal_before, user_now());
+        $change = function () use ($db, $user_id, $plan_id, $day_names, $keep_weekly_goal, $workout_day, &$present, &$last_order, &$created_days) {
+            // Tutta la richiesta o niente: giorni già presenti + nuovi non superano il tetto del livello. Il livello si legge
+            // una volta sola e il rifiuto parte da quel valore (tier_limit_error, la risposta di enforce_tier_limit)
+            $tier = user_tier($db, $user_id);
+            $max_days = tierLimits($tier)['days_per_plan'];
+            if ($present + count($day_names) > $max_days) {
+                $db->rollBack();
+                tier_limit_error($tier, 'too_many_days', 'workout.too_many_days', $max_days);
+            }
+
+            if ($keep_weekly_goal) {
+                keep_weekly_goal_for_new_days($db, (int)$user_id, $plan_id, count($day_names), user_now());
+            }
+
+            foreach ($day_names as $index => $name) {
+                $workout_day->plan_id = $plan_id;
+                $workout_day->name = $name;
+                $workout_day->day_order = $last_order + $index + 1;
+
+                if (!$workout_day->create()) {
+                    throw new RuntimeException('giorno non creato');
+                }
+                $created_days[] = array(
+                    "id" => $workout_day->id,
+                    "name" => $workout_day->name,
+                    "day_order" => $workout_day->day_order
+                );
+            }
+            return true;
+        };
+
+        // Se la scheda è quella attiva i giorni nuovi cambiano l'obiettivo automatico: with_auto_goal_change registra da quando vale
+        if (with_auto_goal_change($db, (int)$user_id, $change, $lock_own) === null) {
+            $db->rollBack();
+            api_not_found();
+        }
 
         $db->commit();
     } catch (Exception $e) {

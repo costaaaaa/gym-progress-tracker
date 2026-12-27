@@ -2,8 +2,10 @@
 // Query settimanali condivise da streak.php, record_workout.php e dalle classifiche dei gruppi.
 require_once __DIR__ . '/gamification_rules.php';
 
-// Obiettivo di default per ogni utente: giorni della scheda attiva, 3 senza scheda → [user_id => goal]
-function default_weekly_goals(PDO $db, array $user_ids): array {
+// Quello che dà la scheda oggi, per ogni utente: giorni della scheda attiva, 3 senza scheda → [user_id => goal]. Non è
+// l'obiettivo in vigore: per l'automatico di una settimana (con la storia) c'è auto_weekly_goals, e `weekly_goal_default` delle
+// impostazioni è quello della settimana in corso
+function plan_weekly_goals(PDO $db, array $user_ids): array {
     $goals = [];
     foreach ($user_ids as $id) $goals[(int) $id] = WEEKLY_GOAL_DEFAULT;
     if (empty($user_ids)) return $goals;
@@ -46,7 +48,7 @@ function chosen_weekly_goals(PDO $db, array $user_ids, int $yearweek): array {
 // from_yearweek più alto fra quelle ≤ alla settimana (from_yearweek 0 = il valore di prima del primo cambio registrato).
 // Chi non ha storia (non è mai cambiato) ha quello di oggi: giorni della scheda attiva, 3 senza scheda → [user_id => goal]
 function auto_weekly_goals(PDO $db, array $user_ids, int $yearweek): array {
-    $goals = default_weekly_goals($db, $user_ids);
+    $goals = plan_weekly_goals($db, $user_ids);
     if (empty($user_ids)) return $goals;
     $placeholders = implode(',', array_fill(0, count($user_ids), '?'));
     $stmt = $db->prepare(
