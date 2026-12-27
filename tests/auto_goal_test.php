@@ -698,21 +698,76 @@ if ($phase === 'past') {
         check("$zone: tolto un allenamento da una settimana chiusa a 4 (ne restano 3, oggi l'obiettivo è 3): 200", $code === 200, "codice $code: " . json_encode($res));
         check("$zone: la settimana si riapre (vale il suo obiettivo, 4), -30 XP e serie azzerata", registry($u['id']) === [] && (int) gamification($u['id'])['total_xp'] === 0 && (int) gamification($u['id'])['current_streak_weeks'] === 0, json_encode(gamification($u['id'])) . json_encode(registry($u['id'])));
 
-        // Obiettivo di quella settimana 3, oggi 4: con 3 allenamenti resta chiusa. Con la regola di prima (il minore fra quello alla
-        // chiusura e quello di oggi, qui 3) passa lo stesso: una settimana che resta chiusa non può distinguere le due regole, lo
-        // fa solo la riapertura qui sopra. È il caso simmetrico della salita: da solo prende soltanto una regola che sceglie il
-        // valore più alto fra i due (4), che la riaprirebbe a torto. Chi giudica con l'obiettivo di oggi (4) la riaprirebbe
-        // anche, ma lo prende già il caso qui sopra (la settimana chiusa a 4 con oggi 3): questo non lo prova da solo
+        // Chiusa a 4, per quella settimana la storia dà 3 e oggi l'obiettivo è 4: con 4 allenamenti ne restano 3 e resta chiusa, perché
+        // il minore fra quello alla chiusura (4) e quello della settimana (3) è 3. Chi giudica solo con quello alla chiusura la
+        // riaprirebbe, e anche chi lo confronta con quello di oggi (4)
         $u = newUser('agRemoveKeep' . md5($zone));
         planOf($u['id'], 4);
         $setHistory($u['id'], [[0, 3], [$week, 4]]);
         workoutsInWeek($u['id'], $zone, 1, 4);
         sql("INSERT INTO gym_user_gamification (user_id, total_xp, level, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 30, 1, 1, 1, ?, 0)
              ON DUPLICATE KEY UPDATE total_xp = 30, current_streak_weeks = 1, longest_streak_weeks = 1, last_completed_week = VALUES(last_completed_week), streak_floor_weeks = 0", [$u['id'], $prev]);
-        sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 3)", [$u['id'], $prev]);
+        sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 4)", [$u['id'], $prev]);
         $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
         [$code] = api('POST', '/api/workout_history/delete.php', $u, ['id' => $workoutId], ["X-Timezone: $zone"]);
-        check("$zone: chiusa a 3 con 4 allenamenti, ne resta 3 e oggi l'obiettivo è 4: resta chiusa (non vale quello di oggi)", $code === 200 && registry($u['id']) === [[$prev, 3]], json_encode(registry($u['id'])));
+        check("$zone: chiusa a 4, per quella settimana la storia dà 3 e oggi 4: ne restano 3, resta chiusa e senza XP tolti", $code === 200 && registry($u['id']) === [[$prev, 4]] && (int) gamification($u['id'])['total_xp'] === 30, json_encode(registry($u['id'])));
+    }
+
+    echo "Settimana già chiusa: togliere o spostare un allenamento la riapre solo sotto il minore fra l'obiettivo alla chiusura e quello della settimana\n";
+    foreach (ZONES as $zone) {
+        settleClock($zone);
+        $week = yearweek($zone);
+        $prev = yearweek($zone, '-1 week');
+        // Registro già costruito, con la settimana $closed chiusa a $goal (serie 1, 30 XP)
+        $closeWeek = function ($userId, $closed, $goal) {
+            sql("INSERT INTO gym_user_gamification (user_id, total_xp, level, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 30, 1, 1, 1, ?, 0)
+                 ON DUPLICATE KEY UPDATE total_xp = 30, current_streak_weeks = 1, longest_streak_weeks = 1, last_completed_week = VALUES(last_completed_week), streak_floor_weeks = 0", [$userId, $closed]);
+            sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, ?)", [$userId, $closed, $goal]);
+        };
+        $newestId = fn($userId) => (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$userId]);
+        $remove = fn($user) => api('POST', '/api/workout_history/delete.php', $user, ['id' => $newestId($user['id'])], ["X-Timezone: $zone"]);
+        // Sposta l'allenamento più recente nella settimana di $weeksAgo settimane fa (mercoledì)
+        $move = function ($user, $weeksAgo) use ($zone, $newestId) {
+            $d = (new DateTime('monday this week', new DateTimeZone($zone)))->modify("-$weeksAgo weeks")->modify('+2 days');
+            return api('POST', '/api/workout_history/update_date.php', $user, ['id' => $newestId($user['id']), 'new_date' => $d->format('Y-m-d')], ["X-Timezone: $zone"]);
+        };
+        $xp = fn($userId) => (int) gamification($userId)['total_xp'];
+
+        // Settimana chiusa prima della storia: nessuna riga, scheda attiva di 5 giorni, la settimana scorsa chiusa a 3 con 4
+        // allenamenti. Il minore fra 3 (chiusura) e 5 (obiettivo della settimana, quello di oggi senza storia) è 3
+        $u = newUser('agClosedPre' . md5($zone));
+        planOf($u['id'], 5);
+        workoutsInWeek($u['id'], $zone, 1, 4);
+        $closeWeek($u['id'], $prev, 3);
+        check("$zone: senza storia la settimana scorsa vale 5 e il registro la ha chiusa a 3", history($u['id']) === [] && goalOf($u['id'], $prev) === 5 && registry($u['id']) === [[$prev, 3]]);
+        [$code, $res] = $remove($u);
+        check("$zone: chiusa a 3, vale 5, 4 allenamenti: toglierne uno (ne restano 3) la lascia chiusa, senza XP tolti", $code === 200 && registry($u['id']) === [[$prev, 3]] && $xp($u['id']) === 30, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
+        [$code, $res] = $remove($u);
+        check("$zone: toglierne un altro (ne restano 2) la riapre: -30 XP", $code === 200 && registry($u['id']) === [] && $xp($u['id']) === 0, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
+
+        // Lo stesso spostando la data: l'allenamento esce dalla settimana, che resta chiusa finché ne restano 3
+        $u = newUser('agClosedMove' . md5($zone));
+        planOf($u['id'], 5);
+        workoutsInWeek($u['id'], $zone, 1, 4);
+        $closeWeek($u['id'], $prev, 3);
+        [$code, $res] = $move($u, 2);
+        check("$zone: chiusa a 3, vale 5: spostare un allenamento fuori dalla settimana (ne restano 3) la lascia chiusa, senza XP tolti", $code === 200 && registry($u['id']) === [[$prev, 3]] && $xp($u['id']) === 30, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
+        [$code, $res] = $move($u, 2);
+        check("$zone: spostarne un altro (ne restano 2) la riapre: -30 XP", $code === 200 && registry($u['id']) === [] && $xp($u['id']) === 0, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
+
+        // Obiettivo scelto alzato dopo la chiusura: scelto 2 e tre allenamenti in questa settimana, chiusa a 2; poi la scelta sale a 4 con
+        // effetto su questa settimana (come lunedì o martedì). Il minore fra 2 e 4 è 2
+        $u = newUser('agClosedRaised' . md5($zone));
+        planOf($u['id'], 3);
+        setChosen($u['id'], yearweek($zone, '-3 weeks'), 2);
+        setChosen($u['id'], $week, 4);
+        workoutsInWeek($u['id'], $zone, 0, 3);
+        $closeWeek($u['id'], $week, 2);
+        check("$zone: l'obiettivo scelto di questa settimana è 4 e il registro la ha chiusa a 2", goalOf($u['id'], $week) === 4 && registry($u['id']) === [[$week, 2]]);
+        [$code, $res] = $remove($u);
+        check("$zone: chiusa a 2, ora vale 4, 3 allenamenti: toglierne uno (ne restano 2) la lascia chiusa, senza XP tolti", $code === 200 && registry($u['id']) === [[$week, 2]] && $xp($u['id']) === 30, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
+        [$code, $res] = $remove($u);
+        check("$zone: toglierne un altro (ne resta 1) la riapre: -30 XP", $code === 200 && registry($u['id']) === [] && $xp($u['id']) === 0, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
     }
 
     echo "Ricostruzione del registro con un cambio negli ultimi 30 giorni\n";
