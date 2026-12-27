@@ -527,15 +527,21 @@ if ($phase === 'rules') {
         workoutsInWeek($u['id'], $zone, 0, 2);
         $r = api('POST', '/api/workout/activate_plan.php', $u, ['plan_id' => $small], $tz);
         check("$zone: attivare una scheda da 2 giorni con 2 allenamenti fatti: settimana chiusa con obiettivo 2", $r[0] === 200 && registry($u['id']) === [[$week, 2]] && (int) gamification($u['id'])['total_xp'] === 30, json_encode(registry($u['id'])));
-        // una salita si registra nella storia ma non chiude né riapre niente: da mercoledì questa settimana resta a 3 (e con 3
-        // allenamenti sarebbe raggiunta), eppure il registro non cambia finché non si salva un altro allenamento
+        // una salita si registra nella storia ma non chiude né riapre niente. Da mercoledì vale dal lunedì dopo: questa settimana
+        // resta a 3 (e con 3 allenamenti sarebbe raggiunta), eppure il registro non cambia finché non si salva un altro allenamento.
+        // Lunedì e martedì vale subito: il registro di chi non l'ha ancora si ricostruisce prima, con l'obiettivo di prima (3), e la
+        // settimana già raggiunta resta chiusa a 3 anche se ora l'obiettivo è 4
         $u = newUser('agRiseKeep' . md5($zone));
         $plan = planOf($u['id'], 3);
         workoutsInWeek($u['id'], $zone, 0, 3);
         $r = api('POST', '/api/workout/create_days.php', $u, ['plan_id' => $plan, 'days' => [['name' => 'Nuovo']]], $tz);
-        $riseRows = isEarlyWeek($zone) ? [[0, 3], [$week, 4]] : [[0, 3], [yearweek($zone, '+1 week'), 4]];
-        check("$zone: una salita (3 → 4) con 3 allenamenti fatti: la storia la registra " . json_encode($riseRows) . " e la settimana non si chiude",
-            $r[0] === 201 && history($u['id']) === $riseRows && registry($u['id']) === [], json_encode(history($u['id'])) . ' ' . json_encode(registry($u['id'])));
+        $isEarly = isEarlyWeek($zone);
+        $riseRows = $isEarly ? [[0, 3], [$week, 4]] : [[0, 3], [yearweek($zone, '+1 week'), 4]];
+        $riseRegistry = $isEarly ? [[$week, 3]] : [];
+        check("$zone: una salita (3 → 4) con 3 allenamenti fatti: la storia la registra " . json_encode($riseRows) . ($isEarly
+                ? " e la settimana già raggiunta resta chiusa a 3 (vale subito: il registro si ricostruisce prima, con l'obiettivo di prima)"
+                : " e la settimana non si chiude (vale dal lunedì dopo)"),
+            $r[0] === 201 && history($u['id']) === $riseRows && registry($u['id']) === $riseRegistry, json_encode(history($u['id'])) . ' ' . json_encode(registry($u['id'])));
     }
 
     echo "Account senza registro: si ricostruisce prima del cambio, con l'obiettivo di prima\n";
