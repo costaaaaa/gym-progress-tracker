@@ -133,8 +133,9 @@ Dal primo cambio di ogni utente in poi, ogni settimana si giudica con il proprio
   (`auto_weekly_goals`, `backend/lib/weekly_stats.php`, senza storia dà `plan_weekly_goals`). Il primo cambio scrive il valore
   di prima come riga 0. Limite: una settimana chiusa prima del primo cambio registrato (per chi non ha ancora storia, tutte
   quelle chiuse prima del rilascio) non si giudica con l'obiettivo che aveva alla chiusura. Se la scheda di oggi chiede di più
-  (per esempio passata da 3 a 5 giorni prima del rilascio, con una settimana chiusa a 3), togliendo un allenamento da quella
-  settimana la si può riaprire: prima del rilascio valeva il minore fra obiettivo alla chiusura e attuale (3).
+  (per esempio passata da 3 a 5 giorni prima del rilascio, con una settimana chiusa a 3), togliendo o spostando un
+  allenamento da quella settimana la si può riaprire: prima del rilascio valeva il minore fra obiettivo alla chiusura e
+  attuale (3).
 - Con il rollback del codice a una versione precedente la tabella resta, inutilizzata. Se in quel periodo l'utente cambia
   scheda (giorni, scheda attiva, scheda eliminata) la storia resta indietro: tornando alla versione nuova l'obiettivo
   automatico è quello vecchio, della storia, finché un nuovo cambio non lo aggiorna. Per riallineare, tornando alla versione

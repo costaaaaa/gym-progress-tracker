@@ -11,10 +11,10 @@
 # che riceve li farebbe fallire (a Los Angeles il caso del cambio d'anno dà lo stesso esito con le due letture e non
 # distingue il fuso). Passano l'istante a record_auto_goal_change e a keep_weekly_goal_for_new_days da soli: non
 # passano da user_now() né dalla lettura del fuso della richiesta (per gli allenamenti la controlla time_zone.sh,
-# che chiede un backend acceso). I casi che chiamano gli endpoint e le
-# settimane passate girano anch'essi nei quattro fusi, ma leggono l'orologio vero: il fuso ne cambia l'esito solo se
-# partono vicino a una mezzanotte. La migrazione, l'export, l'eliminazione dell'account e le richieste contemporanee
-# girano una volta sola. Le prove sono in tests/auto_goal_test.php.
+# che chiede un backend acceso). I casi che chiamano gli endpoint e le settimane passate girano anch'essi nei quattro
+# fusi, ma leggono l'orologio vero: distinguono il fuso solo quando, all'ora del lancio, i quattro fusi non stanno tutti
+# dallo stesso lato del passaggio da martedì a mercoledì o da domenica a lunedì, quindi lo fanno in certi lanci e non in
+# tutti. La migrazione, l'export, l'eliminazione dell'account e le richieste contemporanee girano una volta sola. Le prove sono in tests/auto_goal_test.php.
 #
 #   tests/auto_goal.sh
 #
