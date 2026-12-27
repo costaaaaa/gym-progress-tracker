@@ -4,17 +4,22 @@
 # la tabella gym_auto_goal_changes (migrazione 47, rilanciabile), la regola di quando vale un cambio (sale: da
 # questa settimana se è lunedì o martedì, altrimenti dal lunedì dopo; scende: subito, e una settimana già
 # raggiunta si chiude), tutti i punti che cambiano i giorni della scheda attiva o la scheda attiva, e le
-# settimane passate giudicate con il loro obiettivo (salvataggio in ritardo, cambio data, allenamento tolto,
-# registro ricostruito), l'export e l'eliminazione dell'account. I casi con «adesso» fissato girano nei fusi UTC,
-# Europe/Rome, America/Los_Angeles e Asia/Tokyo in istanti scelti in modo che, in ogni fuso diverso da UTC, alcuni
-# abbiano il giorno o la settimana locale diversi da quelli UTC (zoneMoments): una regola che leggesse in UTC l'istante
-# che riceve li farebbe fallire (a Los Angeles il caso del cambio d'anno dà lo stesso esito con le due letture e non
-# distingue il fuso). Passano l'istante a record_auto_goal_change e a keep_weekly_goal_for_new_days da soli: non
-# passano da user_now() né dalla lettura del fuso della richiesta (per gli allenamenti la controlla time_zone.sh,
-# che chiede un backend acceso). I casi che chiamano gli endpoint e le settimane passate girano anch'essi nei quattro
-# fusi, ma leggono l'orologio vero: distinguono il fuso solo quando, all'ora del lancio, i quattro fusi non stanno tutti
-# dallo stesso lato del passaggio da martedì a mercoledì o da domenica a lunedì, quindi lo fanno in certi lanci e non in
-# tutti. La migrazione, l'export, l'eliminazione dell'account e le richieste contemporanee girano una volta sola. Le prove sono in tests/auto_goal_test.php.
+# settimane passate giudicate con il loro obiettivo (salvataggio in ritardo, cambio data, registro ricostruito).
+# Togliere o spostare un allenamento riapre una settimana chiusa solo se ne restano meno del minore fra l'obiettivo
+# con cui era stata chiusa e quello della settimana: lo provano una settimana chiusa prima della storia, una chiusa
+# prima che l'obiettivo scelto salisse e una chiusa con un obiettivo più alto di quello della settimana. Poi
+# l'export e l'eliminazione dell'account.
+#
+# I fusi. I casi con «adesso» fissato girano in UTC, Europe/Rome, America/Los_Angeles e Asia/Tokyo in istanti
+# scelti (zoneMoments, in auto_goal_test.php) in modo che, in ogni fuso diverso da UTC, ogni gruppo di casi abbia
+# almeno un istante in cui una regola che leggesse in UTC l'istante che riceve darebbe un altro esito, tranne il
+# cambio d'anno a Los Angeles. Passano l'istante a record_auto_goal_change e a keep_weekly_goal_for_new_days da
+# soli: non passano da user_now() né dalla lettura del fuso della richiesta (per gli allenamenti la controlla
+# time_zone.sh, che chiede un backend acceso). I casi che chiamano gli endpoint e le settimane passate girano
+# anch'essi nei quattro fusi, ma leggono l'orologio vero: distinguono il fuso solo quando, all'ora del lancio, i
+# quattro fusi non stanno tutti dallo stesso lato del passaggio da martedì a mercoledì o da domenica a lunedì,
+# quindi lo fanno in certi lanci e non in tutti. La migrazione, l'export, l'eliminazione dell'account e le
+# richieste contemporanee girano una volta sola. Le prove sono in tests/auto_goal_test.php.
 #
 #   tests/auto_goal.sh
 #

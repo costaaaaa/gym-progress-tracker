@@ -4,10 +4,12 @@
 //
 // Storia dell'obiettivo settimanale automatico (giorni della scheda attiva, 3 senza scheda), tabella
 // gym_auto_goal_changes. Fase «rules»: la regola con «adesso» fissato (record_auto_goal_change, nei quattro fusi, di
-// lunedì, martedì, mercoledì, giovedì e domenica), i punti che cambiano la scheda attiva chiamati davvero dagli endpoint, la
-// settimana che si chiude subito se l'obiettivo scende, il registro ricostruito prima del cambio, le richieste
-// contemporanee senza stalli. Fase «past»: le settimane passate si giudicano con il loro obiettivo (salvataggio in
-// ritardo, cambio data, allenamento tolto, registro ricostruito), l'export e l'eliminazione dell'account.
+// lunedì, martedì, mercoledì, giovedì e domenica), i punti che cambiano la scheda attiva chiamati davvero dagli
+// endpoint, la settimana che si chiude subito se l'obiettivo scende, il registro ricostruito prima del cambio, le
+// richieste contemporanee senza stalli. Fase «past»: le settimane passate si giudicano con il loro obiettivo
+// (salvataggio in ritardo, cambio data, registro ricostruito), una settimana chiusa si riapre togliendo o spostando
+// un allenamento solo sotto il minore fra l'obiettivo alla chiusura e quello della settimana, l'export e
+// l'eliminazione dell'account.
 $backend = $argv[1];
 $phase = $argv[2] ?? 'rules';
 require $backend . '/config/database.php';
@@ -169,14 +171,13 @@ function shiftWeek(DateTime $d, $n)
 {
     return (int) (clone $d)->modify(($n * 7) . ' days')->format('oW');
 }
-// Gli istanti di una settimana (il suo lunedì, 'Y-m-d') nel fuso $zone dove il giorno locale e quello UTC sono diversi: una
-// regola che leggesse in UTC l'istante che riceve darebbe un altro esito (a Los Angeles il caso del cambio d'anno dà lo
-// stesso esito con le due letture). 'early' è lunedì o martedì (una salita vale subito) e in UTC
-// è già un altro giorno (Los Angeles: martedì 23:50, in UTC mercoledì) o un'altra settimana (Roma, Tokyo: lunedì 00:10, in
-// UTC la domenica prima). 'late' e 'late2' sono dopo il martedì (una salita vale dal lunedì dopo): Roma e Tokyo mercoledì
-// 00:10 e 00:40 (in UTC martedì), Los Angeles domenica 23:10 e 23:50 (in UTC lunedì, la settimana dopo). 'edge' è l'istante
-// in cui anche la settimana è un'altra in UTC (Roma e Tokyo lunedì 00:10, Los Angeles domenica 23:50). In UTC le due
-// letture coincidono: lunedì 09:00, mercoledì e giovedì alle 12:00.
+// Gli istanti di una settimana (il suo lunedì, 'Y-m-d') nel fuso $zone dove il giorno locale e quello UTC sono diversi.
+// 'early' è lunedì o martedì (una salita vale subito) e in UTC è già un altro giorno (Los Angeles: martedì 23:50, in UTC
+// mercoledì) o un'altra settimana (Roma, Tokyo: lunedì 00:10, in UTC la domenica prima). 'late' e 'late2' sono dopo il
+// martedì (una salita vale dal lunedì dopo): Roma e Tokyo mercoledì 00:10 e 00:40 (in UTC martedì), Los Angeles domenica
+// 23:10 e 23:50 (in UTC lunedì, la settimana dopo). 'edge' è l'istante in cui anche la settimana è un'altra in UTC (Roma
+// e Tokyo lunedì 00:10, Los Angeles domenica 23:50). In UTC il giorno locale e quello UTC sono lo stesso: lunedì 09:00,
+// mercoledì e giovedì alle 12:00.
 function zoneMoments($zone, $monday)
 {
     $at = fn($days, $time) => (new DateTime("$monday $time", new DateTimeZone($zone)))->modify("+$days days");
@@ -538,11 +539,11 @@ if ($phase === 'rules') {
         $r = api('POST', '/api/workout/create_days.php', $u, ['plan_id' => $plan, 'days' => [['name' => 'Nuovo']]], $tz);
         $isEarly = isEarlyWeek($zone);
         $riseKeepRows = $isEarly ? [[0, 3], [$week, 4]] : [[0, 3], [yearweek($zone, '+1 week'), 4]];
-        $riseRegistry = $isEarly ? [[$week, 3]] : [];
+        $riseKeepRegistry = $isEarly ? [[$week, 3]] : [];
         check("$zone: una salita (3 → 4) con 3 allenamenti fatti: la storia la registra " . json_encode($riseKeepRows) . ($isEarly
                 ? " e il registro, ricostruito prima con l'obiettivo di prima (3), segna già raggiunta la settimana a 3 (vale subito)"
                 : " e la settimana non si chiude (vale dal lunedì dopo)"),
-            $r[0] === 201 && history($u['id']) === $riseKeepRows && registry($u['id']) === $riseRegistry, json_encode(history($u['id'])) . ' ' . json_encode(registry($u['id'])));
+            $r[0] === 201 && history($u['id']) === $riseKeepRows && registry($u['id']) === $riseKeepRegistry, json_encode(history($u['id'])) . ' ' . json_encode(registry($u['id'])));
         check("$zone: la stessa salita non dà XP", (int) (gamification($u['id'])['total_xp'] ?? 0) === 0, json_encode(gamification($u['id'])));
     }
 
