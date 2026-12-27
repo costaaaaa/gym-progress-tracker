@@ -280,6 +280,16 @@ CREATE TABLE IF NOT EXISTS `gym_weekly_goal_changes` (
   CONSTRAINT `fk_weekly_goal_user` FOREIGN KEY (`user_id`) REFERENCES `gym_users`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Storia dell'obiettivo settimanale automatico (giorni della scheda attiva): un valore vale dalla settimana ISO from_yearweek
+-- (from_yearweek 0 = il valore di prima del primo cambio registrato); nessuna riga = vale quello di oggi
+CREATE TABLE IF NOT EXISTS `gym_auto_goal_changes` (
+  `user_id`       INT NOT NULL,
+  `from_yearweek` INT NOT NULL,
+  `goal`          TINYINT NOT NULL,
+  PRIMARY KEY (`user_id`, `from_yearweek`),
+  CONSTRAINT `fk_auto_goal_user` FOREIGN KEY (`user_id`) REFERENCES `gym_users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Rate limiting per gli endpoint di autenticazione (login/register)
 CREATE TABLE IF NOT EXISTS `gym_rate_limits` (
   `rate_key` varchar(191) NOT NULL,

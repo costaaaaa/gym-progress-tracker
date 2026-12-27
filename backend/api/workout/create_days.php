@@ -45,14 +45,17 @@ if ($day_names !== null) {
     // Tutti i giorni o nessuno: un errore a metà annulla anche quelli già inseriti
     $db->beginTransaction();
     try {
-        // Ordine dei blocchi: utente, scheda (come activate_plan e create_plan, che bloccano l'utente per primo:
-        // la riga dell'utente serve anche qui, la scrittura in gym_weekly_goal_changes ne prende un blocco condiviso)
+        // Ordine dei blocchi: utente, riga di gym_user_gamification, scheda (come activate_plan e create_plan, che bloccano
+        // l'utente per primo: la riga dell'utente serve anche qui, la scrittura in gym_weekly_goal_changes e in
+        // gym_auto_goal_changes ne prende un blocco condiviso). La riga di gamification si prende subito dopo l'utente,
+        // prima di aprire lo snapshot: la registrazione del cambio dell'obiettivo ne ha bisogno (come record_workout.php)
         $stmt = $db->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE");
         $stmt->execute([(int)$user_id]);
         if ($stmt->fetchColumn() === false) {
             $db->rollBack();
             api_not_found();
         }
+        lock_gamification_row($db, (int)$user_id);
         // La scheda resta bloccata fino alla fine: conteggio e ultimo ordine si leggono dopo, quindi vedono le aggiunte già confermate
         $stmt = $db->prepare("SELECT id FROM gym_workout_plans WHERE id = ? AND user_id = ? FOR UPDATE");
         $stmt->execute([$plan_id, (int)$user_id]);
@@ -71,6 +74,8 @@ if ($day_names !== null) {
         $stmt = $db->prepare("SELECT COUNT(*), COALESCE(MAX(day_order), 0) FROM gym_workout_days WHERE plan_id = ?");
         $stmt->execute([$plan_id]);
         list($present, $last_order) = array_map('intval', $stmt->fetch(PDO::FETCH_NUM));
+        // Obiettivo automatico di prima dell'aggiunta, per la storia (record_auto_goal_change)
+        $goal_before = default_weekly_goals($db, [(int)$user_id])[(int)$user_id];
 
         // Tutta la richiesta o niente: giorni già presenti + nuovi non superano il tetto del livello. Il livello si legge
         // una volta sola e il rifiuto parte da quel valore (tier_limit_error, la risposta di enforce_tier_limit)
@@ -99,6 +104,9 @@ if ($day_names !== null) {
                 "day_order" => $workout_day->day_order
             );
         }
+
+        // Se la scheda è quella attiva i giorni nuovi cambiano l'obiettivo automatico: si registra da quando vale
+        record_auto_goal_change($db, (int)$user_id, $goal_before, user_now());
 
         $db->commit();
     } catch (Exception $e) {

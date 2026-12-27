@@ -33,6 +33,7 @@ if (!workout_day_belongs_to_user($db, $day_id, $user_id)) {
 
 $workout_day = new WorkoutDay($db);
 $workout_day->id = $day_id;
+$workout_day->user_id = $user_id;
 
 try {
     $result = $workout_day->delete();

@@ -435,6 +435,64 @@ function apply_weekly_goal_change(PDO $db, int $user_id, ?int $goal, DateTime $n
     }
 }
 
+// Registra come cambia l'obiettivo automatico (giorni della scheda attiva, 3 senza scheda) dopo una modifica ai giorni
+// della scheda attiva o alla scheda attiva, nella storia gym_auto_goal_changes. $goal_before: l'obiettivo automatico
+// calcolato dalla scheda prima della modifica (default_weekly_goals), che la chiamante legge dopo aver preso i blocchi e
+// prima di scrivere; qui si legge quello di dopo. Regola: se sale vale da questa settimana quando $now è lunedì o martedì,
+// altrimenti dal lunedì dopo (goalChangeStartMonday); se scende vale subito, e una settimana già raggiunta si chiude
+// (XP, serie e traguardi, come apply_weekly_goal_change). Un cambio rimandato e poi superato da un altro non resta. Il
+// primo cambio salva anche il valore di prima come riga from_yearweek 0, così le settimane passate lo conservano; se non
+// cambia niente e non c'è storia non scrive niente. La storia si registra anche con un obiettivo scelto in vigore: non vale
+// finché non si torna al default (chosen_weekly_goals ha la precedenza).
+// La chiamante ha la transazione aperta con i blocchi nell'ordine utente, riga di gym_user_gamification (qui si riprende:
+// già presa non costa niente), scheda, giorni: la scrittura nella tabella prende un blocco condiviso sulla riga dell'utente.
+function record_auto_goal_change(PDO $db, int $user_id, int $goal_before, DateTime $now): void {
+    $gam_row = lock_gamification_row($db, $user_id);
+    $target = default_weekly_goals($db, [$user_id])[$user_id];
+    $this_week = (int) $now->format('oW');
+
+    $stmt = $db->prepare("SELECT COUNT(*) FROM gym_auto_goal_changes WHERE user_id = ?");
+    $stmt->execute([$user_id]);
+    $has_history = (int) $stmt->fetchColumn() > 0;
+    $upsert = $db->prepare(
+        "INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE goal = VALUES(goal)"
+    );
+    $delete_after = $db->prepare("DELETE FROM gym_auto_goal_changes WHERE user_id = ? AND from_yearweek > ?");
+
+    if ($has_history) {
+        $current = auto_weekly_goals($db, [$user_id], $this_week)[$user_id];
+    } else {
+        if ($target === $goal_before) return;
+        $current = $goal_before;
+        $upsert->execute([$user_id, 0, $current]);
+    }
+
+    if ($target === $current) {
+        // Tornato al valore in vigore: un cambio rimandato non serve più
+        $delete_after->execute([$user_id, $this_week]);
+        return;
+    }
+
+    $drop = $target < $current;
+    $from = (int) goalChangeStartMonday($now)->format('oW');
+    if (!$drop && $from !== $this_week) {
+        $delete_after->execute([$user_id, $this_week]);
+        $upsert->execute([$user_id, $from, $target]);
+        return;
+    }
+
+    // Vale da subito: il registro di chi non l'ha ancora si ricostruisce prima, con l'obiettivo di prima
+    ensure_streak_registry($db, $user_id, $gam_row);
+    $upsert->execute([$user_id, $this_week, $target]);
+    $delete_after->execute([$user_id, $this_week]);
+    if ($drop && close_week_if_reached($db, $user_id, $now) > 0) {
+        add_general_xp($db, $user_id, XP_STREAK_WEEK);
+        $streak = recompute_streak($db, $user_id);
+        sync_streak_achievements($db, $user_id, $streak['longest']);
+    }
+}
+
 // Aggiungere $adding giorni alla scheda $plan_id cambierebbe l'obiettivo automatico (giorni della scheda attiva,
 // al massimo 7) di chi non ha un obiettivo scelto in vigore: in quel caso fissa come obiettivo scelto, da questa
 // settimana, quello di prima. Da chiamare prima di inserire i giorni, nella stessa transazione.
@@ -455,7 +513,7 @@ function keep_weekly_goal_for_new_days(PDO $db, int $user_id, int $plan_id, int 
 
     $this_week = (int) $now->format('oW');
     if (isset(chosen_weekly_goals($db, [$user_id], $this_week)[$user_id])) return;
-    $before = default_weekly_goals($db, [$user_id])[$user_id];
+    $before = auto_weekly_goals($db, [$user_id], $this_week)[$user_id];
     if ($before === goalFromPlanDays((int) $plan['days_count'] + $adding)) return;
 
     // Una riga di questa settimana con goal NULL («torna al default») non è una scelta: si sostituisce

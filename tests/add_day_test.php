@@ -270,13 +270,14 @@ check('l\'aggiunta si conferma senza errore 1213', $errorCode === null, 'errore 
 check('finita l\'aggiunta l\'eliminazione riesce e gli ordini sono 1, 2, 3 (nessun buco)', $code === 200 && daysOf($plan) === [['A', 1], ['C', 2], ['Nuovo', 3]], "codice $code: " . json_encode(daysOf($plan)));
 
 echo "Eliminare lo stesso giorno due volte insieme\n";
-// La connessione di prova fa quello che fa WorkoutDay::delete() sul giorno k (blocca la scheda, il giorno e i giorni, cancella,
-// rinumera) e non conferma; delete_day.php vero sullo stesso giorno aspetta la scheda. A conferma avvenuta il giorno non c'è
+// La connessione di prova fa quello che fa WorkoutDay::delete() sul giorno k (blocca l'utente, la scheda, il giorno e i giorni,
+// cancella, rinumera) e non conferma; delete_day.php vero sullo stesso giorno aspetta. A conferma avvenuta il giorno non c'è
 // più: 404, e gli ordini dei giorni rimasti sono 1..n
 $u = newUser('adDelTwice');
 $plan = newPlan($u['id'], ['A', 'B', 'C']);
 $ids = dayIds($plan);
 $holder->beginTransaction();
+holdUserLock($holder, $u['id']);
 $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE")->execute([$plan]);
 $holder->prepare("SELECT plan_id FROM gym_workout_days WHERE id = ? FOR UPDATE")->execute([$ids[1]]);
 $holder->prepare("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE")->execute([$plan]);

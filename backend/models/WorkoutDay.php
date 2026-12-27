@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../config/api_helpers.php';
+require_once __DIR__ . '/../lib/workout_gamification.php';
+
 class WorkoutDay {
     // Database connection and table name
     private $conn;
@@ -7,6 +10,9 @@ class WorkoutDay {
     // Object properties
     public $id;
     public $plan_id;
+    // Proprietario del giorno: lo imposta chi chiama delete() (serve a bloccare la sua riga e a registrare il cambio
+    // dell'obiettivo automatico)
+    public $user_id;
     public $name;
     public $day_order;
     public $created_at;
@@ -130,10 +136,23 @@ class WorkoutDay {
     // eliminazione, un riordino o un'aggiunta, e un giorno aggiunto non lascia un buco nell'ordine. Ritorna 'deleted',
     // 'last_day' (l'ultimo giorno di una scheda non si elimina) o 'not_found' (già eliminato); su errore annulla tutto
     // e rilancia l'eccezione.
+    // Se la scheda è quella attiva l'obiettivo automatico scende (record_auto_goal_change): per questo i blocchi partono
+    // dalla riga dell'utente ($this->user_id, come create_days.php, activate_plan e l'eliminazione di una scheda) e dalla
+    // riga di gym_user_gamification, poi la scheda e i giorni. Chi cambia il numero dei giorni prende prima l'utente,
+    // quindi lo snapshot che si apre alla prima lettura senza blocco, qui sotto, vede già tutto quello che è confermato.
     public function delete() {
         $id = (int)$this->id;
+        $user_id = (int)$this->user_id;
         $this->conn->beginTransaction();
         try {
+            $stmt = $this->conn->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE");
+            $stmt->execute([$user_id]);
+            if ($stmt->fetchColumn() === false) {
+                $this->conn->rollBack();
+                return 'not_found';
+            }
+            lock_gamification_row($this->conn, $user_id);
+            $goal_before = default_weekly_goals($this->conn, [$user_id])[$user_id];
             $rows = $this->lockPlanDays($id);
             if ($rows === null) {
                 $this->conn->rollBack();
@@ -158,6 +177,8 @@ class WorkoutDay {
                     $update->execute([++$order, $day_id]);
                 }
             }
+
+            record_auto_goal_change($this->conn, $user_id, $goal_before, user_now());
 
             $this->conn->commit();
             return 'deleted';

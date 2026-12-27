@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/WorkoutDay.php';
+require_once __DIR__ . '/../config/api_helpers.php';
+require_once __DIR__ . '/../lib/workout_gamification.php';
 
 class WorkoutPlan
 {
@@ -61,7 +63,10 @@ class WorkoutPlan
 
     // Esegue $work in una transazione che tiene bloccata la riga dell'utente: creazioni e attivazioni
     // dello stesso utente si mettono in fila, così non risultano mai due schede attive. $work ritorna
-    // true per confermare, false per annullare.
+    // true per confermare, false per annullare. Dopo $work, e prima di confermare, registra il cambio dell'obiettivo
+    // automatico che ne è derivato (record_auto_goal_change): prima di $work prende la riga di gym_user_gamification
+    // (dopo quella dell'utente, prima di scheda e giorni) e legge l'obiettivo di prima; la lettura apre lo snapshot dopo
+    // i blocchi, quindi vede tutto quello che è già confermato.
     // Non annidabile: se il chiamante ha già una transazione aperta lancia LogicException senza toccarla.
     private function runLockedForUser($label, callable $work)
     {
@@ -71,10 +76,17 @@ class WorkoutPlan
         $this->plan_gone = false;
         try {
             $this->conn->beginTransaction();
-            if (!$this->lockUser() || !$work()) {
+            if (!$this->lockUser()) {
                 $this->conn->rollBack();
                 return false;
             }
+            lock_gamification_row($this->conn, (int)$this->user_id);
+            $goal_before = default_weekly_goals($this->conn, [(int)$this->user_id])[(int)$this->user_id];
+            if (!$work()) {
+                $this->conn->rollBack();
+                return false;
+            }
+            record_auto_goal_change($this->conn, (int)$this->user_id, $goal_before, user_now());
             return $this->conn->commit();
         } catch (PDOException $e) {
             if ($this->conn->inTransaction()) {
@@ -117,8 +129,8 @@ class WorkoutPlan
     {
         return $this->runLockedForUser("Create plan", function () use ($requested_active, $day_names) {
             if ($requested_active === null) {
-                // Il lock dell'utente (runLockedForUser) non apre lo snapshot: il COUNT lo apre dopo averlo ottenuto
-                // (REPEATABLE READ) e quindi vede le creazioni e attivazioni già confermate.
+                // Il lock dell'utente (runLockedForUser) non apre lo snapshot: la lettura dell'obiettivo di prima, in runLockedForUser,
+                // lo apre dopo averlo ottenuto (REPEATABLE READ) e quindi il COUNT vede le creazioni e attivazioni già confermate.
                 $stmt = $this->conn->prepare("SELECT COUNT(*) FROM " . $this->table_name . " WHERE user_id = ? AND is_active = 1");
                 $stmt->execute([(int)$this->user_id]);
                 $this->is_active = (int)$stmt->fetchColumn() === 0 ? 1 : 0;
@@ -296,7 +308,11 @@ class WorkoutPlan
             // Prima la riga dell'utente, come chi crea e attiva le schede e come l'eliminazione dell'account (poi le schede
             // e i giorni, in deleteDaysAndExercises). Se l'utente non c'è più (account eliminato nel frattempo) non c'è altro
             // da fare: giorni ed esercizi non ci sono, il DELETE della scheda non trova righe e la risposta resta com'era
-            $this->lockUser();
+            $user_locked = $this->lockUser();
+            if ($user_locked) {
+                lock_gamification_row($this->conn, (int)$this->user_id);
+                $goal_before = default_weekly_goals($this->conn, [(int)$this->user_id])[(int)$this->user_id];
+            }
             $this->deleteDaysAndExercises($this->user_id, $this->id);
 
             // Prepare query
@@ -308,6 +324,10 @@ class WorkoutPlan
 
             // Execute query
             if ($stmt->execute()) {
+                // Eliminare la scheda attiva riporta l'obiettivo automatico a 3
+                if ($user_locked) {
+                    record_auto_goal_change($this->conn, (int)$this->user_id, $goal_before, user_now());
+                }
                 $this->conn->commit();
                 return true;
             }
