@@ -17,7 +17,7 @@ function holderCommit($holder, callable $work)
         return $e->errorInfo[1] ?? $e->getCode();
     }
 }
-// Il blocco della riga dell'utente, con la stessa istruzione di WorkoutPlan::lockUser e User::deleteRecords
+// Il blocco della riga dell'utente, con la stessa istruzione di with_auto_goal_change e User::deleteRecords
 function holdUserLock($h, $userId)
 {
     $h->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE")->execute([$userId]);

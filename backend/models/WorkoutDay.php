@@ -138,7 +138,8 @@ class WorkoutDay {
     // $user_id è il proprietario del giorno (lo sa chi chiama): se la scheda è quella attiva l'obiettivo automatico scende, e il
     // cambio si registra da with_auto_goal_change (lib/workout_gamification.php), che prende i blocchi dell'utente e della riga di
     // gamification prima di quelli della scheda e dei giorni. Chi cambia il numero dei giorni prende prima l'utente, quindi
-    // lo snapshot che si apre alla prima lettura senza blocco, in lockPlanDays, vede già tutto quello che è confermato.
+    // lo snapshot, che si apre con la prima lettura senza blocco (l'obiettivo di prima, letto da with_auto_goal_change prima
+    // di $change e quindi di lockPlanDays), vede già tutto quello che è confermato.
     public function delete(int $user_id) {
         $id = (int)$this->id;
         $outcome = 'deleted';

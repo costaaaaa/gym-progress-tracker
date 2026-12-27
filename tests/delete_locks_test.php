@@ -258,7 +258,7 @@ check('l\'account si elimina: 200, né utente né schede né giorni', $code === 
     "codice $code: " . json_encode($res));
 
 echo "Eliminare l'account mentre si attiva una scheda\n";
-// L'attivazione fa lockUser() e trova l'utente sparito: 503 come prima, senza stallo
+// L'attivazione fa il blocco dell'utente (with_auto_goal_change) e trova l'utente sparito: 503 come prima, senza stallo
 [$u, $plan, $other] = newUserWithPlans('dlAccAct');
 [$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => startAccountDelete($h, $u['id']), '/api/workout/activate_plan.php', ['plan_id' => $other], $u,
     fn() => finishAccountDelete($holder, $u['id']));
@@ -305,7 +305,7 @@ check('l\'account si elimina: 200, né utente né schede né giorni', $code === 
     "codice $code: " . json_encode($res));
 
 echo "Attivare una scheda mentre se ne elimina una\n";
-// Come sopra, con delete_plan.php: lockUser() aspetta prima di bloccare la scheda, che intanto prende la connessione di prova
+// Come sopra, con delete_plan.php: il blocco dell'utente (with_auto_goal_change) aspetta prima di bloccare la scheda, che intanto prende la connessione di prova
 [$u, $plan, $other] = newUserWithPlans('dlActPlan');
 [$errorCode, $code, $res, $waiting] = contend($holder, fn($h) => holdUserLock($h, $u['id']), '/api/workout/delete_plan.php', ['plan_id' => $plan], $u,
     fn() => activatePlan($holder, $u['id'], $plan));
