@@ -107,6 +107,16 @@ function isEarlyWeek($zone)
 {
     return (int) (new DateTime('now', new DateTimeZone($zone)))->format('N') <= 2;
 }
+// I casi che leggono «adesso» dal server (settimana, lunedì o martedì) e lo confrontano con quello letto dal test non
+// possono stare a cavallo della mezzanotte del fuso $zone: se mancano meno di $margin secondi, si aspetta che passi
+function settleClock($zone, $margin = 90)
+{
+    $now = new DateTime('now', new DateTimeZone($zone));
+    $left = (clone $now)->modify('tomorrow')->getTimestamp() - $now->getTimestamp();
+    if ($left <= $margin) {
+        sleep($left + 2);
+    }
+}
 // $n allenamenti nella settimana di $weeksAgo settimane fa (da lunedì), nel fuso di Roma
 function workoutsInWeek($userId, $weeksAgo, $n = 3)
 {
@@ -123,6 +133,7 @@ function setChange($userId, $yearweek, $goal)
 }
 
 echo "Dopo l'ultimo giorno presente\n";
+settleClock('Europe/Rome');
 $a = newUser('adA');
 $plan = newPlan($a['id'], ['Giorno 1', 'Giorno 2', 'Giorno 3']);
 [$code, $res] = addDays($a, $plan, ['Giorno 4']);
@@ -405,8 +416,10 @@ check('scheda non attiva: l\'obiettivo in risposta è quello della scheda attiva
 
 echo "Obiettivo settimanale: keep_weekly_goal\n";
 foreach (ZONES as $zone) {
+    settleClock($zone);
     $tz = ["X-Timezone: $zone"];
     $thisWeek = yearweek($zone);
+    $nextWeek = yearweek($zone, '+1 week');
 
     $k = newUser('adKeep' . md5($zone));
     $plan = newPlan($k['id'], ['A', 'B', 'C']);
@@ -421,7 +434,7 @@ foreach (ZONES as $zone) {
     $plan = newPlan($n['id'], ['A', 'B', 'C']);
     [$code, $res] = addDays($n, $plan, ['D'], [], $tz);
     check("$zone: senza keep_weekly_goal l'obiettivo diventa 4 (" . (isEarlyWeek($zone) ? 'subito' : 'dal lunedì dopo, questa settimana resta 3') . ") e non si scrive nessun obiettivo scelto", $code === 201 && ($res['weekly_goal'] ?? null) === $inForce && changes($n['id']) === [], "codice $code: " . json_encode($res) . ' ' . json_encode(changes($n['id'])));
-    $riseFrom = isEarlyWeek($zone) ? $thisWeek : $thisWeek + 1;
+    $riseFrom = isEarlyWeek($zone) ? $thisWeek : $nextWeek;
     check("$zone: la storia dell'obiettivo automatico ricorda il 3 di prima e il 4 da $riseFrom", autoHistory($n['id']) === [[0, 3], [$riseFrom, 4]], json_encode(autoHistory($n['id'])));
 }
 
@@ -451,6 +464,7 @@ $plan = newPlan($q['id'], ['A', 'B', 'C']);
 check('keep_weekly_goal che non è true: ignorato', $code === 201 && changes($q['id']) === [], "codice $code");
 
 echo "keep_weekly_goal: utente senza registro delle settimane\n";
+settleClock('Europe/Rome');
 // Il registro si ricostruisce al primo uso (ensure_streak_registry) con l'obiettivo che ogni settimana aveva: le
 // quattro settimane passate da 3 allenamenti restano raggiunte con o senza keep_weekly_goal, perché il passaggio a 4
 // vale da questa settimana o dalla prossima, mai per le settimane già passate
@@ -474,6 +488,7 @@ foreach ([true, false] as $keep) {
 }
 
 echo "keep_weekly_goal: una settimana già chiusa\n";
+settleClock('Europe/Rome');
 // Chiusa a 3 su 3 (3 allenamenti questa settimana): aggiungere il quarto giorno porta a 4 l'obiettivo di chi non sceglie
 // (subito se è lunedì o martedì, altrimenti dal lunedì dopo), non quello di chi tiene (3); in nessun caso la settimana
 // si riapre né la serie scende
@@ -504,10 +519,13 @@ $plan = newPlan($r2['id'], ['A', 'B', 'C']);
 check('503 (nome più lungo della colonna) con keep_weekly_goal: niente in gym_weekly_goal_changes e niente creato', $code === 503 && changes($r2['id']) === [] && dayCount($plan) === 3, "codice $code: " . json_encode($res) . ' ' . json_encode(changes($r2['id'])));
 
 echo "Obiettivo settimanale: la regola, con «adesso» fissato\n";
-// Giovedì 17 dicembre 2026 (settimana 202651) e domenica 20 dicembre alle 23:30, in ogni fuso: il cambio vale dalla
-// settimana in corso, non dal lunedì dopo come un cambio di valore fatto a mano (goalChangeStartMonday)
+// Giovedì 17 dicembre 2026 (settimana 202651), domenica 20 dicembre alle 23:30 e lunedì 14 alle 00:10, e nell'ultima
+// settimana dell'anno (la 202653: mercoledì 30 dicembre e domenica 3 gennaio 2027 alle 23:30, la settimana dopo è la 202701),
+// in ogni fuso: il cambio vale dalla settimana in corso, non dal lunedì dopo come un cambio di valore fatto a mano
+// (goalChangeStartMonday)
 foreach (ZONES as $zone) {
-    foreach (['2026-12-17 14:00:00' => 'giovedì', '2026-12-20 23:30:00' => 'domenica sera', '2026-12-14 00:10:00' => 'lunedì'] as $when => $label) {
+    foreach (['2026-12-17 14:00:00' => 'giovedì', '2026-12-20 23:30:00' => 'domenica sera', '2026-12-14 00:10:00' => 'lunedì',
+              '2026-12-30 12:00:00' => 'mercoledì 30 dicembre', '2027-01-03 23:30:00' => 'domenica 3 gennaio sera'] as $when => $label) {
         $now = new DateTime($when, new DateTimeZone($zone));
         $u = newUser('adR' . md5($zone . $when));
         $plan = newPlan($u['id'], ['A', 'B', 'C']);

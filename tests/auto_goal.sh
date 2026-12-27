@@ -5,8 +5,9 @@
 # questa settimana se è lunedì o martedì, altrimenti dal lunedì dopo; scende: subito, e una settimana già
 # raggiunta si chiude), tutti i punti che cambiano i giorni della scheda attiva o la scheda attiva, e le
 # settimane passate giudicate con il loro obiettivo (salvataggio in ritardo, cambio data, allenamento tolto,
-# registro ricostruito), l'export e l'eliminazione dell'account. Nei fusi UTC, Europe/Rome, America/Los_Angeles
-# e Asia/Tokyo. Le prove sono in tests/auto_goal_test.php.
+# registro ricostruito), l'export e l'eliminazione dell'account. I casi che dipendono dalla data o dal fuso girano
+# nei fusi UTC, Europe/Rome, America/Los_Angeles e Asia/Tokyo; la migrazione, l'export, l'eliminazione
+# dell'account e le richieste contemporanee una volta sola. Le prove sono in tests/auto_goal_test.php.
 #
 #   tests/auto_goal.sh
 #

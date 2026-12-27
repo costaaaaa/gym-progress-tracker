@@ -172,58 +172,88 @@ function isEarlyWeek($zone)
 {
     return (int) (new DateTime('now', new DateTimeZone($zone)))->format('N') <= 2;
 }
+// Settimana ISO ('oW') di $d spostata di $n settimane, calcolata dalla data (non sommando $n al numero: a fine anno la
+// settimana dopo la 202653 è la 202701)
+function shiftWeek(DateTime $d, $n)
+{
+    return (int) (clone $d)->modify(($n * 7) . ' days')->format('oW');
+}
+// I casi che leggono «adesso» dal server (settimana, lunedì o martedì) e lo confrontano con quello letto dal test non
+// possono stare a cavallo della mezzanotte del fuso $zone: se mancano meno di $margin secondi, si aspetta che passi
+function settleClock($zone, $margin = 90)
+{
+    $now = new DateTime('now', new DateTimeZone($zone));
+    $left = (clone $now)->modify('tomorrow')->getTimestamp() - $now->getTimestamp();
+    if ($left <= $margin) {
+        sleep($left + 2);
+    }
+}
 
 if ($phase === 'rules') {
-    // Settimana del 14-20 dicembre 2026 (202651); la 53ª del 2026 è 202653 (28 dicembre - 3 gennaio), poi 202701
+    // «Adesso» fissato (record_auto_goal_change prende la data da fuori). Le settimane ISO sono scritte come numeri: a fine
+    // anno la settimana dopo la 202653 (28 dicembre - 3 gennaio) è la 202701, non la 202654, e sommare 1 è proprio il calcolo
+    // che sbaglia. Il lunedì 14 dicembre 2026 apre la settimana 202651.
     $moments = [
-        'lunedì 00:10'    => ['2026-12-14 00:10:00', 'now'],
-        'martedì 23:50'   => ['2026-12-15 23:50:00', 'now'],
-        'mercoledì 00:10' => ['2026-12-16 00:10:00', 'next'],
-        'giovedì 14:00'   => ['2026-12-17 14:00:00', 'next'],
-        'domenica 23:30'  => ['2026-12-20 23:30:00', 'next'],
+        'lunedì 00:10'             => ['2026-12-14 00:10:00', 'now', 202651, 202652],
+        'martedì 23:50'            => ['2026-12-15 23:50:00', 'now', 202651, 202652],
+        'mercoledì 00:10'          => ['2026-12-16 00:10:00', 'next', 202651, 202652],
+        'giovedì 14:00'            => ['2026-12-17 14:00:00', 'next', 202651, 202652],
+        'domenica 23:30'           => ['2026-12-20 23:30:00', 'next', 202651, 202652],
+        'lunedì 28 dicembre 00:10' => ['2026-12-28 00:10:00', 'now', 202653, 202701],
+        'martedì 29 dicembre 23:50' => ['2026-12-29 23:50:00', 'now', 202653, 202701],
+        'mercoledì 30 dicembre 12:00' => ['2026-12-30 12:00:00', 'next', 202653, 202701],
+        'domenica 3 gennaio 23:30' => ['2027-01-03 23:30:00', 'next', 202653, 202701],
+    ];
+    // Stessi calendari per i casi con più passi: metà dicembre e l'ultima settimana dell'anno (lunedì, mercoledì, giovedì)
+    $calendars = [
+        'metà dicembre'          => ['mon' => '2026-12-14 09:00:00', 'wed' => '2026-12-16 12:00:00', 'thu' => '2026-12-17 12:00:00', 'week' => 202651, 'next' => 202652],
+        'ultima settimana dell\'anno' => ['mon' => '2026-12-28 09:00:00', 'wed' => '2026-12-30 12:00:00', 'thu' => '2026-12-31 12:00:00', 'week' => 202653, 'next' => 202701],
     ];
 
     echo "Salita 3 → 4: lunedì e martedì vale da questa settimana, da mercoledì dal lunedì dopo\n";
     foreach (ZONES as $zone) {
-        foreach ($moments as $label => [$when, $starts]) {
+        foreach ($moments as $label => [$when, $starts, $week, $next]) {
             $now = new DateTime($when, new DateTimeZone($zone));
-            $week = (int) $now->format('oW');
+            $prev = shiftWeek($now, -1);
+            check("$zone, $label: «adesso» è nella settimana $week", (int) $now->format('oW') === $week, $now->format('oW'));
             $u = newUser('agUp' . md5($zone . $when));
             $plan = planOf($u['id'], 3);
             registryBuilt($u['id']);
             changeAt($u['id'], $plan, 4, $now);
-            $expected = $starts === 'now' ? [[0, 3], [$week, 4]] : [[0, 3], [$week + 1, 4]];
+            $expected = $starts === 'now' ? [[0, 3], [$week, 4]] : [[0, 3], [$next, 4]];
             check("$zone, $label: storia " . json_encode($expected), history($u['id']) === $expected, json_encode(history($u['id'])));
             check("$zone, $label: obiettivo della settimana prima 3, di questa " . ($starts === 'now' ? 4 : 3) . ", della prossima 4",
-                [goalOf($u['id'], $week - 1), goalOf($u['id'], $week), goalOf($u['id'], $week + 1)] === [3, $starts === 'now' ? 4 : 3, 4],
-                json_encode([goalOf($u['id'], $week - 1), goalOf($u['id'], $week), goalOf($u['id'], $week + 1)]));
+                [goalOf($u['id'], $prev), goalOf($u['id'], $week), goalOf($u['id'], $next)] === [3, $starts === 'now' ? 4 : 3, 4],
+                json_encode([goalOf($u['id'], $prev), goalOf($u['id'], $week), goalOf($u['id'], $next)]));
         }
     }
 
     echo "Discesa 4 → 3: vale subito in qualunque giorno\n";
     foreach (ZONES as $zone) {
-        foreach ($moments as $label => [$when]) {
+        foreach ($moments as $label => [$when, , $week, $next]) {
             $now = new DateTime($when, new DateTimeZone($zone));
-            $week = (int) $now->format('oW');
+            $prev = shiftWeek($now, -1);
             $u = newUser('agDown' . md5($zone . $when));
             $plan = planOf($u['id'], 4);
             registryBuilt($u['id']);
             changeAt($u['id'], $plan, 3, $now);
             check("$zone, $label: storia [[0, 4], [$week, 3]]", history($u['id']) === [[0, 4], [$week, 3]], json_encode(history($u['id'])));
             check("$zone, $label: obiettivo della settimana prima 4, di questa e della prossima 3",
-                [goalOf($u['id'], $week - 1), goalOf($u['id'], $week), goalOf($u['id'], $week + 1)] === [4, 3, 3],
-                json_encode([goalOf($u['id'], $week - 1), goalOf($u['id'], $week), goalOf($u['id'], $week + 1)]));
+                [goalOf($u['id'], $prev), goalOf($u['id'], $week), goalOf($u['id'], $next)] === [4, 3, 3],
+                json_encode([goalOf($u['id'], $prev), goalOf($u['id'], $week), goalOf($u['id'], $next)]));
         }
     }
 
     echo "A cavallo d'anno\n";
-    $now = new DateTime('2026-12-31 14:00:00', new DateTimeZone('Asia/Tokyo'));
-    $u = newUser('agYear');
-    $plan = planOf($u['id'], 3);
-    registryBuilt($u['id']);
-    changeAt($u['id'], $plan, 5, $now);
-    check('giovedì 31 dicembre 2026 (settimana 202653): sale dalla 202701', history($u['id']) === [[0, 3], [202701, 5]], json_encode(history($u['id'])));
-    check('202653 resta 3, 202701 è 5', goalOf($u['id'], 202653) === 3 && goalOf($u['id'], 202701) === 5);
+    foreach (ZONES as $zone) {
+        $now = new DateTime('2026-12-31 14:00:00', new DateTimeZone($zone));
+        $u = newUser('agYear' . md5($zone));
+        $plan = planOf($u['id'], 3);
+        registryBuilt($u['id']);
+        changeAt($u['id'], $plan, 5, $now);
+        check("$zone: giovedì 31 dicembre 2026 (settimana 202653): sale dalla 202701", history($u['id']) === [[0, 3], [202701, 5]], json_encode(history($u['id'])));
+        check("$zone: 202653 resta 3, 202701 è 5", goalOf($u['id'], 202653) === 3 && goalOf($u['id'], 202701) === 5);
+    }
 
     echo "Cambi che non cambiano l'obiettivo\n";
     $now = new DateTime('2026-12-17 14:00:00', new DateTimeZone('Europe/Rome'));
@@ -238,82 +268,112 @@ if ($phase === 'rules') {
     $plan = planOf($u3['id'], 4);
     check('mai cambiato: tutte le settimane valgono quello di oggi (4)', history($u3['id']) === [] && goalOf($u3['id'], 202640) === 4 && goalOf($u3['id'], 202651) === 4 && goalOf($u3['id'], 202710) === 4);
 
-    echo "Due cambi nella stessa settimana (mercoledì 16 dicembre 2026)\n";
-    $wed = new DateTime('2026-12-16 12:00:00', new DateTimeZone('Europe/Rome'));
-    $thu = new DateTime('2026-12-17 12:00:00', new DateTimeZone('Europe/Rome'));
-    $mon = new DateTime('2026-12-14 09:00:00', new DateTimeZone('Europe/Rome'));
-    $week = 202651;
-    $u = newUser('agUpDown');
-    $plan = planOf($u['id'], 3);
-    changeAt($u['id'], $plan, 4, $wed);
-    changeAt($u['id'], $plan, 3, $wed);
-    check('su poi giù: il cambio rimandato non resta', history($u['id']) === [[0, 3]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $week + 1) === 3, json_encode(history($u['id'])));
-    $u = newUser('agDownUp');
-    $plan = planOf($u['id'], 4);
-    changeAt($u['id'], $plan, 3, $wed);
-    changeAt($u['id'], $plan, 4, $wed);
-    check('giù poi su: questa settimana resta 3 (la discesa vale subito), dal lunedì dopo 4',
-        history($u['id']) === [[0, 4], [$week, 3], [$week + 1, 4]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $week + 1) === 4, json_encode(history($u['id'])));
-    $u = newUser('agDownUpMon');
-    $plan = planOf($u['id'], 4);
-    changeAt($u['id'], $plan, 3, $mon);
-    changeAt($u['id'], $plan, 4, $mon);
-    check('lunedì, giù poi su: questa settimana torna 4', history($u['id']) === [[0, 4], [$week, 4]] && goalOf($u['id'], $week) === 4, json_encode(history($u['id'])));
-    $u = newUser('agUpUp');
-    $plan = planOf($u['id'], 3);
-    changeAt($u['id'], $plan, 4, $wed);
-    changeAt($u['id'], $plan, 5, $thu);
-    check('su a 4 poi su a 5: il cambio rimandato è uno solo, a 5', history($u['id']) === [[0, 3], [$week + 1, 5]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $week + 1) === 5, json_encode(history($u['id'])));
-    $u = newUser('agUpLess');
-    $plan = planOf($u['id'], 3);
-    changeAt($u['id'], $plan, 5, $wed);
-    changeAt($u['id'], $plan, 4, $thu);
-    check('su a 5 poi giù a 4: il cambio rimandato è a 4, questa settimana resta 3', history($u['id']) === [[0, 3], [$week + 1, 4]] && goalOf($u['id'], $week) === 3, json_encode(history($u['id'])));
+    echo "Due cambi nella stessa settimana\n";
+    foreach (ZONES as $zone) {
+        foreach ($calendars as $cal => $c) {
+            $wed = new DateTime($c['wed'], new DateTimeZone($zone));
+            $thu = new DateTime($c['thu'], new DateTimeZone($zone));
+            $mon = new DateTime($c['mon'], new DateTimeZone($zone));
+            [$week, $next] = [$c['week'], $c['next']];
+            $tag = md5($zone . $cal);
+            $u = newUser('agUpDown' . $tag);
+            $plan = planOf($u['id'], 3);
+            changeAt($u['id'], $plan, 4, $wed);
+            changeAt($u['id'], $plan, 3, $wed);
+            check("$zone, $cal: su poi giù: il cambio rimandato non resta", history($u['id']) === [[0, 3]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 3, json_encode(history($u['id'])));
+            $u = newUser('agDownUp' . $tag);
+            $plan = planOf($u['id'], 4);
+            changeAt($u['id'], $plan, 3, $wed);
+            changeAt($u['id'], $plan, 4, $wed);
+            check("$zone, $cal: giù poi su: questa settimana resta 3 (la discesa vale subito), dal lunedì dopo 4",
+                history($u['id']) === [[0, 4], [$week, 3], [$next, 4]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 4, json_encode(history($u['id'])));
+            $u = newUser('agDownUpMon' . $tag);
+            $plan = planOf($u['id'], 4);
+            changeAt($u['id'], $plan, 3, $mon);
+            changeAt($u['id'], $plan, 4, $mon);
+            check("$zone, $cal: lunedì, giù poi su: questa settimana torna 4", history($u['id']) === [[0, 4], [$week, 4]] && goalOf($u['id'], $week) === 4, json_encode(history($u['id'])));
+            $u = newUser('agUpUp' . $tag);
+            $plan = planOf($u['id'], 3);
+            changeAt($u['id'], $plan, 4, $wed);
+            changeAt($u['id'], $plan, 5, $thu);
+            check("$zone, $cal: su a 4 poi su a 5: il cambio rimandato è uno solo, a 5", history($u['id']) === [[0, 3], [$next, 5]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 5, json_encode(history($u['id'])));
+            $u = newUser('agUpLess' . $tag);
+            $plan = planOf($u['id'], 3);
+            changeAt($u['id'], $plan, 5, $wed);
+            changeAt($u['id'], $plan, 4, $thu);
+            check("$zone, $cal: su a 5 poi giù a 4: il cambio rimandato è a 4, questa settimana resta 3", history($u['id']) === [[0, 3], [$next, 4]] && goalOf($u['id'], $week) === 3, json_encode(history($u['id'])));
+        }
+    }
 
     echo "Scheda eliminata: torna a 3\n";
-    $u = newUser('agNoPlan');
-    $plan = planOf($u['id'], 5);
-    registryBuilt($u['id']);
-    $before = planGoal($u['id']);
-    sql("DELETE FROM gym_workout_days WHERE plan_id = ?", [$plan]);
-    sql("DELETE FROM gym_workout_plans WHERE id = ?", [$plan]);
-    record_auto_goal_change($conn, $u['id'], $before, $thu);
-    check('da 5 a nessuna scheda (3): vale subito, prima valeva 5', history($u['id']) === [[0, 5], [$week, 3]] && goalOf($u['id'], $week - 1) === 5 && goalOf($u['id'], $week) === 3, json_encode(history($u['id'])));
+    foreach (ZONES as $zone) {
+        foreach ($calendars as $cal => $c) {
+            $thu = new DateTime($c['thu'], new DateTimeZone($zone));
+            [$week, $next] = [$c['week'], $c['next']];
+            $u = newUser('agNoPlan' . md5($zone . $cal));
+            $plan = planOf($u['id'], 5);
+            registryBuilt($u['id']);
+            $before = planGoal($u['id']);
+            sql("DELETE FROM gym_workout_days WHERE plan_id = ?", [$plan]);
+            sql("DELETE FROM gym_workout_plans WHERE id = ?", [$plan]);
+            record_auto_goal_change($conn, $u['id'], $before, $thu);
+            check("$zone, $cal: da 5 a nessuna scheda (3): vale subito, prima valeva 5", history($u['id']) === [[0, 5], [$week, 3]] && goalOf($u['id'], shiftWeek($thu, -1)) === 5 && goalOf($u['id'], $week) === 3, json_encode(history($u['id'])));
+        }
+    }
 
     echo "Prima scheda di un account nuovo, giovedì\n";
-    $u = newUser('agFirst');
-    $before = planGoal($u['id']);
-    $plan = planOf($u['id'], 4);
-    record_auto_goal_change($conn, $u['id'], $before, $thu);
-    check('senza scheda 3, scheda da 4 giorni: resta 3 fino a lunedì', history($u['id']) === [[0, 3], [$week + 1, 4]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $week + 1) === 4, json_encode(history($u['id'])));
+    foreach (ZONES as $zone) {
+        foreach ($calendars as $cal => $c) {
+            $thu = new DateTime($c['thu'], new DateTimeZone($zone));
+            [$week, $next] = [$c['week'], $c['next']];
+            $u = newUser('agFirst' . md5($zone . $cal));
+            $before = planGoal($u['id']);
+            $plan = planOf($u['id'], 4);
+            record_auto_goal_change($conn, $u['id'], $before, $thu);
+            check("$zone, $cal: senza scheda 3, scheda da 4 giorni: resta 3 fino a lunedì", history($u['id']) === [[0, 3], [$next, 4]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 4, json_encode(history($u['id'])));
+        }
+    }
 
     echo "Obiettivo scelto in vigore: la storia si registra ma non vale\n";
-    $u = newUser('agChosen');
-    $plan = planOf($u['id'], 3);
-    setChosen($u['id'], $week - 2, 5);
-    changeAt($u['id'], $plan, 4, $thu);
-    check('storia registrata (3 poi 4 dal lunedì dopo)', history($u['id']) === [[0, 3], [$week + 1, 4]], json_encode(history($u['id'])));
-    check('vale il 5 scelto, questa settimana e la prossima', goalOf($u['id'], $week) === 5 && goalOf($u['id'], $week + 1) === 5);
-    check('l\'automatico di quelle settimane è comunque 3 e 4', autoGoalOf($u['id'], $week) === 3 && autoGoalOf($u['id'], $week + 1) === 4);
-    sql("INSERT INTO gym_weekly_goal_changes (user_id, from_yearweek, goal) VALUES (?, ?, NULL)", [$u['id'], $week + 1]);
-    check('tornato al default dalla settimana dopo: vale l\'automatico (4)', goalOf($u['id'], $week + 1) === 4 && goalOf($u['id'], $week) === 5);
+    foreach (ZONES as $zone) {
+        foreach ($calendars as $cal => $c) {
+            $thu = new DateTime($c['thu'], new DateTimeZone($zone));
+            [$week, $next] = [$c['week'], $c['next']];
+            $u = newUser('agChosen' . md5($zone . $cal));
+            $plan = planOf($u['id'], 3);
+            setChosen($u['id'], shiftWeek($thu, -2), 5);
+            changeAt($u['id'], $plan, 4, $thu);
+            check("$zone, $cal: storia registrata (3 poi 4 dal lunedì dopo)", history($u['id']) === [[0, 3], [$next, 4]], json_encode(history($u['id'])));
+            check("$zone, $cal: vale il 5 scelto, questa settimana e la prossima", goalOf($u['id'], $week) === 5 && goalOf($u['id'], $next) === 5);
+            check("$zone, $cal: l'automatico di quelle settimane è comunque 3 e 4", autoGoalOf($u['id'], $week) === 3 && autoGoalOf($u['id'], $next) === 4);
+            sql("INSERT INTO gym_weekly_goal_changes (user_id, from_yearweek, goal) VALUES (?, ?, NULL)", [$u['id'], $next]);
+            check("$zone, $cal: tornato al default dalla settimana dopo: vale l'automatico (4)", goalOf($u['id'], $next) === 4 && goalOf($u['id'], $week) === 5);
+        }
+    }
 
     echo "«Resta a N» fissa l'obiettivo in vigore questa settimana\n";
-    $u = newUser('agKeep');
-    $plan = planOf($u['id'], 4);
-    sql("INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, 0, 3), (?, ?, 4)", [$u['id'], $u['id'], $week + 1]);
-    keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 1, $thu);
-    check('in vigore 3, dal lunedì dopo 4, la scheda passa a 5: resta a 3 (non a 4) da questa settimana', chosenChanges($u['id']) === [[$week, 3]], json_encode(chosenChanges($u['id'])));
+    foreach (ZONES as $zone) {
+        foreach ($calendars as $cal => $c) {
+            $thu = new DateTime($c['thu'], new DateTimeZone($zone));
+            [$week, $next] = [$c['week'], $c['next']];
+            $u = newUser('agKeep' . md5($zone . $cal));
+            $plan = planOf($u['id'], 4);
+            sql("INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, 0, 3), (?, ?, 4)", [$u['id'], $u['id'], $next]);
+            keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 1, $thu);
+            check("$zone, $cal: in vigore 3, dal lunedì dopo 4, la scheda passa a 5: resta a 3 (non a 4) da questa settimana", chosenChanges($u['id']) === [[$week, 3]], json_encode(chosenChanges($u['id'])));
+        }
+    }
 
     echo "Impostazioni: weekly_goal_default è quello in vigore, weekly_goal_default_pending il cambio rimandato\n";
     foreach (ZONES as $zone) {
-        $thisWeek = yearweek($zone);
+        settleClock($zone);
+        $nextWeek = yearweek($zone, '+1 week');
         $u = newUser('agSet' . md5($zone));
         planOf($u['id'], 4);
-        sql("INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, 0, 3), (?, ?, 4)", [$u['id'], $u['id'], $thisWeek + 1]);
+        sql("INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, 0, 3), (?, ?, 4)", [$u['id'], $u['id'], $nextWeek]);
         $p = profile($u, $zone);
         check("$zone: default 3 in vigore, in arrivo 4 dal lunedì dopo",
-            ($p['weekly_goal_default'] ?? null) === 3 && ($p['weekly_goal_default_pending'] ?? null) === ['goal' => 4, 'from' => mondayOf($thisWeek + 1)] && array_key_exists('weekly_goal_pending', $p) && $p['weekly_goal_pending'] === null,
+            ($p['weekly_goal_default'] ?? null) === 3 && ($p['weekly_goal_default_pending'] ?? null) === ['goal' => 4, 'from' => mondayOf($nextWeek)] && array_key_exists('weekly_goal_pending', $p) && $p['weekly_goal_pending'] === null,
             json_encode(array_intersect_key($p, array_flip(['weekly_goal_default', 'weekly_goal_default_pending', 'weekly_goal_pending']))));
         $v = newUser('agSetNone' . md5($zone));
         planOf($v['id'], 4);
@@ -323,9 +383,11 @@ if ($phase === 'rules') {
 
     echo "Gli endpoint che cambiano i giorni della scheda attiva o la scheda attiva registrano il cambio\n";
     foreach (ZONES as $zone) {
+        settleClock($zone);
         $tz = ["X-Timezone: $zone"];
         $week = yearweek($zone);
-        $riseRows = fn($from, $to) => isEarlyWeek($zone) ? [[0, $from], [$week, $to]] : [[0, $from], [$week + 1, $to]];
+        $next = yearweek($zone, '+1 week');
+        $riseRows = fn($from, $to) => isEarlyWeek($zone) ? [[0, $from], [$week, $to]] : [[0, $from], [$next, $to]];
 
         // create_days.php: sale
         $u = newUser('agCD' . md5($zone));
@@ -401,6 +463,7 @@ if ($phase === 'rules') {
 
     echo "Discesa a metà settimana: la settimana già raggiunta si chiude subito\n";
     foreach (ZONES as $zone) {
+        settleClock($zone);
         $tz = ["X-Timezone: $zone"];
         $week = yearweek($zone);
         // 3 allenamenti, scheda da 4 giorni: eliminare un giorno porta l'obiettivo a 3 e la settimana si chiude (+30 XP)
@@ -424,16 +487,20 @@ if ($phase === 'rules') {
         workoutsInWeek($u['id'], $zone, 0, 2);
         $r = api('POST', '/api/workout/activate_plan.php', $u, ['plan_id' => $small], $tz);
         check("$zone: attivare una scheda da 2 giorni con 2 allenamenti fatti: settimana chiusa con obiettivo 2", $r[0] === 200 && registry($u['id']) === [[$week, 2]] && (int) gamification($u['id'])['total_xp'] === 30, json_encode(registry($u['id'])));
-        // una salita non chiude né riapre nulla
+        // una salita si registra nella storia ma non chiude né riapre niente: da mercoledì questa settimana resta a 3 (e con 3
+        // allenamenti sarebbe raggiunta), eppure il registro non cambia finché non si salva un altro allenamento
         $u = newUser('agRiseKeep' . md5($zone));
         $plan = planOf($u['id'], 3);
         workoutsInWeek($u['id'], $zone, 0, 3);
         $r = api('POST', '/api/workout/create_days.php', $u, ['plan_id' => $plan, 'days' => [['name' => 'Nuovo']]], $tz);
-        check("$zone: una salita (3 → 4) con 3 allenamenti fatti non chiude la settimana", $r[0] === 201 && registry($u['id']) === [], json_encode(registry($u['id'])));
+        $riseRows = isEarlyWeek($zone) ? [[0, 3], [$week, 4]] : [[0, 3], [yearweek($zone, '+1 week'), 4]];
+        check("$zone: una salita (3 → 4) con 3 allenamenti fatti: la storia la registra " . json_encode($riseRows) . " e la settimana non si chiude",
+            $r[0] === 201 && history($u['id']) === $riseRows && registry($u['id']) === [], json_encode(history($u['id'])) . ' ' . json_encode(registry($u['id'])));
     }
 
     echo "Account senza registro: si ricostruisce prima del cambio, con l'obiettivo di prima\n";
     foreach (ZONES as $zone) {
+        settleClock($zone);
         $tz = ["X-Timezone: $zone"];
         $week = yearweek($zone);
         $u = newUser('agReg' . md5($zone));
@@ -503,6 +570,7 @@ if ($phase === 'past') {
 
     echo "Salvataggio in ritardo nella settimana prima di un cambio\n";
     foreach (ZONES as $zone) {
+        settleClock($zone);
         $tz = ["X-Timezone: $zone"];
         $week = yearweek($zone);
         $prev = yearweek($zone, '-1 week');
@@ -534,6 +602,7 @@ if ($phase === 'past') {
 
     echo "Cambio data verso una settimana con un obiettivo diverso\n";
     foreach (ZONES as $zone) {
+        settleClock($zone);
         $week = yearweek($zone);
         $prev = yearweek($zone, '-1 week');
         $moveTo = function ($user, $workoutId, $weeksAgo, $dayOffset) use ($zone) {
@@ -566,6 +635,7 @@ if ($phase === 'past') {
 
     echo "Allenamento tolto da una settimana chiusa dopo che l'obiettivo è sceso\n";
     foreach (ZONES as $zone) {
+        settleClock($zone);
         $week = yearweek($zone);
         $prev = yearweek($zone, '-1 week');
         $u = newUser('agRemove' . md5($zone));
@@ -580,7 +650,9 @@ if ($phase === 'past') {
         check("$zone: tolto un allenamento da una settimana chiusa a 4 (ne restano 3, oggi l'obiettivo è 3): 200", $code === 200, "codice $code: " . json_encode($res));
         check("$zone: la settimana si riapre (vale il suo obiettivo, 4), -30 XP e serie azzerata", registry($u['id']) === [] && (int) gamification($u['id'])['total_xp'] === 0 && (int) gamification($u['id'])['current_streak_weeks'] === 0, json_encode(gamification($u['id'])) . json_encode(registry($u['id'])));
 
-        // Obiettivo di quella settimana 3: con 3 allenamenti resta chiusa anche se oggi l'obiettivo è 4
+        // Obiettivo di quella settimana 3, oggi 4: con 3 allenamenti resta chiusa. Con la regola di prima (il minore fra quello alla
+        // chiusura e quello di oggi, qui 3) passa lo stesso: una settimana che resta chiusa non può distinguere le due regole, lo
+        // fa solo la riapertura qui sopra. Serve contro chi giudica con l'obiettivo di oggi (4), che la riaprirebbe a torto
         $u = newUser('agRemoveKeep' . md5($zone));
         planOf($u['id'], 4);
         $setHistory($u['id'], [[0, 3], [$week, 4]]);
@@ -590,11 +662,12 @@ if ($phase === 'past') {
         sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 3)", [$u['id'], $prev]);
         $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
         [$code] = api('POST', '/api/workout_history/delete.php', $u, ['id' => $workoutId], ["X-Timezone: $zone"]);
-        check("$zone: chiusa a 3 con 4 allenamenti, ne resta 3 e oggi l'obiettivo è 4: resta chiusa (vale quello di quella settimana)", $code === 200 && registry($u['id']) === [[$prev, 3]], json_encode(registry($u['id'])));
+        check("$zone: chiusa a 3 con 4 allenamenti, ne resta 3 e oggi l'obiettivo è 4: resta chiusa (non vale quello di oggi)", $code === 200 && registry($u['id']) === [[$prev, 3]], json_encode(registry($u['id'])));
     }
 
     echo "Ricostruzione del registro con un cambio negli ultimi 30 giorni\n";
     foreach (ZONES as $zone) {
+        settleClock($zone);
         $week = yearweek($zone);
         $w = fn($ago) => yearweek($zone, "-$ago weeks");
         $firstSave = function ($user) use ($zone, $exercise) {
