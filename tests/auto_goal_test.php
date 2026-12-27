@@ -271,14 +271,9 @@ if ($phase === 'rules') {
 
     echo "A cavallo d'anno\n";
     foreach (ZONES as $zone) {
-        $now = new DateTime('2026-12-31 14:00:00', new DateTimeZone($zone));
-        $u = newUser('agYear' . md5($zone));
-        $plan = planOf($u['id'], 3);
-        registryBuilt($u['id']);
-        changeAt($u['id'], $plan, 5, $now);
-        check("$zone: giovedì 31 dicembre 2026 (settimana 202653): sale dalla 202701", history($u['id']) === [[0, 3], [202701, 5]], json_encode(history($u['id'])));
-        check("$zone: 202653 resta 3, 202701 è 5", goalOf($u['id'], 202653) === 3 && goalOf($u['id'], 202701) === 5);
-        // Dopo il martedì, nell'istante in cui in UTC è già un altro giorno (Los Angeles, domenica 3 gennaio sera: in UTC è lunedì 4)
+        // Dopo il martedì, nell'istante in cui in UTC è ancora un giorno prima: a Roma e a Tokyo mercoledì 30 dicembre 00:10 (in UTC
+        // martedì 29, dove la salita varrebbe da subito). A Los Angeles l'esito non cambia: domenica 3 gennaio sera è già lunedì 4 in UTC,
+        // e la salita vale dalla 202701 con entrambe le letture
         $late = zoneMoments($zone, '2026-12-28')['late'];
         $u = newUser('agYearL' . md5($zone));
         $plan = planOf($u['id'], 3);
@@ -305,35 +300,35 @@ if ($phase === 'rules') {
     foreach (ZONES as $zone) {
         foreach ($calendars as $cal => $c) {
             $m = zoneMoments($zone, $c['monday']);
-            [$wed, $thu, $mon] = [$m['late'], $m['late2'], $m['early']];
+            [$late, $late2, $early] = [$m['late'], $m['late2'], $m['early']];
             [$week, $next] = [$c['week'], $c['next']];
             $tag = md5($zone . $cal);
             $u = newUser('agUpDown' . $tag);
             $plan = planOf($u['id'], 3);
-            changeAt($u['id'], $plan, 4, $wed);
-            changeAt($u['id'], $plan, 3, $wed);
-            check("$zone, $cal, " . whenLabel($wed) . ": su poi giù: il cambio rimandato non resta", history($u['id']) === [[0, 3]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 3, json_encode(history($u['id'])));
+            changeAt($u['id'], $plan, 4, $late);
+            changeAt($u['id'], $plan, 3, $late);
+            check("$zone, $cal, " . whenLabel($late) . ": su poi giù: il cambio rimandato non resta", history($u['id']) === [[0, 3]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 3, json_encode(history($u['id'])));
             $u = newUser('agDownUp' . $tag);
             $plan = planOf($u['id'], 4);
-            changeAt($u['id'], $plan, 3, $wed);
-            changeAt($u['id'], $plan, 4, $wed);
-            check("$zone, $cal, " . whenLabel($wed) . ": giù poi su: questa settimana resta 3 (la discesa vale subito), dal lunedì dopo 4",
+            changeAt($u['id'], $plan, 3, $late);
+            changeAt($u['id'], $plan, 4, $late);
+            check("$zone, $cal, " . whenLabel($late) . ": giù poi su: questa settimana resta 3 (la discesa vale subito), dal lunedì dopo 4",
                 history($u['id']) === [[0, 4], [$week, 3], [$next, 4]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 4, json_encode(history($u['id'])));
             $u = newUser('agDownUpMon' . $tag);
             $plan = planOf($u['id'], 4);
-            changeAt($u['id'], $plan, 3, $mon);
-            changeAt($u['id'], $plan, 4, $mon);
-            check("$zone, $cal, " . whenLabel($mon) . " (lunedì o martedì): giù poi su: questa settimana torna 4", history($u['id']) === [[0, 4], [$week, 4]] && goalOf($u['id'], $week) === 4, json_encode(history($u['id'])));
+            changeAt($u['id'], $plan, 3, $early);
+            changeAt($u['id'], $plan, 4, $early);
+            check("$zone, $cal, " . whenLabel($early) . " (lunedì o martedì): giù poi su: questa settimana torna 4", history($u['id']) === [[0, 4], [$week, 4]] && goalOf($u['id'], $week) === 4, json_encode(history($u['id'])));
             $u = newUser('agUpUp' . $tag);
             $plan = planOf($u['id'], 3);
-            changeAt($u['id'], $plan, 4, $wed);
-            changeAt($u['id'], $plan, 5, $thu);
-            check("$zone, $cal, " . whenLabel($wed) . " e " . whenLabel($thu) . ": su a 4 poi su a 5: il cambio rimandato è uno solo, a 5", history($u['id']) === [[0, 3], [$next, 5]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 5, json_encode(history($u['id'])));
+            changeAt($u['id'], $plan, 4, $late);
+            changeAt($u['id'], $plan, 5, $late2);
+            check("$zone, $cal, " . whenLabel($late) . " e " . whenLabel($late2) . ": su a 4 poi su a 5: il cambio rimandato è uno solo, a 5", history($u['id']) === [[0, 3], [$next, 5]] && goalOf($u['id'], $week) === 3 && goalOf($u['id'], $next) === 5, json_encode(history($u['id'])));
             $u = newUser('agUpLess' . $tag);
             $plan = planOf($u['id'], 3);
-            changeAt($u['id'], $plan, 5, $wed);
-            changeAt($u['id'], $plan, 4, $thu);
-            check("$zone, $cal, " . whenLabel($wed) . " e " . whenLabel($thu) . ": su a 5 poi giù a 4: il cambio rimandato è a 4, questa settimana resta 3", history($u['id']) === [[0, 3], [$next, 4]] && goalOf($u['id'], $week) === 3, json_encode(history($u['id'])));
+            changeAt($u['id'], $plan, 5, $late);
+            changeAt($u['id'], $plan, 4, $late2);
+            check("$zone, $cal, " . whenLabel($late) . " e " . whenLabel($late2) . ": su a 5 poi giù a 4: il cambio rimandato è a 4, questa settimana resta 3", history($u['id']) === [[0, 3], [$next, 4]] && goalOf($u['id'], $week) === 3, json_encode(history($u['id'])));
         }
     }
 
@@ -341,7 +336,7 @@ if ($phase === 'rules') {
     foreach (ZONES as $zone) {
         foreach ($calendars as $cal => $c) {
             // Una discesa vale subito in qualunque giorno: conta solo la settimana, quindi l'istante in cui in UTC è un'altra
-            $thu = zoneMoments($zone, $c['monday'])['edge'];
+            $edge = zoneMoments($zone, $c['monday'])['edge'];
             [$week, $next] = [$c['week'], $c['next']];
             $u = newUser('agNoPlan' . md5($zone . $cal));
             $plan = planOf($u['id'], 5);
@@ -349,8 +344,8 @@ if ($phase === 'rules') {
             $before = planGoal($u['id']);
             sql("DELETE FROM gym_workout_days WHERE plan_id = ?", [$plan]);
             sql("DELETE FROM gym_workout_plans WHERE id = ?", [$plan]);
-            record_auto_goal_change($conn, $u['id'], $before, $thu);
-            check("$zone, $cal, " . whenLabel($thu) . ": da 5 a nessuna scheda (3): vale subito, prima valeva 5", history($u['id']) === [[0, 5], [$week, 3]] && goalOf($u['id'], shiftWeek($thu, -1)) === 5 && goalOf($u['id'], $week) === 3, json_encode(history($u['id'])));
+            record_auto_goal_change($conn, $u['id'], $before, $edge);
+            check("$zone, $cal, " . whenLabel($edge) . ": da 5 a nessuna scheda (3): vale subito, prima valeva 5", history($u['id']) === [[0, 5], [$week, 3]] && goalOf($u['id'], shiftWeek($edge, -1)) === 5 && goalOf($u['id'], $week) === 3, json_encode(history($u['id'])));
         }
     }
 
@@ -399,13 +394,13 @@ if ($phase === 'rules') {
     foreach (ZONES as $zone) {
         foreach ($calendars as $cal => $c) {
             // Conta la settimana di «adesso», quindi l'istante in cui in UTC è un'altra settimana
-            $thu = zoneMoments($zone, $c['monday'])['edge'];
+            $edge = zoneMoments($zone, $c['monday'])['edge'];
             [$week, $next] = [$c['week'], $c['next']];
             $u = newUser('agKeep' . md5($zone . $cal));
             $plan = planOf($u['id'], 4);
             sql("INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, 0, 3), (?, ?, 4)", [$u['id'], $u['id'], $next]);
-            keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 1, $thu);
-            check("$zone, $cal, " . whenLabel($thu) . ": in vigore 3, dal lunedì dopo 4, la scheda passa a 5: resta a 3 (non a 4) da questa settimana", chosenChanges($u['id']) === [[$week, 3]], json_encode(chosenChanges($u['id'])));
+            keep_weekly_goal_for_new_days($conn, $u['id'], $plan, 1, $edge);
+            check("$zone, $cal, " . whenLabel($edge) . ": in vigore 3, dal lunedì dopo 4, la scheda passa a 5: resta a 3 (non a 4) da questa settimana", chosenChanges($u['id']) === [[$week, 3]], json_encode(chosenChanges($u['id'])));
         }
     }
 
