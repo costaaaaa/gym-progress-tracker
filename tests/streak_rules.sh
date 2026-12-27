@@ -5,9 +5,13 @@
 #
 #   tests/streak_rules.sh http://localhost:8080/backend/
 #
-# Ogni utente ha una scheda attiva di un giorno, quindi l'obiettivo è 1 allenamento a settimana.
+# Ogni utente ha una scheda attiva di tre giorni, creata con i tre giorni subito: l'obiettivo automatico
+# resta 3 allenamenti a settimana e non cambia mai (con una scheda di un giorno la prima scheda sarebbe
+# una discesa da 3 a 1, e le settimane passate varrebbero 3). Una settimana si chiude con 3 allenamenti.
 # Le settimane passate si costruiscono spostando allenamenti di 7×k giorni (k ≤ 4, dentro i 30
-# giorni ammessi da update_date). Registra account usa e getta (token Bearer come l'app mobile)
+# giorni ammessi da update_date), tre per settimana: i primi due non la chiudono, il terzo sì. Verso la
+# fine l'utente A toglie un giorno alla scheda (obiettivo di oggi 2): le settimane passate valgono ancora 3.
+# Registra account usa e getta (token Bearer come l'app mobile)
 # e li cancella alla fine. Non va lanciato in produzione: crea account veri.
 #
 # Richiede curl e jq. Esce con 1 se un controllo fallisce.
@@ -64,13 +68,14 @@ trap cleanup EXIT
 
 E1="$(call GET api/exercise/read_all.php "$A" | cut -d' ' -f2- | jq -r '.records[0].id')"
 
-make_day() { # token → id di un giorno con 3 serie di E1 (scheda attiva di un giorno: obiettivo 1)
-    local t="$1" plan day
+make_day() { # token → "id1 id2 id3": i tre giorni della scheda attiva (obiettivo 3); il primo ha 3 serie di E1
+    local t="$1" plan days day
     plan="$(call POST api/workout/create_plan.php "$t" '{"name":"Scheda streak"}' | cut -d' ' -f2- | jq -r '.plan.id')"
     call POST api/workout/activate_plan.php "$t" "{\"plan_id\":$plan}" >/dev/null
-    day="$(call POST api/workout/create_days.php "$t" "{\"plan_id\":$plan,\"days\":[{\"name\":\"Giorno 1\"}]}" | cut -d' ' -f2- | jq -r '.days[0].id')"
+    days="$(call POST api/workout/create_days.php "$t" "{\"plan_id\":$plan,\"days\":[{\"name\":\"Giorno 1\"},{\"name\":\"Giorno 2\"},{\"name\":\"Giorno 3\"}]}" | cut -d' ' -f2- | jq -r '[.days[].id] | join(" ")')"
+    day="${days%% *}"
     call POST api/workout/add_exercise.php "$t" "{\"day_id\":$day,\"exercise_id\":$E1,\"planned_sets\":[{\"set_number\":1,\"kind\":\"working\",\"reps_min\":10,\"reps_max\":10},{\"set_number\":2,\"kind\":\"working\",\"reps_min\":10,\"reps_max\":10},{\"set_number\":3,\"kind\":\"working\",\"reps_min\":10,\"reps_max\":10}],\"rest\":60}" >/dev/null
-    echo "$day"
+    echo "$days"
 }
 
 save() { # token giorno → risposta di record_workout (3 serie da 20 kg, iniziato 25 minuti fa)
@@ -94,42 +99,70 @@ expect() { # descrizione valore atteso
     [[ "$2" == "$3" ]] && ok "$1" || ko "$1" "atteso $3, ricevuto $2"
 }
 
-echo "Settimane passate che si chiudono (utente A)"
-DAY_A="$(make_day "$A")"
-check "1° salvataggio: chiude la settimana corrente, streak 1" "$(save "$A" "$DAY_A")" '.week_completed_now and .current_streak_weeks == 1'
-W1="$(saved_id "$(save "$A" "$DAY_A")")"
-XP0="$(total_xp "$A")"
-check "spostare un allenamento alla settimana scorsa la chiude" "$(move "$A" "$W1" 1)" '.success and .xp_delta == 30'
+# fill_week token giorno settimane_fa n [già_presenti]: salva n allenamenti oggi e li sposta alla settimana di
+# $2 settimane fa, che ne ha già [già_presenti] (0 se manca): 3 in tutto la chiudono. Non è chiamabile in una
+# sottoshell: imposta gli ID in FW_IDS, la risposta dello spostamento che la chiude (o dell'ultimo) in FW_LAST
+# e gli XP prima di quello spostamento in FW_XP. Gli spostamenti che non la chiudono si controllano qui (+0 XP)
+FW_IDS=(); FW_LAST=""; FW_XP=""
+fill_week() {
+    local t="$1" day="$2" k="$3" n="$4" have="${5:-0}" i id r closes bad=0
+    closes=$((2 - have)) # indice (da 0) dello spostamento che porta la settimana a 3
+    FW_IDS=(); FW_LAST=""; FW_XP=""
+    for ((i = 0; i < n; i++)); do
+        id="$(saved_id "$(save "$t" "$day")")"
+        FW_IDS+=("$id")
+        if ((i == closes || i == n - 1 && closes >= n)); then FW_XP="$(total_xp "$t")"; fi
+        r="$(move "$t" "$id" "$k")"
+        if ((i == closes || i == n - 1 && closes >= n)); then FW_LAST="$r"
+        elif ! echo "${r#* }" | jq -e '.xp_delta == 0' >/dev/null 2>&1; then bad=1; fi
+    done
+    [[ $bad == 0 ]] && ok "$k settimane fa: gli allenamenti che non la portano a 3 non cambiano gli XP" \
+        || ko "$k settimane fa: gli allenamenti che non la portano a 3 non cambiano gli XP" "uno spostamento ha cambiato gli XP"
+}
+
+echo "Settimane passate che si chiudono (utente A, obiettivo 3)"
+read -r DAY_A DAY_A2 DAY_A3 <<<"$(make_day "$A")"
+R="$(save "$A" "$DAY_A")"
+check "1° salvataggio: la settimana corrente non è chiusa (1 su 3)" "$R" '(.week_completed_now | not)'
+R="$(save "$A" "$DAY_A")"
+check "2° salvataggio: ancora no" "$R" '(.week_completed_now | not)'
+check "3° salvataggio: chiude la settimana corrente, streak 1" "$(save "$A" "$DAY_A")" '.week_completed_now and .current_streak_weeks == 1'
+fill_week "$A" "$DAY_A" 1 3
+WK1=("${FW_IDS[@]}")
+check "il 3° allenamento spostato alla settimana scorsa la chiude: +30" "$FW_LAST" '.success and .xp_delta == 30'
 expect "lo streak si riattacca: 2 settimane" "$(streak "$A")" 2
-expect "la settimana chiusa dà 30 XP" "$(total_xp "$A")" "$((XP0 + 30))"
-W3="$(saved_id "$(save "$A" "$DAY_A")")"
-check "3 settimane fa: chiusa a parte, +30" "$(move "$A" "$W3" 3)" '.xp_delta == 30 and .streak_before == 2 and .streak_after == 2'
-W2="$(saved_id "$(save "$A" "$DAY_A")")"
-check "2 settimane fa riempie il buco: streak 4, sblocca streak_4" "$(move "$A" "$W2" 2)" \
+expect "la settimana chiusa dà 30 XP" "$(total_xp "$A")" "$((FW_XP + 30))"
+fill_week "$A" "$DAY_A" 3 3
+WK3=("${FW_IDS[@]}")
+check "3 settimane fa: chiusa a parte, +30" "$FW_LAST" '.xp_delta == 30 and .streak_before == 2 and .streak_after == 2'
+fill_week "$A" "$DAY_A" 2 3
+WK2=("${FW_IDS[@]}")
+check "2 settimane fa riempie il buco: streak 4, sblocca streak_4" "$FW_LAST" \
     '.xp_delta == 30 and .streak_after == 4 and (.achievements_unlocked | index("streak_4") != null)'
 expect "streak.php conferma 4 settimane" "$(streak "$A")" 4
 check "streak_4 risulta sbloccato nel profilo" "$(call GET api/gamification/profile.php "$A")" \
     '[.achievements[] | select(.key == "streak_4")][0].locked == false'
 
 echo "Cancellare riapre la settimana (utente A, settimane 0..-3 chiuse)"
+W2="${WK2[2]}"
 XP1="$(total_xp "$A")"
 check "anteprima: −30, streak da 4 a 2, perde streak_4" "$(call POST api/workout_history/delete.php "$A" "{\"id\":$W2,\"preview\":true}")" \
     '.preview and .xp_removed == 30 and .streak_before == 4 and .streak_after == 2 and (.achievements_removed | index("streak_4") != null)'
 expect "l'anteprima non cambia lo streak" "$(streak "$A")" 4
-check "cancellare l'allenamento di 2 settimane fa riapre la settimana" "$(call POST api/workout_history/delete.php "$A" "{\"id\":$W2}")" \
+check "cancellare un allenamento di 2 settimane fa (da 3 a 2) riapre la settimana" "$(call POST api/workout_history/delete.php "$A" "{\"id\":$W2}")" \
     '.success and .xp_removed == 30 and .streak_after == 2'
 expect "streak spezzato: 2 settimane" "$(streak "$A")" 2
 expect "tolti i 30 XP della settimana" "$(total_xp "$A")" "$((XP1 - 30))"
 check "streak_4 non è più sbloccato" "$(call GET api/gamification/profile.php "$A")" \
     '[.achievements[] | select(.key == "streak_4")][0].locked == true'
 
-echo "Spostamenti fra settimane (utente A, settimane 0, -1, -3 chiuse)"
-check "spostare dentro la stessa settimana non cambia nulla" "$(move "$A" "$W1" 1)" '.xp_delta == 0 and .streak_before == 2 and .streak_after == 2'
-check "da 3 a 2 settimane fa: riapre una, chiude l'altra (XP netti 0), streak 3" "$(move "$A" "$W3" 2)" \
+echo "Spostamenti fra settimane (utente A, settimane 0, -1, -3 chiuse, -2 con 2 allenamenti)"
+check "spostare dentro la stessa settimana non cambia nulla" "$(move "$A" "${WK1[0]}" 1)" '.xp_delta == 0 and .streak_before == 2 and .streak_after == 2'
+check "da 3 a 2 settimane fa: riapre una, chiude l'altra (XP netti 0), streak 3" "$(move "$A" "${WK3[0]}" 2)" \
     '.xp_delta == 0 and .streak_before == 2 and .streak_after == 3'
 
 echo "Salvataggio retroattivo (utente A)"
-check "cancellare l'allenamento della settimana scorsa spezza lo streak" "$(call POST api/workout_history/delete.php "$A" "{\"id\":$W1}")" '.streak_after == 1'
+check "cancellare un allenamento della settimana scorsa (da 3 a 2) spezza lo streak" "$(call POST api/workout_history/delete.php "$A" "{\"id\":${WK1[0]}}")" '.streak_after == 1'
 check "un salvataggio ripreso in ritardo nella settimana scorsa la richiude: +30, streak 3" "$(save_backdated "$A" "$DAY_A" "$(weeks_ago 1)")" \
     '.week_completed_now and .current_streak_weeks == 3 and .xp_gained >= 30'
 
@@ -145,8 +178,9 @@ check "dati mancanti: 400 missing_data" "$(call POST api/workout_history/update_
 check "destinazione a 30 giorni: si accetta" \
     "$(call POST api/workout_history/update_date.php "$A" "{\"id\":$W5,\"new_date\":\"$(date -d '-30 days' +%Y-%m-%d)\"}")" '$status == 200'
 move "$A" "$W5" 4 >/dev/null # −30 giorni cade nella settimana −5 di lunedì e martedì: 28 giorni è sempre la −4
+fill_week "$A" "$DAY_A" 4 2 1 # con quello di prima sono 3: la settimana -4 si chiude
 
-echo "Anteprima del cambio data (utente A, settimane 0..-2 e -4 chiuse)"
+echo "Anteprima del cambio data (utente A, settimane 0..-2 e -4 chiuse, -3 con 2 allenamenti)"
 W6="$(saved_id "$(save "$A" "$DAY_A")")"
 W6_DATE="$(call GET api/workout_history/read.php "$A" | cut -d' ' -f2- | jq -r "[.records[] | select(.id == $W6)][0].date")"
 XP2="$(total_xp "$A")"
@@ -157,16 +191,20 @@ expect "l'anteprima non cambia gli XP" "$(total_xp "$A")" "$XP2"
 check "l'anteprima non sposta l'allenamento" "$(call GET api/workout_history/read.php "$A")" \
     "[.records[] | select(.id == $W6)][0].date | . != null and . == \"$W6_DATE\""
 
-echo "Riapertura con obiettivo cambiato (utente A)"
-PLAN_A="$(call GET api/workout/read_plans.php "$A" | cut -d' ' -f2- | jq -r '[.. | objects | select(has("is_active")) | select(.is_active == 1 or .is_active == "1" or .is_active == true)][0].id')"
-call POST api/workout/create_days.php "$A" "{\"plan_id\":$PLAN_A,\"days\":[{\"name\":\"Giorno 2\"}]}" >/dev/null
-expect "la scheda ha 2 giorni: obiettivo 2" "$(call GET api/gamification/streak.php "$A" | cut -d' ' -f2- | jq -r '.this_week.goal')" 2
-check "obiettivo salito a 2: la settimana corrente, chiusa con 1, resta chiusa con 1 allenamento" \
-    "$(call POST api/workout_history/delete.php "$A" "{\"id\":$W6}")" '.success and .streak_after == .streak_before and .streak_after == 3'
+echo "Le settimane passate tengono il loro obiettivo (utente A)"
+check "senza un giorno la scheda ne ha 2: obiettivo 2" "$(call POST api/workout/delete_day.php "$A" "{\"day_id\":$DAY_A3}")" '$status == 200 and .success'
+expect "la discesa vale subito: obiettivo di oggi 2" "$(call GET api/gamification/streak.php "$A" | cut -d' ' -f2- | jq -r '.this_week.goal')" 2
+check "la settimana scorsa valeva 3: con 2 allenamenti si riapre (con l'obiettivo di oggi, 2, resterebbe chiusa)" \
+    "$(call POST api/workout_history/delete.php "$A" "{\"id\":${WK1[1]}}")" '.success and .xp_removed == 30 and .streak_before == 3 and .streak_after == 1'
 
 echo "Spostamenti contemporanei dello stesso allenamento (utente B)"
-DAY_B="$(make_day "$B")"
+read -r DAY_B _ <<<"$(make_day "$B")"
+for _ in 1 2 3; do save "$B" "$DAY_B" >/dev/null; done # la settimana corrente si chiude con 3
+fill_week "$B" "$DAY_B" 1 2
+fill_week "$B" "$DAY_B" 2 2
+fill_week "$B" "$DAY_B" 3 2 # le settimane -1, -2 e -3 hanno 2 allenamenti: con quello che si sposta se ne chiude una
 WB="$(saved_id "$(save "$B" "$DAY_B")")"
+move "$B" "$WB" 1 >/dev/null
 XPB="$(total_xp "$B")"
 drift=""
 errors=0
@@ -181,11 +219,11 @@ move "$B" "$WB" 3 >/dev/null
 expect "10 coppie di spostamenti in parallelo: nessun 5xx" "$errors" 0
 expect "10 coppie di spostamenti in parallelo: XP invariati dopo ogni coppia" "${drift:- nessuno scarto}" " nessuno scarto"
 expect "poi a 3 settimane fa: XP invariati" "$(total_xp "$B")" "$XPB"
-check "resta chiusa solo la settimana dell'allenamento: un salvataggio oggi dà streak 1" "$(save "$B" "$DAY_B")" '.current_streak_weeks == 1'
+expect "restano chiuse solo la settimana corrente e quella dell'allenamento: lo streak è 1" "$(streak "$B")" 1
 
 echo "Cancellazioni contemporanee dello stesso allenamento (utente B)"
 WD="$(saved_id "$(save "$B" "$DAY_B")")"
-move "$B" "$WD" 1 >/dev/null # unico allenamento della settimana scorsa: la chiude
+move "$B" "$WD" 1 >/dev/null # con i 2 della settimana scorsa sono 3: la chiude
 XPD="$(total_xp "$B")"
 LOST="$(call POST api/workout_history/delete.php "$B" "{\"id\":$WD,\"preview\":true}" | cut -d' ' -f2- | jq -r '.xp_removed')"
 call POST api/workout_history/delete.php "$B" "{\"id\":$WD}" >"$R1" & call POST api/workout_history/delete.php "$B" "{\"id\":$WD}" >"$R2" & wait
