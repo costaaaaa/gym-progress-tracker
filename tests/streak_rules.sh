@@ -102,7 +102,8 @@ expect() { # descrizione valore atteso
 # fill_week token giorno settimane_fa n [già_presenti]: salva n allenamenti oggi e li sposta alla settimana di
 # $2 settimane fa, che ne ha già [già_presenti] (0 se manca): 3 in tutto la chiudono. Non è chiamabile in una
 # sottoshell: imposta gli ID in FW_IDS, la risposta dello spostamento che la chiude (o dell'ultimo) in FW_LAST
-# e gli XP prima di quello spostamento in FW_XP. Gli spostamenti che non la chiudono si controllano qui (+0 XP)
+# e gli XP prima di quello spostamento in FW_XP. Ogni spostamento che non la chiude si controlla qui (+0 XP), anche l'ultimo se nessuno la chiude; quello che la
+# chiude lo controlla chi chiama
 FW_IDS=(); FW_LAST=""; FW_XP=""
 fill_week() {
     local t="$1" day="$2" k="$3" n="$4" have="${5:-0}" i id r closes bad=0
@@ -113,7 +114,8 @@ fill_week() {
         FW_IDS+=("$id")
         if ((i == closes || i == n - 1 && closes >= n)); then FW_XP="$(total_xp "$t")"; fi
         r="$(move "$t" "$id" "$k")"
-        if ((i == closes || i == n - 1 && closes >= n)); then FW_LAST="$r"
+        if ((i == n - 1 && closes >= n)); then FW_LAST="$r"; fi
+        if ((i == closes)); then FW_LAST="$r"
         elif ! echo "${r#* }" | jq -e '.xp_delta == 0' >/dev/null 2>&1; then bad=1; fi
     done
     [[ $bad == 0 ]] && ok "$k settimane fa: gli allenamenti che non la portano a 3 non cambiano gli XP" \
