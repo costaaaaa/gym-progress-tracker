@@ -341,7 +341,8 @@ function lock_gamification_row(PDO $db, int $user_id): array {
 
 // Al primo uso dopo il rilascio (streak_floor_weeks NULL) ricostruisce il registro dalla copia
 // in gym_user_gamification: la serie in corso per intero, più le settimane degli ultimi 30
-// giorni che raggiungono l'obiettivo attuale. Lo streak massimo salvato resta come minimo solo
+// giorni che raggiungono il loro obiettivo (quello che la settimana aveva: weekly_goals_for_week,
+// non quello di oggi). Lo streak massimo salvato resta come minimo solo
 // se viene da una serie vecchia. Non cambia XP né achievement. $exclude_id: l'allenamento appena
 // salvato, che non deve entrare nella ricostruzione (la sua settimana la chiude poi il salvataggio).
 // Ritorna lo streak prima dell'azione (come recompute_streak), già comprensivo della ricostruzione.
@@ -355,7 +356,6 @@ function ensure_streak_registry(PDO $db, int $user_id, array $gam_row, int $excl
     }
 
     $now = user_now();
-    $goal = weekly_goals($db, [$user_id])[$user_id];
     $ins = $db->prepare("INSERT IGNORE INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, ?)");
 
     $current = effectiveStreakWeeks((int) $gam_row['current_streak_weeks'], $gam_row['last_completed_week'], $now);
@@ -363,6 +363,7 @@ function ensure_streak_registry(PDO $db, int $user_id, array $gam_row, int $excl
         $week = yearweekMonday((int) $gam_row['last_completed_week']);
         for ($i = 0; $i < $current; $i++) {
             $count = weekly_workout_counts($db, [$user_id], $week, $exclude_id)[$user_id];
+            $goal = weekly_goals_for_week($db, [$user_id], (int) $week->format('oW'))[$user_id];
             $ins->execute([$user_id, (int) $week->format('oW'), min($goal, $count)]);
             $week->modify('-7 days');
         }
@@ -370,6 +371,7 @@ function ensure_streak_registry(PDO $db, int $user_id, array $gam_row, int $excl
 
     $this_week = (int) $now->format('oW');
     for ($day = (clone $now)->modify('-30 days'); (int) $day->format('oW') <= $this_week; $day->modify('+7 days')) {
+        $goal = weekly_goals_for_week($db, [$user_id], (int) $day->format('oW'))[$user_id];
         if (weekly_workout_counts($db, [$user_id], $day, $exclude_id)[$user_id] >= $goal) {
             $ins->execute([$user_id, (int) $day->format('oW'), $goal]);
         }
@@ -381,10 +383,11 @@ function ensure_streak_registry(PDO $db, int $user_id, array $gam_row, int $excl
     return recompute_streak($db, $user_id);
 }
 
-// Chiude la settimana di $dt se raggiunge l'obiettivo attuale e non è già nel registro.
+// Chiude la settimana di $dt se raggiunge l'obiettivo che quella settimana aveva (non quello di oggi: un allenamento
+// salvato in ritardo o spostato in una settimana passata si giudica con l'obiettivo di allora) e non è già nel registro.
 // Ritorna gli XP da dare (XP_STREAK_WEEK o 0).
 function close_week_if_reached(PDO $db, int $user_id, DateTime $dt): int {
-    $goal = weekly_goals($db, [$user_id])[$user_id];
+    $goal = weekly_goals_for_week($db, [$user_id], (int) $dt->format('oW'))[$user_id];
     if (weekly_workout_counts($db, [$user_id], $dt)[$user_id] < $goal) return 0;
     $ins = $db->prepare("INSERT IGNORE INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, ?)");
     $ins->execute([$user_id, (int) $dt->format('oW'), $goal]);
@@ -392,14 +395,13 @@ function close_week_if_reached(PDO $db, int $user_id, DateTime $dt): int {
 }
 
 // Riapre la settimana di $dt se è nel registro e gli allenamenti rimasti (senza $exclude_id) sono
-// sotto il minore fra l'obiettivo alla chiusura e quello attuale. Ritorna gli XP da togliere (negativi).
+// sotto l'obiettivo che quella settimana aveva. Ritorna gli XP da togliere (negativi).
 function reopen_week_if_below(PDO $db, int $user_id, DateTime $dt, int $exclude_id = 0): int {
     $yw = (int) $dt->format('oW');
     $stmt = $db->prepare("SELECT goal FROM gym_streak_weeks WHERE user_id = ? AND yearweek = ?");
     $stmt->execute([$user_id, $yw]);
-    $goal_at_close = $stmt->fetchColumn();
-    if ($goal_at_close === false) return 0;
-    $needed = min((int) $goal_at_close, weekly_goals($db, [$user_id])[$user_id]);
+    if ($stmt->fetchColumn() === false) return 0;
+    $needed = weekly_goals_for_week($db, [$user_id], $yw)[$user_id];
     if (weekly_workout_counts($db, [$user_id], $dt, $exclude_id)[$user_id] >= $needed) return 0;
     $db->prepare("DELETE FROM gym_streak_weeks WHERE user_id = ? AND yearweek = ?")->execute([$user_id, $yw]);
     return -XP_STREAK_WEEK;

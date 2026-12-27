@@ -484,4 +484,163 @@ if ($phase === 'rules') {
     }
 }
 
+if ($phase === 'past') {
+    $exercise = (int) scalar("SELECT id FROM gym_exercises ORDER BY id LIMIT 1");
+    // Salvataggio in ritardo (backdated) sulla domenica della settimana scorsa, ore 12 del fuso $zone
+    $lateSave = function ($user, $zone) use ($exercise) {
+        $sunday = (new DateTime('monday this week', new DateTimeZone($zone)))->modify('-1 day')->format('Y-m-d');
+        return api('POST', '/api/workout/record_workout.php', $user, [
+            'workout_records' => [['exercise_id' => $exercise, 'exercise_name' => 'A', 'set_number' => 1, 'weight' => 50, 'reps' => '8']],
+            'backdated' => true, 'start_time' => $sunday . 'T12:00:00', 'ended_at' => $sunday . 'T12:45:00', 'time_zone' => $zone,
+        ], ["X-Timezone: $zone"]);
+    };
+    // Storia automatica scritta a mano: [[from_yearweek, goal], ...]
+    $setHistory = function ($userId, array $rowsToWrite) {
+        foreach ($rowsToWrite as [$from, $goal]) {
+            sql("INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, ?, ?)", [$userId, $from, $goal]);
+        }
+    };
+
+    echo "Salvataggio in ritardo nella settimana prima di un cambio\n";
+    foreach (ZONES as $zone) {
+        $tz = ["X-Timezone: $zone"];
+        $week = yearweek($zone);
+        $prev = yearweek($zone, '-1 week');
+
+        // L'obiettivo è salito a 4 da questa settimana: la settimana scorsa valeva 3, e con 3 allenamenti si chiude
+        $u = newUser('agLateUp' . md5($zone));
+        planOf($u['id'], 4);
+        registryBuilt($u['id']);
+        $setHistory($u['id'], [[0, 3], [$week, 4]]);
+        workoutsInWeek($u['id'], $zone, 1, 2);
+        [$code, $res] = $lateSave($u, $zone);
+        check("$zone: salita a 4 da questa settimana, 3 allenamenti la settimana scorsa: 201", $code === 201, "codice $code: " . json_encode($res));
+        check("$zone: la settimana scorsa si chiude con il suo obiettivo (3), non con quello di oggi (4)", registry($u['id']) === [[$prev, 3]], json_encode(registry($u['id'])));
+        check("$zone: serie di 1 settimana e +30 XP di chiusura", (int) (gamification($u['id'])['current_streak_weeks'] ?? 0) === 1 && (int) gamification($u['id'])['total_xp'] >= 30, json_encode(gamification($u['id'])));
+
+        // L'obiettivo è sceso a 3 da questa settimana: la settimana scorsa valeva 4, e con 3 allenamenti non si chiude
+        $u = newUser('agLateDown' . md5($zone));
+        planOf($u['id'], 3);
+        registryBuilt($u['id']);
+        $setHistory($u['id'], [[0, 4], [$week, 3]]);
+        workoutsInWeek($u['id'], $zone, 1, 2);
+        [$code, $res] = $lateSave($u, $zone);
+        check("$zone: sceso a 3 da questa settimana, 3 allenamenti la settimana scorsa (valeva 4): 201 e resta aperta", $code === 201 && registry($u['id']) === [], "codice $code: " . json_encode(registry($u['id'])));
+        // Con un quarto allenamento invece sì, con il suo obiettivo (4)
+        workoutsInWeek($u['id'], $zone, 1, 1);
+        [$code, $res] = $lateSave($u, $zone);
+        check("$zone: con un allenamento in più la settimana scorsa si chiude con il suo obiettivo (4)", $code === 201 && registry($u['id']) === [[$prev, 4]], "codice $code: " . json_encode(registry($u['id'])));
+    }
+
+    echo "Cambio data verso una settimana con un obiettivo diverso\n";
+    foreach (ZONES as $zone) {
+        $week = yearweek($zone);
+        $prev = yearweek($zone, '-1 week');
+        $moveTo = function ($user, $workoutId, $weeksAgo, $dayOffset) use ($zone) {
+            $d = (new DateTime('monday this week', new DateTimeZone($zone)))->modify("-$weeksAgo weeks")->modify("+$dayOffset days");
+            return api('POST', '/api/workout_history/update_date.php', $user, ['id' => $workoutId, 'new_date' => $d->format('Y-m-d')], ["X-Timezone: $zone"]);
+        };
+
+        // Obiettivo salito a 4 da questa settimana: spostare un allenamento nella settimana scorsa (3 con questo) la chiude, valeva 3
+        $u = newUser('agMoveUp' . md5($zone));
+        planOf($u['id'], 4);
+        registryBuilt($u['id']);
+        $setHistory($u['id'], [[0, 3], [$week, 4]]);
+        workoutsInWeek($u['id'], $zone, 1, 2);
+        workoutsInWeek($u['id'], $zone, 2, 1);
+        $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date LIMIT 1", [$u['id']]);
+        [$code, $res] = $moveTo($u, $workoutId, 1, 4);
+        check("$zone: spostare un allenamento nella settimana scorsa (3 con questo): 200", $code === 200, "codice $code: " . json_encode($res));
+        check("$zone: la settimana scorsa si chiude con il suo obiettivo (3), non con quello di oggi (4)", registry($u['id']) === [[$prev, 3]], json_encode(registry($u['id'])));
+
+        // Obiettivo sceso a 3 da questa settimana: la settimana scorsa valeva 4; con 3 allenamenti spostati dentro la stessa settimana non si chiude
+        $u = newUser('agMoveDown' . md5($zone));
+        planOf($u['id'], 3);
+        registryBuilt($u['id']);
+        $setHistory($u['id'], [[0, 4], [$week, 3]]);
+        workoutsInWeek($u['id'], $zone, 1, 3);
+        $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
+        [$code, $res] = $moveTo($u, $workoutId, 1, 5);
+        check("$zone: spostare di giorno un allenamento della settimana scorsa (3, valeva 4): 200 e resta aperta", $code === 200 && registry($u['id']) === [], "codice $code: " . json_encode(registry($u['id'])));
+    }
+
+    echo "Allenamento tolto da una settimana chiusa dopo che l'obiettivo è sceso\n";
+    foreach (ZONES as $zone) {
+        $week = yearweek($zone);
+        $prev = yearweek($zone, '-1 week');
+        $u = newUser('agRemove' . md5($zone));
+        planOf($u['id'], 3);
+        $setHistory($u['id'], [[0, 4], [$week, 3]]);
+        workoutsInWeek($u['id'], $zone, 1, 4);
+        sql("INSERT INTO gym_user_gamification (user_id, total_xp, level, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 30, 1, 1, 1, ?, 0)
+             ON DUPLICATE KEY UPDATE total_xp = 30, current_streak_weeks = 1, longest_streak_weeks = 1, last_completed_week = VALUES(last_completed_week), streak_floor_weeks = 0", [$u['id'], $prev]);
+        sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 4)", [$u['id'], $prev]);
+        $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
+        [$code, $res] = api('POST', '/api/workout_history/delete.php', $u, ['id' => $workoutId], ["X-Timezone: $zone"]);
+        check("$zone: tolto un allenamento da una settimana chiusa a 4 (ne restano 3, oggi l'obiettivo è 3): 200", $code === 200, "codice $code: " . json_encode($res));
+        check("$zone: la settimana si riapre (vale il suo obiettivo, 4), -30 XP e serie azzerata", registry($u['id']) === [] && (int) gamification($u['id'])['total_xp'] === 0 && (int) gamification($u['id'])['current_streak_weeks'] === 0, json_encode(gamification($u['id'])) . json_encode(registry($u['id'])));
+
+        // Obiettivo di quella settimana 3: con 3 allenamenti resta chiusa anche se oggi l'obiettivo è 4
+        $u = newUser('agRemoveKeep' . md5($zone));
+        planOf($u['id'], 4);
+        $setHistory($u['id'], [[0, 3], [$week, 4]]);
+        workoutsInWeek($u['id'], $zone, 1, 4);
+        sql("INSERT INTO gym_user_gamification (user_id, total_xp, level, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 30, 1, 1, 1, ?, 0)
+             ON DUPLICATE KEY UPDATE total_xp = 30, current_streak_weeks = 1, longest_streak_weeks = 1, last_completed_week = VALUES(last_completed_week), streak_floor_weeks = 0", [$u['id'], $prev]);
+        sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 3)", [$u['id'], $prev]);
+        $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
+        [$code] = api('POST', '/api/workout_history/delete.php', $u, ['id' => $workoutId], ["X-Timezone: $zone"]);
+        check("$zone: chiusa a 3 con 4 allenamenti, ne resta 3 e oggi l'obiettivo è 4: resta chiusa (vale quello di quella settimana)", $code === 200 && registry($u['id']) === [[$prev, 3]], json_encode(registry($u['id'])));
+    }
+
+    echo "Ricostruzione del registro con un cambio negli ultimi 30 giorni\n";
+    foreach (ZONES as $zone) {
+        $week = yearweek($zone);
+        $w = fn($ago) => yearweek($zone, "-$ago weeks");
+        $firstSave = function ($user) use ($zone, $exercise) {
+            return api('POST', '/api/workout/record_workout.php', $user, ['workout_records' => [['exercise_id' => $exercise, 'exercise_name' => 'A', 'set_number' => 1, 'weight' => 50, 'reps' => '8']], 'time_zone' => $zone], ["X-Timezone: $zone"]);
+        };
+        // Salito a 4 due settimane fa: 3 allenamenti tre settimane fa chiudono (valeva 3), 3 una settimana fa no (valeva 4)
+        $u = newUser('agRebuildUp' . md5($zone));
+        planOf($u['id'], 4);
+        $setHistory($u['id'], [[0, 3], [$w(2), 4]]);
+        workoutsInWeek($u['id'], $zone, 3, 3);
+        workoutsInWeek($u['id'], $zone, 1, 3);
+        sql("INSERT INTO gym_user_gamification (user_id, streak_floor_weeks) VALUES (?, NULL)", [$u['id']]);
+        [$code, $res] = $firstSave($u);
+        check("$zone: salito a 4 due settimane fa: il registro si ricostruisce con 3 settimane fa a 3 e basta", $code === 201 && registry($u['id']) === [[$w(3), 3]], "codice $code: " . json_encode(registry($u['id'])));
+        // Sceso a 3 due settimane fa: 3 allenamenti tre settimane fa non chiudono (valeva 4), 3 una settimana fa sì
+        $u = newUser('agRebuildDown' . md5($zone));
+        planOf($u['id'], 3);
+        $setHistory($u['id'], [[0, 4], [$w(2), 3]]);
+        workoutsInWeek($u['id'], $zone, 3, 3);
+        workoutsInWeek($u['id'], $zone, 1, 3);
+        sql("INSERT INTO gym_user_gamification (user_id, streak_floor_weeks) VALUES (?, NULL)", [$u['id']]);
+        [$code, $res] = $firstSave($u);
+        check("$zone: sceso a 3 due settimane fa: il registro si ricostruisce con una settimana fa a 3 e basta", $code === 201 && registry($u['id']) === [[$w(1), 3]], "codice $code: " . json_encode(registry($u['id'])));
+        // Serie in corso: ogni settimana con il suo obiettivo (min fra il suo obiettivo e gli allenamenti fatti)
+        $u = newUser('agRebuildRun' . md5($zone));
+        planOf($u['id'], 4);
+        $setHistory($u['id'], [[0, 3], [$w(1), 4]]);
+        workoutsInWeek($u['id'], $zone, 2, 4);
+        workoutsInWeek($u['id'], $zone, 1, 4);
+        sql("INSERT INTO gym_user_gamification (user_id, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 2, 2, ?, NULL)", [$u['id'], $w(1)]);
+        [$code, $res] = $firstSave($u);
+        check("$zone: serie in corso di 2 settimane: ognuna con il suo obiettivo (3 e 4), non con quello di oggi", $code === 201 && registry($u['id']) === [[$w(2), 3], [$w(1), 4]], "codice $code: " . json_encode(registry($u['id'])));
+    }
+
+    echo "Export dei dati\n";
+    $u = newUser('agExport');
+    $plan = planOf($u['id'], 3);
+    $setHistory($u['id'], [[0, 3], [202651, 4], [202701, 5]]);
+    [$code, $res] = api('GET', '/api/user/export.php', $u);
+    $entry = $res['gamification']['auto_weekly_goal_changes'] ?? null;
+    check('export: auto_weekly_goal_changes accanto a weekly_goal_changes', $code === 200 && is_array($entry) && array_key_exists('weekly_goal_changes', $res['gamification'] ?? []), "codice $code");
+    check('export: il valore di prima del primo cambio ha from null, poi i lunedì (2026-12-14 e 2027-01-04)',
+        $entry === [['from' => null, 'goal' => 3], ['from' => '2026-12-14', 'goal' => 4], ['from' => '2027-01-04', 'goal' => 5]], json_encode($entry));
+    $v = newUser('agExportNone');
+    [$code, $res] = api('GET', '/api/user/export.php', $v);
+    check('export: chi non ha storia ha una lista vuota', $code === 200 && ($res['gamification']['auto_weekly_goal_changes'] ?? null) === [], json_encode($res['gamification']['auto_weekly_goal_changes'] ?? 'assente'));
+}
+
 finishTest();
