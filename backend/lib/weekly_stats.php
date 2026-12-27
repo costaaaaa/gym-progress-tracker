@@ -46,7 +46,7 @@ function chosen_weekly_goals(PDO $db, array $user_ids, int $yearweek): array {
 
 // Obiettivo automatico per la settimana $yearweek (formato 'oW'), dalla storia in gym_auto_goal_changes: vale la riga con
 // from_yearweek più alto fra quelle ≤ alla settimana (from_yearweek 0 = il valore di prima del primo cambio registrato).
-// Chi non ha storia (non è mai cambiato) ha quello di oggi: giorni della scheda attiva, 3 senza scheda → [user_id => goal]
+// Chi non ha storia (nessun cambio registrato) ha quello di oggi: giorni della scheda attiva, 3 senza scheda → [user_id => goal]
 function auto_weekly_goals(PDO $db, array $user_ids, int $yearweek): array {
     $goals = plan_weekly_goals($db, $user_ids);
     if (empty($user_ids)) return $goals;

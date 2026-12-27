@@ -1218,8 +1218,10 @@ PREPARE q FROM @q; EXECUTE q; DEALLOCATE PREPARE q;
 --     gym_auto_goal_changes: una riga per cambio, valida dalla settimana ISO from_yearweek (formato 'oW',
 --     come gym_weekly_goal_changes); per una settimana vale la riga con from_yearweek più alto fra quelle
 --     ≤ alla settimana. Al primo cambio registrato si salva anche il valore di prima, con from_yearweek 0
---     (vale per tutte le settimane precedenti). Nessuna riga = vale quello di oggi, quindi per gli account
---     esistenti non cambia nulla. Così ogni settimana si giudica con l'obiettivo che aveva, anche se la
+--     (vale per tutte le settimane precedenti). Nessuna riga = ogni settimana si giudica con l'obiettivo
+--     che dà la scheda oggi: per chi ha cambiato scheda prima del rilascio una settimana chiusa prima del
+--     primo cambio registrato può riaprirsi, se la scheda di oggi chiede di più (vedi DB_UPGRADE_README.md,
+--     sezione 47). Dal primo cambio ogni settimana si giudica con l'obiettivo che aveva, anche se la
 --     scheda cambia dopo. Solo aggiunte: il rollback del codice resta possibile (il codice vecchio ignora
 --     la tabella). La sezione si rilancia senza cambiare nulla.
 -- ------------------------------------------------------------------------------

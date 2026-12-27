@@ -185,7 +185,7 @@ try {
             }, export_rows($db,
                 "SELECT from_yearweek, goal FROM gym_weekly_goal_changes WHERE user_id = ? ORDER BY from_yearweek", array($user_id))),
             // Storia dell'obiettivo automatico (giorni della scheda attiva): 'from' e' il lunedi' da cui vale; il valore
-            // di prima del primo cambio registrato ha from null. Lista vuota se l'obiettivo non e' mai cambiato
+            // di prima del primo cambio registrato ha from null. Lista vuota se non c'e' nessun cambio registrato
             'auto_weekly_goal_changes' => array_map(function ($row) {
                 return array('from' => (int) $row['from_yearweek'] === 0 ? null : yearweekMonday((int) $row['from_yearweek'])->format('Y-m-d'), 'goal' => (int) $row['goal']);
             }, export_rows($db,
