@@ -25,21 +25,16 @@ const DeleteWorkoutDialog = ({ workout, onClose, onConfirm, previewDelete, showL
     return () => { cancelled = true; };
   }, [workout, previewDelete]);
 
-  const resetPreview = () => {
-    setPreview(null);
-    setPreviewFailed(false);
-  };
-
   const handleClose = () => {
     onClose();
-    resetPreview();
+    setPreview(null);
   };
 
   const handleConfirm = () => {
     // Mentre il dialog si chiude il pulsante è ancora cliccabile, ma l'allenamento non c'è più
     if (!workout) return;
     onConfirm(workout);
-    resetPreview();
+    setPreview(null);
   };
 
   return (
