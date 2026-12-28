@@ -121,7 +121,8 @@ export default function useFocusSession() {
   const [missingFailures, setMissingFailures] = useState(0);
   const [retryingMissing, setRetryingMissing] = useState(false);
   const retryingMissingRef = useRef(false);
-  // Quante letture iniziali sono partite: una rilettura che si accorge che ne è partita una dopo di lei non cancella ciò che quella ha segnato
+  // Quante letture iniziali sono partite. Serve solo a una rilettura fallita di `retryMissingData`: se nel frattempo ne è ripartita una,
+  // la fallita non segna la mancanza e vale l'esito della lettura iniziale.
   const initialLoadsStarted = useRef(0);
   // Picker esercizi: null = chiuso, altrimenti { mode: 'swap' | 'add' }
   const [picker, setPicker] = useState(null);
@@ -442,7 +443,7 @@ export default function useFocusSession() {
   // non lo riscrive nessuno (la finestra `recalcWindowOpen` vale solo per il caricamento iniziale). A fine rilettura si aggiornano solo
   // le chiavi rilette, sullo stato di adesso: una lettura iniziale ripartita nel frattempo (il «Riprova» dell'errore che blocca) può
   // aver segnato altro. Una rilettura riuscita toglie la mancanza (il dato è nello stato); una fallita la segna solo se non è
-  // ripartita una lettura iniziale, che ha il suo esito più recente.
+  // ripartita una lettura iniziale, il cui esito vale al suo posto.
   const retryMissingData = async () => {
     if (retryingMissingRef.current) return;
     retryingMissingRef.current = true;
@@ -455,7 +456,13 @@ export default function useFocusSession() {
         rereadUser ? readUser() : true
       ]);
       const superseded = startedAt !== initialLoadsStarted.current;
-      const settle = (reread, ok, current) => (!reread ? current : ok ? false : superseded ? current : true);
+      // La mancanza di una chiave dopo la rilettura, dato lo stato di adesso (`current`)
+      const settle = (reread, ok, current) => {
+        if (!reread) return current;
+        if (ok) return false;
+        if (superseded) return current;
+        return true;
+      };
       setMissingData((current) => ({
         history: settle(rereadHistory, historyOk, current.history),
         user: settle(rereadUser, userOk, current.user)
