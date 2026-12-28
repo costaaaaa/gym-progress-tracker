@@ -53,6 +53,7 @@ vi.mock('../utils/workoutTime', async (importOriginal) => ({ ...(await importOri
 
 const DRAFT_KEY = 'gym_focus_workout_draft';
 const NOW = new Date(2026, 9, 20, 18, 0);
+const DATA_MISSING = 'Non è stato possibile leggere tutti i dati: possono mancare gli ultimi pesi e alcune funzioni.';
 const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const bench = { id: 9, exercise_id: 3, exercise_name: 'Panca piana', planned_sets: plannedSets(0, times(2, { min: 8, max: 10 })), rest: 90, muscle_group: 'petto' };
@@ -2495,6 +2496,7 @@ describe('strumenti della serie', () => {
         await arrive(settle);
         expect(weightField().value).toBe(before);
         expect(suggestedLine()).toBeNull();
+        expect(screen.queryByText(DATA_MISSING)).toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
         doSet('60', '8');
         expect(screen.getByText('Recupero')).toBeTruthy();
@@ -2505,6 +2507,7 @@ describe('strumenti della serie', () => {
         const before = weightField().value;
         await arrive(settle);
         expect(screen.queryByText(/Errore nel caricamento dei dati/)).toBeNull();
+        expect(screen.queryByText(DATA_MISSING)).toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
         expect(weightField().value).toBe(before);
         expect(suggestedLine()).toBeNull();
