@@ -237,3 +237,37 @@ describe('riga degli strumenti della serie', () => {
     });
   });
 });
+
+describe('avviso dei dati mancanti', () => {
+  const NOTICE = 'Non è stato possibile leggere tutti i dati: possono mancare gli ultimi pesi e alcune funzioni.';
+  const dataNotice = { retrying: false, attempt: 0, onRetry: noop };
+  const renderWith = (props) => render(
+    <MemoryRouter><ThemeModeProvider>
+      <SelectDayPhase activePlan={plan} selectedDayId={1} selectedDay={null}
+        onDayChange={noop} onStart={noop} onBack={noop} onGoToPlans={noop} {...props} />
+    </ThemeModeProvider></MemoryRouter>,
+  );
+  beforeEach(() => i18n.changeLanguage('it'));
+
+  it('c\'è quando gli arriva, con «Riprova»', () => {
+    renderWith({ dataNotice });
+    expect(within(screen.getByText(NOTICE).closest('[role="status"]')).getByRole('button', { name: 'Riprova' })).toBeTruthy();
+  });
+
+  it('non c\'è quando non arriva', () => {
+    renderWith({});
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+
+  it('c\'è anche in «Nessuna scheda attiva»: le schede si sono lette, lo storico o l\'account no', () => {
+    renderWith({ activePlan: null, dataNotice });
+    expect(screen.getByText('Nessuna scheda attiva')).toBeTruthy();
+    expect(screen.getByText(NOTICE)).toBeTruthy();
+  });
+
+  it('nel ramo dell\'errore che blocca non compare', () => {
+    renderWith({ activePlan: null, loadError: new TypeError('rete'), dataNotice, onRetry: noop });
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(NOTICE)).toBeNull();
+  });
+});

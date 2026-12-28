@@ -74,7 +74,7 @@ export default function useFocusSession() {
   // e per il rilevamento dei record (PR) nel riepilogo.
   const [historyIndex, setHistoryIndex] = useState({});
   // «Riprendi» compare prima che arrivi lo storico: se si tocca prima, il campo peso parte senza suggerimento.
-  // `initialLoadDone` dice che il caricamento iniziale è finito (anche con storico 404 o richieste fallite). È uno stato e si
+  // `initialLoadDone` dice che il caricamento iniziale è finito (anche con storico o account non letti). È uno stato e si
   // alza nel `finally`, dopo `setHistoryIndex`: così `handleResumeDraft` non lo vede vero prima che lo storico sia nello
   // stato (fra `setHistoryIndex` e il `finally` ci sono altri await, ma mai il contrario).
   // `recalcWindowOpen` è vero se la bozza è stata ripresa prima del caricamento e da allora nessuno ha scritto nel campo peso:
@@ -114,6 +114,13 @@ export default function useFocusSession() {
   // Funzioni Plus e Pro abilitate (user/read.php → features): qui solo per mostrare i comandi,
   // il salvataggio lo controlla record_workout.php
   const [features, setFeatures] = useState([]);
+  // Storico e account sono dati facoltativi: se una lettura non riesce il Focus si apre lo stesso e si ricorda cosa manca
+  // (`missingData`), per l'avviso con «Riprova». `missingFailures` conta le riletture fallite (l'avviso si rilegge a voce a ogni
+  // fallimento), `retryingMissing` è la rotella; `retryingMissingRef` è la guardia contro un secondo clic prima del render.
+  const [missingData, setMissingData] = useState({ history: false, user: false });
+  const [missingFailures, setMissingFailures] = useState(0);
+  const [retryingMissing, setRetryingMissing] = useState(false);
+  const retryingMissingRef = useRef(false);
   // Picker esercizi: null = chiuso, altrimenti { mode: 'swap' | 'add' }
   const [picker, setPicker] = useState(null);
   const [lockedDialog, setLockedDialog] = useState(false);
@@ -231,9 +238,38 @@ export default function useFocusSession() {
     setSelectedDay((current) => current || day);
   }, []);
 
-  // useCallback([clearDraft, preselectOnlyDay, preselectProposedDay]): non legge stato reattivo (solo localStorage,
-  // setter, clearDraft, preselectOnlyDay e preselectProposedDay, a loro volta stabili), quindi l'effetto sotto si
-  // riesegue solo al cambio di isLoggedIn.
+  // Le due letture facoltative: dicono se sono riuscite e, se sì, mettono il dato nello stato. Una `fetch` caduta (rete, tempo
+  // massimo), una risposta non riuscita, un corpo che non si legge o senza il dato atteso (`records`, `features`: un array) sono
+  // «mancato». Un elenco vuoto è letto: senza allenamenti il server risponde 200 con `records: []`. Solo setter: stabili.
+  const readHistory = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}api/workout_history/read.php`, { method: 'GET', credentials: 'include' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (!Array.isArray(data?.records)) return false;
+      setHistoryIndex(buildExerciseHistoryIndex(data.records));
+      return true;
+    } catch (e) {
+      console.warn('Storico non disponibile per i riferimenti:', e);
+      return false;
+    }
+  }, []);
+  const readUser = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}api/user/read.php`, { method: 'GET', credentials: 'include' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (!Array.isArray(data?.features)) return false;
+      setFeatures(data.features);
+      return true;
+    } catch (e) {
+      console.warn('Dati dell\'account non disponibili:', e);
+      return false;
+    }
+  }, []);
+
+  // useCallback([clearDraft, preselectOnlyDay, preselectProposedDay, readHistory, readUser]): non legge stato reattivo (solo
+  // localStorage, setter e funzioni a loro volta stabili), quindi l'effetto sotto si riesegue solo al cambio di isLoggedIn.
   const loadInitialData = useCallback(async () => {
     // Variabile locale, non lo stato `phase`: dopo gli await la closure
     // vedrebbe ancora 'loading' e sovrascriverebbe il prompt di ripresa con
@@ -261,23 +297,16 @@ export default function useFocusSession() {
         }
       }
 
-      // Carica piano attivo, impostazioni e storico allenamenti in parallelo
-      const [plansRes, userRes, historyRes] = await Promise.all([
-        fetch(`${API_BASE_URL}api/workout/read_plans.php`, { method: 'GET', credentials: 'include' }),
-        fetch(`${API_BASE_URL}api/user/read.php`, { method: 'GET', credentials: 'include' }),
-        fetch(`${API_BASE_URL}api/workout_history/read.php`, { method: 'GET', credentials: 'include' })
+      // Carica piano attivo, storico allenamenti e impostazioni in parallelo, ognuno per conto suo: solo le schede non lette bloccano
+      // il Focus. Storico e account mancati proseguono senza riferimenti e funzioni, con l'avviso (anche nella ripresa della bozza).
+      const [plansRead, historyOk, userOk] = await Promise.all([
+        fetch(`${API_BASE_URL}api/workout/read_plans.php`, { method: 'GET', credentials: 'include' }).then((res) => ({ res }), (error) => ({ error })),
+        readHistory(),
+        readUser()
       ]);
-
-      // Lo storico è opzionale: se manca (404 = nessun allenamento) o fallisce,
-      // proseguiamo senza riferimenti/PR, senza bloccare il Focus Mode.
-      try {
-        if (historyRes.ok) {
-          const historyData = await historyRes.json();
-          setHistoryIndex(buildExerciseHistoryIndex(historyData.records || []));
-        }
-      } catch (e) {
-        console.warn('Storico non disponibile per i riferimenti:', e);
-      }
+      setMissingData({ history: !historyOk, user: !userOk });
+      if (plansRead.error) throw plansRead.error;
+      const plansRes = plansRead.res;
 
       if (!plansRes.ok) {
         let errorMessage = i18n.t('focus.error_plans', { status: plansRes.status });
@@ -294,27 +323,9 @@ export default function useFocusSession() {
         throw new Error(errorMessage);
       }
       
-      if (!userRes.ok) {
-        let errorMessage = i18n.t('focus.error_user', { status: userRes.status });
-        try {
-          const errorData = await userRes.json();
-          errorMessage = errorData.message || errorMessage;
-        } catch {
-          const errorText = await userRes.text().catch(() => '');
-          console.error('Risposta non-JSON dall\'utente:', errorText);
-          // Il tipo è il segnale: per requestErrorText una risposta illeggibile vale «il server non risponde», il messaggio non si vede
-          throw new SyntaxError('risposta non JSON');
-        }
-        throw new Error(errorMessage);
-      }
-
       const plansData = await plansRes.json();
-      const userData = await userRes.json();
       // Letto: l'errore di una lettura precedente non vale più, anche se questa non parte da «Riprova» (in sviluppo, con StrictMode, la lettura iniziale parte due volte)
       setLoadError(null);
-
-      // Impostazioni utente
-      setFeatures(Array.isArray(userData.features) ? userData.features : []);
 
       // Trova piano attivo
       if (plansData.records) {
@@ -343,17 +354,12 @@ export default function useFocusSession() {
     } catch (error) {
       console.error('Errore nel caricamento dati:', error);
       setLoadError(error);
-      // Con una bozza da riprendere si vede la ripresa, e l'avviso dice che la lettura è fallita; senza, la scelta del
-      // giorno mostra l'errore con «Riprova»
-      if (resuming) {
-        setSnackbar({ open: true, message: i18n.t('focus.error_load', { message: requestErrorText(error, i18n.t) }), severity: 'error' });
-      } else {
-        setPhase('select_day');
-      }
+      // Con una bozza da riprendere si vede la ripresa; se viene scartata, la scelta del giorno mostra l'errore con «Riprova»
+      if (!resuming) setPhase('select_day');
     } finally {
       setInitialLoadDone(true);
     }
-  }, [clearDraft, preselectOnlyDay, preselectProposedDay]);
+  }, [clearDraft, preselectOnlyDay, preselectProposedDay, readHistory, readUser]);
 
   // Il giorno proposto vale una volta: letto (la fase non è più 'loading'), si toglie dallo stato della navigazione, che
   // altrimenti sopravvive a ricarica e tasto indietro e preselezionerebbe un suggerimento vecchio.
@@ -427,6 +433,29 @@ export default function useFocusSession() {
     setPhase('loading');
     loadInitialData();
   };
+
+  // «Riprova» dell'avviso dei dati mancanti: rilegge solo lo storico e/o l'account che sono mancati, mai le schede. Un secondo clic
+  // mentre la rilettura è in corso non fa niente. Se arriva ad allenamento iniziato lo storico si aggiorna e basta: il campo del peso
+  // non lo riscrive nessuno (la finestra `recalcWindowOpen` vale solo per il caricamento iniziale).
+  const retryMissingData = async () => {
+    if (retryingMissingRef.current) return;
+    retryingMissingRef.current = true;
+    setRetryingMissing(true);
+    try {
+      const [historyOk, userOk] = await Promise.all([
+        missingData.history ? readHistory() : true,
+        missingData.user ? readUser() : true
+      ]);
+      setMissingData({ history: !historyOk, user: !userOk });
+      if (!historyOk || !userOk) setMissingFailures((n) => n + 1);
+    } finally {
+      retryingMissingRef.current = false;
+      setRetryingMissing(false);
+    }
+  };
+  const dataNotice = missingData.history || missingData.user
+    ? { retrying: retryingMissing, attempt: missingFailures, onRetry: retryMissingData }
+    : null;
 
   const handleDiscardDraft = () => {
     clearDraft();
@@ -532,7 +561,7 @@ export default function useFocusSession() {
   // Il caricamento iniziale finisce dopo una ripresa fatta prima: se dalla ripresa nessuno ha più scritto nel campo peso
   // (`recalcWindowOpen` è ancora vero) lo si ricalcola per la serie in corso, ora che lo storico c'è. Se la sessione è già
   // andata avanti (serie confermata o saltata, peso scritto) il campo resta com'è e il suggerimento si vede dal bottone.
-  // Senza storico (404, richieste fallite) gli ingressi sono gli stessi della ripresa: il campo non cambia.
+  // Senza storico (non letto) gli ingressi sono gli stessi della ripresa: il campo non cambia.
   useEffect(() => {
     if (!initialLoadDone || !recalcWindowOpen.current) return;
     recalcWindowOpen.current = false;
@@ -1048,6 +1077,7 @@ export default function useFocusSession() {
     onResume: () => handleResumeDraft(),
     onFinished: handleResumeDraft,
     onDiscard: handleDiscardDraft,
+    dataNotice,
   };
   const selectDay = {
     activePlan,
@@ -1059,6 +1089,7 @@ export default function useFocusSession() {
     onGoToPlans: () => navigate('/schede'),
     loadError,
     onRetry: retryInitialLoad,
+    dataNotice,
   };
   const lastDoneSet = currentExercise ? (completedSets[currentExercise.id] || []).at(-1) : undefined;
   // Suggerimento per la serie in corso (null in riscaldamento, spento o senza storico)

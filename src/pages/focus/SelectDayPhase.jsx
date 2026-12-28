@@ -17,12 +17,13 @@ import { planSummary } from '../../utils/plannedSets';
 import { TITLE_FONT_FAMILY, CHIP_FONT } from '../../utils/fonts';
 import LogoMark from '../../components/LogoMark';
 import LoadError from '../../components/LoadError';
+import DataNotice from './DataNotice';
 import { requestErrorText } from '../../utils/requestError';
 import { radius } from '../../theme/radius';
 import { choiceSx } from '../../theme/choiceSx';
 
 export default function SelectDayPhase({
-  activePlan, selectedDayId, selectedDay, onDayChange, onStart, onBack, onGoToPlans, loadError, onRetry
+  activePlan, selectedDayId, selectedDay, onDayChange, onStart, onBack, onGoToPlans, loadError, onRetry, dataNotice
 }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
@@ -68,24 +69,28 @@ export default function SelectDayPhase({
           // La lettura è fallita: non si sa se c'è una scheda attiva, quindi non si dice che non c'è
           <LoadError message={requestErrorText(loadError, t, t('focus.load_failed'))} onRetry={onRetry} />
         ) : !activePlan ? (
-          <Box sx={{ textAlign: 'center', py: 6 }}>
-            <FitnessCenterIcon sx={{ fontSize: 64, color: colors.textSecondary, mb: 2 }} />
-            <Typography variant="h6" component="h2" sx={{ color: colors.textSecondary, mb: 2 }}>
-              {t('focus.no_plan')}
-            </Typography>
-            <Typography variant="body2" sx={{ color: colors.textSecondary, mb: 3 }}>
-              {t('focus.no_plan_hint')}
-            </Typography>
-            <Button
-              variant="outlined"
-              onClick={onGoToPlans}
-              sx={{ color: colors.primaryText, borderColor: colors.primary }}
-            >
-              {t('focus.go_plans')}
-            </Button>
-          </Box>
+          <>
+            <DataNotice notice={dataNotice} />
+            <Box sx={{ textAlign: 'center', py: 6 }}>
+              <FitnessCenterIcon sx={{ fontSize: 64, color: colors.textSecondary, mb: 2 }} />
+              <Typography variant="h6" component="h2" sx={{ color: colors.textSecondary, mb: 2 }}>
+                {t('focus.no_plan')}
+              </Typography>
+              <Typography variant="body2" sx={{ color: colors.textSecondary, mb: 3 }}>
+                {t('focus.no_plan_hint')}
+              </Typography>
+              <Button
+                variant="outlined"
+                onClick={onGoToPlans}
+                sx={{ color: colors.primaryText, borderColor: colors.primary }}
+              >
+                {t('focus.go_plans')}
+              </Button>
+            </Box>
+          </>
         ) : (
           <>
+            <DataNotice notice={dataNotice} />
             <Paper sx={{
               bgcolor: colors.bgCard, p: 3, mb: 3,
               border: `1px solid ${colors.border}`

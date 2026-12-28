@@ -2500,11 +2500,12 @@ describe('strumenti della serie', () => {
         expect(screen.getByText('Recupero')).toBeTruthy();
       });
 
-      it('errore di rete: compare l\'avviso di caricamento, la sessione ripresa prosegue e il campo resta com\'era', async () => {
+      it('errore di rete: nessun avviso a scomparsa, la sessione ripresa prosegue e il campo resta com\'era', async () => {
         const { settle } = await held({ outcome: 'rete' });
         const before = weightField().value;
         await arrive(settle);
-        expect(screen.getByText('Errore nel caricamento dei dati: rete')).toBeTruthy();
+        expect(screen.queryByText(/Errore nel caricamento dei dati/)).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
         expect(weightField().value).toBe(before);
         expect(suggestedLine()).toBeNull();
         doSet('60', '8');
