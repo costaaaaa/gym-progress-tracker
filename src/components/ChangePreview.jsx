@@ -2,13 +2,14 @@ import { useTranslation } from 'react-i18next';
 import { Stack, Typography } from '@mui/material';
 import { achievementLabel } from '../i18n/labels';
 
-// Righe sotto il testo di conferma di due finestre dello Storico: «Elimina allenamento» e «Sposta data» (EditWorkoutDateDialog).
-// Mostrano ciò che il server ha calcolato in anteprima: punti (`xp_delta`, o `xp_removed` per l'eliminazione), streak,
-// traguardi persi e traguardi sbloccati. Il modulo Livelli è facoltativo: con `showLevels` falso il
-// componente non mostra niente, nemmeno quando l'anteprima è fallita. Con Livelli attivo e `failed` vero (richiesta caduta, risposta
-// non riuscita o senza `success`) c'è una sola riga che dice che l'effetto non si è potuto calcolare, al posto delle altre: non
-// sapere e non avere niente da dire sono due cose diverse. Se l'anteprima non è ancora arrivata, o non cambia niente, non c'è
-// nessuna riga. La distanza tra le righe è di questo componente; quella da ciò che sta sopra la decide la finestra con `sx`.
+// Righe con ciò che cambierebbe, usate da due finestre dello Storico: `DeleteWorkoutDialog` (sotto il testo di conferma) e
+// `EditWorkoutDateDialog` (sotto il campo della data). Mostrano ciò che il server ha calcolato in anteprima: punti (`xp_delta`, o
+// `xp_removed` per l'eliminazione), streak, traguardi persi e traguardi sbloccati. Il modulo Livelli è facoltativo: con `showLevels`
+// falso il componente non mostra niente, nemmeno quando l'anteprima è fallita. Con Livelli attivo e `failed` vero (richiesta caduta,
+// risposta non riuscita o senza `success`) c'è una sola riga che dice che l'effetto non si è potuto calcolare, al posto delle altre:
+// non sapere e non avere niente da dire sono due cose diverse. Se l'anteprima non è ancora arrivata, o è arrivata senza punti, streak
+// e traguardi che cambiano, non c'è nessuna riga. La distanza tra le righe è di questo componente; quella da ciò che sta sopra la
+// decide la finestra: `DeleteWorkoutDialog` con `sx`, `EditWorkoutDateDialog` con lo spazio del suo contenitore.
 const ChangePreview = ({ preview, failed = false, showLevels, weightUnit, sx }) => {
   const { t } = useTranslation();
   if (!showLevels) return null;
