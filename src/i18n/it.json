@@ -454,6 +454,7 @@
   "account.weekly_goal.value_other": "{{count}} allenamenti",
   "account.weekly_goal.now": "Vale da questa settimana. Un cambio fatto da mercoledì a domenica vale dal lunedì successivo",
   "account.weekly_goal.from_date": "Vale da lunedì {{date}}",
+  "account.weekly_goal.rise_later": "Questa settimana: {{now}}. Da lunedì {{date}}: {{later}}",
   "account.weekly_goal.saved": "Obiettivo settimanale aggiornato",
   "account.weekly_goal.error": "Errore nel salvataggio dell'obiettivo settimanale",
   "meta.jsonld_description": "Diario di allenamento per la palestra: registra ogni serie con timer di recupero automatico, scopri quali muscoli sono pronti e segui i progressi con livelli, streak e grafici.",

@@ -454,6 +454,7 @@
   "account.weekly_goal.value_other": "{{count}} workouts",
   "account.weekly_goal.now": "Applies from this week. A change made from Wednesday to Sunday applies from the following Monday",
   "account.weekly_goal.from_date": "Applies from Monday {{date}}",
+  "account.weekly_goal.rise_later": "This week: {{now}}. From Monday {{date}}: {{later}}",
   "account.weekly_goal.saved": "Weekly goal updated",
   "account.weekly_goal.error": "Error saving the weekly goal",
   "meta.jsonld_description": "Gym workout log: record every set with an automatic rest timer, see which muscles are ready and follow your progress with levels, streaks and charts.",

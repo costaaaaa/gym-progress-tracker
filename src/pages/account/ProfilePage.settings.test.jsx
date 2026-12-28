@@ -584,6 +584,81 @@ describe('finestra «Obiettivo settimanale»', () => {
   });
 });
 
+// Nella settimana di una salita dell'obiettivo automatico rimandata al lunedì (da mercoledì a domenica) la finestra dice
+// quello che vale adesso e quello che varrà da lunedì; «Default (N)» è quello che varrà da lunedì. Un server vecchio non manda il campo.
+describe('finestra «Obiettivo settimanale»: la salita dell\'obiettivo automatico rimandata al lunedì', () => {
+  const goalGroup = (dialog) => dialog.getByRole('group', { name: 'Obiettivo settimanale' });
+  const pressed = (dialog) => within(goalGroup(dialog)).getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
+  const LATER = { goal: 4, from: '2027-01-04' };
+  const NOW = 'Vale da questa settimana. Un cambio fatto da mercoledì a domenica vale dal lunedì successivo';
+
+  describe.each(['UTC', 'Europe/Rome', 'America/Los_Angeles', 'Asia/Tokyo'])('(%s)', (zone) => {
+    it('con «Default» mostrato: il pulsante e la riga dicono Default (4), sotto «Questa settimana: 3 allenamenti. Da lunedì 04/01: 4 allenamenti»', async () => {
+      setBrowserTimeZone(zone);
+      stubFetch({ account: serverAccount({ weekly_goal_default_pending: LATER }) });
+      await mount();
+      expect(describedBy(row('Obiettivo settimanale'))).toBe('Default (4)');
+      const dialog = open('Obiettivo settimanale');
+      expect(within(goalGroup(dialog)).getAllByRole('button').map((b) => b.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', 'Default (4)']);
+      expect(pressed(dialog)).toEqual(['Default (4)']);
+      expect(dialog.getByText('Questa settimana: 3 allenamenti. Da lunedì 04/01: 4 allenamenti')).toBeTruthy();
+      expect(dialog.queryByText(NOW)).toBeNull();
+    });
+  });
+
+  it('i numeri al singolare: «Questa settimana: 1 allenamento. Da lunedì 04/01: 2 allenamenti»', async () => {
+    stubFetch({ account: serverAccount({ weekly_goal_default: 1, weekly_goal_default_pending: { goal: 2, from: '2027-01-04' } }) });
+    await mount();
+    expect(open('Obiettivo settimanale').getByText('Questa settimana: 1 allenamento. Da lunedì 04/01: 2 allenamenti')).toBeTruthy();
+  });
+
+  it('senza il campo (un server vecchio o nessuna salita rimandata): Default (3) e la riga di sempre', async () => {
+    await mount();
+    expect(describedBy(row('Obiettivo settimanale'))).toBe('Default (3)');
+    const dialog = open('Obiettivo settimanale');
+    expect(dialog.getByText(NOW)).toBeTruthy();
+    expect(dialog.queryByText(/Da lunedì/)).toBeNull();
+  });
+
+  it('con il campo a null: la riga di sempre', async () => {
+    stubFetch({ account: serverAccount({ weekly_goal_default_pending: null }) });
+    await mount();
+    expect(open('Obiettivo settimanale').getByText(NOW)).toBeTruthy();
+  });
+
+  it('con un obiettivo scelto in vigore la riga è quella di sempre, anche se c\'è la salita rimandata', async () => {
+    stubFetch({ account: serverAccount({ weekly_goal: 5, weekly_goal_default_pending: LATER }) });
+    await mount();
+    const dialog = open('Obiettivo settimanale');
+    expect(pressed(dialog)).toEqual(['5']);
+    expect(dialog.getByText(NOW)).toBeTruthy();
+    expect(dialog.queryByText(/Da lunedì/)).toBeNull();
+  });
+
+  it('con «Default» mostrato ma un cambio dell\'obiettivo scelto in attesa la riga è «Vale da lunedì gg/mm»', async () => {
+    stubFetch({ account: serverAccount({ weekly_goal: 3, weekly_goal_pending: { goal: null, from: '2027-01-04' }, weekly_goal_default_pending: LATER }) });
+    await mount();
+    const dialog = open('Obiettivo settimanale');
+    expect(pressed(dialog)).toEqual(['Default (4)']);
+    expect(dialog.getByText('Vale da lunedì 04/01')).toBeTruthy();
+    expect(dialog.queryByText(/Questa settimana/)).toBeNull();
+  });
+
+  it('scegliendo «Default» con la salita rimandata nella risposta: la riga e il pulsante la mostrano subito', async () => {
+    stubFetch({
+      account: serverAccount({ weekly_goal: 5 }),
+      settings: () => Promise.resolve(json({ success: true, weekly_goal: null, weekly_goal_default: 3, weekly_goal_pending: null, weekly_goal_default_pending: LATER })),
+    });
+    await mount();
+    const dialog = open('Obiettivo settimanale');
+    fireEvent.click(within(goalGroup(dialog)).getByRole('button', { name: 'Default (3)' }));
+    await waitFor(() => expect(dialog.getByRole('status').textContent).toBe('Obiettivo settimanale aggiornato'));
+    expect(pressed(dialog)).toEqual(['Default (4)']);
+    expect(dialog.getByText('Questa settimana: 3 allenamenti. Da lunedì 04/01: 4 allenamenti')).toBeTruthy();
+    expect(describedBy(screen.getByRole('button', { name: 'Obiettivo settimanale', hidden: true }))).toBe('Default (4)');
+  });
+});
+
 describe('finestra «Strumenti della serie»', () => {
   const group = (dialog) => dialog.getByRole('list', { name: 'Strumenti della serie' });
 
