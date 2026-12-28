@@ -155,6 +155,24 @@ function registryBuilt($userId)
     sql("INSERT INTO gym_user_gamification (user_id, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 0, 0, NULL, 0)
          ON DUPLICATE KEY UPDATE streak_floor_weeks = 0", [$userId]);
 }
+// Registro già costruito, con la settimana $closed chiusa a $goal (serie 1, 30 XP)
+function closeWeek($userId, $closed, $goal)
+{
+    sql("INSERT INTO gym_user_gamification (user_id, total_xp, level, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 30, 1, 1, 1, ?, 0)
+         ON DUPLICATE KEY UPDATE total_xp = 30, current_streak_weeks = 1, longest_streak_weeks = 1, last_completed_week = VALUES(last_completed_week), streak_floor_weeks = 0", [$userId, $closed]);
+    sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, ?)", [$userId, $closed, $goal]);
+}
+// L'allenamento più recente dell'utente
+function newestId($userId)
+{
+    return (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$userId]);
+}
+// Cambio data di un allenamento verso il giorno $dayOffset (0 = lunedì) della settimana di $weeksAgo settimane fa
+function moveTo($zone, $user, $workoutId, $weeksAgo, $dayOffset)
+{
+    $d = (new DateTime('monday this week', new DateTimeZone($zone)))->modify("-$weeksAgo weeks")->modify("+$dayOffset days");
+    return api('POST', '/api/workout_history/update_date.php', $user, ['id' => $workoutId, 'new_date' => $d->format('Y-m-d')], ["X-Timezone: $zone"]);
+}
 function profile($user, $zone)
 {
     $r = api('GET', '/api/user/read.php', $user, null, ["X-Timezone: $zone"]);
@@ -654,10 +672,6 @@ if ($phase === 'past') {
         settleClock($zone);
         $week = yearweek($zone);
         $prev = yearweek($zone, '-1 week');
-        $moveTo = function ($user, $workoutId, $weeksAgo, $dayOffset) use ($zone) {
-            $d = (new DateTime('monday this week', new DateTimeZone($zone)))->modify("-$weeksAgo weeks")->modify("+$dayOffset days");
-            return api('POST', '/api/workout_history/update_date.php', $user, ['id' => $workoutId, 'new_date' => $d->format('Y-m-d')], ["X-Timezone: $zone"]);
-        };
 
         // Obiettivo salito a 4 da questa settimana: spostare un allenamento nella settimana scorsa (3 con questo) la chiude, valeva 3
         $u = newUser('agMoveUp' . md5($zone));
@@ -667,7 +681,7 @@ if ($phase === 'past') {
         workoutsInWeek($u['id'], $zone, 1, 2);
         workoutsInWeek($u['id'], $zone, 2, 1);
         $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date LIMIT 1", [$u['id']]);
-        [$code, $res] = $moveTo($u, $workoutId, 1, 4);
+        [$code, $res] = moveTo($zone, $u, $workoutId, 1, 4);
         check("$zone: spostare un allenamento nella settimana scorsa (3 con questo): 200", $code === 200, "codice $code: " . json_encode($res));
         check("$zone: la settimana scorsa si chiude con il suo obiettivo (3), non con quello di oggi (4)", registry($u['id']) === [[$prev, 3]], json_encode(registry($u['id'])));
 
@@ -678,7 +692,7 @@ if ($phase === 'past') {
         $setHistory($u['id'], [[0, 4], [$week, 3]]);
         workoutsInWeek($u['id'], $zone, 1, 3);
         $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
-        [$code, $res] = $moveTo($u, $workoutId, 1, 5);
+        [$code, $res] = moveTo($zone, $u, $workoutId, 1, 5);
         check("$zone: spostare di giorno un allenamento della settimana scorsa (3, valeva 4): 200 e resta aperta", $code === 200 && registry($u['id']) === [], "codice $code: " . json_encode(registry($u['id'])));
     }
 
@@ -691,10 +705,8 @@ if ($phase === 'past') {
         planOf($u['id'], 3);
         $setHistory($u['id'], [[0, 4], [$week, 3]]);
         workoutsInWeek($u['id'], $zone, 1, 4);
-        sql("INSERT INTO gym_user_gamification (user_id, total_xp, level, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 30, 1, 1, 1, ?, 0)
-             ON DUPLICATE KEY UPDATE total_xp = 30, current_streak_weeks = 1, longest_streak_weeks = 1, last_completed_week = VALUES(last_completed_week), streak_floor_weeks = 0", [$u['id'], $prev]);
-        sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 4)", [$u['id'], $prev]);
-        $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
+        closeWeek($u['id'], $prev, 4);
+        $workoutId = newestId($u['id']);
         [$code, $res] = api('POST', '/api/workout_history/delete.php', $u, ['id' => $workoutId], ["X-Timezone: $zone"]);
         check("$zone: tolto un allenamento da una settimana chiusa a 4 (ne restano 3, oggi l'obiettivo è 3): 200", $code === 200, "codice $code: " . json_encode($res));
         check("$zone: la settimana si riapre (vale il suo obiettivo, 4), -30 XP e serie azzerata", registry($u['id']) === [] && (int) gamification($u['id'])['total_xp'] === 0 && (int) gamification($u['id'])['current_streak_weeks'] === 0, json_encode(gamification($u['id'])) . json_encode(registry($u['id'])));
@@ -706,10 +718,8 @@ if ($phase === 'past') {
         planOf($u['id'], 4);
         $setHistory($u['id'], [[0, 3], [$week, 4]]);
         workoutsInWeek($u['id'], $zone, 1, 4);
-        sql("INSERT INTO gym_user_gamification (user_id, total_xp, level, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 30, 1, 1, 1, ?, 0)
-             ON DUPLICATE KEY UPDATE total_xp = 30, current_streak_weeks = 1, longest_streak_weeks = 1, last_completed_week = VALUES(last_completed_week), streak_floor_weeks = 0", [$u['id'], $prev]);
-        sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, 4)", [$u['id'], $prev]);
-        $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
+        closeWeek($u['id'], $prev, 4);
+        $workoutId = newestId($u['id']);
         [$code] = api('POST', '/api/workout_history/delete.php', $u, ['id' => $workoutId], ["X-Timezone: $zone"]);
         check("$zone: chiusa a 4, per quella settimana la storia dà 3 e oggi 4: ne restano 3, resta chiusa e senza XP tolti", $code === 200 && registry($u['id']) === [[$prev, 4]] && (int) gamification($u['id'])['total_xp'] === 30, json_encode(registry($u['id'])));
     }
@@ -719,19 +729,7 @@ if ($phase === 'past') {
         settleClock($zone);
         $week = yearweek($zone);
         $prev = yearweek($zone, '-1 week');
-        // Registro già costruito, con la settimana $closed chiusa a $goal (serie 1, 30 XP)
-        $closeWeek = function ($userId, $closed, $goal) {
-            sql("INSERT INTO gym_user_gamification (user_id, total_xp, level, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 30, 1, 1, 1, ?, 0)
-                 ON DUPLICATE KEY UPDATE total_xp = 30, current_streak_weeks = 1, longest_streak_weeks = 1, last_completed_week = VALUES(last_completed_week), streak_floor_weeks = 0", [$userId, $closed]);
-            sql("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, ?)", [$userId, $closed, $goal]);
-        };
-        $newestId = fn($userId) => (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$userId]);
-        $remove = fn($user) => api('POST', '/api/workout_history/delete.php', $user, ['id' => $newestId($user['id'])], ["X-Timezone: $zone"]);
-        // Sposta l'allenamento più recente nella settimana di $weeksAgo settimane fa (mercoledì)
-        $move = function ($user, $weeksAgo) use ($zone, $newestId) {
-            $d = (new DateTime('monday this week', new DateTimeZone($zone)))->modify("-$weeksAgo weeks")->modify('+2 days');
-            return api('POST', '/api/workout_history/update_date.php', $user, ['id' => $newestId($user['id']), 'new_date' => $d->format('Y-m-d')], ["X-Timezone: $zone"]);
-        };
+        $remove = fn($user) => api('POST', '/api/workout_history/delete.php', $user, ['id' => newestId($user['id'])], ["X-Timezone: $zone"]);
         $xp = fn($userId) => (int) gamification($userId)['total_xp'];
 
         // Settimana chiusa prima della storia: nessuna riga, scheda attiva di 5 giorni, la settimana scorsa chiusa a 3 con 4
@@ -739,7 +737,7 @@ if ($phase === 'past') {
         $u = newUser('agClosedPre' . md5($zone));
         planOf($u['id'], 5);
         workoutsInWeek($u['id'], $zone, 1, 4);
-        $closeWeek($u['id'], $prev, 3);
+        closeWeek($u['id'], $prev, 3);
         check("$zone: senza storia la settimana scorsa vale 5 e il registro la ha chiusa a 3", history($u['id']) === [] && goalOf($u['id'], $prev) === 5 && registry($u['id']) === [[$prev, 3]]);
         [$code, $res] = $remove($u);
         check("$zone: chiusa a 3, vale 5, 4 allenamenti: toglierne uno (ne restano 3) la lascia chiusa, senza XP tolti", $code === 200 && registry($u['id']) === [[$prev, 3]] && $xp($u['id']) === 30, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
@@ -750,10 +748,10 @@ if ($phase === 'past') {
         $u = newUser('agClosedMove' . md5($zone));
         planOf($u['id'], 5);
         workoutsInWeek($u['id'], $zone, 1, 4);
-        $closeWeek($u['id'], $prev, 3);
-        [$code, $res] = $move($u, 2);
+        closeWeek($u['id'], $prev, 3);
+        [$code, $res] = moveTo($zone, $u, newestId($u['id']), 2, 2);
         check("$zone: chiusa a 3, vale 5: spostare un allenamento fuori dalla settimana (ne restano 3) la lascia chiusa, senza XP tolti", $code === 200 && registry($u['id']) === [[$prev, 3]] && $xp($u['id']) === 30, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
-        [$code, $res] = $move($u, 2);
+        [$code, $res] = moveTo($zone, $u, newestId($u['id']), 2, 2);
         check("$zone: spostarne un altro (ne restano 2) la riapre: -30 XP", $code === 200 && registry($u['id']) === [] && $xp($u['id']) === 0, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
 
         // Obiettivo scelto alzato dopo la chiusura: scelto 2 e tre allenamenti in questa settimana, chiusa a 2; poi la scelta sale a 4 con
@@ -763,7 +761,7 @@ if ($phase === 'past') {
         setChosen($u['id'], yearweek($zone, '-3 weeks'), 2);
         setChosen($u['id'], $week, 4);
         workoutsInWeek($u['id'], $zone, 0, 3);
-        $closeWeek($u['id'], $week, 2);
+        closeWeek($u['id'], $week, 2);
         check("$zone: l'obiettivo scelto di questa settimana è 4 e il registro la ha chiusa a 2", goalOf($u['id'], $week) === 4 && registry($u['id']) === [[$week, 2]]);
         [$code, $res] = $remove($u);
         check("$zone: chiusa a 2, ora vale 4, 3 allenamenti: toglierne uno (ne restano 2) la lascia chiusa, senza XP tolti", $code === 200 && registry($u['id']) === [[$week, 2]] && $xp($u['id']) === 30, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
