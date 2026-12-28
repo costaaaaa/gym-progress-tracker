@@ -504,95 +504,80 @@ const GOAL_TIME_ZONES = ['UTC', 'Europe/Rome', 'America/Los_Angeles', 'Asia/Toky
 
 describe('createPlan: l\'obiettivo settimanale nell\'avviso', () => {
   const user = (over) => () => Promise.resolve(json({ weekly_goal: null, weekly_goal_default: 3, ...over }));
-  const LATER = { weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } };
+  const LATER = { weekly_goal_default_pending: { goal: 5, from: '2027-01-04' } };
   const bornActive = () => json({ plan: { id: 9, is_active: 1 } }, 201);
-  // Dopo il montaggio: la n-esima lettura di user/read.php risponde `reads[n]` (la prima è quella di prima, la seconda quella di dopo)
-  const world = async ({ reads, create = bornActive }) => {
+  // Dopo il montaggio: user/read.php risponde `read` (la lettura dopo la creazione, l'unica che serve)
+  const world = async ({ read = user(), create = bornActive } = {}) => {
     const hook = await mounted();
-    let n = 0;
     fetch.mockImplementation((url) => {
       const target = String(url);
       if (target.includes('create_plan.php')) return Promise.resolve(create());
-      if (target.includes('user/read.php')) return reads[Math.min(n++, reads.length - 1)]();
+      if (target.includes('user/read.php')) return read();
       return Promise.resolve(json({ records: [] }));
     });
     return hook;
   };
-  const create = async (hook) => {
+  const create = async (hook, numDays = 5) => {
     let created;
-    await act(async () => { created = await hook.result.current.createPlan({ name: 'A', description: '' }, 4); });
+    await act(async () => { created = await hook.result.current.createPlan({ name: 'A', description: '' }, numDays); });
     return created;
   };
 
-  it('nata attiva e con l\'obiettivo in vigore cambiato (Lunedì o martedì): «Scheda creata.» e l\'obiettivo', async () => {
-    const hook = await world({ reads: [user(), user({ weekly_goal_default: 4 })] });
-    expect(await create(hook)).toEqual({ id: 9, notice: 'Scheda creata. Obiettivo settimanale: 4 allenamenti.' });
+  it('nata attiva da 5 giorni, obiettivo in vigore cambiato (lunedì o martedì): «Scheda creata.» e l\'obiettivo', async () => {
+    const hook = await world({ read: user({ weekly_goal_default: 5 }) });
+    expect(await create(hook)).toEqual({ id: 9, notice: 'Scheda creata. Obiettivo settimanale: 5 allenamenti.' });
   });
 
-  it('nata attiva con la salita rimandata al lunedì: l\'avviso dice da quando vale', async () => {
-    const hook = await world({ reads: [user(), user(LATER)] });
-    expect(await create(hook)).toEqual({ id: 9, notice: 'Scheda creata. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.' });
+  it('nata attiva da 5 giorni, salita rimandata al lunedì: l\'avviso dice da quando vale', async () => {
+    const hook = await world({ read: user(LATER) });
+    expect(await create(hook)).toEqual({ id: 9, notice: 'Scheda creata. Obiettivo settimanale da lunedì 04/01: 5 allenamenti.' });
   });
 
   it.each(GOAL_TIME_ZONES)('la data è «04/01» anche con il fuso del browser %s', async (zone) => {
     setBrowserTimeZone(zone);
-    const hook = await world({ reads: [user(), user(LATER)] });
-    expect((await create(hook)).notice).toBe('Scheda creata. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.');
+    const hook = await world({ read: user(LATER) });
+    expect((await create(hook)).notice).toBe('Scheda creata. Obiettivo settimanale da lunedì 04/01: 5 allenamenti.');
   });
 
-  it('l\'obiettivo dopo è lo stesso di prima: nessun avviso sull\'obiettivo', async () => {
-    const hook = await world({ reads: [user(), user()] });
-    expect(await create(hook)).toEqual({ id: 9, notice: null });
+  it('nata attiva da 5 giorni: una sola lettura dell\'utente, dopo la creazione', async () => {
+    const hook = await world({ read: user({ weekly_goal_default: 5 }) });
+    await create(hook);
+    const order = fetch.mock.calls.map(([url]) => String(url)).filter((u) => u.includes('create_plan.php') || u.includes('user/read.php'));
+    expect(order.slice(-2).map((u) => (u.includes('create_plan.php') ? 'crea' : 'utente'))).toEqual(['crea', 'utente']);
+    expect(order.filter((u) => u.includes('user/read.php'))).toHaveLength(2); // quella del montaggio e quella dopo la creazione
   });
 
-  it('la salita già rimandata prima e la stessa dopo: nessun avviso sull\'obiettivo', async () => {
-    const hook = await world({ reads: [user(LATER), user(LATER)] });
-    expect((await create(hook)).notice).toBeNull();
+  it('nata attiva da 3 giorni (l\'obiettivo senza scheda): nessuna lettura dell\'utente e l\'avviso di sempre', async () => {
+    const hook = await world({ read: user({ weekly_goal_default: 4 }) });
+    const reads = callsTo('user/read.php').length;
+    expect(await create(hook, 3)).toEqual({ id: 9, notice: null });
+    expect(callsTo('user/read.php')).toHaveLength(reads);
   });
 
   it('con un obiettivo scelto: nessun avviso sull\'obiettivo', async () => {
-    const hook = await world({ reads: [user({ weekly_goal: 5 }), user({ weekly_goal: 5, weekly_goal_default: 4 })] });
+    const hook = await world({ read: user({ weekly_goal: 4, weekly_goal_default: 5 }) });
     expect((await create(hook)).notice).toBeNull();
   });
 
-  it('non nata attiva (ce n\'era già una): nessun avviso e nessuna rilettura dopo', async () => {
-    const hook = await world({ reads: [user(), user({ weekly_goal_default: 4 })], create: () => json({ plan: { id: 9, is_active: 0 } }, 201) });
+  it('non nata attiva (ce n\'era già una): nessun avviso e nessuna lettura dell\'utente', async () => {
+    const hook = await world({ read: user({ weekly_goal_default: 5 }), create: () => json({ plan: { id: 9, is_active: 0 } }, 201) });
     const reads = callsTo('user/read.php').length;
     expect(await create(hook)).toEqual({ id: 9, notice: null });
-    expect(callsTo('user/read.php')).toHaveLength(reads + 1);
+    expect(callsTo('user/read.php')).toHaveLength(reads);
   });
 
-  it('la rilettura di dopo cade: la scheda è creata e l\'avviso non dice l\'obiettivo', async () => {
-    const hook = await world({ reads: [user(), () => Promise.reject(new TypeError('Failed to fetch'))] });
+  it('la lettura dopo la creazione cade: la scheda è creata e l\'avviso non dice l\'obiettivo', async () => {
+    const hook = await world({ read: () => Promise.reject(new TypeError('Failed to fetch')) });
     expect(await create(hook)).toEqual({ id: 9, notice: null });
     expect(hook.result.current.snackbar.open).toBe(false);
   });
 
-  it('la lettura di prima cade: la scheda si crea lo stesso, una sola volta, senza avvisi', async () => {
-    const hook = await world({ reads: [() => Promise.reject(new TypeError('Failed to fetch')), user({ weekly_goal_default: 4 })] });
-    expect(await create(hook)).toEqual({ id: 9, notice: null });
-    expect(callsTo('create_plan.php')).toHaveLength(1);
-    expect(hook.result.current.snackbar.open).toBe(false);
-  });
-
-  it('la lettura di prima non risponde: la richiesta di creazione parte lo stesso e non aspetta', async () => {
-    const hook = await world({ reads: [() => new Promise(() => {}), user({ weekly_goal_default: 4 })] });
-    expect(await create(hook)).toEqual({ id: 9, notice: null });
-    expect(callsTo('create_plan.php')).toHaveLength(1);
-  });
-
-  it('la lettura di prima parte insieme alla richiesta di creazione, non dopo', async () => {
-    const hook = await world({ reads: [user(), user({ weekly_goal_default: 4 })] });
-    await create(hook);
-    const order = fetch.mock.calls.map(([url]) => String(url)).filter((u) => u.includes('create_plan.php') || u.includes('user/read.php'));
-    expect(order.slice(-3).map((u) => (u.includes('create_plan.php') ? 'crea' : 'utente'))).toEqual(['utente', 'crea', 'utente']);
-  });
-
-  it('se la creazione fallisce non si rilegge niente dopo e il risultato è null', async () => {
+  it('se la creazione fallisce non si legge niente dopo e il risultato è null', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const hook = await world({ reads: [user(), user({ weekly_goal_default: 4 })], create: () => json({ message: 'No' }, 409) });
+    const hook = await world({ read: user({ weekly_goal_default: 5 }), create: () => json({ message: 'No' }, 409) });
+    const reads = callsTo('user/read.php').length;
     expect(await create(hook)).toBeNull();
-    expect(callsTo('user/read.php')).toHaveLength(2);
+    expect(callsTo('user/read.php')).toHaveLength(reads);
   });
 });
 

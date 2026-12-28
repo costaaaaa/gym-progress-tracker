@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { WEEKLY_GOAL_MAX, goalFromPlanDays, weeklyGoalChange, weeklyGoalAfter, sameWeeklyGoal } from './weeklyGoal';
+import { WEEKLY_GOAL_MAX, goalFromPlanDays, weeklyGoalChange, weeklyGoalAfter } from './weeklyGoal';
 
 // L'utente di user/read.php com'è con l'obiettivo automatico: `d` = weekly_goal_default (in vigore questa settimana),
 // `pending` = weekly_goal_default_pending (il cambio rimandato al lunedì, assente nel server vecchio), `chosen` = weekly_goal
@@ -114,23 +114,5 @@ describe('weeklyGoalAfter: l\'obiettivo dopo l\'azione', () => {
   it('utente illeggibile o senza obiettivo in vigore: null', () => {
     expect(weeklyGoalAfter(null)).toBeNull();
     expect(weeklyGoalAfter({})).toBeNull();
-  });
-});
-
-describe('sameWeeklyGoal', () => {
-  it('uguali se hanno lo stesso numero e lo stesso lunedì', () => {
-    expect(sameWeeklyGoal({ goal: 3, from: null }, { goal: 3, from: null })).toBe(true);
-    expect(sameWeeklyGoal({ goal: 4, from: '2027-01-04' }, { goal: 4, from: '2027-01-04' })).toBe(true);
-  });
-
-  it('diversi se cambia il numero o il lunedì', () => {
-    expect(sameWeeklyGoal({ goal: 3, from: null }, { goal: 4, from: null })).toBe(false);
-    expect(sameWeeklyGoal({ goal: 3, from: null }, { goal: 4, from: '2027-01-04' })).toBe(false);
-    expect(sameWeeklyGoal({ goal: 4, from: '2027-01-04' }, { goal: 4, from: null })).toBe(false);
-  });
-
-  it('due null (obiettivo scelto prima e dopo) sono uguali; un null e un obiettivo no', () => {
-    expect(sameWeeklyGoal(null, null)).toBe(true);
-    expect(sameWeeklyGoal(null, { goal: 3, from: null })).toBe(false);
   });
 });

@@ -47,9 +47,3 @@ export const weeklyGoalAfter = (user) => {
   if (pending && typeof pending.from === 'string') return { goal: pending.goal, from: pending.from };
   return { goal: current, from: null };
 };
-
-// Due risultati di weeklyGoalAfter dicono la stessa cosa (stesso numero, stesso lunedì; due null sono uguali)
-export const sameWeeklyGoal = (a, b) => {
-  if (a === null || b === null) return a === b;
-  return a.goal === b.goal && a.from === b.from;
-};

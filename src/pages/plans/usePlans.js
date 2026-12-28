@@ -4,7 +4,7 @@ import { format, parseISO } from 'date-fns';
 import { API_BASE_URL } from '../../config';
 import { samePlannedSets } from '../../utils/plannedSets';
 import { requestErrorText } from '../../utils/requestError';
-import { WEEKLY_GOAL_MAX, weeklyGoalChange, weeklyGoalAfter, sameWeeklyGoal } from '../../utils/weeklyGoal';
+import { WEEKLY_GOAL_MAX, WEEKLY_GOAL_DEFAULT, goalFromPlanDays, weeklyGoalChange, weeklyGoalAfter } from '../../utils/weeklyGoal';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -232,13 +232,11 @@ export default function usePlans() {
   // La scheda e i suoi giorni partono in una sola richiesta: il server crea tutto o niente, così un errore non lascia una scheda
   // senza giorni e riprovare non ne crea una seconda. Nessun tempo massimo: la richiesta non è ripetibile (utils/requestTimeout.js).
   // Dà { id, notice } o null. `notice` è l'avviso «Scheda creata. Obiettivo settimanale…», se la scheda è nata attiva e
-  // l'obiettivo automatico dopo è diverso da quello di prima; altrimenti null (chi chiama usa l'avviso di sempre). L'obiettivo di
-  // prima si legge insieme alla richiesta, senza aspettarla né farsi aspettare: se non è arrivato, o è caduto, l'avviso non lo dice.
+  // l'obiettivo automatico dopo non è quello senza scheda; altrimenti null (chi chiama usa l'avviso di sempre). Il client non chiede
+  // `is_active`: una scheda nasce attiva solo se l'utente non ne aveva una attiva, quindi l'obiettivo di prima era quello senza
+  // scheda (WEEKLY_GOAL_DEFAULT) e basta il numero dei giorni per sapere se cambia; l'utente si rilegge solo in quel caso.
   const createPlan = async ({ name, description }, numDays, onError) => {
-    let before = null;
-    let beforeRead = false;
     try {
-      readGoalNow().then((goal) => { before = goal; beforeRead = true; });
       const days = Array.from({ length: numDays }, (_, i) => ({ name: t('plans.day_default', { n: i + 1 }) }));
       const response = await fetch(`${API_BASE_URL}api/workout/create_plan.php`, {
         method: 'POST',
@@ -253,11 +251,9 @@ export default function usePlans() {
 
       fetchWorkoutPlans();
       let notice = null;
-      if (data.plan.is_active) {
+      if (data.plan.is_active && goalFromPlanDays(numDays) !== WEEKLY_GOAL_DEFAULT) {
         const after = await readGoalNow();
-        if (after !== null && beforeRead && before !== null && !sameWeeklyGoal(before, after)) {
-          notice = t('plans.msg.created_goal', goalNoticeOptions(after));
-        }
+        if (after !== null) notice = t('plans.msg.created_goal', goalNoticeOptions(after));
       }
       return { id: data.plan.id, notice };
     } catch (error) {
