@@ -1,6 +1,7 @@
 // Dialog «Modifica data»: l'avviso su Salute compare solo per gli allenamenti che il telefono ha scritto in Salute.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { ThemeModeProvider } from '../context/ThemeModeContext';
 import EditWorkoutDateDialog from './EditWorkoutDateDialog';
 import { json } from '../test/dom';
 import { setBrowserTimeZone } from '../test/timeZone';
@@ -147,6 +148,148 @@ describe('modulo Livelli non attivo', () => {
     expect(screen.queryByText(/XP/)).toBeNull();
     expect(screen.queryByText(/streak/i)).toBeNull();
     expect(screen.queryByText(/100 kg in un esercizio/)).toBeNull();
+  });
+});
+
+// Anteprima chiesta e non arrivata: richiesta caduta, risposta non riuscita, corpo che non si legge, risposta senza `success`.
+// Con Livelli attivo una riga lo dice; una richiesta annullata (data cambiata, finestra chiusa) non è un fallimento; la conferma resta attiva.
+describe('anteprima non arrivata', () => {
+  const FAILED = 'Non è stato possibile calcolare l\'effetto su XP e streak.';
+  const finestra = (props) => (
+    <ThemeModeProvider>
+      <EditWorkoutDateDialog open onClose={() => {}} workout={workout} onUpdateSuccess={() => {}} {...props} />
+    </ThemeModeProvider>
+  );
+  const scegli = (value) => fireEvent.change(screen.getByLabelText('Nuova data'), { target: { value } });
+  const anteprime = () => fetch.mock.calls.filter(([, init]) => JSON.parse(init?.body ?? '{}').preview);
+  const brokenBody = () => ({ ok: true, status: 200, json: () => Promise.reject(new SyntaxError('Unexpected token')) });
+  // fetch che risponde a comando; al segnale annullato la richiesta cade con AbortError come quella vera
+  const trattenuta = () => {
+    const richieste = [];
+    vi.stubGlobal('fetch', vi.fn((url, init) => new Promise((resolve, reject) => {
+      richieste.push({ resolve, signal: init.signal });
+      init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    })));
+    return richieste;
+  };
+
+  it.each([
+    ['richiesta caduta', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['risposta non riuscita', () => Promise.resolve(json({ success: false }, 500))],
+    ['corpo che non si legge', () => Promise.resolve(brokenBody())],
+    ['risposta senza success', () => Promise.resolve(json({ message: 'Errore' }))],
+    ['risposta con success falso', () => Promise.resolve(json({ success: false }))],
+  ])('%s: la riga del fallimento, con Livelli attivo', async (_name, reply) => {
+    vi.stubGlobal('fetch', vi.fn(reply));
+    render(finestra());
+    scegli('2026-10-19');
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+  });
+
+  it('con Livelli spento nessuna riga', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    render(finestra({ showLevels: false }));
+    scegli('2026-10-19');
+    await waitFor(() => expect(anteprime()).toHaveLength(1));
+    await act(async () => {});
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('finché la richiesta è in corso nessuna riga', async () => {
+    const richieste = trattenuta();
+    render(finestra());
+    scegli('2026-10-19');
+    await waitFor(() => expect(richieste).toHaveLength(1));
+    await act(async () => {});
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it.each([
+    ['data uguale all\'originale', '2026-10-18'],
+    ['data oltre i 30 giorni', '2026-09-01'],
+    ['data nel futuro', '2026-10-25'],
+  ])('%s: l\'anteprima non si chiede e non c\'è nessuna riga', async (_name, value) => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    render(finestra());
+    scegli(value);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('richiesta annullata dal cambio di data (cade con AbortError): nessuna riga', async () => {
+    const richieste = trattenuta();
+    render(finestra());
+    scegli('2026-10-19');
+    await waitFor(() => expect(richieste).toHaveLength(1));
+    scegli('2026-10-18');
+    await act(async () => {});
+    expect(richieste[0].signal.aborted).toBe(true);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+    expect(richieste).toHaveLength(1);
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('richiesta annullata dal cambio di data e risposta non riuscita arrivata dopo: nessuna riga', async () => {
+    const richieste = trattenuta();
+    render(finestra());
+    scegli('2026-10-19');
+    await waitFor(() => expect(richieste).toHaveLength(1));
+    scegli('2026-10-18');
+    await act(async () => {});
+    await act(async () => { richieste[0].resolve(json({ success: false }, 500)); });
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('richiesta annullata dalla chiusura della finestra e risposta non riuscita arrivata dopo: nessuna riga', async () => {
+    const richieste = trattenuta();
+    const view = render(finestra());
+    scegli('2026-10-19');
+    await waitFor(() => expect(richieste).toHaveLength(1));
+    view.rerender(finestra({ open: false }));
+    await act(async () => {});
+    expect(richieste[0].signal.aborted).toBe(true);
+    await act(async () => { richieste[0].resolve(json({ success: false }, 500)); });
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('cambiata la data dopo un fallimento la riga non c\'è finché non arriva l\'esito nuovo', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ success: false }, 500))));
+    render(finestra());
+    scegli('2026-10-19');
+    await screen.findByText(FAILED);
+    const richieste = trattenuta();
+    scegli('2026-10-17');
+    await act(async () => {});
+    expect(screen.queryByText(FAILED)).toBeNull();
+    await waitFor(() => expect(richieste).toHaveLength(1));
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('la conferma resta attiva e salva', async () => {
+    const onUpdateSuccess = vi.fn();
+    vi.stubGlobal('fetch', vi.fn((url, init) => (JSON.parse(init?.body ?? '{}').preview
+      ? Promise.resolve(json({ success: false }, 500))
+      : Promise.resolve(json({ success: true, new_date: '2026-10-19T02:00:00+00:00', started_at: '2026-10-19T02:00:00+00:00', time_zone: 'UTC' })))));
+    render(finestra({ onUpdateSuccess }));
+    scegli('2026-10-19');
+    await screen.findByText(FAILED);
+    const salva = screen.getByRole('button', { name: 'Salva' });
+    expect(salva.disabled).toBe(false);
+    fireEvent.click(salva);
+    await waitFor(() => expect(onUpdateSuccess).toHaveBeenCalled());
+  });
+});
+
+describe('testo normale nella finestra', () => {
+  it('la nota su Salute e il messaggio d\'errore sono a 16 px come il resto', async () => {
+    vi.stubGlobal('fetch', vi.fn((url, init) => Promise.resolve(JSON.parse(init?.body ?? '{}').preview ? json({ success: true }) : json({ success: false }, 400))));
+    render(<ThemeModeProvider><EditWorkoutDateDialog open onClose={() => {}} workout={{ ...workout, health_written: true }} onUpdateSuccess={() => {}} /></ThemeModeProvider>);
+    expect(getComputedStyle(screen.getByText(AVVISO)).fontSize).toBe('16px');
+    fireEvent.change(screen.getByLabelText('Nuova data'), { target: { value: '2026-10-19' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }));
+    const errore = await screen.findByText('Errore durante l\'aggiornamento della data');
+    expect(getComputedStyle(errore).fontSize).toBe('16px');
   });
 });
 
