@@ -755,9 +755,10 @@ if ($phase === 'past') {
         check("$zone: spostarne un altro (ne restano 2) la riapre: -30 XP", $code === 200 && registry($u['id']) === [] && $xp($u['id']) === 0, "codice $code: " . json_encode(registry($u['id'])) . ' XP ' . $xp($u['id']));
 
         // Obiettivo scelto alzato dopo la chiusura: scelto 2 e tre allenamenti in questa settimana, chiusa a 2; poi la scelta sale a 4 con
-        // effetto su questa settimana (come lunedì o martedì). Il minore fra 2 e 4 è 2
+        // effetto su questa settimana (come lunedì o martedì). Il minore fra 2 e 4 è 2. L'account ha una storia automatica
         $u = newUser('agClosedRaised' . md5($zone));
         planOf($u['id'], 3);
+        $setHistory($u['id'], [[0, 3]]);
         setChosen($u['id'], yearweek($zone, '-3 weeks'), 2);
         setChosen($u['id'], $week, 4);
         workoutsInWeek($u['id'], $zone, 0, 3);
