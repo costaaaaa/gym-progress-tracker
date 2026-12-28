@@ -121,6 +121,8 @@ export default function useFocusSession() {
   const [missingFailures, setMissingFailures] = useState(0);
   const [retryingMissing, setRetryingMissing] = useState(false);
   const retryingMissingRef = useRef(false);
+  // Quante letture iniziali sono partite: una rilettura che si accorge che ne è partita una dopo di lei non cancella ciò che quella ha segnato
+  const initialLoadsStarted = useRef(0);
   // Picker esercizi: null = chiuso, altrimenti { mode: 'swap' | 'add' }
   const [picker, setPicker] = useState(null);
   const [lockedDialog, setLockedDialog] = useState(false);
@@ -276,6 +278,7 @@ export default function useFocusSession() {
     // 'select_day', facendo perdere la bozza. Stesso pattern del mobile
     // (FocusScreen.jsx).
     let resuming = false;
+    initialLoadsStarted.current += 1;
     try {
       // Verifica prima se esiste una bozza
       const savedDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
@@ -436,17 +439,27 @@ export default function useFocusSession() {
 
   // «Riprova» dell'avviso dei dati mancanti: rilegge solo lo storico e/o l'account che sono mancati, mai le schede. Un secondo clic
   // mentre la rilettura è in corso non fa niente. Se arriva ad allenamento iniziato lo storico si aggiorna e basta: il campo del peso
-  // non lo riscrive nessuno (la finestra `recalcWindowOpen` vale solo per il caricamento iniziale).
+  // non lo riscrive nessuno (la finestra `recalcWindowOpen` vale solo per il caricamento iniziale). A fine rilettura si aggiornano solo
+  // le chiavi rilette, sullo stato di adesso: una lettura iniziale ripartita nel frattempo (il «Riprova» dell'errore che blocca) può
+  // aver segnato altro. Una rilettura riuscita toglie la mancanza (il dato è nello stato); una fallita la segna solo se non è
+  // ripartita una lettura iniziale, che ha il suo esito più recente.
   const retryMissingData = async () => {
     if (retryingMissingRef.current) return;
     retryingMissingRef.current = true;
     setRetryingMissing(true);
+    const startedAt = initialLoadsStarted.current;
+    const { history: rereadHistory, user: rereadUser } = missingData;
     try {
       const [historyOk, userOk] = await Promise.all([
-        missingData.history ? readHistory() : true,
-        missingData.user ? readUser() : true
+        rereadHistory ? readHistory() : true,
+        rereadUser ? readUser() : true
       ]);
-      setMissingData({ history: !historyOk, user: !userOk });
+      const superseded = startedAt !== initialLoadsStarted.current;
+      const settle = (reread, ok, current) => (!reread ? current : ok ? false : superseded ? current : true);
+      setMissingData((current) => ({
+        history: settle(rereadHistory, historyOk, current.history),
+        user: settle(rereadUser, userOk, current.user)
+      }));
       if (!historyOk || !userOk) setMissingFailures((n) => n + 1);
     } finally {
       retryingMissingRef.current = false;

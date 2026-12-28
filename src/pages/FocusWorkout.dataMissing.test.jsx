@@ -289,6 +289,41 @@ describe('Focus: dati mancanti con una bozza da riprendere', () => {
   });
 });
 
+describe('Focus: una rilettura in corso e una lettura iniziale più recente', () => {
+  beforeEach(() => localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)));
+
+  // Bozza, schede cadute: «Riprova» dell'avviso (rilettura dello storico tenuta in sospeso), «Scarta e inizia nuovo» e «Riprova» dell'errore che blocca
+  // fanno ripartire la lettura iniziale, più recente della rilettura
+  const retryThenReloadInitial = async () => {
+    await mount();
+    fireEvent.click(retry());
+    await advance(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Scarta e inizia nuovo' }));
+    await advance(0);
+    fireEvent.click(screen.getByRole('button', RETRY));
+    await advance(0);
+  };
+
+  it('la lettura iniziale più recente ha segnato l\'account mancato: la rilettura dello storico, che arriva dopo, non toglie l\'avviso', async () => {
+    const wait = held();
+    stub({ plans: [networkDown, plansOk], history: [serverError, wait.reply(historyOk), serverError], user: [userOk, serverError] });
+    await retryThenReloadInitial();
+    await wait.release();
+    expect(screen.getByRole('radio', { name: 'Push' })).toBeTruthy();
+    expect(notice()).toBeTruthy();
+  });
+
+  it('la lettura iniziale più recente ha letto lo storico: la rilettura che fallisce dopo non riporta l\'avviso', async () => {
+    const wait = held();
+    stub({ plans: [networkDown, plansOk], history: [serverError, wait.reply(serverError), historyOk] });
+    await retryThenReloadInitial();
+    expect(notice()).toBeNull();
+    await wait.release();
+    expect(screen.getByRole('radio', { name: 'Push' })).toBeTruthy();
+    expect(notice()).toBeNull();
+  });
+});
+
 describe('Focus: dati mancanti e allenamento', () => {
   it('iniziato l\'allenamento con l\'avviso a schermo: nella schermata dell\'allenamento l\'avviso non c\'è', async () => {
     stub({ history: [serverError] });
