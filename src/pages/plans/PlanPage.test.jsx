@@ -208,6 +208,135 @@ describe('scheda attiva e «Inizia»', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rendi attiva' }));
     expect((await screen.findByRole('alert')).textContent).toContain('No');
   });
+
+  // «Rendi attiva» legge prima l'obiettivo settimanale: se la scheda lo cambia chiede conferma, altrimenti attiva subito
+  describe('«Rendi attiva» e l\'obiettivo settimanale', () => {
+    const four = mk(2, { days: [day(201), day(202), day(203), day(204)] });
+    const RISE = 'L\'obiettivo settimanale passa da 3 a 4 allenamenti. Un cambio fatto da mercoledì a domenica vale dal lunedì successivo.';
+    const activateCalls = () => calls('activate_plan.php');
+    const open = async (goal, plan = four) => {
+      await mount([plan, mk(1)], { path: '/schede/2' });
+      handlers['user/read.php'] = goal;
+      handlers['activate_plan.php'] = () => json({ success: true });
+      fireEvent.click(screen.getByRole('button', { name: 'Rendi attiva' }));
+    };
+    const withGoal = (goal, over = {}) => () => json({ weekly_goal: null, weekly_goal_default: goal, ...over });
+
+    it('se l\'obiettivo cambia apre la conferma, senza attivare', async () => {
+      await open(withGoal(3));
+      const dialog = await screen.findByRole('dialog', { name: 'Obiettivo settimanale' });
+      expect(within(dialog).getByText(RISE)).toBeTruthy();
+      expect(within(dialog).getByRole('button', { name: 'Attiva' })).toBeTruthy();
+      expect(activateCalls()).toHaveLength(0);
+    });
+
+    it('se l\'obiettivo scende dice «da questa settimana»', async () => {
+      await open(withGoal(5));
+      const dialog = await screen.findByRole('dialog', { name: 'Obiettivo settimanale' });
+      expect(within(dialog).getByText('L\'obiettivo settimanale passa da 5 a 4 allenamenti, da questa settimana.')).toBeTruthy();
+    });
+
+    it('«Annulla» e la X chiudono senza attivare', async () => {
+      await open(withGoal(3));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annulla' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(screen.getByRole('button', { name: 'Rendi attiva' }));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Chiudi' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(activateCalls()).toHaveLength(0);
+    });
+
+    it('«Attiva» attiva la scheda e il messaggio dice l\'obiettivo che vale ora', async () => {
+      await open(withGoal(3));
+      const dialog = await screen.findByRole('dialog');
+      handlers['user/read.php'] = withGoal(4);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Attiva' }));
+      await waitFor(() => expect(activateCalls()).toHaveLength(1));
+      expect(JSON.parse(activateCalls()[0][1].body)).toEqual({ plan_id: 2 });
+      expect(await screen.findByText('Scheda attivata. Obiettivo settimanale: 4 allenamenti.')).toBeTruthy();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('con la salita rimandata al lunedì il messaggio dice da quando vale', async () => {
+      await open(withGoal(3));
+      const dialog = await screen.findByRole('dialog');
+      handlers['user/read.php'] = withGoal(3, { weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Attiva' }));
+      expect(await screen.findByText('Scheda attivata. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.')).toBeTruthy();
+    });
+
+    it.each([
+      ['l\'obiettivo è già quello della scheda', withGoal(4)],
+      ['la salita già rimandata porta a quello della scheda', withGoal(3, { weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } })],
+      ['l\'obiettivo è scelto', () => json({ weekly_goal: 5, weekly_goal_default: 3 })],
+      ['l\'utente non ha l\'obiettivo automatico (server vecchio)', () => json({ weekly_goal: null })],
+    ])('%s: attiva subito, senza finestra, con il messaggio di sempre', async (_name, goal) => {
+      await open(goal);
+      await waitFor(() => expect(activateCalls()).toHaveLength(1));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(await screen.findByText('Scheda attivata con successo')).toBeTruthy();
+    });
+
+    it('se la lettura dell\'utente cade attiva subito, senza finestra e senza errori', async () => {
+      await open(() => Promise.reject(new TypeError('Failed to fetch')));
+      await waitFor(() => expect(activateCalls()).toHaveLength(1));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(await screen.findByText('Scheda attivata con successo')).toBeTruthy();
+    });
+
+    it('se il server rifiuta la finestra resta aperta e l\'errore si legge dentro', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      await open(withGoal(3));
+      handlers['activate_plan.php'] = () => json({ success: false, message: 'Scheda non trovata.' }, 404);
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Attiva' }));
+      await expectErrorInside('Scheda non trovata.');
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(within(dialog).getByRole('button', { name: 'Attiva' }).disabled).toBe(false);
+    });
+
+    it('due tocchi veloci su «Rendi attiva» fanno una lettura e una sola richiesta', async () => {
+      await mount([four, mk(1)], { path: '/schede/2' });
+      handlers['user/read.php'] = withGoal(4);
+      handlers['activate_plan.php'] = () => json({ success: true });
+      const reads = calls('user/read.php').length;
+      const button = screen.getByRole('button', { name: 'Rendi attiva' });
+      fireEvent.click(button);
+      fireEvent.click(button);
+      await waitFor(() => expect(activateCalls()).toHaveLength(1));
+      await act(async () => {});
+      expect(activateCalls()).toHaveLength(1);
+      expect(calls('user/read.php').length - reads).toBeLessThanOrEqual(2);
+    });
+
+    it('il pulsante è occupato mentre si legge l\'obiettivo', async () => {
+      await mount([four, mk(1)], { path: '/schede/2' });
+      let release;
+      handlers['user/read.php'] = () => new Promise((resolve) => { release = () => resolve(withGoal(3)()); });
+      fireEvent.click(screen.getByRole('button', { name: 'Rendi attiva' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Rendi attiva' }).getAttribute('aria-busy')).toBe('true'));
+      await act(async () => { release(); });
+      expect(await screen.findByRole('dialog')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Rendi attiva', hidden: true }).hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('in inglese la finestra e il messaggio sono tradotti', async () => {
+      await i18n.changeLanguage('en');
+      try {
+        await mount([four, mk(1)], { path: '/schede/2' });
+        handlers['user/read.php'] = withGoal(3);
+        handlers['activate_plan.php'] = () => json({ success: true });
+        fireEvent.click(screen.getByRole('button', { name: 'Make active' }));
+        const dialog = await screen.findByRole('dialog', { name: 'Weekly goal' });
+        expect(within(dialog).getByText('The weekly goal goes from 3 to 4 workouts. A change made from Wednesday to Sunday applies from the following Monday.')).toBeTruthy();
+        handlers['user/read.php'] = withGoal(4);
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Activate' }));
+        expect(await screen.findByText('Plan activated. Weekly goal: 4 workouts.')).toBeTruthy();
+      } finally {
+        await i18n.changeLanguage('it');
+      }
+    });
+  });
 });
 
 describe('allineamento in modifica', () => {
@@ -1001,7 +1130,7 @@ describe('aggiungi giorno', () => {
     it('con l\'obiettivo automatico che cambierebbe chiede cosa fare, senza mandare niente', async () => {
       await open([plan], automatic(2));
       const dialog = await screen.findByRole('dialog', { name: 'Obiettivo settimanale' });
-      expect(within(dialog).getByText('L\'obiettivo settimanale segue la scheda: da 2 a 3 allenamenti.')).toBeTruthy();
+      expect(within(dialog).getByText('L\'obiettivo settimanale segue la scheda: da 2 a 3 allenamenti. Un cambio fatto da mercoledì a domenica vale dal lunedì successivo.')).toBeTruthy();
       expect(within(dialog).getByRole('button', { name: 'Aggiungi e porta a 3' })).toBeTruthy();
       expect(within(dialog).getByRole('button', { name: 'Aggiungi e resta a 2' })).toBeTruthy();
       expect(postCount()).toBe(0);
@@ -1011,6 +1140,7 @@ describe('aggiungi giorno', () => {
       await open([plan], automatic(2));
       handlers['create_days.php'] = created(103, 'Giorno 3', 3, 3);
       const dialog = await screen.findByRole('dialog');
+      handlers['user/read.php'] = automatic(3);
       fireEvent.click(within(dialog).getByRole('button', { name: 'Aggiungi e porta a 3' }));
       await waitFor(() => expect(postCount()).toBe(1));
       expect(body()).toEqual({ plan_id: 1, days: [{ name: 'Giorno 3' }] });
@@ -1072,6 +1202,7 @@ describe('aggiungi giorno', () => {
       await answer();
       const dialog = await screen.findByRole('dialog', { name: 'Obiettivo settimanale' });
       expect(postCount()).toBe(0);
+      handlers['user/read.php'] = automatic(3);
       fireEvent.click(within(dialog).getByRole('button', { name: answerName }));
       await waitFor(() => expect(postCount()).toBe(1));
       expect(body()).toEqual(expectedBody);
@@ -1305,12 +1436,12 @@ describe('aggiungi giorno', () => {
 
     it('con l\'obiettivo automatico dice che passa da 3 a 2 allenamenti', async () => {
       const dialog = await openDelete([threeDays], automatic(3));
-      expect(within(dialog).getByText('L\'obiettivo settimanale passa da 3 a 2 allenamenti.')).toBeTruthy();
+      expect(within(dialog).getByText('L\'obiettivo settimanale passa da 3 a 2 allenamenti, da questa settimana.')).toBeTruthy();
     });
 
     it('da 2 giorni a 1 dice «1 allenamento»', async () => {
       const dialog = await openDelete([mk(1)], automatic(2));
-      expect(within(dialog).getByText('L\'obiettivo settimanale passa da 2 a 1 allenamento.')).toBeTruthy();
+      expect(within(dialog).getByText('L\'obiettivo settimanale passa da 2 a 1 allenamento, da questa settimana.')).toBeTruthy();
     });
 
     it('con un obiettivo scelto non ne parla', async () => {
@@ -1357,7 +1488,7 @@ describe('aggiungi giorno', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
       fireEvent.click(screen.getByRole('button', { name: 'Add day' }));
       const dialog = await screen.findByRole('dialog', { name: 'Weekly goal' });
-      expect(within(dialog).getByText('The weekly goal follows your plan: from 2 to 3 workouts.')).toBeTruthy();
+      expect(within(dialog).getByText('The weekly goal follows your plan: from 2 to 3 workouts. A change made from Wednesday to Sunday applies from the following Monday.')).toBeTruthy();
       expect(within(dialog).getByRole('button', { name: 'Add and raise to 3' })).toBeTruthy();
       expect(within(dialog).getByRole('button', { name: 'Add and stay at 2' })).toBeTruthy();
     } finally {
@@ -1591,7 +1722,8 @@ describe('rinomina giorno', () => {
 
 describe('elimina scheda', () => {
   const CRONOLOGIA = 'Gli allenamenti già fatti restano nella cronologia.';
-  const obiettivo = (n) => `L'obiettivo della settimana tornerà a quello predefinito (${n} allenamenti).`;
+  const RISE = 'L\'obiettivo settimanale passa da 1 a 3 allenamenti. Un cambio fatto da mercoledì a domenica vale dal lunedì successivo.';
+  const DROP = 'L\'obiettivo settimanale passa da 5 a 3 allenamenti, da questa settimana.';
   const inactive = { ...forza, is_active: 0 };
   const apri = async (records, goal, path = '/schede/1') => {
     await mount(records, { path });
@@ -1606,21 +1738,36 @@ describe('elimina scheda', () => {
     expect(within(dialog).getByText(CRONOLOGIA)).toBeTruthy();
   });
 
-  it('con la scheda attiva e nessun obiettivo scelto avvisa che l\'obiettivo torna a quello senza scheda, col numero del server', async () => {
-    const dialog = await apri([forza], () => json({ weekly_goal: null, weekly_goal_default: 1, weekly_goal_without_plan: 4 }));
-    expect(await within(dialog).findByText(obiettivo(4))).toBeTruthy();
+  it('con la scheda attiva che porta l\'obiettivo a 3 e nessun obiettivo scelto: se scende dice «da questa settimana»', async () => {
+    const dialog = await apri([forza], () => json({ weekly_goal: null, weekly_goal_default: 5 }));
+    expect(await within(dialog).findByText(DROP)).toBeTruthy();
+  });
+
+  it('se sale (scheda da 1 o 2 giorni) dice la regola del lunedì, non «da questa settimana»', async () => {
+    const dialog = await apri([forza], () => json({ weekly_goal: null, weekly_goal_default: 1 }));
+    expect(await within(dialog).findByText(RISE)).toBeTruthy();
+    expect(within(dialog).queryByText(/da questa settimana/)).toBeNull();
+  });
+
+  it('nella settimana di una salita rimandata (in vigore 3, da lunedì 4) l\'eliminazione la annulla: nessuna riga', async () => {
+    const dialog = await apri([forza], () => json({ weekly_goal: null, weekly_goal_default: 3, weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } }));
+    await within(dialog).findByText(CRONOLOGIA);
+    await act(async () => {});
+    expect(within(dialog).queryByText(/L'obiettivo settimanale passa/)).toBeNull();
   });
 
   it('se l\'utente ha scelto un obiettivo non ne parla', async () => {
-    const dialog = await apri([forza], () => json({ weekly_goal: 2, weekly_goal_default: 1, weekly_goal_without_plan: 3 }));
+    const dialog = await apri([forza], () => json({ weekly_goal: 2, weekly_goal_default: 1 }));
     await within(dialog).findByText(CRONOLOGIA);
-    expect(within(dialog).queryByText(obiettivo(3))).toBeNull();
+    await act(async () => {});
+    expect(within(dialog).queryByText(/L'obiettivo settimanale passa/)).toBeNull();
   });
 
-  it('se l\'obiettivo predefinito è già quello senza scheda non c\'è nulla da avvisare', async () => {
-    const dialog = await apri([forza], () => json({ weekly_goal: null, weekly_goal_default: 5, weekly_goal_without_plan: 5 }));
+  it('se l\'obiettivo è già quello senza scheda (3) non c\'è nulla da avvisare', async () => {
+    const dialog = await apri([forza], () => json({ weekly_goal: null, weekly_goal_default: 3 }));
     await within(dialog).findByText(CRONOLOGIA);
-    expect(within(dialog).queryByText(obiettivo(5))).toBeNull();
+    await act(async () => {});
+    expect(within(dialog).queryByText(/L'obiettivo settimanale passa/)).toBeNull();
   });
 
   it('con una scheda non attiva non ne parla e non chiede l\'obiettivo al server', async () => {
@@ -1636,14 +1783,14 @@ describe('elimina scheda', () => {
   it('la risposta tardiva arrivata dopo la conferma non rimette l\'avviso nel dialogo che si sta chiudendo', async () => {
     let rispondi;
     await mount([forza]);
-    handlers['user/read.php'] = () => new Promise((resolve) => { rispondi = () => resolve(json({ weekly_goal: null, weekly_goal_default: 1, weekly_goal_without_plan: 3 })); });
+    handlers['user/read.php'] = () => new Promise((resolve) => { rispondi = () => resolve(json({ weekly_goal: null, weekly_goal_default: 1 })); });
     startEdit();
     fireEvent.click(screen.getByRole('button', { name: 'Elimina scheda' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Elimina' }));
     await waitFor(() => expect(calls('delete_plan.php')).toHaveLength(1));
     await act(async () => { rispondi(); });
-    expect(screen.queryByText(obiettivo(3))).toBeNull();
+    expect(screen.queryByText(RISE)).toBeNull();
   });
 
   it('eliminata la scheda si torna all\'elenco', async () => {

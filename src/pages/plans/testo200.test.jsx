@@ -11,6 +11,7 @@ import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
 import AddDayGoalDialog from './AddDayGoalDialog';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
+import ActivatePlanGoalDialog from './ActivatePlanGoalDialog';
 import EditExerciseDialog from './EditExerciseDialog';
 import ConfirmDialog from '../../components/ConfirmDialog';
 
@@ -28,6 +29,7 @@ describe('finestre delle schede: testo al 200%', () => {
     ['obiettivo prima di aggiungere un giorno', true, <AddDayGoalDialog open choice={{ from: 3, to: 4 }} onClose={noop} onAdd={vi.fn()} />],
     ['elimina scheda', true, <DeletePlanDialog open plan={plan} onClose={noop} onDelete={vi.fn()} readGoalAfterDelete={async () => null} />],
     ['elimina giorno', true, <DeleteDayDialog day={{ id: 2, name: 'Giorno A' }} features={['focus_session_edit']} onClose={noop} onDelete={vi.fn()} />],
+    ['attiva scheda con l\'obiettivo che cambia', true, <ActivatePlanGoalDialog open change={{ from: 3, to: 4, rises: true }} onClose={noop} onActivate={vi.fn()} />],
     ['elimina esercizio', true, <DeleteExerciseDialog open target={{ dayId: 1, exercise }} onClose={noop} onDelete={vi.fn()} />],
   ])('%s: il testo si spezza e i pulsanti vanno a capo', (_name, shrink, element) => {
     render(<ThemeModeProvider>{element}</ThemeModeProvider>);

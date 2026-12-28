@@ -11,6 +11,7 @@ import EditExerciseDialog from './EditExerciseDialog';
 import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
+import ActivatePlanGoalDialog from './ActivatePlanGoalDialog';
 
 const noop = () => {};
 const plan = { id: 1, name: 'Forza', description: 'Cinque per cinque', is_active: 0 };
@@ -29,6 +30,7 @@ const CASES = [
   ['elimina scheda', (onClose) => <DeletePlanDialog open plan={plan} onClose={onClose} onDelete={vi.fn()} readGoalAfterDelete={async () => null} />, ['Annulla', 'Elimina']],
   ['elimina giorno', (onClose) => <DeleteDayDialog day={day} features={['focus_session_edit']} onClose={onClose} onDelete={vi.fn()} />, ['Annulla', 'Elimina']],
   ['elimina esercizio', (onClose) => <DeleteExerciseDialog open target={target} onClose={onClose} onDelete={vi.fn()} />, ['Annulla', 'Elimina']],
+  ['attiva scheda', (onClose) => <ActivatePlanGoalDialog open change={{ from: 3, to: 4, rises: true }} onClose={onClose} onActivate={vi.fn()} />, ['Annulla', 'Attiva']],
 ];
 
 describe.each(CASES)('%s', (_name, finestra, footer) => {
@@ -57,6 +59,7 @@ const BLOCKED = [
   ['elimina scheda', (onClose, request) => <DeletePlanDialog open plan={plan} onClose={onClose} onDelete={request} readGoalAfterDelete={async () => null} />, 'Elimina'],
   ['elimina giorno', (onClose, request) => <DeleteDayDialog day={day} features={['focus_session_edit']} onClose={onClose} onDelete={request} />, 'Elimina'],
   ['elimina esercizio', (onClose, request) => <DeleteExerciseDialog open target={target} onClose={onClose} onDelete={request} />, 'Elimina'],
+  ['attiva scheda', (onClose, request) => <ActivatePlanGoalDialog open change={{ from: 3, to: 4, rises: true }} onClose={onClose} onActivate={request} />, 'Attiva'],
 ];
 
 // Prepara l'invio (`prepare`), avvia la richiesta e aspetta che «Annulla» si spenga; `end()` la fa rispondere

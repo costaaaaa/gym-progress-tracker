@@ -27,7 +27,7 @@ describe('AddDayGoalDialog', () => {
   it('ha il titolo, il testo con i due numeri e le due risposte; la X sta in testata', () => {
     show();
     expect(screen.getByRole('dialog', { name: 'Obiettivo settimanale' })).toBeTruthy();
-    expect(screen.getByText('L\'obiettivo settimanale segue la scheda: da 3 a 4 allenamenti.')).toBeTruthy();
+    expect(screen.getByText('L\'obiettivo settimanale segue la scheda: da 3 a 4 allenamenti. Un cambio fatto da mercoledì a domenica vale dal lunedì successivo.')).toBeTruthy();
     expectXInHeader(dialog(), [RAISE, KEEP]);
   });
 
@@ -74,7 +74,7 @@ describe('AddDayGoalDialog', () => {
     it('senza errore la regione c\'è, dentro la finestra, sotto il testo della scelta, ed è vuota', () => {
       show();
       expect(region().textContent).toBe('');
-      const text = screen.getByText('L\'obiettivo settimanale segue la scheda: da 3 a 4 allenamenti.');
+      const text = screen.getByText('L\'obiettivo settimanale segue la scheda: da 3 a 4 allenamenti. Un cambio fatto da mercoledì a domenica vale dal lunedì successivo.');
       expect(text.compareDocumentPosition(region()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 

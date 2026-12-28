@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import usePlans from './usePlans';
 import { json, notJson } from '../../test/dom';
+import { setBrowserTimeZone } from '../../test/timeZone';
 
 const day = { id: 11, exercises: [{ id: 101 }, { id: 102 }, { id: 103 }] };
 const callsTo = (part) => fetch.mock.calls.filter(([url]) => String(url).includes(part));
@@ -435,13 +436,13 @@ describe('createPlan', () => {
     });
   });
 
-  it('restituisce l\'id della scheda creata e rilegge le schede', async () => {
-    vi.stubGlobal('fetch', answer(() => json({ plan: { id: 9 }, days: [] }, 201)));
+  it('restituisce l\'id della scheda creata (senza avviso sull\'obiettivo se non è nata attiva) e rilegge le schede', async () => {
+    vi.stubGlobal('fetch', answer(() => json({ plan: { id: 9, is_active: 0 }, days: [] }, 201)));
     const { result } = await mounted();
     const reads = callsTo('read_plans.php').length;
-    let id;
-    await act(async () => { id = await result.current.createPlan({ name: 'A', description: '' }, 2); });
-    expect(id).toBe(9);
+    let created;
+    await act(async () => { created = await result.current.createPlan({ name: 'A', description: '' }, 2); });
+    expect(created).toEqual({ id: 9, notice: null });
     expect(callsTo('read_plans.php')).toHaveLength(reads + 1);
   });
 
@@ -495,6 +496,187 @@ describe('createPlan', () => {
     await act(async () => { await result.current.createPlan({ name: 'A', description: '' }, 2, onError); });
     expect(onError).not.toHaveBeenCalled();
     expect(result.current.snackbar.open).toBe(false);
+  });
+});
+
+// Dopo un'azione che cambia l'obiettivo automatico l'avviso rilegge l'utente e dice l'obiettivo in vigore, o da quale lunedì vale
+const GOAL_TIME_ZONES = ['UTC', 'Europe/Rome', 'America/Los_Angeles', 'Asia/Tokyo'];
+
+describe('createPlan: l\'obiettivo settimanale nell\'avviso', () => {
+  const user = (over) => () => Promise.resolve(json({ weekly_goal: null, weekly_goal_default: 3, ...over }));
+  const LATER = { weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } };
+  const bornActive = () => json({ plan: { id: 9, is_active: 1 } }, 201);
+  // Dopo il montaggio: la n-esima lettura di user/read.php risponde `reads[n]` (la prima è quella di prima, la seconda quella di dopo)
+  const world = async ({ reads, create = bornActive }) => {
+    const hook = await mounted();
+    let n = 0;
+    fetch.mockImplementation((url) => {
+      const target = String(url);
+      if (target.includes('create_plan.php')) return Promise.resolve(create());
+      if (target.includes('user/read.php')) return reads[Math.min(n++, reads.length - 1)]();
+      return Promise.resolve(json({ records: [] }));
+    });
+    return hook;
+  };
+  const create = async (hook) => {
+    let created;
+    await act(async () => { created = await hook.result.current.createPlan({ name: 'A', description: '' }, 4); });
+    return created;
+  };
+
+  it('nata attiva e con l\'obiettivo in vigore cambiato (Lunedì o martedì): «Scheda creata.» e l\'obiettivo', async () => {
+    const hook = await world({ reads: [user(), user({ weekly_goal_default: 4 })] });
+    expect(await create(hook)).toEqual({ id: 9, notice: 'Scheda creata. Obiettivo settimanale: 4 allenamenti.' });
+  });
+
+  it('nata attiva con la salita rimandata al lunedì: l\'avviso dice da quando vale', async () => {
+    const hook = await world({ reads: [user(), user(LATER)] });
+    expect(await create(hook)).toEqual({ id: 9, notice: 'Scheda creata. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.' });
+  });
+
+  it.each(GOAL_TIME_ZONES)('la data è «04/01» anche con il fuso del browser %s', async (zone) => {
+    setBrowserTimeZone(zone);
+    const hook = await world({ reads: [user(), user(LATER)] });
+    expect((await create(hook)).notice).toBe('Scheda creata. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.');
+  });
+
+  it('l\'obiettivo dopo è lo stesso di prima: nessun avviso sull\'obiettivo', async () => {
+    const hook = await world({ reads: [user(), user()] });
+    expect(await create(hook)).toEqual({ id: 9, notice: null });
+  });
+
+  it('la salita già rimandata prima e la stessa dopo: nessun avviso sull\'obiettivo', async () => {
+    const hook = await world({ reads: [user(LATER), user(LATER)] });
+    expect((await create(hook)).notice).toBeNull();
+  });
+
+  it('con un obiettivo scelto: nessun avviso sull\'obiettivo', async () => {
+    const hook = await world({ reads: [user({ weekly_goal: 5 }), user({ weekly_goal: 5, weekly_goal_default: 4 })] });
+    expect((await create(hook)).notice).toBeNull();
+  });
+
+  it('non nata attiva (ce n\'era già una): nessun avviso e nessuna rilettura dopo', async () => {
+    const hook = await world({ reads: [user(), user({ weekly_goal_default: 4 })], create: () => json({ plan: { id: 9, is_active: 0 } }, 201) });
+    const reads = callsTo('user/read.php').length;
+    expect(await create(hook)).toEqual({ id: 9, notice: null });
+    expect(callsTo('user/read.php')).toHaveLength(reads + 1);
+  });
+
+  it('la rilettura di dopo cade: la scheda è creata e l\'avviso non dice l\'obiettivo', async () => {
+    const hook = await world({ reads: [user(), () => Promise.reject(new TypeError('Failed to fetch'))] });
+    expect(await create(hook)).toEqual({ id: 9, notice: null });
+    expect(hook.result.current.snackbar.open).toBe(false);
+  });
+
+  it('la lettura di prima cade: la scheda si crea lo stesso, una sola volta, senza avvisi', async () => {
+    const hook = await world({ reads: [() => Promise.reject(new TypeError('Failed to fetch')), user({ weekly_goal_default: 4 })] });
+    expect(await create(hook)).toEqual({ id: 9, notice: null });
+    expect(callsTo('create_plan.php')).toHaveLength(1);
+    expect(hook.result.current.snackbar.open).toBe(false);
+  });
+
+  it('la lettura di prima non risponde: la richiesta di creazione parte lo stesso e non aspetta', async () => {
+    const hook = await world({ reads: [() => new Promise(() => {}), user({ weekly_goal_default: 4 })] });
+    expect(await create(hook)).toEqual({ id: 9, notice: null });
+    expect(callsTo('create_plan.php')).toHaveLength(1);
+  });
+
+  it('la lettura di prima parte insieme alla richiesta di creazione, non dopo', async () => {
+    const hook = await world({ reads: [user(), user({ weekly_goal_default: 4 })] });
+    await create(hook);
+    const order = fetch.mock.calls.map(([url]) => String(url)).filter((u) => u.includes('create_plan.php') || u.includes('user/read.php'));
+    expect(order.slice(-3).map((u) => (u.includes('create_plan.php') ? 'crea' : 'utente'))).toEqual(['utente', 'crea', 'utente']);
+  });
+
+  it('se la creazione fallisce non si rilegge niente dopo e il risultato è null', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const hook = await world({ reads: [user(), user({ weekly_goal_default: 4 })], create: () => json({ message: 'No' }, 409) });
+    expect(await create(hook)).toBeNull();
+    expect(callsTo('user/read.php')).toHaveLength(2);
+  });
+});
+
+describe('activatePlan: l\'obiettivo settimanale nell\'avviso', () => {
+  const user = (over) => () => Promise.resolve(json({ weekly_goal: null, weekly_goal_default: 3, ...over }));
+  const LATER = { weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } };
+  const world = async ({ read, activate = () => json({ success: true }) }) => {
+    const hook = await mounted();
+    fetch.mockImplementation((url) => {
+      const target = String(url);
+      if (target.includes('activate_plan.php')) return Promise.resolve(activate());
+      if (target.includes('user/read.php')) return read();
+      return Promise.resolve(json({ records: [] }));
+    });
+    return hook;
+  };
+  const activate = async (hook, options) => {
+    let ok;
+    await act(async () => { ok = await hook.result.current.activatePlan(7, options); });
+    return ok;
+  };
+  const message = (hook) => hook.result.current.snackbar.message;
+
+  it('senza showGoal: «Scheda attivata con successo» e nessuna lettura dell\'utente', async () => {
+    const hook = await world({ read: user({ weekly_goal_default: 4 }) });
+    const reads = callsTo('user/read.php').length;
+    expect(await activate(hook)).toBe(true);
+    expect(message(hook)).toBe('Scheda attivata con successo');
+    expect(callsTo('user/read.php')).toHaveLength(reads);
+  });
+
+  it('con showGoal rilegge l\'utente dopo la risposta e dice l\'obiettivo in vigore, con il plurale', async () => {
+    const hook = await world({ read: user({ weekly_goal_default: 4 }) });
+    expect(await activate(hook, { showGoal: true })).toBe(true);
+    expect(message(hook)).toBe('Scheda attivata. Obiettivo settimanale: 4 allenamenti.');
+    expect(hook.result.current.snackbar).toMatchObject({ open: true, severity: 'success' });
+    const order = fetch.mock.calls.map(([url]) => String(url)).filter((u) => u.includes('activate_plan.php') || u.includes('user/read.php'));
+    expect(order.at(-2)).toContain('activate_plan.php');
+    expect(order.at(-1)).toContain('user/read.php');
+  });
+
+  it('un solo allenamento: singolare', async () => {
+    const hook = await world({ read: user({ weekly_goal_default: 1 }) });
+    await activate(hook, { showGoal: true });
+    expect(message(hook)).toBe('Scheda attivata. Obiettivo settimanale: 1 allenamento.');
+  });
+
+  it('con la salita rimandata al lunedì dice da quando vale', async () => {
+    const hook = await world({ read: user(LATER) });
+    await activate(hook, { showGoal: true });
+    expect(message(hook)).toBe('Scheda attivata. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.');
+  });
+
+  it.each(GOAL_TIME_ZONES)('la data è «04/01» anche con il fuso del browser %s', async (zone) => {
+    setBrowserTimeZone(zone);
+    const hook = await world({ read: user(LATER) });
+    await activate(hook, { showGoal: true });
+    expect(message(hook)).toBe('Scheda attivata. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.');
+  });
+
+  it.each([
+    ['la rilettura cade', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['la risposta non è JSON', () => Promise.resolve(notJson())],
+    ['obiettivo scelto in vigore', user({ weekly_goal: 5 })],
+  ])('%s: l\'avviso resta quello di prima e la scheda è attivata', async (_name, read) => {
+    const hook = await world({ read });
+    expect(await activate(hook, { showGoal: true })).toBe(true);
+    expect(hook.result.current.snackbar).toMatchObject({ severity: 'success', message: 'Scheda attivata con successo' });
+  });
+
+  it('con onError il rifiuto del server va a onError, la notifica non si apre, false', async () => {
+    const hook = await world({ read: user(), activate: () => json({ message: 'Scheda non trovata' }, 404) });
+    const onError = vi.fn();
+    const reads = callsTo('user/read.php').length;
+    expect(await activate(hook, { showGoal: true, onError })).toBe(false);
+    expect(onError).toHaveBeenCalledWith('Scheda non trovata');
+    expect(hook.result.current.snackbar.open).toBe(false);
+    expect(callsTo('user/read.php')).toHaveLength(reads);
+  });
+
+  it('senza onError il rifiuto del server esce nella notifica, come prima', async () => {
+    const hook = await world({ read: user(), activate: () => json({ message: 'Scheda non trovata' }, 404) });
+    expect(await activate(hook, { showGoal: true })).toBe(false);
+    expect(hook.result.current.snackbar).toMatchObject({ severity: 'error', message: 'Scheda non trovata' });
   });
 });
 
@@ -635,12 +817,13 @@ describe('addDay', () => {
   const bodyOf = ([, init]) => JSON.parse(init.body);
   const created = { id: '73', name: 'Giorno 4', day_order: '3' };
   // read_plans: `records` (cambia dopo l'aggiunta con `afterAdd`); create_days: `create`
-  const world = ({ create = () => json({ message: 'ok', days: [created], weekly_goal: 3 }, 201), afterAdd } = {}) => {
+  const world = ({ create = () => json({ message: 'ok', days: [created], weekly_goal: 3 }, 201), afterAdd, user = () => json({}) } = {}) => {
     let added = false;
     vi.stubGlobal('fetch', vi.fn((url) => {
       const target = String(url);
       if (target.includes('create_days.php')) { added = true; return Promise.resolve(create()); }
       if (target.includes('read_plans.php')) return afterAdd && added ? afterAdd() : Promise.resolve(json({ records: [plan] }));
+      if (target.includes('user/read.php')) return Promise.resolve(user());
       return Promise.resolve(json({}));
     }));
   };
@@ -685,14 +868,65 @@ describe('addDay', () => {
     expect(result.current.snackbar).toMatchObject({ open: true, severity: 'success', message: 'Giorno aggiunto.' });
   });
 
-  it('con showGoal l\'avviso dice l\'obiettivo della risposta, con il plurale', async () => {
-    world({ create: () => json({ message: 'ok', days: [created], weekly_goal: 4 }, 201) });
-    const { result } = await withPlans();
-    await act(async () => { await result.current.addDay(plan, { showGoal: true }); });
-    expect(result.current.snackbar.message).toBe('Giorno aggiunto. Obiettivo settimanale: 4 allenamenti.');
-    world({ create: () => json({ message: 'ok', days: [created], weekly_goal: 1 }, 201) });
-    await act(async () => { await result.current.addDay(plan, { showGoal: true }); });
-    expect(result.current.snackbar.message).toBe('Giorno aggiunto. Obiettivo settimanale: 1 allenamento.');
+  describe('l\'avviso con l\'obiettivo (showGoal)', () => {
+    const user = (over) => () => json({ weekly_goal: null, weekly_goal_default: 3, ...over });
+    const addWithGoal = async () => {
+      const { result } = await withPlans();
+      await act(async () => { await result.current.addDay(plan, { showGoal: true }); });
+      return result.current.snackbar.message;
+    };
+
+    it('«porta a»: rilegge l\'utente e dice l\'obiettivo in vigore, con il plurale', async () => {
+      world({ user: user({ weekly_goal_default: 4 }) });
+      expect(await addWithGoal()).toBe('Giorno aggiunto. Obiettivo settimanale: 4 allenamenti.');
+      world({ user: user({ weekly_goal_default: 1 }) });
+      expect(await addWithGoal()).toBe('Giorno aggiunto. Obiettivo settimanale: 1 allenamento.');
+    });
+
+    it('«porta a» da mercoledì: dice da quale lunedì vale l\'obiettivo nuovo, non quello in vigore', async () => {
+      world({ create: () => json({ message: 'ok', days: [created], weekly_goal: 3 }, 201), user: user({ weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } }) });
+      expect(await addWithGoal()).toBe('Giorno aggiunto. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.');
+    });
+
+    it('«porta a»: la rilettura parte dopo la risposta di create_days.php', async () => {
+      world({ user: user({ weekly_goal_default: 4 }) });
+      await addWithGoal();
+      const order = fetch.mock.calls.map(([url]) => String(url)).filter((u) => u.includes('create_days.php') || u.includes('user/read.php'));
+      expect(order.at(-2)).toContain('create_days.php');
+      expect(order.at(-1)).toContain('user/read.php');
+    });
+
+    it.each([
+      ['la rilettura cade', () => Promise.reject(new TypeError('Failed to fetch'))],
+      ['la risposta non è JSON', () => notJson()],
+      ['obiettivo scelto in vigore', user({ weekly_goal: 5 })],
+    ])('«porta a», %s: l\'avviso resta «Giorno aggiunto.» e il giorno è a schermo', async (_name, answer) => {
+      world({ user: answer, afterAdd: () => new Promise(() => {}) });
+      const { result } = await withPlans();
+      let ok;
+      await act(async () => { ok = await result.current.addDay(plan, { showGoal: true }); });
+      expect(ok).toBe(true);
+      expect(result.current.snackbar).toMatchObject({ severity: 'success', message: 'Giorno aggiunto.' });
+      expect(result.current.workoutPlans[0].days.at(-1)).toMatchObject({ id: 73 });
+    });
+
+    it('«resta a»: come prima, l\'obiettivo della risposta e nessuna rilettura dell\'utente', async () => {
+      world({ create: () => json({ message: 'ok', days: [created], weekly_goal: 2 }, 201), user: user({ weekly_goal_default: 4 }) });
+      const { result } = await withPlans();
+      const reads = callsTo('user/read.php').length;
+      await act(async () => { await result.current.addDay(plan, { keepGoal: true, showGoal: true }); });
+      expect(result.current.snackbar.message).toBe('Giorno aggiunto. Obiettivo settimanale: 2 allenamenti.');
+      expect(callsTo('user/read.php')).toHaveLength(reads);
+    });
+
+    it('senza showGoal: «Giorno aggiunto.» e nessuna rilettura dell\'utente', async () => {
+      world({ user: user({ weekly_goal_default: 4 }) });
+      const { result } = await withPlans();
+      const reads = callsTo('user/read.php').length;
+      await act(async () => { await result.current.addDay(plan); });
+      expect(result.current.snackbar.message).toBe('Giorno aggiunto.');
+      expect(callsTo('user/read.php')).toHaveLength(reads);
+    });
   });
 
   it('la rilettura silenziosa parte dopo l\'aggiunta e il suo stato sostituisce quello locale', async () => {
@@ -1236,82 +1470,185 @@ describe('moveDay', () => {
   });
 });
 
-describe('readGoalBeforeAddDay e readGoalBeforeDeleteDay', () => {
+describe('l\'obiettivo settimanale prima di un\'azione', () => {
   const user = (over) => ({ weekly_goal: null, weekly_goal_default: 3, weekly_goal_without_plan: 3, ...over });
   const readWith = (answer) => vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(
     String(url).includes('user/read.php') ? answer() : json({ records: [] }),
   )));
+  const rise = (from, to) => ({ from, to, rises: true });
+  const drop = (from, to) => ({ from, to, rises: false });
 
-  it('obiettivo automatico uguale ai giorni (3): aggiungendo passa da 3 a 4', async () => {
-    readWith(() => json(user()));
-    const { result } = await mounted();
-    await expect(result.current.readGoalBeforeAddDay(3)).resolves.toEqual({ from: 3, to: 4 });
+  describe('readGoalBeforeAddDay(giorni della scheda)', () => {
+    it('obiettivo automatico uguale ai giorni (3): aggiungendo sale da 3 a 4', async () => {
+      readWith(() => json(user()));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeAddDay(3)).resolves.toEqual(rise(3, 4));
+    });
+
+    it('obiettivo scelto dall\'utente: nessuna scelta', async () => {
+      readWith(() => json(user({ weekly_goal: 5 })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeAddDay(3)).resolves.toBeNull();
+    });
+
+    it('con una salita già rimandata (in vigore 3, da lunedì 4) e un altro giorno sulla scheda da 4: sale da 3 a 5, da quello in vigore', async () => {
+      readWith(() => json(user({ weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeAddDay(4)).resolves.toEqual(rise(3, 5));
+    });
+
+    it('server vecchio (nessun campo del cambio rimandato): come senza salita rimandata', async () => {
+      readWith(() => json({ weekly_goal: null, weekly_goal_default: 3 }));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeAddDay(3)).resolves.toEqual(rise(3, 4));
+    });
+
+    it('con 7 giorni o più non serve nemmeno leggere: nessuna scelta', async () => {
+      readWith(() => json(user({ weekly_goal_default: 7 })));
+      const { result } = await mounted();
+      const reads = callsTo('user/read.php').length;
+      await expect(result.current.readGoalBeforeAddDay(7)).resolves.toBeNull();
+      await expect(result.current.readGoalBeforeAddDay(9)).resolves.toBeNull();
+      expect(callsTo('user/read.php')).toHaveLength(reads);
+    });
+
+    it('lettura che rigetta: avviso di rete, undefined', async () => {
+      const hook = await mounted();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      readWith(() => Promise.reject(new TypeError('Failed to fetch')));
+      let outcome = 'non chiamata';
+      await act(async () => { outcome = await hook.result.current.readGoalBeforeAddDay(3); });
+      expect(outcome).toBeUndefined();
+      expect(hook.result.current.snackbar).toMatchObject({ severity: 'error', message: 'Connessione non riuscita. Riprova.' });
+    });
+
+    it.each([
+      ['la lettura arriva', (settle) => settle.resolve(json(user()))],
+      ['la lettura cade', (settle) => settle.reject(new TypeError('Failed to fetch'))],
+    ])('hook smontato mentre l\'obiettivo si legge, poi %s: undefined (non si aggiunge niente), nessun errore in console', async (_name, finish) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const hook = await mounted();
+      const settle = {};
+      vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve, reject) => { settle.resolve = resolve; settle.reject = reject; })));
+      const read = hook.result.current.readGoalBeforeAddDay(3);
+      hook.unmount();
+      finish(settle);
+      await expect(read).resolves.toBeUndefined();
+      expect(consoleError).not.toHaveBeenCalled();
+    });
   });
 
-  it.each([
-    ['obiettivo scelto dall\'utente', user({ weekly_goal: 5 }), 3],
-    ['obiettivo automatico diverso dai giorni (la scheda non è quella dell\'obiettivo)', user({ weekly_goal_default: 5 }), 3],
-  ])('%s: nessuna scelta', async (_name, answer, days) => {
-    readWith(() => json(answer));
-    const { result } = await mounted();
-    await expect(result.current.readGoalBeforeAddDay(days)).resolves.toBeNull();
+  describe('readGoalBeforeDeleteDay(giorni della scheda)', () => {
+    it('con l\'obiettivo automatico uguale ai giorni (4) scende da 4 a 3', async () => {
+      readWith(() => json(user({ weekly_goal_default: 4 })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeDeleteDay(4)).resolves.toEqual(drop(4, 3));
+    });
+
+    it('nella settimana di una salita rimandata (in vigore 3, da lunedì 5) e un giorno tolto dalla scheda da 5: resta una salita, da 3 a 4', async () => {
+      readWith(() => json(user({ weekly_goal_default_pending: { goal: 5, from: '2027-01-04' } })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeDeleteDay(5)).resolves.toEqual(rise(3, 4));
+    });
+
+    it('la salita rimandata si annulla (in vigore 3, da lunedì 4, scheda da 4 senza un giorno): nessuna riga', async () => {
+      readWith(() => json(user({ weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeDeleteDay(4)).resolves.toBeNull();
+    });
+
+    it.each([
+      ['obiettivo scelto', user({ weekly_goal: 5, weekly_goal_default: 4 }), 4],
+      ['più di 7 giorni: l\'obiettivo resta 7', user({ weekly_goal_default: 7 }), 8],
+    ])('eliminando: %s: nessuna riga', async (_name, answer, days) => {
+      readWith(() => json(answer));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeDeleteDay(days)).resolves.toBeNull();
+    });
+
+    it('con più di 7 giorni non legge niente', async () => {
+      readWith(() => json(user({ weekly_goal_default: 7 })));
+      const { result } = await mounted();
+      const reads = callsTo('user/read.php').length;
+      await result.current.readGoalBeforeDeleteDay(8);
+      expect(callsTo('user/read.php')).toHaveLength(reads);
+    });
+
+    it('eliminando, lettura che rigetta: nessuna riga e nessun avviso', async () => {
+      const hook = await mounted();
+      readWith(() => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(hook.result.current.readGoalBeforeDeleteDay(4)).resolves.toBeNull();
+      expect(hook.result.current.snackbar.open).toBe(false);
+    });
   });
 
-  it('con 7 giorni o più non serve nemmeno leggere: nessuna scelta', async () => {
-    readWith(() => json(user({ weekly_goal_default: 7 })));
-    const { result } = await mounted();
-    const reads = callsTo('user/read.php').length;
-    await expect(result.current.readGoalBeforeAddDay(7)).resolves.toBeNull();
-    await expect(result.current.readGoalBeforeAddDay(9)).resolves.toBeNull();
-    expect(callsTo('user/read.php')).toHaveLength(reads);
+  describe('readGoalAfterDelete(): senza scheda attiva l\'obiettivo vale 3', () => {
+    it('da 5 scende a 3', async () => {
+      readWith(() => json(user({ weekly_goal_default: 5 })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalAfterDelete()).resolves.toEqual(drop(5, 3));
+    });
+
+    it('da 1 o 2 sale a 3 (da mercoledì vale dal lunedì)', async () => {
+      readWith(() => json(user({ weekly_goal_default: 1 })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalAfterDelete()).resolves.toEqual(rise(1, 3));
+    });
+
+    it.each([
+      ['già 3', user()],
+      ['obiettivo scelto', user({ weekly_goal: 2, weekly_goal_default: 1 })],
+      ['una salita rimandata che si annulla (in vigore 3, da lunedì 4)', user({ weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } })],
+    ])('%s: nessuna riga', async (_name, answer) => {
+      readWith(() => json(answer));
+      const { result } = await mounted();
+      await expect(result.current.readGoalAfterDelete()).resolves.toBeNull();
+    });
+
+    it('lettura che rigetta: nessuna riga e nessun avviso', async () => {
+      const hook = await mounted();
+      readWith(() => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(hook.result.current.readGoalAfterDelete()).resolves.toBeNull();
+      expect(hook.result.current.snackbar.open).toBe(false);
+    });
   });
 
-  it('lettura che rigetta: avviso di rete, undefined', async () => {
-    const hook = await mounted();
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    readWith(() => Promise.reject(new TypeError('Failed to fetch')));
-    let outcome = 'non chiamata';
-    await act(async () => { outcome = await hook.result.current.readGoalBeforeAddDay(3); });
-    expect(outcome).toBeUndefined();
-    expect(hook.result.current.snackbar).toMatchObject({ severity: 'error', message: 'Connessione non riuscita. Riprova.' });
-  });
+  describe('readGoalBeforeActivate(giorni della scheda da attivare)', () => {
+    it('sale se la scheda ha più giorni dell\'obiettivo in vigore', async () => {
+      readWith(() => json(user()));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeActivate(4)).resolves.toEqual(rise(3, 4));
+    });
 
-  it.each([
-    ['la lettura arriva', (settle) => settle.resolve(json(user()))],
-    ['la lettura cade', (settle) => settle.reject(new TypeError('Failed to fetch'))],
-  ])('hook smontato mentre l\'obiettivo si legge, poi %s: undefined (non si aggiunge niente), nessun errore in console', async (_name, finish) => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const hook = await mounted();
-    const settle = {};
-    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve, reject) => { settle.resolve = resolve; settle.reject = reject; })));
-    const read = hook.result.current.readGoalBeforeAddDay(3);
-    hook.unmount();
-    finish(settle);
-    await expect(read).resolves.toBeUndefined();
-    expect(consoleError).not.toHaveBeenCalled();
-  });
+    it('scende se ne ha meno', async () => {
+      readWith(() => json(user({ weekly_goal_default: 5 })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeActivate(3)).resolves.toEqual(drop(5, 3));
+    });
 
-  it('eliminando un giorno con l\'obiettivo automatico uguale ai giorni (4) passa da 4 a 3', async () => {
-    readWith(() => json(user({ weekly_goal_default: 4 })));
-    const { result } = await mounted();
-    await expect(result.current.readGoalBeforeDeleteDay(4)).resolves.toEqual({ from: 4, to: 3 });
-  });
+    it.each([
+      ['la scheda ha tanti giorni quanto l\'obiettivo', user(), 3],
+      ['obiettivo scelto', user({ weekly_goal: 2 }), 5],
+      ['una scheda senza giorni vale 3', user(), 0],
+      ['la scheda porta a quello che già arriverà da lunedì', user({ weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } }), 4],
+    ])('%s: nessuna riga', async (_name, answer, days) => {
+      readWith(() => json(answer));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeActivate(days)).resolves.toBeNull();
+    });
 
-  it.each([
-    ['obiettivo scelto', user({ weekly_goal: 5, weekly_goal_default: 4 }), 4],
-    ['obiettivo automatico diverso dai giorni', user({ weekly_goal_default: 7 }), 4],
-    ['più di 7 giorni: l\'obiettivo resta 7', user({ weekly_goal_default: 7 }), 8],
-  ])('eliminando: %s: nessuna riga', async (_name, answer, days) => {
-    readWith(() => json(answer));
-    const { result } = await mounted();
-    await expect(result.current.readGoalBeforeDeleteDay(days)).resolves.toBeNull();
-  });
+    it('lettura che rigetta: null e nessun avviso (si attiva senza finestra)', async () => {
+      const hook = await mounted();
+      readWith(() => Promise.reject(new TypeError('Failed to fetch')));
+      await expect(hook.result.current.readGoalBeforeActivate(4)).resolves.toBeNull();
+      expect(hook.result.current.snackbar.open).toBe(false);
+    });
 
-  it('eliminando, lettura che rigetta: nessuna riga e nessun avviso', async () => {
-    const hook = await mounted();
-    readWith(() => Promise.reject(new TypeError('Failed to fetch')));
-    await expect(hook.result.current.readGoalBeforeDeleteDay(4)).resolves.toBeNull();
-    expect(hook.result.current.snackbar.open).toBe(false);
+    it('risposta che non è JSON: null', async () => {
+      const hook = await mounted();
+      readWith(() => notJson());
+      await expect(hook.result.current.readGoalBeforeActivate(4)).resolves.toBeNull();
+    });
   });
 });
 

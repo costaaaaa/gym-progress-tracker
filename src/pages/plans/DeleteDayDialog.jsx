@@ -4,24 +4,25 @@ import { useTranslation } from 'react-i18next';
 import ButtonSpinner from '../../components/ButtonSpinner';
 import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { savedDraftDayId } from '../../utils/focusDraft';
+import goalChangeText from './goalChangeText';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
 // Conferma di eliminazione di un giorno: aperto quando `day` è valorizzato. `onDelete(giorno)` elimina e il dialog
 // si chiude comunque. `features` sono le funzioni dell'account. Per una scheda attiva `goalDays` è il numero dei suoi
-// giorni (null se non è attiva) e `readGoalBeforeDeleteDay(giorni)` dice se l'obiettivo settimanale automatico scenderebbe
-// ({ from, to }, altrimenti null): la conferma lo scrive, come semplice informazione.
+// giorni (null se non è attiva) e `readGoalBeforeDeleteDay(giorni)` dice se l'obiettivo settimanale automatico cambierebbe
+// ({ from, to, rises }, altrimenti null): la conferma lo scrive, come semplice informazione.
 const DeleteDayDialog = ({ day, onClose, onDelete, features, goalDays = null, readGoalBeforeDeleteDay }) => {
   const { t } = useTranslation();
   const [deleteDayLoading, setDeleteDayLoading] = useState(false);
-  const [goalDrop, setGoalDrop] = useState(null);
+  const [goalChange, setGoalChange] = useState(null);
 
   useEffect(() => {
-    setGoalDrop(null);
+    setGoalChange(null);
     if (!day || goalDays === null || !readGoalBeforeDeleteDay) return undefined;
     // Chiudendo la finestra la risposta in volo non vale più: non deve comparire in quella aperta dopo
     let current = true;
     readGoalBeforeDeleteDay(goalDays).then((goal) => {
-      if (current) setGoalDrop(goal);
+      if (current) setGoalChange(goal);
     });
     return () => { current = false; };
   }, [day, goalDays, readGoalBeforeDeleteDay]);
@@ -61,7 +62,7 @@ const DeleteDayDialog = ({ day, onClose, onDelete, features, goalDays = null, re
             <>
               {t('plans.delete_day.text')}
               <Box sx={{ mt: 1.5 }}>{t('plans.delete_plan.history_kept')}</Box>
-              {goalDrop && <Box sx={{ mt: 1.5 }}>{t('plans.delete_day.goal_drop', { from: goalDrop.from, count: goalDrop.to })}</Box>}
+              {goalChange && <Box sx={{ mt: 1.5 }}>{goalChangeText(t, goalChange)}</Box>}
             </>
           )}
           {day && (

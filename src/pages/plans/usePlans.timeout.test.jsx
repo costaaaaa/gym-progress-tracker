@@ -84,3 +84,40 @@ describe('Schede: lettura senza risposta', () => {
     expect(screen.queryByText(SERVER)).toBeNull();
   });
 });
+
+describe('Schede: «Rendi attiva» con la lettura dell\'obiettivo senza risposta', () => {
+  const other = { ...plan, id: 2, name: 'Scheda 2', is_active: 0 };
+  let userReads; // i signal delle letture dell'utente fatte dopo la prima (quella dell'accesso)
+  let activations;
+  beforeEach(() => {
+    userReads = [];
+    activations = 0;
+    let first = true;
+    window.fetch = vi.fn((url, init) => {
+      const href = String(url);
+      if (href.includes('read_plans.php')) return Promise.resolve(json({ records: [other, plan] }));
+      if (href.includes('activate_plan.php')) { activations += 1; return Promise.resolve(json({ success: true })); }
+      if (href.includes('user/read.php')) {
+        if (first) { first = false; return Promise.resolve(json({})); }
+        userReads.push(init.signal);
+        return hang(init.signal);
+      }
+      return Promise.resolve(json({}));
+    });
+  });
+
+  it('la lettura è una GET con il tempo massimo di 30 secondi: allo scadere la scheda si attiva come sempre, senza finestra', async () => {
+    mount(<PlanPage />, '/schede/2');
+    await advance(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Rendi attiva' }));
+    await advance(29);
+    expect(userReads).toHaveLength(1);
+    expect(userReads[0].aborted).toBe(false);
+    expect(activations).toBe(0);
+
+    await advance(1);
+    expect(userReads[0].aborted).toBe(true);
+    expect(activations).toBe(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
