@@ -34,6 +34,7 @@ const fetchStub = vi.fn((url, init) => {
     return plansReply(init?.signal, plansReads.length);
   }
   if (String(url).includes('user/read.php')) return Promise.resolve(json({ success: true, id: 1, username: 'prova', email_verified: true, email_verification: null, pending_email: null, tier: 'free', features: [], rest_timer_enabled: true }));
+  if (String(url).includes('workout_history/read.php')) return Promise.resolve(json({ records: [] }));
   return Promise.resolve(json({}, 404));
 });
 

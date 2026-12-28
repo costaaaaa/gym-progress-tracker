@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Typography, Button, Dialog, DialogActions, DialogContent } from '@mui/material';
-import { achievementLabel } from '../../i18n/labels';
+import ChangePreview from '../../components/ChangePreview';
 import DialogTitleWithClose from '../../components/DialogTitleWithClose';
 import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 
@@ -10,11 +10,18 @@ import { SHRINK_DIALOG_WRAP } from '../../theme/dialogActionsWrap';
 const DeleteWorkoutDialog = ({ workout, onClose, onConfirm, previewDelete, showLevels, weightUnit }) => {
   const { t } = useTranslation();
   const [preview, setPreview] = useState(null);
+  const [previewFailed, setPreviewFailed] = useState(false); // l'anteprima è stata chiesta e non è arrivata
 
   useEffect(() => {
+    setPreview(null);
+    setPreviewFailed(false);
     if (!workout) return undefined;
     let cancelled = false;
-    previewDelete(workout.id).then(data => { if (!cancelled && data?.success) setPreview(data); });
+    previewDelete(workout.id).then(data => {
+      if (cancelled) return;
+      if (data?.success) setPreview(data);
+      else setPreviewFailed(true);
+    });
     return () => { cancelled = true; };
   }, [workout, previewDelete]);
 
@@ -35,19 +42,7 @@ const DeleteWorkoutDialog = ({ workout, onClose, onConfirm, previewDelete, showL
       <DialogTitleWithClose onClose={handleClose}>{t('history.delete.title')}</DialogTitleWithClose>
       <DialogContent>
         {t('history.delete.body')}
-        {showLevels && preview?.xp_removed > 0 && (
-          <Typography sx={{ mt: 1.5 }}>{t('history.delete.lose_xp', { xp: preview.xp_removed })}</Typography>
-        )}
-        {showLevels && preview && preview.streak_before !== preview.streak_after && (
-          <Typography sx={{ mt: 0.5 }}>
-            {t('history.streak_change', { from: preview.streak_before, to: preview.streak_after })}
-          </Typography>
-        )}
-        {(showLevels ? (preview?.achievements_removed ?? []) : []).map(key => (
-          <Typography key={key} sx={{ mt: 0.5 }}>
-            {t('history.delete.lose_achievement', { label: achievementLabel(key, undefined, weightUnit) })}
-          </Typography>
-        ))}
+        <ChangePreview preview={preview} failed={previewFailed} showLevels={showLevels} weightUnit={weightUnit} sx={{ mt: 1.5 }} />
         {workout?.health_written && (
           <Typography sx={{ mt: 1.5 }}>{t('history.delete.health_note')}</Typography>
         )}

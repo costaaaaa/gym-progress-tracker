@@ -1,6 +1,6 @@
 // Conferma dell'eliminazione di un allenamento: la X «Chiudi» in testata vale «Annulla», i pulsanti in fondo restano.
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import { ThemeModeProvider } from '../../context/ThemeModeContext';
 import { expectXInHeader, expectXActsLikeCancel } from '../../test/closeX';
 import DeleteWorkoutDialog from './DeleteWorkoutDialog';
@@ -44,3 +44,93 @@ describe('DeleteWorkoutDialog', () => {
     expect(screen.queryByText('Perderai 50 XP.')).toBeNull();
   });
 });
+
+// Anteprima chiesta e non arrivata: `previewDelete` risolve `null` se la richiesta cade o la risposta non è riuscita, oppure una
+// risposta senza `success`. Con Livelli attivo una riga lo dice; la conferma resta attiva.
+describe('anteprima non arrivata', () => {
+  const FAILED = 'Non è stato possibile calcolare l\'effetto su XP e streak.';
+  const finestra = (props) => (
+    <ThemeModeProvider>
+      <DeleteWorkoutDialog workout={{ id: 1 }} onClose={() => {}} onConfirm={() => {}} showLevels weightUnit="kg" {...props} />
+    </ThemeModeProvider>
+  );
+  // `previewDelete` che si risolve a comando: `answer(valore)` lo risolve
+  const trattenuta = () => {
+    let answer;
+    const previewDelete = vi.fn(() => new Promise((resolve) => { answer = resolve; }));
+    return { previewDelete, answer: (value) => act(async () => { answer(value); }) };
+  };
+
+  it.each([
+    ['richiesta caduta o risposta non riuscita (null)', null],
+    ['risposta senza success', { message: 'Errore' }],
+    ['risposta con success falso', { success: false }],
+  ])('%s: la riga del fallimento, con Livelli attivo', async (_name, reply) => {
+    render(finestra({ previewDelete: () => Promise.resolve(reply) }));
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+  });
+
+  it('con Livelli spento nessuna riga', async () => {
+    const previewDelete = vi.fn(() => Promise.resolve(null));
+    render(finestra({ previewDelete, showLevels: false }));
+    await waitFor(() => expect(previewDelete).toHaveBeenCalled());
+    await act(async () => {});
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('finché l\'anteprima è in arrivo nessuna riga; arrivata riuscita non c\'è la riga del fallimento', async () => {
+    const { previewDelete, answer } = trattenuta();
+    render(finestra({ previewDelete }));
+    await act(async () => {});
+    expect(previewDelete).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(FAILED)).toBeNull();
+    await answer({ success: true, xp_removed: 50, streak_before: 3, streak_after: 3 });
+    expect(screen.getByText('Perderai 50 XP.')).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('la conferma resta attiva e funziona', async () => {
+    const onConfirm = vi.fn();
+    render(finestra({ previewDelete: () => Promise.resolve(null), onConfirm }));
+    await screen.findByText(FAILED);
+    const conferma = screen.getByRole('button', { name: 'Elimina' });
+    expect(conferma.disabled).toBe(false);
+    fireEvent.click(conferma);
+    expect(onConfirm).toHaveBeenCalledWith({ id: 1 });
+  });
+
+  it('cambiato l\'allenamento dopo un fallimento la riga non c\'è finché non arriva l\'esito nuovo', async () => {
+    const view = render(finestra({ workout: { id: 1 }, previewDelete: () => Promise.resolve(null) }));
+    await screen.findByText(FAILED);
+    const { previewDelete, answer } = trattenuta();
+    view.rerender(finestra({ workout: { id: 2 }, previewDelete }));
+    await act(async () => {});
+    expect(screen.queryByText(FAILED)).toBeNull();
+    await answer(null);
+    expect(screen.getByText(FAILED)).toBeTruthy();
+  });
+
+  it('chiusa con la X dopo un fallimento, riaperta per un altro allenamento: la riga non c\'è finché non arriva l\'esito nuovo', async () => {
+    const view = render(finestra({ workout: { id: 1 }, previewDelete: () => Promise.resolve(null) }));
+    await screen.findByText(FAILED);
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    const { previewDelete, answer } = trattenuta();
+    view.rerender(finestra({ workout: { id: 2 }, previewDelete }));
+    await act(async () => {});
+    expect(screen.queryByText(FAILED)).toBeNull();
+    await answer(null);
+    expect(screen.getByText(FAILED)).toBeTruthy();
+  });
+
+  it('la risposta fallita del primo allenamento, arrivata dopo che la finestra è passata al secondo, non accende la riga', async () => {
+    const primo = trattenuta();
+    const view = render(finestra({ workout: { id: 1 }, previewDelete: primo.previewDelete }));
+    await act(async () => {});
+    const secondo = trattenuta();
+    view.rerender(finestra({ workout: { id: 2 }, previewDelete: secondo.previewDelete }));
+    await act(async () => {});
+    await primo.answer(null);
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+});
+

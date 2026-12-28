@@ -30,7 +30,7 @@ const stubPlans = (...replies) => {
   vi.stubGlobal('fetch', vi.fn((url) => {
     if (String(url).includes('read_plans.php')) return Promise.resolve(replies[Math.min(reads++, replies.length - 1)]());
     if (String(url).includes('user/read.php')) return Promise.resolve(userOk());
-    return Promise.resolve(json({ records: [] }, String(url).includes('workout_history') ? 404 : 200));
+    return Promise.resolve(json({ records: [] }));
   }));
 };
 const advance = (seconds) => act(async () => { await vi.advanceTimersByTimeAsync(seconds * 1000); });
