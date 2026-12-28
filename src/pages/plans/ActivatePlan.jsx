@@ -7,7 +7,7 @@ import ActivatePlanGoalDialog from './ActivatePlanGoalDialog';
 
 // «Rendi attiva» di una scheda non attiva: prima legge l'obiettivo settimanale (`readGoalBeforeActivate(giorni)`, di usePlans).
 // Se attivandola cambia, apre la conferma (ActivatePlanGoalDialog) e la scheda si attiva solo con «Attiva»; se non cambia, o
-// se la lettura non riesce, si attiva subito come prima (`activatePlan(id)`). Il bottone si disegna solo con `visible`; il
+// se la lettura non riesce, si attiva subito, senza finestra (`activatePlan(id)`). Il bottone si disegna solo con `visible`; il
 // componente resta montato anche senza, perché una lettura già partita apra la conferma anche se nel frattempo «Modifica» è
 // stato acceso, e perché la conferma non sparisca di colpo quando la scheda diventa attiva. PlanPage lo monta con `key` = id
 // della scheda. Il tocco vale una volta finché la lettura o la richiesta sono in corso (`busy` risponde subito, `working`

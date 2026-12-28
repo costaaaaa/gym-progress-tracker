@@ -61,6 +61,12 @@ const goalNoticeOptions = (after) => ({
   date: after.from ? format(parseISO(after.from), 'dd/MM') : undefined,
 });
 
+// Il testo `key` dell'avviso con l'obiettivo dopo un'azione, riletto dal server, o null se non c'è (obiettivo scelto o lettura caduta)
+const readGoalNotice = async (t, key) => {
+  const after = await readGoalNow();
+  return after ? t(key, goalNoticeOptions(after)) : null;
+};
+
 // Le schede con `values` fusi sull'esercizio `exerciseId` del giorno `dayId`; le altre parti restano le stesse
 const withExerciseValues = (plans, dayId, exerciseId, values) => plans.map((plan) => (!plan.days ? plan : {
   ...plan,
@@ -232,8 +238,8 @@ export default function usePlans() {
 
   // La scheda e i suoi giorni partono in una sola richiesta: il server crea tutto o niente, così un errore non lascia una scheda
   // senza giorni e riprovare non ne crea una seconda. Nessun tempo massimo: la richiesta non è ripetibile (utils/requestTimeout.js).
-  // Dà { id, notice } o null. `notice` è l'avviso «Scheda creata. Obiettivo settimanale…», se la scheda è nata attiva e
-  // l'obiettivo automatico dopo non è quello senza scheda; altrimenti null (chi chiama usa l'avviso di sempre). Il client non chiede
+  // Dà { id, notice } o null. `notice` è l'avviso «Scheda creata. Obiettivo settimanale…», se è nata attiva e i suoi
+  // giorni danno un obiettivo diverso da quello senza scheda; altrimenti null (chi chiama usa l'avviso di sempre). Il client non chiede
   // `is_active`: una scheda nasce attiva solo se l'utente non ne aveva una attiva, quindi l'obiettivo di prima era quello senza
   // scheda (WEEKLY_GOAL_DEFAULT) e basta il numero dei giorni per sapere se cambia; l'utente si rilegge solo in quel caso.
   const createPlan = async ({ name, description }, numDays, onError) => {
@@ -253,8 +259,7 @@ export default function usePlans() {
       fetchWorkoutPlans();
       let notice = null;
       if (data.plan.is_active && goalFromPlanDays(numDays) !== WEEKLY_GOAL_DEFAULT) {
-        const after = await readGoalNow();
-        if (after !== null) notice = t('plans.msg.created_goal', goalNoticeOptions(after));
+        notice = await readGoalNotice(t, 'plans.msg.created_goal');
       }
       return { id: data.plan.id, notice };
     } catch (error) {
@@ -304,9 +309,9 @@ export default function usePlans() {
 
       const data = await response.json();
       if (response.ok) {
-        const after = showGoal ? await readGoalNow() : null;
-        notify(after ? t('plans.msg.activated_goal', goalNoticeOptions(after)) : t('plans.msg.activated'), 'success');
         fetchWorkoutPlans();
+        const goalNotice = showGoal ? await readGoalNotice(t, 'plans.msg.activated_goal') : null;
+        notify(goalNotice ?? t('plans.msg.activated'), 'success');
         return true;
       }
       throw new Error(data.message);
@@ -366,14 +371,13 @@ export default function usePlans() {
         const newDay = { id: Number(created.id), name: created.name, day_order: Number(created.day_order), exercises: [] };
         setWorkoutPlans((plans) => plans.map((p) => (p.id === plan.id ? { ...p, days: [...(p.days || []), newDay] } : p)));
       }
-      // «Resta a N»: l'obiettivo in vigore è quello della risposta. «Porta a N+1»: dopo mercoledì il nuovo vale dal lunedì,
-      // e la risposta non lo dice: si rilegge l'utente
+      // «Resta a N»: l'obiettivo in vigore è quello della risposta. «Porta a»: da mercoledì a domenica il nuovo vale dal
+      // lunedì e la risposta non lo dice: si rilegge l'utente
       let message = t('plans.msg.day_added');
       if (showGoal && keepGoal && Number.isInteger(data.weekly_goal)) {
         message = t('plans.msg.day_added_goal', { count: data.weekly_goal });
       } else if (showGoal && !keepGoal) {
-        const after = await readGoalNow();
-        if (after) message = t('plans.msg.day_added_goal', goalNoticeOptions(after));
+        message = (await readGoalNotice(t, 'plans.msg.day_added_goal')) ?? message;
       }
       notify(message, 'success');
       rereadQuietly('Rilettura delle schede dopo l\'aggiunta del giorno non riuscita:');
