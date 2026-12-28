@@ -644,6 +644,19 @@ describe('finestra «Obiettivo settimanale»: la salita dell\'obiettivo automati
     expect(dialog.queryByText(/Questa settimana/)).toBeNull();
   });
 
+  it('con un obiettivo scelto in vigore (5) e la salita rimandata, premendo «Default (4)»: durante il salvataggio la riga non dice «Questa settimana»', async () => {
+    const answer = deferred();
+    stubFetch({ account: serverAccount({ weekly_goal: 5, weekly_goal_default_pending: LATER }), settings: () => answer.promise });
+    await mount();
+    const dialog = open('Obiettivo settimanale');
+    fireEvent.click(within(goalGroup(dialog)).getByRole('button', { name: 'Default (4)' }));
+    await waitFor(() => expect(settingsCalls()).toEqual([{ weekly_goal: null }]));
+    expect(pressed(dialog)).toEqual(['Default (4)']);
+    expect(dialog.queryByText(/Questa settimana/)).toBeNull();
+    answer.resolve(json({ success: true, weekly_goal: null, weekly_goal_default: 3, weekly_goal_pending: null, weekly_goal_default_pending: LATER }));
+    await waitFor(() => expect(dialog.getByRole('status').textContent).toBe('Obiettivo settimanale aggiornato'));
+  });
+
   it('scegliendo «Default» con la salita rimandata nella risposta: la riga e il pulsante la mostrano subito', async () => {
     stubFetch({
       account: serverAccount({ weekly_goal: 5 }),

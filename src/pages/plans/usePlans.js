@@ -206,8 +206,8 @@ export default function usePlans() {
   // Attivando una scheda con `days` giorni: l'obiettivo automatico segue lei
   const readGoalBeforeActivate = useCallback((days) => readGoalChange(days), []);
 
-  // Prima di aggiungere un giorno alla scheda attiva con `days` giorni: { from, to, rises } se l'obiettivo automatico cambierebbe
-  // (il sito chiede cosa fare), null se no. Con WEEKLY_GOAL_MAX giorni o più non cambia e non si legge niente. Se la lettura
+  // Prima di aggiungere un giorno alla scheda attiva con `days` giorni: { from, to, rises } se l'obiettivo automatico salirebbe
+  // (il sito chiede cosa fare), null se no (una discesa vale subito, il giorno si aggiunge senza finestra). Con WEEKLY_GOAL_MAX giorni o più non cambia e non si legge niente. Se la lettura
   // fallisce avvisa e ritorna undefined: la scelta non si può fare e non si aggiunge niente. Ritorna undefined, in silenzio,
   // anche se la pagina è stata lasciata mentre la lettura era in corso: chi l'ha chiesta non è più lì e non deve partire
   // nessuna aggiunta.
@@ -216,7 +216,8 @@ export default function usePlans() {
     try {
       const user = await readUser();
       if (!mounted.current) return undefined;
-      return weeklyGoalChange(user, days + 1);
+      const change = weeklyGoalChange(user, days + 1);
+      return change?.rises ? change : null;
     } catch (error) {
       if (!mounted.current) return undefined;
       console.error('Error reading the weekly goal:', error);

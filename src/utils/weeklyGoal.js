@@ -24,26 +24,32 @@ const pendingRise = (user) => {
   return pending && Number.isInteger(pending.goal) ? pending : null;
 };
 
+// Un obiettivo scelto che parte lunedì (`weekly_goal_pending` con un numero): sul server vince su quello automatico, quindi da
+// lunedì una salita dell'automatico non ha effetto
+const chosenFromMonday = (user) => Number.isInteger(user.weekly_goal_pending?.goal);
+
 // Il cambio dell'obiettivo automatico che farebbe un'azione, letto sull'utente di prima: `planDaysAfter` sono i giorni
 // che la scheda attiva avrebbe dopo l'azione (null se non ne resterebbe nessuna attiva). Dà null se l'obiettivo non cambia,
 // o se è scelto; altrimenti { from, to, rises }: `from` è sempre quello in vigore questa settimana, `to` quello che seguirà la
 // scheda. Una discesa vale subito; una salita da mercoledì a domenica vale dal lunedì (`rises`). Se la salita già rimandata
-// porta proprio a `to`, o se `to` è quello in vigore, non c'è niente da dire.
+// porta proprio a `to`, o se `to` è quello in vigore, non c'è niente da dire. Con un obiettivo scelto che parte lunedì, una
+// salita non ha effetto (null); una discesa vale per questa settimana.
 export const weeklyGoalChange = (user, planDaysAfter) => {
   const current = automaticGoal(user);
   if (current === null) return null;
   const to = goalFromPlanDays(planDaysAfter);
   if (to === current) return null;
-  if (to > current && pendingRise(user)?.goal === to) return null;
+  if (to > current && (chosenFromMonday(user) || pendingRise(user)?.goal === to)) return null;
   return { from: current, to, rises: to > current };
 };
 
 // L'obiettivo dopo l'azione, letto sull'utente riletto: null con un obiettivo scelto (o utente illeggibile), altrimenti
-// { goal, from } con la salita rimandata se c'è (`from` è la data Y-m-d del lunedì da cui vale) o quello in vigore (`from` null)
+// { goal, from } con la salita rimandata se c'è (`from` è la data Y-m-d del lunedì da cui vale) o quello in vigore (`from` null);
+// con un obiettivo scelto che parte lunedì la salita rimandata non conta: quello in vigore
 export const weeklyGoalAfter = (user) => {
   const current = automaticGoal(user);
   if (current === null) return null;
-  const pending = pendingRise(user);
+  const pending = chosenFromMonday(user) ? null : pendingRise(user);
   if (pending && typeof pending.from === 'string') return { goal: pending.goal, from: pending.from };
   return { goal: current, from: null };
 };

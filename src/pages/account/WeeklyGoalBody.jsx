@@ -23,7 +23,7 @@ const WeeklyGoalBody = ({ setting }) => {
   let whenItApplies = t('account.weekly_goal.now');
   if (fields.weekly_goal_pending) {
     whenItApplies = t('account.weekly_goal.from_date', { date: format(parseISO(fields.weekly_goal_pending.from), 'dd/MM') });
-  } else if (value === 'default' && laterDefault) {
+  } else if (value === 'default' && fields.weekly_goal == null && laterDefault) {
     whenItApplies = t('account.weekly_goal.rise_later', {
       now: t('account.weekly_goal.value', { count: fields.weekly_goal_default }),
       date: format(parseISO(laterDefault.from), 'dd/MM'),

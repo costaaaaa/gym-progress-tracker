@@ -873,6 +873,11 @@ describe('addDay', () => {
       expect(await addWithGoal()).toBe('Giorno aggiunto. Obiettivo settimanale da lunedì 04/01: 4 allenamenti.');
     });
 
+    it('«porta a» con un obiettivo scelto che parte lunedì (6) e una salita dell\'automatico: l\'avviso non promette il lunedì', async () => {
+      world({ user: user({ weekly_goal_pending: { goal: 6, from: '2027-01-04' }, weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } }) });
+      expect(await addWithGoal()).toBe('Giorno aggiunto. Obiettivo settimanale: 3 allenamenti.');
+    });
+
     it('«porta a»: la rilettura parte dopo la risposta di create_days.php', async () => {
       world({ user: user({ weekly_goal_default: 4 }) });
       await addWithGoal();
@@ -1474,6 +1479,18 @@ describe('l\'obiettivo settimanale prima di un\'azione', () => {
       readWith(() => json(user({ weekly_goal: 5 })));
       const { result } = await mounted();
       await expect(result.current.readGoalBeforeAddDay(3)).resolves.toBeNull();
+    });
+
+    it('con un obiettivo scelto che parte lunedì (6): la salita dell\'automatico non ha effetto, nessuna scelta', async () => {
+      readWith(() => json(user({ weekly_goal_pending: { goal: 6, from: '2027-01-04' } })));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeAddDay(3)).resolves.toBeNull();
+    });
+
+    it('primo giorno di una scheda attiva senza giorni (obiettivo 3 → 1): è una discesa che vale subito, nessuna scelta', async () => {
+      readWith(() => json(user()));
+      const { result } = await mounted();
+      await expect(result.current.readGoalBeforeAddDay(0)).resolves.toBeNull();
     });
 
     it('con una salita già rimandata (in vigore 3, da lunedì 4) e un altro giorno sulla scheda da 4: sale da 3 a 5, da quello in vigore', async () => {

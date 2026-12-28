@@ -3,9 +3,10 @@ import { WEEKLY_GOAL_MAX, goalFromPlanDays, weeklyGoalChange, weeklyGoalAfter } 
 
 // L'utente di user/read.php com'è con l'obiettivo automatico: `d` = weekly_goal_default (in vigore questa settimana),
 // `pending` = weekly_goal_default_pending (il cambio rimandato al lunedì, assente nel server vecchio), `chosen` = weekly_goal
-const user = (d, { pending, chosen = null } = {}) => ({
+const user = (d, { pending, chosen = null, chosenPending } = {}) => ({
   weekly_goal: chosen,
   weekly_goal_default: d,
+  ...(chosenPending === undefined ? {} : { weekly_goal_pending: chosenPending }),
   ...(pending === undefined ? {} : { weekly_goal_default_pending: pending }),
 });
 const pending = (goal, from = '2027-01-04') => ({ goal, from });
@@ -79,6 +80,24 @@ describe('weeklyGoalChange: il cambio prima dell\'azione', () => {
     });
   });
 
+  describe('con un obiettivo scelto che parte lunedì (weekly_goal_pending con un numero)', () => {
+    it('una salita dell\'automatico non ha effetto: nessun cambio', () => {
+      expect(weeklyGoalChange(user(3, { chosenPending: pending(6) }), 4)).toBeNull();
+    });
+
+    it('una discesa vale per questa settimana: resta un cambio', () => {
+      expect(weeklyGoalChange(user(5, { chosenPending: pending(6) }), 3)).toEqual({ from: 5, to: 3, rises: false });
+    });
+
+    it('«torna al default da lunedì» (goal null) con un obiettivo scelto in vigore: resta com\'è, muto', () => {
+      expect(weeklyGoalChange(user(3, { chosen: 5, chosenPending: pending(null) }), 4)).toBeNull();
+    });
+
+    it('«torna al default da lunedì» senza un obiettivo scelto in vigore: la salita resta un cambio', () => {
+      expect(weeklyGoalChange(user(3, { chosenPending: pending(null) }), 4)).toEqual({ from: 3, to: 4, rises: true });
+    });
+  });
+
   it('server vecchio (campo assente) e campo null valgono uguale: nessuna salita rimandata', () => {
     expect(weeklyGoalChange(user(3), 4)).toEqual({ from: 3, to: 4, rises: true });
     expect(weeklyGoalChange(user(3, { pending: null }), 4)).toEqual({ from: 3, to: 4, rises: true });
@@ -104,6 +123,10 @@ describe('weeklyGoalAfter: l\'obiettivo dopo l\'azione', () => {
   it('server vecchio (campo assente) e campo null: quello in vigore', () => {
     expect(weeklyGoalAfter(user(3))).toEqual({ goal: 3, from: null });
     expect(weeklyGoalAfter(user(3, { pending: null }))).toEqual({ goal: 3, from: null });
+  });
+
+  it('con un obiettivo scelto che parte lunedì: ignora la salita rimandata, vale quello in vigore senza data', () => {
+    expect(weeklyGoalAfter(user(3, { chosenPending: pending(6), pending: pending(4) }))).toEqual({ goal: 3, from: null });
   });
 
   it('con un obiettivo scelto in vigore: null, anche con una salita rimandata', () => {
