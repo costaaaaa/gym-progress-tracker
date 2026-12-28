@@ -2,12 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { Stack, Typography } from '@mui/material';
 import { achievementLabel } from '../i18n/labels';
 
-// Cosa cambia secondo il server (anteprima di delete.php o update_date.php): XP, streak e traguardi.
-// Eliminare dà xp_removed, spostare xp_delta; i traguardi sbloccati ci sono solo spostando.
-// `failed`: l'anteprima è stata chiesta e non è arrivata (richiesta caduta, risposta non riuscita o senza `success`): con Livelli
-// attivo una riga lo dice, perché «niente da dire» e «non lo so» non sono la stessa cosa. La conferma della finestra resta attiva.
-// Punti, streak e traguardi sono del modulo Livelli: con `showLevels` falso non si mostra niente. La distanza tra le righe è di
-// questo componente; quella da ciò che sta sopra la decide la finestra con `sx`.
+// Righe sotto il testo di conferma di due finestre dello Storico: «Elimina allenamento» e «Sposta data» (EditWorkoutDateDialog).
+// Mostrano ciò che il server ha calcolato in anteprima: punti (`xp_delta`, o `xp_removed` per l'eliminazione), streak,
+// traguardi persi e traguardi sbloccati. Il modulo Livelli è facoltativo: con `showLevels` falso il
+// componente non mostra niente, nemmeno quando l'anteprima è fallita. Con Livelli attivo e `failed` vero (richiesta caduta, risposta
+// non riuscita o senza `success`) c'è una sola riga che dice che l'effetto non si è potuto calcolare, al posto delle altre: non
+// sapere e non avere niente da dire sono due cose diverse. Se l'anteprima non è ancora arrivata, o non cambia niente, non c'è
+// nessuna riga. La distanza tra le righe è di questo componente; quella da ciò che sta sopra la decide la finestra con `sx`.
 const ChangePreview = ({ preview, failed = false, showLevels, weightUnit, sx }) => {
   const { t } = useTranslation();
   if (!showLevels) return null;
