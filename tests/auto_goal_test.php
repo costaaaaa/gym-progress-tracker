@@ -691,7 +691,7 @@ if ($phase === 'past') {
         registryBuilt($u['id']);
         $setHistory($u['id'], [[0, 4], [$week, 3]]);
         workoutsInWeek($u['id'], $zone, 1, 3);
-        $workoutId = (int) scalar("SELECT id FROM gym_workout_history WHERE user_id = ? ORDER BY date DESC LIMIT 1", [$u['id']]);
+        $workoutId = newestId($u['id']);
         [$code, $res] = moveTo($zone, $u, $workoutId, 1, 5);
         check("$zone: spostare di giorno un allenamento della settimana scorsa (3, valeva 4): 200 e resta aperta", $code === 200 && registry($u['id']) === [], "codice $code: " . json_encode(registry($u['id'])));
     }
