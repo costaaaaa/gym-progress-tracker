@@ -1461,7 +1461,7 @@ describe('moveDay', () => {
 });
 
 describe('l\'obiettivo settimanale prima di un\'azione', () => {
-  const user = (over) => ({ weekly_goal: null, weekly_goal_default: 3, weekly_goal_without_plan: 3, ...over });
+  const user = (over) => ({ weekly_goal: null, weekly_goal_default: 3, ...over });
   const readWith = (answer) => vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve(
     String(url).includes('user/read.php') ? answer() : json({ records: [] }),
   )));

@@ -269,7 +269,7 @@ describe('scheda attiva e «Inizia»', () => {
       ['l\'obiettivo è già quello della scheda', withGoal(4)],
       ['la salita già rimandata porta a quello della scheda', withGoal(3, { weekly_goal_default_pending: { goal: 4, from: '2027-01-04' } })],
       ['l\'obiettivo è scelto', () => json({ weekly_goal: 5, weekly_goal_default: 3 })],
-      ['l\'utente non ha l\'obiettivo automatico (server vecchio)', () => json({ weekly_goal: null })],
+      ['l\'utente è senza weekly_goal_default', () => json({ weekly_goal: null })],
     ])('%s: attiva subito, senza finestra, con il messaggio di sempre', async (_name, goal) => {
       await open(goal);
       await waitFor(() => expect(activateCalls()).toHaveLength(1));
@@ -306,7 +306,7 @@ describe('scheda attiva e «Inizia»', () => {
       await waitFor(() => expect(activateCalls()).toHaveLength(1));
       await act(async () => {});
       expect(activateCalls()).toHaveLength(1);
-      expect(calls('user/read.php').length - reads).toBeLessThanOrEqual(2);
+      expect(calls('user/read.php').length - reads).toBe(1);
     });
 
     it('il pulsante è occupato mentre si legge l\'obiettivo', async () => {

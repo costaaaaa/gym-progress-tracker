@@ -19,7 +19,7 @@ const pending = () => {
 const dialog = (props) => <DeletePlanDialog open plan={planA} onClose={() => {}} onDelete={async () => true} {...props} />;
 
 describe('la riga sull\'obiettivo', () => {
-  it('se sale dice che vale dal lunedì successivo; se non cambia non c\'è', async () => {
+  it('se sale dice che vale dal lunedì successivo', async () => {
     const { answers, readGoalAfterDelete } = pending();
     render(dialog({ readGoalAfterDelete }));
     await act(async () => { answers[0]({ from: 1, to: 3, rises: true }); });
