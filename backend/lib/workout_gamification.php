@@ -396,9 +396,10 @@ function close_week_if_reached(PDO $db, int $user_id, DateTime $dt): int {
 }
 
 // Riapre la settimana di $dt se è nel registro e gli allenamenti rimasti (senza $exclude_id) sono meno del minore fra
-// l'obiettivo con cui era stata chiusa (gym_streak_weeks.goal) e quello che quella settimana ha adesso (weekly_goals_for_week,
-// non quello di oggi): una settimana si giudica con il suo obiettivo, ma mai con uno più severo di quello con cui è stata
-// chiusa (per esempio una chiusa prima della storia, o prima che l'obiettivo salisse). Ritorna gli XP da togliere (negativi).
+// l'obiettivo con cui era stata chiusa (gym_streak_weeks.goal) e quello che quella settimana ha adesso
+// (weekly_goals_for_week, non quello di oggi): una settimana si giudica con il suo obiettivo, ma mai con uno più
+// severo di quello con cui è stata chiusa (per esempio una chiusa prima della storia, o prima che l'obiettivo
+// salisse). Ritorna gli XP da togliere (negativi).
 function reopen_week_if_below(PDO $db, int $user_id, DateTime $dt, int $exclude_id = 0): int {
     $yw = (int) $dt->format('oW');
     $stmt = $db->prepare("SELECT goal FROM gym_streak_weeks WHERE user_id = ? AND yearweek = ?");
