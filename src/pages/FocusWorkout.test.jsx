@@ -2400,7 +2400,7 @@ describe('strumenti della serie', () => {
       const LAST_SETS = [{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }];
       // Bozza sul primo esercizio con la risposta dello storico trattenuta: «Riprendi» compare subito e si può toccare prima.
       // `outcome`: 'arriva' (lo storico di `historyOf`, di default la pressa, con le serie `lastSets`), 'altro' (arriva ma senza
-      // questo esercizio), '404', 'rete' (la richiesta fallisce). `lastSets` sono le serie dell'ultima volta: per il corpo libero
+      // questo esercizio), '404' (risposta non riuscita: storico non letto), 'rete' (la richiesta fallisce: storico non letto). `lastSets` sono le serie dell'ultima volta: per il corpo libero
       // vanno passate (con zavorra) perché LAST_SETS è un bilanciere. `earlier`: le sessioni prima di `lastSets`, la più recente per prima. `after`: altri esercizi del giorno dopo la pressa.
       // Restituisce `settle` (la risposta arriva) e `historyJson` (spia di `json()` della risposta, se c'è).
       const held = async ({
@@ -2489,7 +2489,7 @@ describe('strumenti della serie', () => {
         expect(weightField().value).toBe('102.5');
       });
 
-      it('storico che non c\'è (404): il campo resta com\'era, nessun avviso e il Focus va avanti', async () => {
+      it('storico non letto (risposta 404): il campo resta com\'era, dentro l\'allenamento nessun avviso e il Focus va avanti', async () => {
         const { settle } = await held({ outcome: '404' });
         const before = weightField().value;
         await arrive(settle);
@@ -2500,7 +2500,7 @@ describe('strumenti della serie', () => {
         expect(screen.getByText('Recupero')).toBeTruthy();
       });
 
-      it('errore di rete: nessun avviso a scomparsa, la sessione ripresa prosegue e il campo resta com\'era', async () => {
+      it('storico non letto (rete caduta): nessun messaggio rosso né avviso dentro l\'allenamento, la sessione ripresa prosegue e il campo resta com\'era', async () => {
         const { settle } = await held({ outcome: 'rete' });
         const before = weightField().value;
         await arrive(settle);
