@@ -282,7 +282,8 @@ function undo_workout_gamification(PDO $db, int $user_id, int $workout_id): arra
         $stmt_ex_upd->execute([$new_ex_xp, levelForXp($new_ex_xp, LEVEL_UNIT_EXERCISE), $user_id, $reward['exercise_id']]);
     }
 
-    // Streak: la settimana dell'allenamento si riapre se senza di lui scende sotto l'obiettivo
+    // Streak: la settimana dell'allenamento si riapre se senza di lui ne restano meno del minore fra l'obiettivo alla
+    // chiusura e quello della settimana (reopen_week_if_below)
     $streak_xp = reopen_week_if_below($db, $user_id, new DateTime($workout_date), $workout_id);
     $streak = recompute_streak($db, $user_id);
     $new_total_xp += add_general_xp($db, $user_id, $streak_xp);
@@ -341,7 +342,8 @@ function lock_gamification_row(PDO $db, int $user_id): array {
 
 // Al primo uso dopo il rilascio (streak_floor_weeks NULL) ricostruisce il registro dalla copia
 // in gym_user_gamification: la serie in corso per intero, più le settimane degli ultimi 30
-// giorni che raggiungono l'obiettivo attuale. Lo streak massimo salvato resta come minimo solo
+// giorni che raggiungono il loro obiettivo (quello che la settimana aveva: weekly_goals_for_week,
+// non quello di oggi). Lo streak massimo salvato resta come minimo solo
 // se viene da una serie vecchia. Non cambia XP né achievement. $exclude_id: l'allenamento appena
 // salvato, che non deve entrare nella ricostruzione (la sua settimana la chiude poi il salvataggio).
 // Ritorna lo streak prima dell'azione (come recompute_streak), già comprensivo della ricostruzione.
@@ -355,7 +357,6 @@ function ensure_streak_registry(PDO $db, int $user_id, array $gam_row, int $excl
     }
 
     $now = user_now();
-    $goal = weekly_goals($db, [$user_id])[$user_id];
     $ins = $db->prepare("INSERT IGNORE INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, ?)");
 
     $current = effectiveStreakWeeks((int) $gam_row['current_streak_weeks'], $gam_row['last_completed_week'], $now);
@@ -363,6 +364,7 @@ function ensure_streak_registry(PDO $db, int $user_id, array $gam_row, int $excl
         $week = yearweekMonday((int) $gam_row['last_completed_week']);
         for ($i = 0; $i < $current; $i++) {
             $count = weekly_workout_counts($db, [$user_id], $week, $exclude_id)[$user_id];
+            $goal = weekly_goals_for_week($db, [$user_id], (int) $week->format('oW'))[$user_id];
             $ins->execute([$user_id, (int) $week->format('oW'), min($goal, $count)]);
             $week->modify('-7 days');
         }
@@ -370,6 +372,7 @@ function ensure_streak_registry(PDO $db, int $user_id, array $gam_row, int $excl
 
     $this_week = (int) $now->format('oW');
     for ($day = (clone $now)->modify('-30 days'); (int) $day->format('oW') <= $this_week; $day->modify('+7 days')) {
+        $goal = weekly_goals_for_week($db, [$user_id], (int) $day->format('oW'))[$user_id];
         if (weekly_workout_counts($db, [$user_id], $day, $exclude_id)[$user_id] >= $goal) {
             $ins->execute([$user_id, (int) $day->format('oW'), $goal]);
         }
@@ -381,28 +384,43 @@ function ensure_streak_registry(PDO $db, int $user_id, array $gam_row, int $excl
     return recompute_streak($db, $user_id);
 }
 
-// Chiude la settimana di $dt se raggiunge l'obiettivo attuale e non è già nel registro.
+// Chiude la settimana di $dt se raggiunge l'obiettivo che quella settimana aveva (non quello di oggi: un allenamento
+// salvato in ritardo o spostato in una settimana passata si giudica con l'obiettivo di allora) e non è già nel registro.
 // Ritorna gli XP da dare (XP_STREAK_WEEK o 0).
 function close_week_if_reached(PDO $db, int $user_id, DateTime $dt): int {
-    $goal = weekly_goals($db, [$user_id])[$user_id];
+    $goal = weekly_goals_for_week($db, [$user_id], (int) $dt->format('oW'))[$user_id];
     if (weekly_workout_counts($db, [$user_id], $dt)[$user_id] < $goal) return 0;
     $ins = $db->prepare("INSERT IGNORE INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, ?, ?)");
     $ins->execute([$user_id, (int) $dt->format('oW'), $goal]);
     return $ins->rowCount() > 0 ? XP_STREAK_WEEK : 0;
 }
 
-// Riapre la settimana di $dt se è nel registro e gli allenamenti rimasti (senza $exclude_id) sono
-// sotto il minore fra l'obiettivo alla chiusura e quello attuale. Ritorna gli XP da togliere (negativi).
+// Riapre la settimana di $dt se è nel registro e gli allenamenti rimasti (senza $exclude_id) sono meno del minore fra
+// l'obiettivo con cui era stata chiusa (gym_streak_weeks.goal) e quello che quella settimana ha adesso
+// (weekly_goals_for_week, non quello di oggi): una settimana si giudica con il suo obiettivo, ma mai con uno più
+// severo di quello con cui è stata chiusa (per esempio una chiusa prima della storia, o prima che l'obiettivo
+// salisse). Ritorna gli XP da togliere (negativi).
 function reopen_week_if_below(PDO $db, int $user_id, DateTime $dt, int $exclude_id = 0): int {
     $yw = (int) $dt->format('oW');
     $stmt = $db->prepare("SELECT goal FROM gym_streak_weeks WHERE user_id = ? AND yearweek = ?");
     $stmt->execute([$user_id, $yw]);
     $goal_at_close = $stmt->fetchColumn();
     if ($goal_at_close === false) return 0;
-    $needed = min((int) $goal_at_close, weekly_goals($db, [$user_id])[$user_id]);
+    $needed = min((int) $goal_at_close, weekly_goals_for_week($db, [$user_id], $yw)[$user_id]);
     if (weekly_workout_counts($db, [$user_id], $dt, $exclude_id)[$user_id] >= $needed) return 0;
     $db->prepare("DELETE FROM gym_streak_weeks WHERE user_id = ? AND yearweek = ?")->execute([$user_id, $yw]);
     return -XP_STREAK_WEEK;
+}
+
+// Chiude la settimana di $now se raggiunge il suo obiettivo e non è già nel registro, e ne dà i frutti: XP, serie e
+// traguardi di serie. Per i cambi di obiettivo che scendono sotto gli allenamenti già fatti (la settimana va chiusa subito,
+// altrimenti resterebbe aperta fino al prossimo salvataggio). La chiamante ha la transazione aperta.
+function close_week_and_reward_if_reached(PDO $db, int $user_id, DateTime $now): void {
+    if (close_week_if_reached($db, $user_id, $now) > 0) {
+        add_general_xp($db, $user_id, XP_STREAK_WEEK);
+        $streak = recompute_streak($db, $user_id);
+        sync_streak_achievements($db, $user_id, $streak['longest']);
+    }
 }
 
 // Registra un cambio di obiettivo settimanale ($goal null = default). Vale da goalChangeStartMonday($now);
@@ -428,11 +446,92 @@ function apply_weekly_goal_change(PDO $db, int $user_id, ?int $goal, DateTime $n
         }
     }
     // Obiettivo abbassato e già raggiunto: la settimana va chiusa subito, altrimenti resterebbe aperta
-    if ($immediate && close_week_if_reached($db, $user_id, $now) > 0) {
-        add_general_xp($db, $user_id, XP_STREAK_WEEK);
-        $streak = recompute_streak($db, $user_id);
-        sync_streak_achievements($db, $user_id, $streak['longest']);
+    if ($immediate) close_week_and_reward_if_reached($db, $user_id, $now);
+}
+
+// Registra come cambia l'obiettivo automatico (giorni della scheda attiva, 3 senza scheda) dopo una modifica ai giorni
+// della scheda attiva o alla scheda attiva, nella storia gym_auto_goal_changes. $goal_before: l'obiettivo automatico
+// calcolato dalla scheda prima della modifica (plan_weekly_goals), che la chiamante legge dopo aver preso i blocchi e
+// prima di scrivere; qui si legge quello di dopo. Regola: se sale vale da questa settimana quando $now è lunedì o martedì,
+// altrimenti dal lunedì dopo (goalChangeStartMonday); se scende vale subito, e una settimana già raggiunta si chiude
+// (XP, serie e traguardi, come apply_weekly_goal_change). Un cambio rimandato e poi superato da un altro non resta. Il
+// primo cambio salva anche il valore di prima come riga from_yearweek 0, così le settimane passate lo conservano; se non
+// cambia niente e non c'è storia non scrive niente. La storia si registra anche con un obiettivo scelto in vigore: non vale
+// finché non si torna al default (chosen_weekly_goals ha la precedenza).
+// Chi modifica la scheda attiva la chiama da with_auto_goal_change, che tiene i blocchi nell'ordine utente, riga di
+// gym_user_gamification (qui si riprende: già presa non costa niente), scheda, giorni: la scrittura nella tabella prende un
+// blocco condiviso sulla riga dell'utente.
+function record_auto_goal_change(PDO $db, int $user_id, int $goal_before, DateTime $now): void {
+    $gam_row = lock_gamification_row($db, $user_id);
+    $target = plan_weekly_goals($db, [$user_id])[$user_id];
+    $this_week = (int) $now->format('oW');
+
+    $stmt = $db->prepare("SELECT COUNT(*) FROM gym_auto_goal_changes WHERE user_id = ?");
+    $stmt->execute([$user_id]);
+    $has_history = (int) $stmt->fetchColumn() > 0;
+    $upsert = $db->prepare(
+        "INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE goal = VALUES(goal)"
+    );
+    $delete_after = $db->prepare("DELETE FROM gym_auto_goal_changes WHERE user_id = ? AND from_yearweek > ?");
+
+    if ($has_history) {
+        $current = auto_weekly_goals($db, [$user_id], $this_week)[$user_id];
+    } else {
+        if ($target === $goal_before) return;
+        $current = $goal_before;
+        $upsert->execute([$user_id, 0, $current]);
     }
+
+    if ($target === $current) {
+        // Tornato al valore in vigore: un cambio rimandato non serve più
+        $delete_after->execute([$user_id, $this_week]);
+        return;
+    }
+
+    $drop = $target < $current;
+    $from = (int) goalChangeStartMonday($now)->format('oW');
+    if (!$drop && $from !== $this_week) {
+        $delete_after->execute([$user_id, $this_week]);
+        $upsert->execute([$user_id, $from, $target]);
+        return;
+    }
+
+    // Vale da subito: il registro di chi non l'ha ancora si ricostruisce prima, con l'obiettivo di prima
+    ensure_streak_registry($db, $user_id, $gam_row);
+    $upsert->execute([$user_id, $this_week, $target]);
+    $delete_after->execute([$user_id, $this_week]);
+    if ($drop) close_week_and_reward_if_reached($db, $user_id, $now);
+}
+
+// Una modifica ai giorni della scheda attiva o alla scheda attiva (aggiungere o togliere giorni, creare, attivare o eliminare
+// una scheda), con la registrazione del cambio dell'obiettivo automatico: l'unico punto che conosce la sequenza, così chi
+// cambia i giorni di una scheda non deve ricordarla. $change è la modifica (ritorna false se non è andata a buon fine); se la
+// modifica non cambia l'obiettivo automatico (per esempio scheda non attiva) la registrazione non scrive niente.
+// Da chiamare dentro la transazione aperta dalla chiamante, che la conferma o la annulla (senza transazione lancia
+// LogicException). L'ordine dei blocchi è questo e non cambia: riga dell'utente (come activate_plan, create_plan, create_days,
+// l'eliminazione di giorni e schede e dell'account), riga di gym_user_gamification (come record_workout.php: la registrazione
+// ne ha bisogno), $lock_own, obiettivo di prima, $change (scheda e giorni), registrazione.
+// $lock_own (facoltativo) sono i blocchi propri della chiamante che devono venire prima della prima lettura senza blocco, perché
+// quella lettura apre lo snapshot (REPEATABLE READ) e deve vedere tutto quello che è già confermato: l'obiettivo di prima è la
+// prima lettura di questo tipo, e se non c'è $lock_own la apre subito dopo i blocchi dell'utente (create_days.php blocca la scheda
+// qui, prima di contare i giorni).
+// Ritorna null se l'utente non c'è più (account eliminato nel frattempo: non esegue niente, la chiamante annulla), altrimenti
+// quello che ritorna $change; se è false (la modifica non è andata a buon fine: la chiamante annulla) la registrazione non
+// si scrive. Un'eccezione di $change o di $lock_own risale alla chiamante.
+function with_auto_goal_change(PDO $db, int $user_id, callable $change, ?callable $lock_own = null) {
+    if (!$db->inTransaction()) {
+        throw new LogicException('with_auto_goal_change: serve una transazione aperta');
+    }
+    $stmt = $db->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE");
+    $stmt->execute([$user_id]);
+    if ($stmt->fetchColumn() === false) return null;
+    lock_gamification_row($db, $user_id);
+    if ($lock_own !== null) $lock_own();
+    $goal_before = plan_weekly_goals($db, [$user_id])[$user_id];
+    $result = $change();
+    if ($result !== false) record_auto_goal_change($db, $user_id, $goal_before, user_now());
+    return $result;
 }
 
 // Aggiungere $adding giorni alla scheda $plan_id cambierebbe l'obiettivo automatico (giorni della scheda attiva,
@@ -455,7 +554,7 @@ function keep_weekly_goal_for_new_days(PDO $db, int $user_id, int $plan_id, int 
 
     $this_week = (int) $now->format('oW');
     if (isset(chosen_weekly_goals($db, [$user_id], $this_week)[$user_id])) return;
-    $before = default_weekly_goals($db, [$user_id])[$user_id];
+    $before = auto_weekly_goals($db, [$user_id], $this_week)[$user_id];
     if ($before === goalFromPlanDays((int) $plan['days_count'] + $adding)) return;
 
     // Una riga di questa settimana con goal NULL («torna al default») non è una scelta: si sostituisce

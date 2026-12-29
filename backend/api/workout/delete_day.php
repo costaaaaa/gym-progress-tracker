@@ -35,7 +35,7 @@ $workout_day = new WorkoutDay($db);
 $workout_day->id = $day_id;
 
 try {
-    $result = $workout_day->delete();
+    $result = $workout_day->delete((int)$user_id);
 } catch (Exception $e) {
     error_log("Errore in delete_day.php: " . $e->getMessage());
     api_json_response(array('success' => false, 'message' => t_server('workout.day_delete_failed')), 503);

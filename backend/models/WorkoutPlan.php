@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/WorkoutDay.php';
+require_once __DIR__ . '/../config/api_helpers.php';
+require_once __DIR__ . '/../lib/workout_gamification.php';
 
 class WorkoutPlan
 {
@@ -61,7 +63,9 @@ class WorkoutPlan
 
     // Esegue $work in una transazione che tiene bloccata la riga dell'utente: creazioni e attivazioni
     // dello stesso utente si mettono in fila, così non risultano mai due schede attive. $work ritorna
-    // true per confermare, false per annullare.
+    // true per confermare, false per annullare. I blocchi e la registrazione del cambio dell'obiettivo automatico che ne
+    // deriva sono di with_auto_goal_change: l'utente, la riga di gym_user_gamification, l'obiettivo di prima (la lettura apre
+    // lo snapshot dopo i blocchi, quindi vede tutto quello che è già confermato), $work, la registrazione.
     // Non annidabile: se il chiamante ha già una transazione aperta lancia LogicException senza toccarla.
     private function runLockedForUser($label, callable $work)
     {
@@ -71,7 +75,8 @@ class WorkoutPlan
         $this->plan_gone = false;
         try {
             $this->conn->beginTransaction();
-            if (!$this->lockUser() || !$work()) {
+            // false: la modifica è annullata; null: l'utente non c'è più
+            if (!with_auto_goal_change($this->conn, (int)$this->user_id, $work)) {
                 $this->conn->rollBack();
                 return false;
             }
@@ -99,15 +104,6 @@ class WorkoutPlan
         return true;
     }
 
-    // Blocca la riga dell'utente fino alla fine della transazione. Ritorna false se non esiste più
-    // (stesso schema di PasswordReset::lockUser()).
-    private function lockUser()
-    {
-        $stmt = $this->conn->prepare("SELECT id FROM gym_users WHERE id = ? FOR UPDATE");
-        $stmt->execute([(int)$this->user_id]);
-        return $stmt->fetchColumn() !== false;
-    }
-
     // Crea la scheda facendo in modo che l'utente abbia al massimo una scheda attiva.
     // $requested_active è la richiesta del client: true = attiva (le altre vengono disattivate),
     // false = non attiva, null = non richiesto: nasce attiva solo se l'utente non ne ha nessuna attiva.
@@ -117,8 +113,9 @@ class WorkoutPlan
     {
         return $this->runLockedForUser("Create plan", function () use ($requested_active, $day_names) {
             if ($requested_active === null) {
-                // Il lock dell'utente (runLockedForUser) non apre lo snapshot: il COUNT lo apre dopo averlo ottenuto
-                // (REPEATABLE READ) e quindi vede le creazioni e attivazioni già confermate.
+                // Il lock dell'utente (with_auto_goal_change) non apre lo snapshot: la lettura dell'obiettivo di prima, nella stessa
+                // funzione, lo apre dopo averlo ottenuto (REPEATABLE READ) e quindi il COUNT vede le creazioni e attivazioni già
+                // confermate.
                 $stmt = $this->conn->prepare("SELECT COUNT(*) FROM " . $this->table_name . " WHERE user_id = ? AND is_active = 1");
                 $stmt->execute([(int)$this->user_id]);
                 $this->is_active = (int)$stmt->fetchColumn() === 0 ? 1 : 0;
@@ -294,20 +291,23 @@ class WorkoutPlan
         $this->conn->beginTransaction();
         try {
             // Prima la riga dell'utente, come chi crea e attiva le schede e come l'eliminazione dell'account (poi le schede
-            // e i giorni, in deleteDaysAndExercises). Se l'utente non c'è più (account eliminato nel frattempo) non c'è altro
-            // da fare: giorni ed esercizi non ci sono, il DELETE della scheda non trova righe e la risposta resta com'era
-            $this->lockUser();
-            $this->deleteDaysAndExercises($this->user_id, $this->id);
+            // e i giorni, in deleteDaysAndExercises); eliminare la scheda attiva riporta l'obiettivo automatico a 3 e
+            // with_auto_goal_change lo registra. Se l'utente non c'è più (account eliminato nel frattempo) non c'è altro
+            // da fare: giorni ed esercizi non ci sono, il DELETE della scheda non troverebbe righe e la risposta resta com'era
+            $done = with_auto_goal_change($this->conn, (int)$this->user_id, function () use ($query) {
+                $this->deleteDaysAndExercises($this->user_id, $this->id);
 
-            // Prepare query
-            $stmt = $this->conn->prepare($query);
+                // Prepare query
+                $stmt = $this->conn->prepare($query);
 
-            // Bind values
-            $stmt->bindParam(1, $this->id);
-            $stmt->bindParam(2, $this->user_id);
+                // Bind values
+                $stmt->bindParam(1, $this->id);
+                $stmt->bindParam(2, $this->user_id);
 
-            // Execute query
-            if ($stmt->execute()) {
+                // Execute query
+                return $stmt->execute();
+            });
+            if ($done === null || $done) {
                 $this->conn->commit();
                 return true;
             }

@@ -114,6 +114,9 @@ function counts($conn, $u)
         'gym_workout_sets' => "SELECT COUNT(*) FROM gym_workout_sets s JOIN gym_workout_history h ON h.id = s.workout_history_id WHERE h.user_id = $u",
         'gym_groups' => "SELECT COUNT(*) FROM gym_groups WHERE owner_user_id = $u",
         'gym_group_members' => "SELECT COUNT(*) FROM gym_group_members WHERE user_id = $u",
+        'gym_auto_goal_changes' => "SELECT COUNT(*) FROM gym_auto_goal_changes WHERE user_id = $u",
+        'gym_weekly_goal_changes' => "SELECT COUNT(*) FROM gym_weekly_goal_changes WHERE user_id = $u",
+        'gym_streak_weeks' => "SELECT COUNT(*) FROM gym_streak_weeks WHERE user_id = $u",
     ];
     $out = planChainCounts($conn, $u);
     foreach ($q as $table => $sql) {
@@ -128,7 +131,8 @@ function orphanDelta($after, $before, $foreignKey)
     return $after[$foreignKey] - $before[$foreignKey];
 }
 
-// 3 schede (2, 3 e 2 giorni), 2 esercizi per giorno, 2 serie pianificate per esercizio, 3 allenamenti con 2 serie, un gruppo
+// 3 schede (2, 3 e 2 giorni), 2 esercizi per giorno, 2 serie pianificate per esercizio, 3 allenamenti con 2 serie, un gruppo,
+// 2 righe della storia dell'obiettivo automatico, 1 cambio dell'obiettivo scelto e 1 settimana del registro dello streak
 function seedUser($conn, $name, $exerciseIds)
 {
     $conn->prepare("INSERT INTO gym_users (username, email, password) VALUES (?, ?, ?)")
@@ -157,6 +161,9 @@ function seedUser($conn, $name, $exerciseIds)
                 ->execute([$hist, $exerciseIds[0], $n]);
         }
     }
+    $conn->prepare("INSERT INTO gym_auto_goal_changes (user_id, from_yearweek, goal) VALUES (?, 0, 3), (?, 202651, 4)")->execute([$u, $u]);
+    $conn->prepare("INSERT INTO gym_weekly_goal_changes (user_id, from_yearweek, goal) VALUES (?, 202651, 5)")->execute([$u]);
+    $conn->prepare("INSERT INTO gym_streak_weeks (user_id, yearweek, goal) VALUES (?, 202650, 3)")->execute([$u]);
     $conn->prepare("INSERT INTO gym_groups (name, owner_user_id, invite_code) VALUES (?, ?, ?)")->execute(["Gruppo $name", $u, substr(md5($name), 0, 10)]);
     $g = (int)$conn->lastInsertId();
     $conn->prepare("INSERT INTO gym_group_members (group_id, user_id, role, share_consent_at) VALUES (?, ?, 'owner', NOW())")->execute([$g, $u]);
@@ -181,6 +188,8 @@ if ($phase === 'cases') {
     check("3 allenamenti con 6 serie e un gruppo con un membro",
         [3, 6, 1, 1] === [$base1['gym_workout_history'], $base1['gym_workout_sets'], $base1['gym_groups'], $base1['gym_group_members']],
         json_encode($base1));
+    check("2 righe della storia dell'obiettivo automatico, un cambio dell'obiettivo scelto e una settimana del registro",
+        [2, 1, 1] === [$base1['gym_auto_goal_changes'], $base1['gym_weekly_goal_changes'], $base1['gym_streak_weeks']], json_encode($base1));
     check("il secondo utente ha gli stessi dati", $base1 === $base2, json_encode($base2));
     checkNoOrphans($conn, "all'inizio");
 

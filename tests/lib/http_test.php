@@ -2,7 +2,7 @@
 // Aiuti comuni dei test PHP con database e server (da includere con require, non da eseguire): check(),
 // startTestServer(), call(), authHeader() (l'header Authorization di un utente di prova), startPost() e
 // waitPost() (una POST in un processo a sé, il chiamante intanto fa altro), parallelPost() (più POST allo
-// stesso istante) e finishTest(). Usato dai test PHP lanciati dai rispettivi .sh con
+// stesso istante), yearweek(), isEarlyWeek() e settleClock() (settimana e mezzanotte di un fuso) e finishTest(). Usato dai test PHP lanciati dai rispettivi .sh con
 // MySQL usa e getta (tests/lib/throwaway_mysql.sh). Alla fine il test stampa
 // «CONTROLLI <n> FALLITI <m>» (finishTest()) e esce con 1 se un controllo è fallito.
 
@@ -121,6 +121,27 @@ function parallelPost($port, $path, array $bodies, ?array $auth, $timeout = 30)
         $out[] = [$r[0], $r[1]];
     }
     return $out;
+}
+
+// Settimana ISO ('oW', per esempio 202651) di $modify nel fuso $zone
+function yearweek($zone, $modify = 'now')
+{
+    return (int) (new DateTime($modify, new DateTimeZone($zone)))->format('oW');
+}
+// true se oggi, nel fuso $zone, è lunedì o martedì: una salita dell'obiettivo vale subito, altrimenti dal lunedì dopo
+function isEarlyWeek($zone)
+{
+    return (int) (new DateTime('now', new DateTimeZone($zone)))->format('N') <= 2;
+}
+// I casi che leggono «adesso» dal server (settimana, lunedì o martedì) e lo confrontano con quello letto dal test non
+// possono stare a cavallo della mezzanotte del fuso $zone: se mancano meno di $margin secondi, si aspetta che passi
+function settleClock($zone, $margin = 90)
+{
+    $now = new DateTime('now', new DateTimeZone($zone));
+    $left = (clone $now)->modify('tomorrow')->getTimestamp() - $now->getTimestamp();
+    if ($left <= $margin) {
+        sleep($left + 2);
+    }
 }
 
 // Chiusura del test: stampa la riga che tm_php_phase (tests/lib/throwaway_mysql.sh) somma, ed esce

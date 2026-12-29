@@ -99,13 +99,15 @@ achievement di sessioni, tonnellaggio e forza; il cooldown delle sessioni con XP
 
 Aggiunge `gym_streak_weeks` (una riga per settimana chiusa, con l'obiettivo di quel momento) e la colonna
 `gym_user_gamification.streak_floor_weeks`. Lo streak si ricava dalle settimane chiuse: cancellare o
-spostare un allenamento può riaprire una settimana (−30 XP, streak ricalcolato, achievement di streak
+spostare un allenamento può riaprire una settimana, se gli allenamenti rimasti sono meno del minore fra
+l'obiettivo alla chiusura e l'obiettivo di quella settimana (−30 XP, streak ricalcolato, achievement di streak
 tolti se non più raggiunti). Salvarlo in ritardo o spostarlo può chiuderne una passata (+30 XP, lo
 streak si riattacca). Il cambio data è ammesso solo entro 30 giorni, sia da dove parte sia dove arriva.
 
 - Per la ricostruzione non c'è uno script da lanciare: il primo salvataggio, cancellazione o cambio data
   di ogni utente dopo il rilascio ricostruisce il suo registro (`streak_floor_weeks` NULL → valorizzato):
-  tutta la serie in corso, le settimane degli ultimi 30 giorni che raggiungono l'obiettivo attuale e,
+  tutta la serie in corso, le settimane degli ultimi 30 giorni che raggiungono il loro obiettivo (quello che la
+  settimana aveva, sezione 47) e,
   come minimo dello streak massimo, quello salvato se viene da una serie vecchia. Nessun XP cambia.
 - Con il rollback del codice a una versione precedente, il codice vecchio aggiorna lo streak senza il registro,
   che resta indietro. Tornando alla versione nuova il registro **va riallineato**, così si ricostruisce da solo:
@@ -119,8 +121,45 @@ martedì vale dalla settimana in corso (e chiude subito la settimana se la raggi
 mercoledì a domenica vale dal lunedì successivo, così non si abbassa l'obiettivo solo per salvare lo streak.
 
 - Nessuna riga = default: gli utenti esistenti non cambiano. Alzare l'obiettivo non riapre settimane già
-  chiuse (vale il minore fra obiettivo alla chiusura e attuale, come nella sezione 22).
+  chiuse: una settimana chiusa si riapre solo se ne restano meno del minore fra l'obiettivo alla chiusura e
+  l'obiettivo di quella settimana (sezioni 22 e 47).
 - Con il rollback del codice a una versione precedente la tabella resta, inutilizzata, e l'obiettivo torna il default.
+
+## Sezione 47: storia dell'obiettivo settimanale automatico
+
+Aggiunge `gym_auto_goal_changes`: una riga per ogni cambio dell'obiettivo automatico (giorni della scheda attiva, 3 senza
+scheda), valida dalla settimana ISO `from_yearweek`; la riga con `from_yearweek` 0 è il valore di prima del primo cambio.
+Dal primo cambio di ogni utente in poi, ogni settimana si giudica con il proprio obiettivo, non con quello di oggi.
+
+- Senza righe ogni settimana, passata o in corso, si giudica con l'obiettivo che dà la scheda attiva oggi
+  (`auto_weekly_goals`, `backend/lib/weekly_stats.php`, senza storia dà `plan_weekly_goals`): è l'obiettivo con cui si
+  chiude una settimana (salvataggio in ritardo, cambio data, ricostruzione del registro). Il primo cambio scrive il
+  valore di prima come riga 0. Una settimana già chiusa, invece, si riapre (togliendo o spostando un allenamento) solo se
+  ne restano meno del minore fra l'obiettivo alla chiusura e l'obiettivo di quella settimana: finché gli allenamenti
+  rimasti raggiungono l'obiettivo con cui era stata chiusa, resta chiusa, anche se la scheda di oggi chiede di più.
+- Con il rollback del codice a una versione precedente la tabella resta, inutilizzata. Se in quel periodo l'utente cambia
+  scheda (giorni, scheda attiva, scheda eliminata) la storia resta indietro: tornando alla versione nuova l'obiettivo
+  automatico è quello vecchio, della storia, finché un nuovo cambio non lo aggiorna. Per riallineare, tornando alla versione
+  nuova, si cancella la storia solo di chi ha cambiato scheda durante il rollback: `DELETE FROM gym_auto_goal_changes WHERE
+  user_id IN (...)`. Dal database si trovano gli utenti la cui ultima riga (anche se rimandata a un lunedì futuro) non è più
+  l'obiettivo della scheda attiva; chi ha cambiato scheda e poi è tornato allo stesso numero non compare, e non serve:
+
+  ```sql
+  SELECT c.user_id
+  FROM gym_auto_goal_changes c
+  JOIN (SELECT user_id, MAX(from_yearweek) AS fy FROM gym_auto_goal_changes GROUP BY user_id) m
+    ON m.user_id = c.user_id AND m.fy = c.from_yearweek
+  LEFT JOIN (SELECT p.user_id, COUNT(d.id) AS days_count
+             FROM gym_workout_plans p JOIN gym_workout_days d ON d.plan_id = p.id
+             WHERE p.is_active = 1 GROUP BY p.user_id) a ON a.user_id = c.user_id
+  WHERE c.goal <> IF(COALESCE(a.days_count, 0) > 0, LEAST(a.days_count, 7), 3);
+  ```
+
+  Per quegli utenti, senza righe, l'obiettivo automatico è quello di oggi e le settimane passate tornano giudicate con quello;
+  `gym_streak_weeks` (le settimane già chiuse) non cambia. `DELETE FROM gym_auto_goal_changes;` senza condizioni fa lo stesso
+  per tutti, anche per chi non ha cambiato scheda durante il rollback: la sua storia non si ricostruisce e le sue settimane
+  passate tornano giudicate con l'obiettivo di oggi, il difetto che questa sezione corregge. Si usa solo se non si possono
+  individuare gli utenti.
 
 ## Risoluzione dei problemi
 

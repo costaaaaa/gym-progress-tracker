@@ -87,14 +87,16 @@ function addDays($user, $planId, array $names, array $extra = [], array $headers
 {
     return api('POST', '/api/workout/create_days.php', $user, ['plan_id' => $planId, 'days' => array_map(fn($n) => ['name' => $n], $names)] + $extra, $headers);
 }
-function yearweek($zone, $modify = 'now')
-{
-    return (int) (new DateTime($modify, new DateTimeZone($zone)))->format('oW');
-}
 function changes($userId)
 {
     return array_map(fn($r) => [(int) $r['from_yearweek'], $r['goal'] === null ? null : (int) $r['goal']],
         rows("SELECT from_yearweek, goal FROM gym_weekly_goal_changes WHERE user_id = ? ORDER BY from_yearweek", [$userId]));
+}
+// Storia dell'obiettivo automatico (gym_auto_goal_changes): 0 è il valore di prima del primo cambio
+function autoHistory($userId)
+{
+    return array_map(fn($r) => [(int) $r['from_yearweek'], (int) $r['goal']],
+        rows("SELECT from_yearweek, goal FROM gym_auto_goal_changes WHERE user_id = ? ORDER BY from_yearweek", [$userId]));
 }
 // $n allenamenti nella settimana di $weeksAgo settimane fa (da lunedì), nel fuso di Roma
 function workoutsInWeek($userId, $weeksAgo, $n = 3)
@@ -112,6 +114,7 @@ function setChange($userId, $yearweek, $goal)
 }
 
 echo "Dopo l'ultimo giorno presente\n";
+settleClock('Europe/Rome');
 $a = newUser('adA');
 $plan = newPlan($a['id'], ['Giorno 1', 'Giorno 2', 'Giorno 3']);
 [$code, $res] = addDays($a, $plan, ['Giorno 4']);
@@ -121,7 +124,9 @@ check('il giorno nuovo ha ordine 4 e il nome dato, nella risposta con id, name e
     && $res['days'][0]['name'] === 'Giorno 4' && (int) $res['days'][0]['day_order'] === 4
     && (int) $res['days'][0]['id'] === (int) scalar("SELECT id FROM gym_workout_days WHERE plan_id = ? AND day_order = 4", [$plan]), json_encode($res['days'] ?? null));
 check('nel database: i tre giorni di prima e il quarto', daysOf($plan) === [['Giorno 1', 1], ['Giorno 2', 2], ['Giorno 3', 3], ['Giorno 4', 4]], json_encode(daysOf($plan)));
-check('weekly_goal è un intero: i giorni della scheda attiva, 4', ($res['weekly_goal'] ?? null) === 4, json_encode($res['weekly_goal'] ?? null));
+// Senza X-Timezone vale Roma: la salita da 3 a 4 vale subito di lunedì e martedì, altrimenti dal lunedì dopo
+$goalNow = isEarlyWeek('Europe/Rome') ? 4 : 3;
+check("weekly_goal è un intero: l'obiettivo in vigore ($goalNow: 4 giorni, ma la salita vale da lunedì dopo se non è lunedì o martedì)", ($res['weekly_goal'] ?? null) === $goalNow, json_encode($res['weekly_goal'] ?? null));
 
 echo "Scheda vuota: come per i client che creano la scheda con due richieste\n";
 $b = newUser('adB');
@@ -270,13 +275,14 @@ check('l\'aggiunta si conferma senza errore 1213', $errorCode === null, 'errore 
 check('finita l\'aggiunta l\'eliminazione riesce e gli ordini sono 1, 2, 3 (nessun buco)', $code === 200 && daysOf($plan) === [['A', 1], ['C', 2], ['Nuovo', 3]], "codice $code: " . json_encode(daysOf($plan)));
 
 echo "Eliminare lo stesso giorno due volte insieme\n";
-// La connessione di prova fa quello che fa WorkoutDay::delete() sul giorno k (blocca la scheda, il giorno e i giorni, cancella,
-// rinumera) e non conferma; delete_day.php vero sullo stesso giorno aspetta la scheda. A conferma avvenuta il giorno non c'è
+// La connessione di prova fa quello che fa WorkoutDay::delete() sul giorno k (blocca l'utente, la scheda, il giorno e i giorni,
+// cancella, rinumera) e non conferma; delete_day.php vero sullo stesso giorno aspetta. A conferma avvenuta il giorno non c'è
 // più: 404, e gli ordini dei giorni rimasti sono 1..n
 $u = newUser('adDelTwice');
 $plan = newPlan($u['id'], ['A', 'B', 'C']);
 $ids = dayIds($plan);
 $holder->beginTransaction();
+holdUserLock($holder, $u['id']);
 $holder->prepare("SELECT id FROM gym_workout_plans WHERE id = ? FOR UPDATE")->execute([$plan]);
 $holder->prepare("SELECT plan_id FROM gym_workout_days WHERE id = ? FOR UPDATE")->execute([$ids[1]]);
 $holder->prepare("SELECT id FROM gym_workout_days WHERE plan_id = ? ORDER BY day_order, id FOR UPDATE")->execute([$plan]);
@@ -391,8 +397,10 @@ check('scheda non attiva: l\'obiettivo in risposta è quello della scheda attiva
 
 echo "Obiettivo settimanale: keep_weekly_goal\n";
 foreach (ZONES as $zone) {
+    settleClock($zone);
     $tz = ["X-Timezone: $zone"];
     $thisWeek = yearweek($zone);
+    $nextWeek = yearweek($zone, '+1 week');
 
     $k = newUser('adKeep' . md5($zone));
     $plan = newPlan($k['id'], ['A', 'B', 'C']);
@@ -400,12 +408,15 @@ foreach (ZONES as $zone) {
     check("$zone: con keep_weekly_goal l'obiettivo resta 3 e il giorno c'è", $code === 201 && ($res['weekly_goal'] ?? null) === 3 && dayCount($plan) === 4, "codice $code: " . json_encode($res));
     check("$zone: scritto come obiettivo scelto da questa settimana (non dal lunedì dopo)", changes($k['id']) === [[$thisWeek, 3]], json_encode(changes($k['id'])));
     $profile = api('GET', '/api/user/read.php', $k, null, $tz);
-    check("$zone: user/read.php: weekly_goal 3 scelto, default 4", ($profile[1]['weekly_goal'] ?? null) === 3 && ($profile[1]['weekly_goal_default'] ?? null) === 4, json_encode(array_intersect_key($profile[1] ?? [], ['weekly_goal' => 1, 'weekly_goal_default' => 1])));
+    $inForce = isEarlyWeek($zone) ? 4 : 3;
+    check("$zone: user/read.php: weekly_goal 3 scelto, default $inForce (la salita a 4 vale " . (isEarlyWeek($zone) ? 'subito' : 'dal lunedì dopo') . ")", ($profile[1]['weekly_goal'] ?? null) === 3 && ($profile[1]['weekly_goal_default'] ?? null) === $inForce, json_encode(array_intersect_key($profile[1] ?? [], ['weekly_goal' => 1, 'weekly_goal_default' => 1])));
 
     $n = newUser('adNoKeep' . md5($zone));
     $plan = newPlan($n['id'], ['A', 'B', 'C']);
     [$code, $res] = addDays($n, $plan, ['D'], [], $tz);
-    check("$zone: senza keep_weekly_goal l'obiettivo diventa 4 e non si scrive niente", $code === 201 && ($res['weekly_goal'] ?? null) === 4 && changes($n['id']) === [], "codice $code: " . json_encode($res) . ' ' . json_encode(changes($n['id'])));
+    check("$zone: senza keep_weekly_goal l'obiettivo diventa 4 (" . (isEarlyWeek($zone) ? 'subito' : 'dal lunedì dopo, questa settimana resta 3') . ") e non si scrive nessun obiettivo scelto", $code === 201 && ($res['weekly_goal'] ?? null) === $inForce && changes($n['id']) === [], "codice $code: " . json_encode($res) . ' ' . json_encode(changes($n['id'])));
+    $riseFrom = isEarlyWeek($zone) ? $thisWeek : $nextWeek;
+    check("$zone: la storia dell'obiettivo automatico ricorda il 3 di prima e il 4 da $riseFrom", autoHistory($n['id']) === [[0, 3], [$riseFrom, 4]], json_encode(autoHistory($n['id'])));
 }
 
 $l = newUser('adL');
@@ -422,6 +433,7 @@ check('scheda non attiva: keep_weekly_goal non scrive niente, l\'obiettivo è qu
 
 $o = newUser('adO');
 $plan = newPlan($o['id'], ['A', 'B', 'C']);
+settleClock('Europe/Rome');
 $nextWeek = yearweek('Europe/Rome', '+1 week');
 setChange($o['id'], $nextWeek, 6);
 [$code, $res] = addDays($o, $plan, ['D'], ['keep_weekly_goal' => true]);
@@ -434,8 +446,10 @@ $plan = newPlan($q['id'], ['A', 'B', 'C']);
 check('keep_weekly_goal che non è true: ignorato', $code === 201 && changes($q['id']) === [], "codice $code");
 
 echo "keep_weekly_goal: utente senza registro delle settimane\n";
-// Il registro si ricostruisce al primo uso (ensure_streak_registry) con l'obiettivo di allora: con keep_weekly_goal le
-// quattro settimane passate da 3 allenamenti restano raggiunte; senza (obiettivo 4) nessuna lo è
+settleClock('Europe/Rome');
+// Il registro si ricostruisce al primo uso (ensure_streak_registry) con l'obiettivo che ogni settimana aveva: le
+// quattro settimane passate da 3 allenamenti restano raggiunte con o senza keep_weekly_goal, perché il passaggio a 4
+// vale da questa settimana o dalla prossima, mai per le settimane già passate
 foreach ([true, false] as $keep) {
     $u = newUser('adReg' . (int) $keep);
     $plan = newPlan($u['id'], ['A', 'B', 'C']);
@@ -445,22 +459,21 @@ foreach ([true, false] as $keep) {
     sql("INSERT INTO gym_user_gamification (user_id, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 0, 0, NULL, NULL)", [$u['id']]);
     [$code, $res] = addDays($u, $plan, ['D'], $keep ? ['keep_weekly_goal' => true] : [], ['X-Timezone: Europe/Rome']);
     $label = $keep ? 'con keep_weekly_goal' : 'senza keep_weekly_goal (controllo)';
-    check("$label: 201 e obiettivo " . ($keep ? 3 : 4), $code === 201 && ($res['weekly_goal'] ?? null) === ($keep ? 3 : 4), "codice $code: " . json_encode($res));
+    $expectedGoal = $keep || !isEarlyWeek('Europe/Rome') ? 3 : 4;
+    check("$label: 201 e obiettivo $expectedGoal", $code === 201 && ($res['weekly_goal'] ?? null) === $expectedGoal, "codice $code: " . json_encode($res));
     $gam = rows("SELECT * FROM gym_user_gamification WHERE user_id = ?", [$u['id']])[0];
     ensure_streak_registry($conn, $u['id'], $gam);
     $registry = rows("SELECT yearweek, goal FROM gym_streak_weeks WHERE user_id = ? ORDER BY yearweek", [$u['id']]);
     $streak = (int) scalar("SELECT current_streak_weeks FROM gym_user_gamification WHERE user_id = ?", [$u['id']]);
-    if ($keep) {
-        $expected = array_map(fn($w) => ['yearweek' => yearweek('Europe/Rome', "-$w weeks"), 'goal' => 3], [4, 3, 2, 1]);
-        check("$label: la ricostruzione del registro tiene le 4 settimane passate da 3 allenamenti, con obiettivo 3, e la serie è 4", $registry === $expected && $streak === 4, json_encode($registry) . " serie $streak");
-    } else {
-        check("$label: la ricostruzione non tiene nessuna settimana (3 allenamenti su 4) e la serie è 0", $registry === [] && $streak === 0, json_encode($registry) . " serie $streak");
-    }
+    $expected = array_map(fn($w) => ['yearweek' => yearweek('Europe/Rome', "-$w weeks"), 'goal' => 3], [4, 3, 2, 1]);
+    check("$label: la ricostruzione del registro tiene le 4 settimane passate da 3 allenamenti, con obiettivo 3, e la serie è 4", $registry === $expected && $streak === 4, json_encode($registry) . " serie $streak");
 }
 
 echo "keep_weekly_goal: una settimana già chiusa\n";
-// Chiusa a 3 su 3 (3 allenamenti questa settimana): aggiungere il quarto giorno cambia l'obiettivo di chi non sceglie
-// (4), non quello di chi tiene (3); in nessun caso la settimana si riapre né la serie scende
+settleClock('Europe/Rome');
+// Chiusa a 3 su 3 (3 allenamenti questa settimana): aggiungere il quarto giorno porta a 4 l'obiettivo di chi non sceglie
+// (subito se è lunedì o martedì, altrimenti dal lunedì dopo), non quello di chi tiene (3); in nessun caso la settimana
+// si riapre né la serie scende
 foreach ([false, true] as $keep) {
     $u = newUser('adClosed' . (int) $keep);
     $plan = newPlan($u['id'], ['A', 'B', 'C']);
@@ -470,7 +483,8 @@ foreach ([false, true] as $keep) {
     sql("INSERT INTO gym_user_gamification (user_id, current_streak_weeks, longest_streak_weeks, last_completed_week, streak_floor_weeks) VALUES (?, 1, 1, ?, 0)", [$u['id'], $week]);
     [$code, $res] = addDays($u, $plan, ['D'], $keep ? ['keep_weekly_goal' => true] : [], ['X-Timezone: Europe/Rome']);
     $label = $keep ? 'con keep_weekly_goal' : 'senza keep_weekly_goal';
-    check("$label: obiettivo in risposta " . ($keep ? 3 : 4), $code === 201 && ($res['weekly_goal'] ?? null) === ($keep ? 3 : 4), "codice $code: " . json_encode($res));
+    $expectedGoal = $keep || !isEarlyWeek('Europe/Rome') ? 3 : 4;
+    check("$label: obiettivo in risposta $expectedGoal", $code === 201 && ($res['weekly_goal'] ?? null) === $expectedGoal, "codice $code: " . json_encode($res));
     check("$label: la settimana resta chiusa con il suo obiettivo 3 e la serie non scende",
         rows("SELECT yearweek, goal FROM gym_streak_weeks WHERE user_id = ?", [$u['id']]) === [['yearweek' => $week, 'goal' => 3]]
         && (int) scalar("SELECT current_streak_weeks FROM gym_user_gamification WHERE user_id = ?", [$u['id']]) === 1, json_encode(rows("SELECT yearweek, goal FROM gym_streak_weeks WHERE user_id = ?", [$u['id']])));
@@ -487,10 +501,13 @@ $plan = newPlan($r2['id'], ['A', 'B', 'C']);
 check('503 (nome più lungo della colonna) con keep_weekly_goal: niente in gym_weekly_goal_changes e niente creato', $code === 503 && changes($r2['id']) === [] && dayCount($plan) === 3, "codice $code: " . json_encode($res) . ' ' . json_encode(changes($r2['id'])));
 
 echo "Obiettivo settimanale: la regola, con «adesso» fissato\n";
-// Giovedì 17 dicembre 2026 (settimana 202651) e domenica 20 dicembre alle 23:30, in ogni fuso: il cambio vale dalla
-// settimana in corso, non dal lunedì dopo come un cambio di valore fatto a mano (goalChangeStartMonday)
+// Giovedì 17 dicembre 2026 (settimana 202651), domenica 20 dicembre alle 23:30 e lunedì 14 alle 00:10, e nell'ultima
+// settimana dell'anno (la 202653: mercoledì 30 dicembre e domenica 3 gennaio 2027 alle 23:30, la settimana dopo è la 202701),
+// in ogni fuso: il cambio vale dalla settimana in corso, non dal lunedì dopo come un cambio di valore fatto a mano
+// (goalChangeStartMonday)
 foreach (ZONES as $zone) {
-    foreach (['2026-12-17 14:00:00' => 'giovedì', '2026-12-20 23:30:00' => 'domenica sera', '2026-12-14 00:10:00' => 'lunedì'] as $when => $label) {
+    foreach (['2026-12-17 14:00:00' => 'giovedì', '2026-12-20 23:30:00' => 'domenica sera', '2026-12-14 00:10:00' => 'lunedì',
+              '2026-12-30 12:00:00' => 'mercoledì 30 dicembre', '2027-01-03 23:30:00' => 'domenica 3 gennaio sera'] as $when => $label) {
         $now = new DateTime($when, new DateTimeZone($zone));
         $u = newUser('adR' . md5($zone . $when));
         $plan = newPlan($u['id'], ['A', 'B', 'C']);

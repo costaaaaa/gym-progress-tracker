@@ -1211,3 +1211,26 @@ SET @q = IF(@fresh,
      ADD COLUMN `exercise_bars` JSON DEFAULT NULL AFTER `plate_setup`',
   'DO 0');
 PREPARE q FROM @q; EXECUTE q; DEALLOCATE PREPARE q;
+
+
+-- ------------------------------------------------------------------------------
+-- 47. Storia dell'obiettivo settimanale automatico (giorni della scheda attiva, 3 senza scheda).
+--     gym_auto_goal_changes: una riga per cambio, valida dalla settimana ISO from_yearweek (formato 'oW',
+--     come gym_weekly_goal_changes); per una settimana vale la riga con from_yearweek più alto fra quelle
+--     ≤ alla settimana. Al primo cambio registrato si salva anche il valore di prima, con from_yearweek 0
+--     (vale per tutte le settimane precedenti). Nessuna riga = ogni settimana si giudica con l'obiettivo
+--     che dà la scheda oggi, anche per chiuderla (salvataggio in ritardo, cambio data, ricostruzione del
+--     registro); una settimana già chiusa si riapre, togliendo o spostando un allenamento, solo se ne restano
+--     meno del minore fra l'obiettivo alla chiusura e l'obiettivo di quella settimana (vedi
+--     DB_UPGRADE_README.md, sezione 47). Dal primo cambio ogni settimana si giudica con l'obiettivo che
+--     aveva, anche se la scheda cambia dopo. Solo aggiunte: il rollback del codice
+--     resta possibile (il codice vecchio ignora la tabella). La sezione si rilancia senza cambiare nulla.
+-- ------------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS `gym_auto_goal_changes` (
+  `user_id`       INT NOT NULL,
+  `from_yearweek` INT NOT NULL,
+  `goal`          TINYINT NOT NULL,
+  PRIMARY KEY (`user_id`, `from_yearweek`),
+  CONSTRAINT `fk_auto_goal_user` FOREIGN KEY (`user_id`) REFERENCES `gym_users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

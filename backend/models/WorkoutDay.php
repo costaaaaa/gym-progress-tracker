@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . '/../config/api_helpers.php';
+require_once __DIR__ . '/../lib/workout_gamification.php';
+
 class WorkoutDay {
     // Database connection and table name
     private $conn;
@@ -94,11 +97,13 @@ class WorkoutDay {
         return $stmt->execute();
     }
 
-    // Ordine dei blocchi di chi scrive i giorni di una scheda (eliminare, spostare): prima la riga della scheda, poi i
-    // giorni della scheda in ordine (day_order, id), tutti FOR UPDATE; create_days.php blocca l'utente e poi la scheda, e
-    // i giorni li legge senza blocco; WorkoutExercise::create() blocca la scheda e poi il giorno. L'eliminazione di una scheda o
-    // dell'account blocca l'utente, poi le schede (in ordine di id) e poi cancella i giorni (WorkoutPlan::deleteDaysAndExercises):
-    // la scheda viene sempre prima dei giorni.
+    // Ordine dei blocchi di chi scrive i giorni di una scheda. Chi cambia i giorni della scheda attiva o la scheda attiva
+    // (create_days.php, delete() qui sotto, creare, attivare o eliminare una scheda: with_auto_goal_change) prende prima la riga
+    // dell'utente e poi quella di gym_user_gamification; chi riordina (move) comincia dalla scheda. Poi la riga della scheda e i
+    // giorni della scheda in ordine (day_order, id), tutti FOR UPDATE (create_days.php i giorni li legge senza blocco);
+    // WorkoutExercise::create() blocca la scheda e poi il giorno. L'eliminazione di una scheda blocca l'utente, la riga di
+    // gamification, le schede (in ordine di id) e poi cancella i giorni (WorkoutPlan::deleteDaysAndExercises); quella
+    // dell'account l'utente, le schede e i giorni, senza la riga di gamification: la scheda viene sempre prima dei giorni.
     // Da chiamare dentro una transazione aperta. Lettura senza blocco per sapere la scheda (leggere i giorni FOR UPDATE senza
     // il blocco della scheda dava stalli: gap lock), poi si blocca la scheda: se è sparita, o il giorno non c'è più perché un'altra
     // richiesta l'ha eliminato mentre aspettavamo, ritorna null (il chiamante annulla). Altrimenti i giorni della scheda,
@@ -130,33 +135,51 @@ class WorkoutDay {
     // eliminazione, un riordino o un'aggiunta, e un giorno aggiunto non lascia un buco nell'ordine. Ritorna 'deleted',
     // 'last_day' (l'ultimo giorno di una scheda non si elimina) o 'not_found' (già eliminato); su errore annulla tutto
     // e rilancia l'eccezione.
-    public function delete() {
+    // $user_id è il proprietario del giorno (lo sa chi chiama): se la scheda è quella attiva l'obiettivo automatico scende, e il
+    // cambio si registra da with_auto_goal_change (lib/workout_gamification.php), che prende i blocchi dell'utente e della riga di
+    // gamification prima di quelli della scheda e dei giorni. Chi cambia il numero dei giorni prende prima l'utente, quindi
+    // lo snapshot, che si apre con la prima lettura senza blocco (l'obiettivo di prima, letto da with_auto_goal_change prima
+    // di $change e quindi di lockPlanDays), vede già tutto quello che è confermato.
+    public function delete(int $user_id) {
         $id = (int)$this->id;
+        $outcome = 'deleted';
         $this->conn->beginTransaction();
         try {
-            $rows = $this->lockPlanDays($id);
-            if ($rows === null) {
+            $done = with_auto_goal_change($this->conn, $user_id, function () use ($id, &$outcome) {
+                $rows = $this->lockPlanDays($id);
+                if ($rows === null) {
+                    $outcome = 'not_found';
+                    return false;
+                }
+                $day_ids = array_map('intval', array_column($rows, 'id'));
+                if (count($day_ids) <= 1) {
+                    $outcome = 'last_day';
+                    return false;
+                }
+
+                $this->conn->prepare("DELETE ps FROM gym_workout_plan_sets ps
+                                      JOIN gym_workout_exercises e ON e.id = ps.workout_exercise_id
+                                      WHERE e.day_id = ?")->execute([$id]);
+                $this->conn->prepare("DELETE FROM gym_workout_exercises WHERE day_id = ?")->execute([$id]);
+                $this->conn->prepare("DELETE FROM " . $this->table_name . " WHERE id = ?")->execute([$id]);
+
+                $update = $this->conn->prepare("UPDATE " . $this->table_name . " SET day_order = ? WHERE id = ?");
+                $order = 0;
+                foreach ($day_ids as $day_id) {
+                    if ($day_id !== $id) {
+                        $update->execute([++$order, $day_id]);
+                    }
+                }
+                return true;
+            });
+            if ($done === null) {
+                // L'utente non c'è più (account eliminato nel frattempo)
                 $this->conn->rollBack();
                 return 'not_found';
             }
-            $day_ids = array_map('intval', array_column($rows, 'id'));
-            if (count($day_ids) <= 1) {
+            if ($done === false) {
                 $this->conn->rollBack();
-                return 'last_day';
-            }
-
-            $this->conn->prepare("DELETE ps FROM gym_workout_plan_sets ps
-                                  JOIN gym_workout_exercises e ON e.id = ps.workout_exercise_id
-                                  WHERE e.day_id = ?")->execute([$id]);
-            $this->conn->prepare("DELETE FROM gym_workout_exercises WHERE day_id = ?")->execute([$id]);
-            $this->conn->prepare("DELETE FROM " . $this->table_name . " WHERE id = ?")->execute([$id]);
-
-            $update = $this->conn->prepare("UPDATE " . $this->table_name . " SET day_order = ? WHERE id = ?");
-            $order = 0;
-            foreach ($day_ids as $day_id) {
-                if ($day_id !== $id) {
-                    $update->execute([++$order, $day_id]);
-                }
+                return $outcome;
             }
 
             $this->conn->commit();
