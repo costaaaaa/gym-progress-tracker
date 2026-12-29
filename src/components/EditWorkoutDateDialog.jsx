@@ -13,10 +13,10 @@ import { format, subDays } from 'date-fns';
 import { API_BASE_URL } from '../config';
 import { requestErrorText } from '../utils/requestError';
 import { formatDate } from '../i18n/format';
-import { achievementLabel } from '../i18n/labels';
 import { isClockString, clockDay } from '../utils/calendarDay';
 import { isoClock, differentZone, zoneCity } from '../utils/workoutTime';
 import ButtonSpinner from './ButtonSpinner';
+import ChangePreview from './ChangePreview';
 import DialogTitleWithClose from './DialogTitleWithClose';
 import { FULL_WIDTH_DIALOG_WRAP_GROWN } from '../theme/dialogActionsWrap';
 
@@ -37,6 +37,7 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
   const [newDate, setNewDate] = useState('');
   const [originalDate, setOriginalDate] = useState('');
   const [preview, setPreview] = useState(null); // cosa cambia spostando, dall'anteprima del server
+  const [previewFailed, setPreviewFailed] = useState(false); // l'anteprima è stata chiesta e non è arrivata
   // Il server sposta solo dentro gli ultimi 30 giorni (stringhe yyyy-MM-dd: si confrontano come testo)
   const minDate = format(subDays(new Date(), 30), 'yyyy-MM-dd');
   const maxDate = format(new Date(), 'yyyy-MM-dd');
@@ -61,6 +62,7 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
   // Ogni anteprima è una transazione con lock sul server: si chiede solo a scelta ferma e si annulla la precedente.
   useEffect(() => {
     setPreview(null);
+    setPreviewFailed(false);
     if (!open || !workout || !newDate || newDate === originalDate || newDate < minDate || newDate > maxDate) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -72,8 +74,13 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
         signal: controller.signal
       })
         .then(response => (response.ok ? response.json() : null))
-        .then(data => { if (!controller.signal.aborted && data?.success) setPreview(data); })
-        .catch(() => {});
+        .then(data => {
+          if (controller.signal.aborted) return;
+          if (data?.success) setPreview(data);
+          else setPreviewFailed(true);
+        })
+        // Una richiesta annullata (data cambiata, finestra chiusa) non è un fallimento
+        .catch(() => { if (!controller.signal.aborted) setPreviewFailed(true); });
     }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [open, workout, newDate, originalDate, minDate, maxDate]);
@@ -155,27 +162,12 @@ const EditWorkoutDateDialog = ({ open, onClose, workout, onUpdateSuccess, weight
             fullWidth
             inputProps={{ min: minDate, max: maxDate }}
           />
-          {/* Punti, streak e traguardi sono del modulo Livelli: non attivo = non si mostrano */}
-          {showLevels && preview?.xp_delta > 0 && (
-            <Typography variant="body2">{t('history.date.gain_xp', { xp: preview.xp_delta })}</Typography>
-          )}
-          {showLevels && preview?.xp_delta < 0 && (
-            <Typography variant="body2">{t('history.date.lose_xp', { xp: -preview.xp_delta })}</Typography>
-          )}
-          {showLevels && preview && preview.streak_before !== preview.streak_after && (
-            <Typography variant="body2">{t('history.streak_change', { from: preview.streak_before, to: preview.streak_after })}</Typography>
-          )}
-          {(showLevels ? (preview?.achievements_unlocked ?? []) : []).map(key => (
-            <Typography key={key} variant="body2">{t('history.date.gain_achievement', { label: achievementLabel(key, undefined, weightUnit) })}</Typography>
-          ))}
-          {(showLevels ? (preview?.achievements_removed ?? []) : []).map(key => (
-            <Typography key={key} variant="body2">{t('history.delete.lose_achievement', { label: achievementLabel(key, undefined, weightUnit) })}</Typography>
-          ))}
+          <ChangePreview preview={preview} failed={previewFailed} showLevels={showLevels} weightUnit={weightUnit} />
           {workout.health_written && (
-            <Typography variant="body2">{t('history.date.health_note')}</Typography>
+            <Typography>{t('history.date.health_note')}</Typography>
           )}
           {error && (
-            <Typography color="error" variant="body2">
+            <Typography color="error">
               {error}
             </Typography>
           )}

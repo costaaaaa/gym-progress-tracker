@@ -1,4 +1,4 @@
-// Focus all'apertura con la lettura iniziale fallita (schede o dati dell'utente): l'errore con «Riprova» al posto di «Nessuna scheda
+// Focus all'apertura con la lettura iniziale delle schede fallita: l'errore con «Riprova» al posto di «Nessuna scheda
 // attiva», che è falso; «Riprova» rifà la lettura. Con una bozza da riprendere la schermata di ripresa resta com'era.
 // La fetch è il confine.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -36,7 +36,7 @@ const stub = ({ plans = [plansOk], user = [userOk] } = {}) => {
   reads = { 'read_plans.php': 0, 'user/read.php': 0 };
   vi.stubGlobal('fetch', vi.fn((url) => {
     const key = Object.keys(replies).find((k) => String(url).includes(k));
-    if (!key) return Promise.resolve(json({ records: [] }, String(url).includes('workout_history') ? 404 : 200));
+    if (!key) return Promise.resolve(json({ records: [] }));
     const list = replies[key];
     return Promise.resolve(list[Math.min(reads[key]++, list.length - 1)]());
   }));
@@ -73,14 +73,6 @@ describe('Focus: lettura iniziale fallita', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 
-  it('dati dell\'utente con la rete assente (le schede arrivano): lo stesso errore', async () => {
-    stub({ user: [networkDown] });
-    await mount();
-    expect(screen.getByText(NETWORK)).toBeTruthy();
-    expect(screen.getByRole('button', RETRY)).toBeTruthy();
-    expect(screen.queryByText(NO_PLAN)).toBeNull();
-  });
-
   it('risposta che non è JSON (504 in HTML): «Il server non risponde»', async () => {
     stub({ plans: [() => notJson()] });
     await mount();
@@ -96,7 +88,7 @@ describe('Focus: lettura iniziale fallita', () => {
   });
 
   it('errore del server con messaggio: il messaggio del server', async () => {
-    stub({ user: [() => json({ message: 'Account sospeso' }, 403)] });
+    stub({ plans: [() => json({ message: 'Account sospeso' }, 403)] });
     await mount();
     expect(screen.getByText('Account sospeso')).toBeTruthy();
     expect(screen.getByRole('button', RETRY)).toBeTruthy();
@@ -225,11 +217,12 @@ describe('Focus: lettura iniziale fallita con una bozza da riprendere', () => {
   };
   beforeEach(() => localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)));
 
-  it('si vede la ripresa con l\'avviso a scomparsa, come prima; l\'errore a pagina non c\'è', async () => {
+  it('si vede la ripresa, senza avviso a scomparsa né errore a pagina', async () => {
     stub({ plans: [networkDown] });
     await mount();
     expect(screen.getByRole('button', { name: 'Riprendi allenamento' })).toBeTruthy();
-    expect(screen.getByText(`Errore nel caricamento dei dati: ${NETWORK}`)).toBeTruthy();
+    expect(screen.queryByText(/Errore nel caricamento dei dati/)).toBeNull();
+    expect(screen.queryByText(NETWORK)).toBeNull();
     expect(screen.queryByRole('button', RETRY)).toBeNull();
     expect(screen.queryByText(NO_PLAN)).toBeNull();
   });

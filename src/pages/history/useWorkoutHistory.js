@@ -72,7 +72,7 @@ export default function useWorkoutHistory({ refreshKey = null } = {}) {
     }
   };
 
-  // Alla conferma il server dice cosa si perderebbe; se l'anteprima non arriva il dialogo resta quello base
+  // Alla conferma il server dice cosa si perderebbe; se l'anteprima non arriva (`null`, o una risposta senza `success`) il dialogo, con Livelli attivo, lo dice con una riga
   const previewDelete = useCallback((id) => fetch(`${API_BASE_URL}api/workout_history/delete.php`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

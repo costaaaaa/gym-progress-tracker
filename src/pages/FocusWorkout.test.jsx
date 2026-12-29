@@ -53,6 +53,7 @@ vi.mock('../utils/workoutTime', async (importOriginal) => ({ ...(await importOri
 
 const DRAFT_KEY = 'gym_focus_workout_draft';
 const NOW = new Date(2026, 9, 20, 18, 0);
+const DATA_MISSING = 'Non è stato possibile leggere tutti i dati: possono mancare gli ultimi pesi e alcune funzioni.';
 const BROWSER_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const bench = { id: 9, exercise_id: 3, exercise_name: 'Panca piana', planned_sets: plannedSets(0, times(2, { min: 8, max: 10 })), rest: 90, muscle_group: 'petto' };
@@ -2400,7 +2401,7 @@ describe('strumenti della serie', () => {
       const LAST_SETS = [{ weight: 100, reps: '5' }, { weight: 100, reps: '5' }, { weight: 85, reps: '8' }];
       // Bozza sul primo esercizio con la risposta dello storico trattenuta: «Riprendi» compare subito e si può toccare prima.
       // `outcome`: 'arriva' (lo storico di `historyOf`, di default la pressa, con le serie `lastSets`), 'altro' (arriva ma senza
-      // questo esercizio), '404', 'rete' (la richiesta fallisce). `lastSets` sono le serie dell'ultima volta: per il corpo libero
+      // questo esercizio), '404' (risposta non riuscita: storico non letto), 'rete' (la richiesta fallisce: storico non letto). `lastSets` sono le serie dell'ultima volta: per il corpo libero
       // vanno passate (con zavorra) perché LAST_SETS è un bilanciere. `earlier`: le sessioni prima di `lastSets`, la più recente per prima. `after`: altri esercizi del giorno dopo la pressa.
       // Restituisce `settle` (la risposta arriva) e `historyJson` (spia di `json()` della risposta, se c'è).
       const held = async ({
@@ -2489,22 +2490,25 @@ describe('strumenti della serie', () => {
         expect(weightField().value).toBe('102.5');
       });
 
-      it('storico che non c\'è (404): il campo resta com\'era, nessun avviso e il Focus va avanti', async () => {
+      it('storico non letto (risposta 404): il campo resta com\'era, dentro l\'allenamento nessun avviso e il Focus va avanti', async () => {
         const { settle } = await held({ outcome: '404' });
         const before = weightField().value;
         await arrive(settle);
         expect(weightField().value).toBe(before);
         expect(suggestedLine()).toBeNull();
+        expect(screen.queryByText(DATA_MISSING)).toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
         doSet('60', '8');
         expect(screen.getByText('Recupero')).toBeTruthy();
       });
 
-      it('errore di rete: compare l\'avviso di caricamento, la sessione ripresa prosegue e il campo resta com\'era', async () => {
+      it('storico non letto (rete caduta): nessun messaggio rosso né avviso dentro l\'allenamento, la sessione ripresa prosegue e il campo resta com\'era', async () => {
         const { settle } = await held({ outcome: 'rete' });
         const before = weightField().value;
         await arrive(settle);
-        expect(screen.getByText('Errore nel caricamento dei dati: rete')).toBeTruthy();
+        expect(screen.queryByText(/Errore nel caricamento dei dati/)).toBeNull();
+        expect(screen.queryByText(DATA_MISSING)).toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
         expect(weightField().value).toBe(before);
         expect(suggestedLine()).toBeNull();
         doSet('60', '8');

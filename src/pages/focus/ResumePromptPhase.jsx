@@ -7,6 +7,7 @@ import { TEXT_GROWTH } from '../../theme/textGrowth';
 import { intlLocale } from '../../i18n/format';
 import { clockDay, shiftDay } from '../../utils/calendarDay';
 import { zoneClock } from '../../utils/workoutTime';
+import DataNotice from './DataNotice';
 
 // Oltre questa età la bozza è una sessione dimenticata: il backend non usa più start_time da solo
 const DRAFT_STALE_MS = 4 * 60 * 60 * 1000;
@@ -15,7 +16,7 @@ const RETRO_MAX_DAYS = 7;
 const draftIsStale = (draft) => Date.now() - new Date(draft.startTime).getTime() > DRAFT_STALE_MS;
 
 // Bozza trovata all'apertura: riprendi, scarta, oppure (se vecchia) chiudila come già finita su un giorno scelto
-export default function ResumePromptPhase({ draftToResume, timeZone, retroDateInput, onRetroDateChange, onResume, onFinished, onDiscard }) {
+export default function ResumePromptPhase({ draftToResume, timeZone, retroDateInput, onRetroDateChange, onResume, onFinished, onDiscard, dataNotice }) {
   const { t } = useTranslation();
   const { colors } = useFocusColors();
   const stale = draftIsStale(draftToResume);
@@ -52,6 +53,8 @@ export default function ResumePromptPhase({ draftToResume, timeZone, retroDateIn
         <Typography variant="body2" sx={{ color: colors.textSecondary, mb: 3 }}>
           {t('focus.draft_started', { date: new Date(draftToResume.startTime).toLocaleString(intlLocale(), { timeZone }) })}
         </Typography>
+
+        <DataNotice notice={dataNotice} />
 
         {stale && (
           <Box sx={{ mb: 3, textAlign: 'left' }}>
