@@ -240,10 +240,10 @@ export default function usePlans() {
   // cambiare, e l'utente si rilegge solo in quel caso. L'avviso con l'obiettivo esce solo se quello riletto è quello della
   // scheda o ha una data; senza data e diverso, la scheda non lo cambia e resta l'avviso di sempre.
   // Limite noto: il client non legge l'utente prima di creare, quindi non distingue un caso. Da mercoledì a domenica, eliminata una
-  // scheda attiva da 1 o 2 giorni mentre è in vigore l'obiettivo automatico dei suoi giorni (che resta, con il 3 in attesa), scelto
-  // in Account un obiettivo che parte lunedì e creata una scheda con gli stessi giorni di quella eliminata, l'utente ha prima e
-  // dopo lo stesso obiettivo questa settimana e quello scelto da lunedì, ma l'avviso dice l'obiettivo («Obiettivo settimanale:
-  // 2 allenamenti» con 2 giorni; vero per questa settimana).
+  // scheda attiva da 1 o 2 giorni mentre è in vigore l'obiettivo automatico dei suoi giorni, senza un obiettivo scelto in vigore
+  // (l'automatico resta, con il 3 in attesa), scelto in Account un obiettivo che parte lunedì e creata una scheda con gli stessi
+  // giorni di quella eliminata, l'utente ha prima e dopo lo stesso obiettivo questa settimana e quello scelto da lunedì, ma
+  // l'avviso dice l'obiettivo («Obiettivo settimanale: 2 allenamenti» con 2 giorni; vero per questa settimana).
   const createPlan = async ({ name, description }, numDays, onError) => {
     try {
       const days = Array.from({ length: numDays }, (_, i) => ({ name: t('plans.day_default', { n: i + 1 }) }));
