@@ -559,6 +559,11 @@ describe('createPlan: l\'obiettivo settimanale nell\'avviso', () => {
     expect((await create(hook)).notice).toBeNull();
   });
 
+  it('con un obiettivo scelto che parte lunedì (6): l\'automatico resta 3 e la salita a 5 non ha effetto, quindi nessun avviso', async () => {
+    const hook = await world({ read: user({ weekly_goal_pending: { goal: 6, from: '2027-01-04' }, ...LATER }) });
+    expect(await create(hook)).toEqual({ id: 9, notice: null });
+  });
+
   it('non nata attiva (ce n\'era già una): nessun avviso e nessuna lettura dell\'utente', async () => {
     const hook = await world({ read: user({ weekly_goal_default: 5 }), create: () => json({ plan: { id: 9, is_active: 0 } }, 201) });
     const reads = callsTo('user/read.php').length;

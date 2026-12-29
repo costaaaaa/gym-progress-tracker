@@ -62,9 +62,9 @@ const goalNoticeOptions = (after) => ({
 });
 
 // Il testo `key` dell'avviso con l'obiettivo dopo un'azione, riletto dal server, o null se non c'è (obiettivo scelto o lettura caduta)
-const readGoalNotice = async (t, key) => {
+const readGoalNotice = async (t, key, accept = () => true) => {
   const after = await readGoalNow();
-  return after ? t(key, goalNoticeOptions(after)) : null;
+  return after && accept(after) ? t(key, goalNoticeOptions(after)) : null;
 };
 
 // Le schede con `values` fusi sull'esercizio `exerciseId` del giorno `dayId`; le altre parti restano le stesse
@@ -259,7 +259,7 @@ export default function usePlans() {
       fetchWorkoutPlans();
       let notice = null;
       if (data.plan.is_active && goalFromPlanDays(numDays) !== WEEKLY_GOAL_DEFAULT) {
-        notice = await readGoalNotice(t, 'plans.msg.created_goal');
+        notice = await readGoalNotice(t, 'plans.msg.created_goal', (after) => after.from !== null || after.goal === goalFromPlanDays(numDays));
       }
       return { id: data.plan.id, notice };
     } catch (error) {
