@@ -653,18 +653,18 @@ describe('finestra «Obiettivo settimanale»: la salita dell\'obiettivo automati
     await waitFor(() => expect(settingsCalls()).toEqual([{ weekly_goal: null }]));
     expect(pressed(dialog)).toEqual(['Default (4)']);
     expect(dialog.queryByText(/Questa settimana/)).toBeNull();
-    answer.resolve(json({ success: true, weekly_goal: null, weekly_goal_default: 3, weekly_goal_pending: null, weekly_goal_default_pending: LATER }));
+    answer.resolve(json({ success: true, weekly_goal: 5, weekly_goal_default: 3, weekly_goal_pending: { goal: null, from: '2027-01-04' }, weekly_goal_default_pending: LATER }));
     await waitFor(() => expect(dialog.getByRole('status').textContent).toBe('Obiettivo settimanale aggiornato'));
   });
 
-  it('scegliendo «Default» con la salita rimandata nella risposta: la riga e il pulsante la mostrano subito', async () => {
+  it('scegliendo «Default (4)» con un obiettivo scelto che parte lunedì (6) e la salita rimandata: la riga e il pulsante seguono la risposta', async () => {
     stubFetch({
-      account: serverAccount({ weekly_goal: 5 }),
+      account: serverAccount({ weekly_goal: null, weekly_goal_pending: { goal: 6, from: '2027-01-04' }, weekly_goal_default_pending: LATER }),
       settings: () => Promise.resolve(json({ success: true, weekly_goal: null, weekly_goal_default: 3, weekly_goal_pending: null, weekly_goal_default_pending: LATER })),
     });
     await mount();
     const dialog = open('Obiettivo settimanale');
-    fireEvent.click(within(goalGroup(dialog)).getByRole('button', { name: 'Default (3)' }));
+    fireEvent.click(within(goalGroup(dialog)).getByRole('button', { name: 'Default (4)' }));
     await waitFor(() => expect(dialog.getByRole('status').textContent).toBe('Obiettivo settimanale aggiornato'));
     expect(pressed(dialog)).toEqual(['Default (4)']);
     expect(dialog.getByText('Questa settimana: 3 allenamenti. Da lunedì 04/01: 4 allenamenti')).toBeTruthy();

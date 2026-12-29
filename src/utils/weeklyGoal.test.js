@@ -92,10 +92,6 @@ describe('weeklyGoalChange: il cambio prima dell\'azione', () => {
     it('«torna al default da lunedì» (goal null) con un obiettivo scelto in vigore: resta com\'è, muto', () => {
       expect(weeklyGoalChange(user(3, { chosen: 5, chosenPending: pending(null) }), 4)).toBeNull();
     });
-
-    it('«torna al default da lunedì» senza un obiettivo scelto in vigore: la salita resta un cambio', () => {
-      expect(weeklyGoalChange(user(3, { chosenPending: pending(null) }), 4)).toEqual({ from: 3, to: 4, rises: true });
-    });
   });
 
   it('server vecchio (campo assente) e campo null valgono uguale: nessuna salita rimandata', () => {

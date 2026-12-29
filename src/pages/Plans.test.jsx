@@ -290,7 +290,7 @@ describe('nuova scheda', () => {
   });
 
   it('se la scheda nasce attiva e l\'obiettivo cambia, l\'avviso della pagina dice anche l\'obiettivo', async () => {
-    await mount([mk(1)]);
+    await mount([mk(2)]);
     handlers['create_plan.php'] = () => json({ plan: { id: 9, is_active: 1 }, days: [] }, 201);
     handlers['user/read.php'] = () => json({ weekly_goal: null, weekly_goal_default: 1 });
     const dialog = await openNew();
@@ -300,13 +300,14 @@ describe('nuova scheda', () => {
   });
 
   it('se la rilettura dopo la creazione cade, la scheda si crea lo stesso con l\'avviso di sempre', async () => {
-    await mount([mk(1)]);
+    await mount([mk(2)]);
     handlers['create_plan.php'] = () => json({ plan: { id: 9, is_active: 1 }, days: [] }, 201);
     handlers['user/read.php'] = () => Promise.reject(new TypeError('Failed to fetch'));
     const dialog = await openNew();
     fireEvent.change(within(dialog).getByLabelText('Nome scheda'), { target: { value: 'Nuova' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Crea' }));
     expect((await screen.findByTestId('pagina')).textContent).toBe('/schede/9 {"edit":true,"notice":"Scheda creata con successo"}');
+    expect(calls('user/read.php')).toHaveLength(2); // quella del montaggio e quella dopo la creazione
   });
 
   it('arrivando dall\'eliminazione di una scheda l\'avviso si vede una volta e lo stato si toglie', async () => {
