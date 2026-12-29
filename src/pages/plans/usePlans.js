@@ -233,12 +233,15 @@ export default function usePlans() {
 
   // La scheda e i suoi giorni partono in una sola richiesta: il server crea tutto o niente, così un errore non lascia una scheda
   // senza giorni e riprovare non ne crea una seconda. Nessun tempo massimo: la richiesta non è ripetibile (utils/requestTimeout.js).
-  // Dà { id, notice } o null. `notice` è l'avviso «Scheda creata. Obiettivo settimanale…», se è nata attiva e i suoi
+  // Dà { id, notice } o null. `notice` è l'avviso «Scheda creata. Obiettivo settimanale…», solo se è nata attiva e i suoi
   // giorni danno un obiettivo diverso da quello senza scheda; altrimenti null (chi chiama usa l'avviso di sempre). Il client non chiede
   // `is_active`: una scheda nasce attiva solo se l'utente non ne aveva una attiva, quindi quello senza scheda (WEEKLY_GOAL_DEFAULT)
   // è l'obiettivo che, senza la scheda nuova, varrebbe da lunedì al più tardi: basta il numero dei giorni per sapere se può
   // cambiare, e l'utente si rilegge solo in quel caso. L'avviso con l'obiettivo esce solo se quello riletto è quello della
   // scheda o ha una data; senza data e diverso, la scheda non lo cambia e resta l'avviso di sempre.
+  // Limite noto: il client non legge l'utente prima di creare, quindi non distingue un caso. Da mercoledì a domenica, eliminata una
+  // scheda attiva da 1 o 2 giorni, scelto in Account un obiettivo da lunedì e creata una scheda con gli stessi giorni, nulla cambia
+  // per l'utente, ma l'avviso dice «Obiettivo settimanale: 2 allenamenti» (con 2 giorni; vero per questa settimana).
   const createPlan = async ({ name, description }, numDays, onError) => {
     try {
       const days = Array.from({ length: numDays }, (_, i) => ({ name: t('plans.day_default', { n: i + 1 }) }));
@@ -255,8 +258,9 @@ export default function usePlans() {
 
       fetchWorkoutPlans();
       let notice = null;
-      if (data.plan.is_active && goalFromPlanDays(numDays) !== WEEKLY_GOAL_DEFAULT) {
-        notice = await readGoalNotice(t, 'plans.msg.created_goal', (after) => after.from !== null || after.goal === goalFromPlanDays(numDays));
+      const planGoal = goalFromPlanDays(numDays);
+      if (data.plan.is_active && planGoal !== WEEKLY_GOAL_DEFAULT) {
+        notice = await readGoalNotice(t, 'plans.msg.created_goal', (after) => after.from !== null || after.goal === planGoal);
       }
       return { id: data.plan.id, notice };
     } catch (error) {
