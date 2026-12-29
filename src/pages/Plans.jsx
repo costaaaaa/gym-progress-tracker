@@ -33,9 +33,9 @@ const Plans = () => {
   // di riuscita va con lei, perché questa schermata si smonta. Se la scheda non si crea l'errore va alla finestra
   // (`onError`), che lo scrive al suo interno: la notifica di questa pagina non si apre
   const handleCreate = async (values, numDays, onError) => {
-    const id = await createPlan(values, numDays, onError);
-    if (id === null) return false;
-    navigate(`/schede/${id}`, { state: { edit: true, notice: t('plans.msg.created') } });
+    const created = await createPlan(values, numDays, onError);
+    if (created === null) return false;
+    navigate(`/schede/${created.id}`, { state: { edit: true, notice: created.notice ?? t('plans.msg.created') } });
     return true;
   };
 

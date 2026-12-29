@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { format, parseISO } from 'date-fns';
 import { API_BASE_URL } from '../../config';
 import { samePlannedSets } from '../../utils/plannedSets';
 import { requestErrorText } from '../../utils/requestError';
-import { WEEKLY_GOAL_MAX } from '../../utils/weeklyGoal';
+import { WEEKLY_GOAL_MAX, WEEKLY_GOAL_DEFAULT, goalFromPlanDays, weeklyGoalChange, weeklyGoalAfter } from '../../utils/weeklyGoal';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -32,6 +33,33 @@ const readUser = async () => {
   const response = await fetch(`${API_BASE_URL}api/user/read.php`, { credentials: 'include' });
   if (!response.ok) throw new Error('');
   return response.json();
+};
+
+// Il cambio dell'obiettivo automatico che farebbe un'azione sulla scheda attiva (regola in utils/weeklyGoal.js): { from, to, rises }
+// o null se non cambia, se l'obiettivo è scelto o se la lettura fallisce (la riga sull'obiettivo è solo un'informazione in più)
+const readGoalChange = async (planDaysAfter) => {
+  try {
+    return weeklyGoalChange(await readUser(), planDaysAfter);
+  } catch { /* solo un'informazione in più */ }
+  return null;
+};
+
+// Le opzioni del testo dell'avviso con l'obiettivo (plurale su `count`): con `from`, il lunedì da cui vale, il testo con «da lunedì»
+const goalNoticeOptions = (after) => ({
+  count: after.goal,
+  context: after.from ? 'from' : undefined,
+  date: after.from ? format(parseISO(after.from), 'dd/MM') : undefined,
+});
+
+// Il testo `key` dell'avviso con l'obiettivo dopo un'azione, riletto dal server ({ goal, from }: vedi weeklyGoalAfter), o null se
+// non c'è: obiettivo scelto dall'utente, lettura caduta (l'avviso con l'obiettivo è solo un'informazione in più: senza, resta
+// quello di prima) o `accept(after)` falso (`accept` è facoltativo: un filtro su `after`)
+const readGoalNotice = async (t, key, accept = () => true) => {
+  let after = null;
+  try {
+    after = weeklyGoalAfter(await readUser());
+  } catch { /* solo un'informazione in più */ }
+  return after && accept(after) ? t(key, goalNoticeOptions(after)) : null;
 };
 
 // Le schede con `values` fusi sull'esercizio `exerciseId` del giorno `dayId`; le altre parti restano le stesse
@@ -66,7 +94,8 @@ const withDaysInOrder = (plans, planId, ordered) => plans.map((plan) => {
 
 // Schede, piano e limiti dell'utente, e i comandi che li cambiano. Ogni comando manda la richiesta, mostra
 // l'avviso e rilegge le schede. updatePlan, activatePlan, deletePlan, deleteDay, addDay, renameDay, moveDay, moveExercise, addExercise e deleteExercise
-// restituiscono true se il server ha accettato, false se no; createPlan l'id della scheda creata o null;
+// restituiscono true se il server ha accettato, false se no; createPlan { id, notice } della scheda creata (notice è l'avviso con
+// l'obiettivo settimanale, o null) o null;
 // updateExercise non restituisce nulla. `plansLoaded` diventa vero alla prima lettura riuscita e non superata.
 // Se la prima lettura (non superata) fallisce `plansError` tiene l'errore (la pagina ne sceglie il testo, nella lingua di quel momento) e
 // `reloadPlans` la rifà; una rilettura che fallisce dopo dati già letti lascia i dati e, per rete assente, tempo scaduto o
@@ -172,31 +201,24 @@ export default function usePlans() {
     fetchWorkoutPlans();
   };
 
-  // Obiettivo a cui tornerebbe la settimana eliminando la scheda attiva; null = non cambia o lettura fallita.
-  // Senza scheda attiva, e senza un obiettivo scelto dall'utente, l'obiettivo della settimana torna a quello senza scheda
-  const readGoalAfterDelete = useCallback(async () => {
-    try {
-      const user = await readUser();
-      if (user && user.weekly_goal == null && user.weekly_goal_default !== user.weekly_goal_without_plan) return user.weekly_goal_without_plan;
-    } catch { /* il testo sull'obiettivo è solo un avviso in più */ }
-    return null;
-  }, []);
+  // Eliminando la scheda attiva non resta nessuna scheda attiva: l'obiettivo automatico torna a quello senza scheda
+  const readGoalAfterDelete = useCallback(() => readGoalChange(null), []);
 
-  // Chi non ha scelto un obiettivo ha come obiettivo i giorni della scheda attiva (al massimo WEEKLY_GOAL_MAX): vero se
-  // questo utente è in quel caso con `days` giorni
-  const goalFollowsPlan = (user, days) => user && user.weekly_goal == null && user.weekly_goal_default === days;
+  // Attivando una scheda con `days` giorni: l'obiettivo automatico segue lei
+  const readGoalBeforeActivate = useCallback((days) => readGoalChange(days), []);
 
-  // Prima di aggiungere un giorno alla scheda attiva con `days` giorni: { from, to } se l'obiettivo automatico cambierebbe
-  // (il sito chiede cosa fare), null se no. Con WEEKLY_GOAL_MAX giorni o più non cambia e non si legge niente. Se la lettura
-  // fallisce avvisa e ritorna undefined: la scelta non si può fare e non si aggiunge niente. Ritorna undefined, in silenzio,
-  // anche se la pagina è stata lasciata mentre la lettura era in corso: chi l'ha chiesta non è più lì e non deve partire
-  // nessuna aggiunta.
+  // Prima di aggiungere un giorno alla scheda attiva con `days` giorni: { from, to, rises } se `weeklyGoalChange` dà una salita
+  // (il sito chiede cosa fare), null se no (una discesa vale subito, il giorno si aggiunge senza finestra). Con WEEKLY_GOAL_MAX
+  // giorni o più non cambia e non si legge niente. Se la lettura fallisce avvisa e ritorna undefined: la scelta non si può
+  // fare e non si aggiunge niente. Ritorna undefined, in silenzio, anche se la pagina è stata lasciata mentre la lettura era in
+  // corso: chi l'ha chiesta non è più lì e non deve partire nessuna aggiunta.
   const readGoalBeforeAddDay = async (days) => {
     if (days >= WEEKLY_GOAL_MAX) return null;
     try {
       const user = await readUser();
       if (!mounted.current) return undefined;
-      return goalFollowsPlan(user, days) ? { from: days, to: days + 1 } : null;
+      const change = weeklyGoalChange(user, days + 1);
+      return change?.rises ? change : null;
     } catch (error) {
       if (!mounted.current) return undefined;
       console.error('Error reading the weekly goal:', error);
@@ -205,18 +227,23 @@ export default function usePlans() {
     }
   };
 
-  // Prima di eliminare un giorno dalla scheda attiva con `days` giorni: { from, to } se l'obiettivo automatico scenderebbe,
-  // null se no o se la lettura fallisce (la riga sull'obiettivo è solo un'informazione in più, come in readGoalAfterDelete)
-  const readGoalBeforeDeleteDay = useCallback(async (days) => {
-    if (days > WEEKLY_GOAL_MAX) return null;
-    try {
-      return goalFollowsPlan(await readUser(), days) ? { from: days, to: days - 1 } : null;
-    } catch { /* solo un'informazione in più */ }
-    return null;
-  }, []);
+  // Prima di eliminare un giorno dalla scheda attiva con `days` giorni: { from, to, rises } se l'obiettivo automatico cambierebbe,
+  // null se no o se la lettura fallisce (come in readGoalAfterDelete)
+  const readGoalBeforeDeleteDay = useCallback((days) => (days > WEEKLY_GOAL_MAX ? Promise.resolve(null) : readGoalChange(days - 1)), []);
 
   // La scheda e i suoi giorni partono in una sola richiesta: il server crea tutto o niente, così un errore non lascia una scheda
   // senza giorni e riprovare non ne crea una seconda. Nessun tempo massimo: la richiesta non è ripetibile (utils/requestTimeout.js).
+  // Dà { id, notice } o null. `notice` è l'avviso «Scheda creata. Obiettivo settimanale…», solo se è nata attiva e i suoi
+  // giorni danno un obiettivo diverso da quello senza scheda; altrimenti null (chi chiama usa l'avviso di sempre). Il client non chiede
+  // `is_active`: una scheda nasce attiva solo se l'utente non ne aveva una attiva, quindi quello senza scheda (WEEKLY_GOAL_DEFAULT)
+  // è l'obiettivo che, senza la scheda nuova, varrebbe da lunedì al più tardi: basta il numero dei giorni per sapere se può
+  // cambiare, e l'utente si rilegge solo in quel caso. L'avviso con l'obiettivo esce solo se quello riletto è quello della
+  // scheda o ha una data; senza data e diverso, la scheda non lo cambia e resta l'avviso di sempre.
+  // Limite noto: il client non legge l'utente prima di creare, quindi non distingue un caso. Da mercoledì a domenica, eliminata una
+  // scheda attiva da 1 o 2 giorni mentre è in vigore l'obiettivo automatico dei suoi giorni, senza un obiettivo scelto in vigore
+  // (l'automatico resta, con il 3 in attesa), scelto in Account un obiettivo che parte lunedì e creata una scheda con gli stessi
+  // giorni di quella eliminata, l'utente ha prima e dopo lo stesso obiettivo questa settimana e quello scelto da lunedì, ma
+  // l'avviso dice l'obiettivo («Obiettivo settimanale: 2 allenamenti» con 2 giorni; vero per questa settimana).
   const createPlan = async ({ name, description }, numDays, onError) => {
     try {
       const days = Array.from({ length: numDays }, (_, i) => ({ name: t('plans.day_default', { n: i + 1 }) }));
@@ -232,7 +259,12 @@ export default function usePlans() {
       }
 
       fetchWorkoutPlans();
-      return data.plan.id;
+      let notice = null;
+      const planGoal = goalFromPlanDays(numDays);
+      if (data.plan.is_active && planGoal !== WEEKLY_GOAL_DEFAULT) {
+        notice = await readGoalNotice(t, 'plans.msg.created_goal', (after) => after.from !== null || after.goal === planGoal);
+      }
+      return { id: data.plan.id, notice };
     } catch (error) {
       console.error('Error creating workout plan:', error);
       fail(requestErrorText(error, t, t('plans.msg.create_error')), onError);
@@ -268,7 +300,9 @@ export default function usePlans() {
     }
   };
 
-  const activatePlan = async (planId) => {
+  // Attiva la scheda `planId`. Con `showGoal` l'avviso dice anche l'obiettivo automatico dopo l'attivazione (riletto dal server,
+  // vedi readGoalNotice); `onError` riceve l'errore al posto della notifica (la finestra della conferma, che resta aperta)
+  const activatePlan = async (planId, { showGoal = false, onError } = {}) => {
     try {
       const response = await fetch(`${API_BASE_URL}api/workout/activate_plan.php`, {
         method: 'POST',
@@ -278,13 +312,14 @@ export default function usePlans() {
 
       const data = await response.json();
       if (response.ok) {
-        notify(t('plans.msg.activated'), 'success');
         fetchWorkoutPlans();
+        const goalNotice = showGoal ? await readGoalNotice(t, 'plans.msg.activated_goal') : null;
+        notify(goalNotice ?? t('plans.msg.activated'), 'success');
         return true;
       }
       throw new Error(data.message);
     } catch (error) {
-      notify(requestErrorText(error, t, t('plans.msg.activate_error')), 'error');
+      fail(requestErrorText(error, t, t('plans.msg.activate_error')), onError);
       return false;
     }
   };
@@ -339,9 +374,15 @@ export default function usePlans() {
         const newDay = { id: Number(created.id), name: created.name, day_order: Number(created.day_order), exercises: [] };
         setWorkoutPlans((plans) => plans.map((p) => (p.id === plan.id ? { ...p, days: [...(p.days || []), newDay] } : p)));
       }
-      notify(showGoal && Number.isInteger(data.weekly_goal)
-        ? t('plans.msg.day_added_goal', { count: data.weekly_goal })
-        : t('plans.msg.day_added'), 'success');
+      // «Resta a N»: l'obiettivo in vigore è quello della risposta. «Porta a»: da mercoledì a domenica il nuovo vale dal
+      // lunedì e la risposta non lo dice: si rilegge l'utente
+      let message = t('plans.msg.day_added');
+      if (showGoal && keepGoal && Number.isInteger(data.weekly_goal)) {
+        message = t('plans.msg.day_added_goal', { count: data.weekly_goal });
+      } else if (showGoal && !keepGoal) {
+        message = (await readGoalNotice(t, 'plans.msg.day_added_goal')) ?? message;
+      }
+      notify(message, 'success');
       rereadQuietly('Rilettura delle schede dopo l\'aggiunta del giorno non riuscita:');
       return true;
     } catch (error) {
@@ -643,7 +684,7 @@ export default function usePlans() {
 
   return {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify,
-    readGoalAfterDelete, readGoalBeforeAddDay, readGoalBeforeDeleteDay, createPlan, updatePlan, activatePlan, deletePlan,
+    readGoalAfterDelete, readGoalBeforeAddDay, readGoalBeforeDeleteDay, readGoalBeforeActivate, createPlan, updatePlan, activatePlan, deletePlan,
     addDay, renameDay, moveDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   };
 }

@@ -18,6 +18,7 @@ import EditPlanDialog from './EditPlanDialog';
 import DeletePlanDialog from './DeletePlanDialog';
 import DeleteDayDialog from './DeleteDayDialog';
 import AddDay from './AddDay';
+import ActivatePlan from './ActivatePlan';
 import useRenameDay from './useRenameDay';
 import useMoveOnce from './useMoveOnce';
 import DeleteExerciseDialog from './DeleteExerciseDialog';
@@ -32,7 +33,7 @@ const PlanPage = () => {
   const navigate = useNavigate();
   const {
     workoutPlans, plansLoaded, plansError, reloadPlans, account, snackbar, closeSnackbar, notify, readGoalAfterDelete,
-    readGoalBeforeAddDay, readGoalBeforeDeleteDay,
+    readGoalBeforeAddDay, readGoalBeforeDeleteDay, readGoalBeforeActivate,
     updatePlan, activatePlan, deletePlan, addDay, renameDay, moveDay, deleteDay, addExercise, deleteExercise, updateExercise, moveExercise,
   } = usePlans();
   const { openRename, renameDialog } = useRenameDay(renameDay);
@@ -163,11 +164,14 @@ const PlanPage = () => {
 
           <Box sx={{ mb: 2 }}>
             {active && <ActiveBadge />}
-            {!active && !editing && (
-              <Button variant="outlined" onClick={() => activatePlan(plan.id)} sx={{ ...NEUTRAL_OUTLINED, minHeight: 44, fontWeight: 600 }}>
-                {t('plans.make_active')}
-              </Button>
-            )}
+            {/* Montato anche con la scheda attiva e in modifica: la conferma non sparisca di colpo, la guardia non si azzeri */}
+            <ActivatePlan
+              key={plan.id}
+              plan={plan}
+              visible={!active && !editing}
+              readGoalBeforeActivate={readGoalBeforeActivate}
+              activatePlan={activatePlan}
+            />
           </Box>
 
           {plan.description && (

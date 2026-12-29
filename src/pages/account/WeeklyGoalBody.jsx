@@ -14,9 +14,23 @@ const CHOICE = { minHeight: 44, fontSize: '1rem', borderRadius: radius.md, ...CH
 // premuto (`selected`). `setting` è useWeeklyGoalSetting.
 const WeeklyGoalBody = ({ setting }) => {
   const { t } = useTranslation();
-  const { fields, value, saving, error, status, change } = setting;
+  const { fields, value, defaultGoal, saving, error, status, change } = setting;
   // Premere la scelta già attiva non salva di nuovo
   const pick = (next) => { if (next !== value) change(next); };
+  // Da che lunedì vale la scelta. Con «Default» mostrato, nessun cambio dell'obiettivo scelto in attesa, nessun obiettivo
+  // scelto in vigore (anche mentre si salva «Default») e una salita dell'obiettivo automatico rimandata al lunedì: quello
+  // che vale adesso e quello che varrà da lunedì
+  const laterDefault = fields.weekly_goal_default_pending;
+  let whenItApplies = t('account.weekly_goal.now');
+  if (fields.weekly_goal_pending) {
+    whenItApplies = t('account.weekly_goal.from_date', { date: format(parseISO(fields.weekly_goal_pending.from), 'dd/MM') });
+  } else if (value === 'default' && fields.weekly_goal == null && laterDefault) {
+    whenItApplies = t('account.weekly_goal.rise_later', {
+      now: t('account.weekly_goal.value', { count: fields.weekly_goal_default }),
+      date: format(parseISO(laterDefault.from), 'dd/MM'),
+      later: t('account.weekly_goal.value', { count: laterDefault.goal }),
+    });
+  }
 
   return (
     <>
@@ -31,14 +45,10 @@ const WeeklyGoalBody = ({ setting }) => {
           <ToggleButton key={n} value={n} selected={value === n} onChange={() => pick(n)} sx={CHOICE}>{n}</ToggleButton>
         ))}
         <ToggleButton value="default" selected={value === 'default'} onChange={() => pick('default')} sx={{ ...CHOICE, gridColumn: '1 / -1' }}>
-          {t('account.weekly_goal.default', { n: fields.weekly_goal_default })}
+          {t('account.weekly_goal.default', { n: defaultGoal })}
         </ToggleButton>
       </Box>
-      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 1.5 }}>
-        {fields.weekly_goal_pending
-          ? t('account.weekly_goal.from_date', { date: format(parseISO(fields.weekly_goal_pending.from), 'dd/MM') })
-          : t('account.weekly_goal.now')}
-      </Typography>
+      <Typography sx={{ fontSize: '1rem', color: 'text.secondary', mt: 1.5 }}>{whenItApplies}</Typography>
       <SettingOutcome status={status} error={error} />
     </>
   );
