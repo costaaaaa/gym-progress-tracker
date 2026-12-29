@@ -17,8 +17,9 @@ const WeeklyGoalBody = ({ setting }) => {
   const { fields, value, defaultGoal, saving, error, status, change } = setting;
   // Premere la scelta già attiva non salva di nuovo
   const pick = (next) => { if (next !== value) change(next); };
-  // Da che lunedì vale la scelta. Con «Default» mostrato, nessun cambio dell'obiettivo scelto in attesa e una salita
-  // dell'obiettivo automatico rimandata al lunedì: quello che vale adesso e quello che varrà da lunedì
+  // Da che lunedì vale la scelta. Con «Default» mostrato, nessun cambio dell'obiettivo scelto in attesa, nessun obiettivo
+  // scelto in vigore (anche mentre si salva «Default») e una salita dell'obiettivo automatico rimandata al lunedì: quello
+  // che vale adesso e quello che varrà da lunedì
   const laterDefault = fields.weekly_goal_default_pending;
   let whenItApplies = t('account.weekly_goal.now');
   if (fields.weekly_goal_pending) {

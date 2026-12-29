@@ -44,16 +44,6 @@ const readGoalChange = async (planDaysAfter) => {
   return null;
 };
 
-// L'obiettivo dopo un'azione, riletto dal server: { goal, from } (vedi weeklyGoalAfter) o null se è scelto dall'utente o se la
-// lettura cade (l'avviso con l'obiettivo è solo un'informazione in più: senza, resta quello di prima)
-const readGoalNow = async () => {
-  try {
-    return weeklyGoalAfter(await readUser());
-  } catch {
-    return null;
-  }
-};
-
 // Le opzioni del testo dell'avviso con l'obiettivo (plurale su `count`): con `from`, il lunedì da cui vale, il testo con «da lunedì»
 const goalNoticeOptions = (after) => ({
   count: after.goal,
@@ -61,9 +51,14 @@ const goalNoticeOptions = (after) => ({
   date: after.from ? format(parseISO(after.from), 'dd/MM') : undefined,
 });
 
-// Il testo `key` dell'avviso con l'obiettivo dopo un'azione, riletto dal server, o null se non c'è (obiettivo scelto o lettura caduta)
+// Il testo `key` dell'avviso con l'obiettivo dopo un'azione, riletto dal server ({ goal, from }: vedi weeklyGoalAfter), o null se
+// non c'è: obiettivo scelto dall'utente, lettura caduta (l'avviso con l'obiettivo è solo un'informazione in più: senza, resta
+// quello di prima) o `accept(after)` falso (`accept` è facoltativo: un filtro su `after`)
 const readGoalNotice = async (t, key, accept = () => true) => {
-  const after = await readGoalNow();
+  let after = null;
+  try {
+    after = weeklyGoalAfter(await readUser());
+  } catch { /* solo un'informazione in più */ }
   return after && accept(after) ? t(key, goalNoticeOptions(after)) : null;
 };
 
@@ -212,11 +207,11 @@ export default function usePlans() {
   // Attivando una scheda con `days` giorni: l'obiettivo automatico segue lei
   const readGoalBeforeActivate = useCallback((days) => readGoalChange(days), []);
 
-  // Prima di aggiungere un giorno alla scheda attiva con `days` giorni: { from, to, rises } se l'obiettivo automatico salirebbe
-  // (il sito chiede cosa fare), null se no (una discesa vale subito, il giorno si aggiunge senza finestra). Con WEEKLY_GOAL_MAX giorni o più non cambia e non si legge niente. Se la lettura
-  // fallisce avvisa e ritorna undefined: la scelta non si può fare e non si aggiunge niente. Ritorna undefined, in silenzio,
-  // anche se la pagina è stata lasciata mentre la lettura era in corso: chi l'ha chiesta non è più lì e non deve partire
-  // nessuna aggiunta.
+  // Prima di aggiungere un giorno alla scheda attiva con `days` giorni: { from, to, rises } se `weeklyGoalChange` dà una salita
+  // (il sito chiede cosa fare), null se no (una discesa vale subito, il giorno si aggiunge senza finestra). Con WEEKLY_GOAL_MAX
+  // giorni o più non cambia e non si legge niente. Se la lettura fallisce avvisa e ritorna undefined: la scelta non si può
+  // fare e non si aggiunge niente. Ritorna undefined, in silenzio, anche se la pagina è stata lasciata mentre la lettura era in
+  // corso: chi l'ha chiesta non è più lì e non deve partire nessuna aggiunta.
   const readGoalBeforeAddDay = async (days) => {
     if (days >= WEEKLY_GOAL_MAX) return null;
     try {
@@ -240,8 +235,10 @@ export default function usePlans() {
   // senza giorni e riprovare non ne crea una seconda. Nessun tempo massimo: la richiesta non è ripetibile (utils/requestTimeout.js).
   // Dà { id, notice } o null. `notice` è l'avviso «Scheda creata. Obiettivo settimanale…», se è nata attiva e i suoi
   // giorni danno un obiettivo diverso da quello senza scheda; altrimenti null (chi chiama usa l'avviso di sempre). Il client non chiede
-  // `is_active`: una scheda nasce attiva solo se l'utente non ne aveva una attiva, quindi l'obiettivo di prima era quello senza
-  // scheda (WEEKLY_GOAL_DEFAULT) e basta il numero dei giorni per sapere se cambia; l'utente si rilegge solo in quel caso.
+  // `is_active`: una scheda nasce attiva solo se l'utente non ne aveva una attiva, quindi quello senza scheda (WEEKLY_GOAL_DEFAULT)
+  // è l'obiettivo che, senza la scheda nuova, varrebbe da lunedì al più tardi: basta il numero dei giorni per sapere se può
+  // cambiare, e l'utente si rilegge solo in quel caso. L'avviso con l'obiettivo esce solo se quello riletto è quello della
+  // scheda o ha una data; senza data e diverso, la scheda non lo cambia e resta l'avviso di sempre.
   const createPlan = async ({ name, description }, numDays, onError) => {
     try {
       const days = Array.from({ length: numDays }, (_, i) => ({ name: t('plans.day_default', { n: i + 1 }) }));
@@ -298,7 +295,7 @@ export default function usePlans() {
   };
 
   // Attiva la scheda `planId`. Con `showGoal` l'avviso dice anche l'obiettivo automatico dopo l'attivazione (riletto dal server,
-  // vedi readGoalNow); `onError` riceve l'errore al posto della notifica (la finestra della conferma, che resta aperta)
+  // vedi readGoalNotice); `onError` riceve l'errore al posto della notifica (la finestra della conferma, che resta aperta)
   const activatePlan = async (planId, { showGoal = false, onError } = {}) => {
     try {
       const response = await fetch(`${API_BASE_URL}api/workout/activate_plan.php`, {
